@@ -36,7 +36,7 @@
 | 更新与失败保护 | 设置“刷新皮肤”重新发现固定目录并重载当前整包，失败保留此前外观；开局布局未准备完成时提示重试并回原页，回收未挂资源 | 游玩/预览期间不可 reload；无 watcher 或游玩中替换，不将半载规则集当作成功 |
 | 内置选择与恢复 | 分别校验两套原件并准备工作副本。旧内置星轨选择迁回静线，用户包保留 | 静线原件故障需修复安装。仅 SimpleTou 原件故障时其余皮肤仍可用 |
 | 静线游玩外观 | BMS 青蓝控制台、分段血槽与透明 BGA 框。mania 紫色控制台和顶部血量。音符、键帽与判定牌原创绘制 | 完整歌曲仍待验收 |
-| SimpleTou 游玩外观 | [Lazer 原作](../../../SKIN/SimpleTou-Lazer/skin.ini)适配 BMS 皿轨、双舞台、PMS 和 mania 各键数。两玩法隐藏装饰键盘，mania 轨道从顶边进入，[按键光柱贴合判定线](CHANGELOG.md#2026-11-29-simpletou-的-mania-按键光柱贴合判定线) | [作者源](../../../skin-authoring/sources/oms-simpletou/) |
+| SimpleTou 游玩外观 | mania 1～16K、BMS 5K/7K 四种站位、9K BMS/PMS 与 14K 双皿已[逐键型适配](CHANGELOG.md#2026-11-29-simpletou-全键型适配)。原作光柱贴线，装饰键盘隐藏 | [作者源](../../../skin-authoring/sources/oms-simpletou/) |
 | 实时演奏信息 | 实时判定与断连统计、EX SCORE/HiSpeed、MIN/当前/MAX BPM；曲名、作者标级与独立的表名/表内等级 | 读取规则真实状态；表归类不替代作者难度，皮肤不改变判定/计分、时间或难度表导入 |
 | 皮肤布局与公共页面 | 作者声明stage/lane位置、留空槽和键区，不创建输入；BMS最多16个`BgaViewports`，逐窗fit/fill/stretch或none。通用选曲/Results接口共用真实数据及原操作，默认原界面 | 显式field不被旧BGA自适应挪动；冲突整组零窗并诊断，9K/PMS不套黑白比。BGA归[P1-L](../P1-L/DEVELOPMENT_STATUS.md)；Omni当前两页方案取消、保留OMS原界面 |
 | 作者制作与可选演出 | [完整套件](../../../skin-authoring/README.md)含制作、元素文件/尺寸/动画、INI/scene/script字段与预算、刷新打包；示例区分完整包与练习片段，手册/图片随套件发行 | 示例工具检查/打包和真实挂载已验证；历史实机图与素材示意分开。原编辑器可改既有组件并存独立副本，无完整scene/script可视化编辑器；不据手册代签视觉或旧三包演练 |

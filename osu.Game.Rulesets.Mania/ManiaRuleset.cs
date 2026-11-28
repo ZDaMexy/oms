@@ -15,6 +15,7 @@ using osu.Framework.Input.Bindings;
 using osu.Framework.Localisation;
 using osu.Framework.Platform;
 using osu.Game.Beatmaps;
+using osu.Game.Beatmaps.Formats;
 using osu.Game.Beatmaps.Legacy;
 using osu.Game.Configuration;
 using osu.Game.Graphics;
@@ -445,8 +446,11 @@ namespace osu.Game.Rulesets.Mania
             {
                 for (int i = 1; i <= MAX_STAGE_KEYS; i++)
                     yield return (int)PlayfieldType.Single + i;
-                for (int i = 2; i <= MAX_STAGE_KEYS * 2; i += 2)
-                    yield return (int)PlayfieldType.Dual + i;
+                for (int i = 2; i <= MAX_STAGE_KEYS * 2; i++)
+                {
+                    if (i % 2 == 0 || (i > MAX_STAGE_KEYS && i <= LegacyBeatmapDecoder.MAX_MANIA_KEY_COUNT))
+                        yield return (int)PlayfieldType.Dual + i;
+                }
             }
         }
 
@@ -458,7 +462,8 @@ namespace osu.Game.Rulesets.Mania
                     return new SingleStageVariantGenerator(variant).GenerateMappings();
 
                 case PlayfieldType.Dual:
-                    return new DualStageVariantGenerator(getDualStageKeyCount(variant)).GenerateMappings();
+                    var (left, right) = StageDefinition.SplitDualColumns(variant - (int)PlayfieldType.Dual);
+                    return new DualStageVariantGenerator(left, right).GenerateMappings();
             }
 
             return Array.Empty<KeyBinding>();
@@ -473,17 +478,11 @@ namespace osu.Game.Rulesets.Mania
 
                 case PlayfieldType.Dual:
                 {
-                    int keys = getDualStageKeyCount(variant);
-                    return $"{keys}K + {keys}K";
+                    var (left, right) = StageDefinition.SplitDualColumns(variant - (int)PlayfieldType.Dual);
+                    return $"{left}K + {right}K";
                 }
             }
         }
-
-        /// <summary>
-        /// Finds the number of keys for each stage in a <see cref="PlayfieldType.Dual"/> variant.
-        /// </summary>
-        /// <param name="variant">The variant.</param>
-        private int getDualStageKeyCount(int variant) => (variant - (int)PlayfieldType.Dual) / 2;
 
         /// <summary>
         /// Finds the <see cref="PlayfieldType"/> that corresponds to a variant value.

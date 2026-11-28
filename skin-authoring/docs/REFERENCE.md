@@ -426,6 +426,7 @@ keyAreaHeight / gaugeHeight 相对安全区高度，分别限0..0.18 / 0..0.25�
 | NormalLaneSpacing/ScratchLaneSpacing | 对应间隔权重 |
 | HitTargetHeight/HitTargetBarHeight/HitTargetLineHeight | 判定区域、条和线的尺寸输入 |
 | HitTargetGlowRadius/BarLineHeight | 判定线辉光半径、小节线厚度 |
+| KeyFlashImage | 此键型各列共用的按键光柱图片。底边对齐判定位置，按住时点亮，松开后用 250 ms 收束淡出。可用 HitTargetGlowColour 和 ScratchHitTargetGlowColour 分别给普通键与皿轨着色。配套 HitTargetImage 以图像纵向中心对齐光柱根部，并使用加色混合，黑色背景可透出光柱。 |
 | LongNoteBodyWidth | 相对车道宽，有限且0<value<=1 |
 
 BMS 不接受 mania 的 HitPosition、逐列 ColumnWidth 或自创 HitTargetVerticalOffset。例如略减新作品每个 BMS 块的 PlayfieldWidth，检查后比较5K/7K四样式与14K，不能只改第一块就当作全键数完成。

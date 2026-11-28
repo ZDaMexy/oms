@@ -136,10 +136,14 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                     "hcn" => BmsLongNoteMode.HCN,
                     _ => throw new InvalidOperationException("The author capture long-note mode must be ln, cn or hcn."),
                 };
-                style = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_PRESENTATION") == "p2"
-                    ? BmsPlayfieldStyle.P2 : BmsPlayfieldStyle.P1;
-                if (keymode is BmsKeymode.Key9K_Bms or BmsKeymode.Key9K_Pms or BmsKeymode.Key14K)
-                    style = BmsPlayfieldStyle.Center;
+                style = (Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_PRESENTATION") switch
+                {
+                    null or "p1" => BmsPlayfieldStyle.P1,
+                    "p2" => BmsPlayfieldStyle.P2,
+                    "centerp1" or "center-p1" => BmsPlayfieldStyle.Center,
+                    "centerp2" or "center-p2" => BmsPlayfieldStyle.CenterRightScratch,
+                    _ => throw new ArgumentException("Unsupported BMS capture presentation."),
+                }).GetAppliedStyle(keymode);
                 var frameworkConfig = Game.Dependencies.Get<FrameworkConfigManager>();
                 frameworkConfig.SetValue(FrameworkSetting.WindowMode, WindowMode.Windowed);
                 frameworkConfig.SetValue(FrameworkSetting.WindowedSize, new System.Drawing.Size(1920, 1080));
@@ -209,7 +213,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             {
                 var preferences = Game.Dependencies.Get<SkinOptionPreferences>();
                 if (Game.Dependencies.Get<SkinManager>().CurrentSkin.Value.PreparedGameplaySkinPackage?.Manifest?.Options.Any(option => option.Id == "layout") == true)
-                    preferences.SetOverride(captureSkin.ID, "bms", "layout", style == BmsPlayfieldStyle.P2 ? "p2" : "p1");
+                    preferences.SetOverride(captureSkin.ID, "bms", "layout", BmsGameplayLayoutSolver.StyleId(style));
                 if (Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_OPTIONS") is string overrides)
                     foreach (var choice in System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, string>>(overrides)!)
                         preferences.SetOverride(captureSkin.ID, "bms", choice.Key, choice.Value);
@@ -245,6 +249,8 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 {
                     context = layout.Context.KeymodeId,
                     presentation = layout.Context.PresentationStyleId,
+                    hitTarget = layout.GetSurface(BmsGameplayLayoutSurfaceIds.HitTarget).Rect,
+                    judgementLine = layout.GetSurface(BmsGameplayLayoutSurfaceIds.JudgementLine).Rect,
                     lanes = layout.LanesInLogicalOrder.Select(lane => new { id = lane.TopologyEntry.Identity.Id.Value, lane.Rect }),
                 }));
                 Assert.That(renderer.GameplaySkinSceneRuntime, Is.Not.Null);

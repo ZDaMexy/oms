@@ -96,9 +96,13 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
         [TestCase(8)]
         [TestCase(9)]
         [TestCase(10)]
+        [TestCase(11)]
         [TestCase(12)]
+        [TestCase(13)]
         [TestCase(14)]
+        [TestCase(15)]
         [TestCase(16)]
+        [TestCase(17)]
         [TestCase(18)]
         public void TestGeneratedManiaChartLoadsEveryColumnAndSupportedNativeStage(int keys)
         {
@@ -109,7 +113,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             var beatmap = (ManiaBeatmap)new ManiaBeatmapConverter(decoded, new ManiaRuleset()).Convert();
             Assert.Multiple(() =>
             {
-                Assert.That(beatmap.Stages.Select(stage => stage.Columns), Is.EqualTo(keys > 10 ? new[] { keys / 2, keys / 2 } : new[] { keys }));
+                Assert.That(beatmap.Stages.Select(stage => stage.Columns), Is.EqualTo(keys > 10 ? new[] { keys / 2, keys - keys / 2 } : new[] { keys }));
                 Assert.That(beatmap.HitObjects.Where(note => note is not HoldNote).Select(note => note.Column).Distinct().Count(), Is.EqualTo(keys));
                 Assert.That(beatmap.HitObjects.OfType<HoldNote>().Select(note => note.Column).Distinct().Count(), Is.EqualTo(keys));
                 Assert.That(beatmap.HitObjects.OfType<HoldNote>().All(note => note.Duration == 2500), Is.True);

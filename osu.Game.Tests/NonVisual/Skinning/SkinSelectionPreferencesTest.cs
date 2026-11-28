@@ -103,13 +103,13 @@ namespace osu.Game.Tests.NonVisual.Skinning
         }
 
         [Test]
-        public void TestSupportedCountsIncludeManiaDualStagesAndExcludeNonPlayableOddCounts()
+        public void TestSupportedCountsIncludeNativeManiaChartsAndTenKeyDualStages()
         {
             Assert.Multiple(() =>
             {
                 Assert.That(SkinSelectionScope.GetSupportedKeyCounts("bms"), Is.EqualTo(new[] { 5, 7, 9, 14 }));
-                Assert.That(SkinSelectionScope.GetSupportedKeyCounts("mania"), Is.EqualTo(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20 }));
-                Assert.Throws<ArgumentOutOfRangeException>(() => new SkinSelectionScope("mania", 11));
+                Assert.That(SkinSelectionScope.GetSupportedKeyCounts("mania"), Is.EqualTo(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20 }));
+                Assert.Throws<ArgumentOutOfRangeException>(() => new SkinSelectionScope("mania", 19));
                 Assert.Throws<ArgumentOutOfRangeException>(() => new SkinSelectionScope("bms", 8));
             });
         }

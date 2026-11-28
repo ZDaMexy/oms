@@ -36,8 +36,18 @@ function Assert-SimpleTouSource([string]$Reference, [string]$Source) {
             # Git stores LF in these legacy text blobs. Compare their Windows release bytes, including any BOM.
             $expected = $utf8.GetString([IO.File]::ReadAllBytes($original.FullName)).Replace("`r`n", "`n").Replace("`n", "`r`n")
             $actual = $utf8.GetString([IO.File]::ReadAllBytes($adapted))
+            if ($name -ceq 'MainHUDComponents.json') {
+                $progress = [regex]::Match($expected, '(?s)"Type": "osu\.Game\.Screens\.Play\.HUD\.DefaultSongProgress,.*?"UsesFixedAnchor":')
+                if (-not $progress.Success) { throw 'SimpleTou 原布局缺少歌曲进度组件。' }
+                $leftCorner = $progress.Value.Replace('"Width": 1.0', '"Width": 0.125').Replace('"Anchor": 20', '"Anchor": 12').Replace('"Origin": 20', '"Origin": 12')
+                $expected = $expected.Replace($progress.Value, $leftCorner)
+            }
             if ($name -ceq 'skin.ini') {
-                if (-not $actual.StartsWith($expected, [StringComparison]::Ordinal)) { throw 'SimpleTou 原 skin.ini 字节发生变化。OMS 配置须追加在原文之后。' }
+                # The original 4K/7K hide the flash at y=0. Only those flash settings may differ in the original sections.
+                $expected = $expected.Replace('LightPosition:0', 'LightPosition:470').Replace('LightPosition: 0', 'LightPosition: 475')
+                $expected = $expected.Replace('LightFramePerSecond: 0', 'LightFramePerSecond: 24')
+                $expected = [regex]::Replace($expected, '(?m)^(ColourLight[1-4]: )255,255,255,0(?=\r?$)', '${1}106,163,221,180')
+                if (-not $actual.StartsWith($expected, [StringComparison]::Ordinal)) { throw 'SimpleTou 原配置超出已适配的按键光柱字段发生变化。' }
                 $extension = $actual.Substring($expected.Length)
                 if ($extension -notmatch '(?im)^\[Bms\][ \t]*\r?$') { throw 'SimpleTou 缺少追加的 BMS 配置。' }
                 $sections = [regex]::Matches($extension, '(?m)^\s*\[([^\]]+)\]')
@@ -48,6 +58,32 @@ function Assert-SimpleTouSource([string]$Reference, [string]$Source) {
                 $originalKeys = @([regex]::Matches($expected, $keyCount) | ForEach-Object { [int]$_.Groups[1].Value })
                 foreach ($mapping in [regex]::Matches($extension, $keyCount)) {
                     if ([int]$mapping.Groups[1].Value -in $originalKeys) { throw "SimpleTou 追加配置覆盖了原有键数：$($mapping.Value.Trim())" }
+                }
+                $profiles = @{}
+                foreach ($section in [regex]::Matches($actual, '(?ms)^\[Mania\]\r?\n(.*?)(?=^\[|\z)')) {
+                    $profile = @{}
+                    foreach ($field in [regex]::Matches($section.Groups[1].Value, '(?m)^([A-Za-z]\w*):[ \t]*([^\r\n]+)')) {
+                        $profile[$field.Groups[1].Value] = $field.Groups[2].Value.Trim()
+                    }
+                    $count = [int]$profile['Keys']
+                    if ($profiles.ContainsKey($count)) { throw "SimpleTou 重复定义了 mania ${count}K。" }
+                    $profiles[$count] = $profile
+                }
+                foreach ($count in (@(1..16) + 18)) {
+                    $profile = $profiles[$count]
+                    if (-not $profile) { throw "SimpleTou 缺少 mania ${count}K。" }
+                    if ($profile['LightPosition'] -and $profile['LightPosition'] -ne $profile['HitPosition']) { throw "SimpleTou ${count}K 光柱偏离判定线。" }
+                }
+                foreach ($count in @(11, 13, 15)) {
+                    $profile = $profiles[$count]
+                    if ($profile['ColumnWidth'].Split(',').Count -ne $count) { throw "SimpleTou ${count}K 的宽度未覆盖所有列。" }
+                    for ($column = 0; $column -lt $count; $column++) {
+                        foreach ($field in @("KeyImage$column", "KeyImage${column}D", "NoteImage$column", "NoteImage${column}H", "NoteImage${column}L", "NoteImage${column}T")) {
+                            $resource = $profile[$field]
+                            if (-not $resource -or (-not [IO.File]::Exists((Join-Path $sourceRoot "$resource.png")) -and
+                                                    -not [IO.File]::Exists((Join-Path $sourceRoot "$resource-0.png")))) { throw "SimpleTou ${count}K 的 $field 缺少原作素材。" }
+                        }
+                    }
                 }
             } elseif (-not [string]::Equals($actual, $expected, [StringComparison]::Ordinal)) {
                 throw "SimpleTou 原布局或元数据已改变：$name"
@@ -109,7 +145,7 @@ foreach ($name in @('oms-simple', 'oms-simpletou', 'aurora-study')) {
     if ($name -eq 'oms-simpletou') {
         if ($SimpleTouReference) {
             Assert-SimpleTouSource $SimpleTouReference $source
-            $results.Add([pscustomobject]@{ Case = 'SimpleTou original assets, transparent keyboard, layouts and INI prefix'; ExitCode = 0; Output = 'Original assets and transparent key replacements verified.' })
+            $results.Add([pscustomobject]@{ Case = 'SimpleTou original assets, transparent keys and mania layouts'; ExitCode = 0; Output = 'Original art, authored flash positions and all key counts verified.' })
         }
         continue
     }

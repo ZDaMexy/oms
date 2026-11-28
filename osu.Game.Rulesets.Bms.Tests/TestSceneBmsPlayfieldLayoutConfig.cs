@@ -8,10 +8,14 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
+using osu.Framework.Allocation;
 using osu.Framework.Audio;
 using osu.Framework.Graphics;
+using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Rendering;
 using osu.Framework.Graphics.Rendering.Dummy;
+using osu.Framework.Graphics.Shapes;
+using osu.Framework.Graphics.Sprites;
 using osu.Framework.Graphics.Textures;
 using osu.Framework.IO.Stores;
 using osu.Framework.Testing;
@@ -20,6 +24,7 @@ using osu.Game.Database;
 using osu.Game.IO;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.Configuration;
+using osu.Game.Rulesets.Bms.Input;
 using osu.Game.Rulesets.Bms.Mods;
 using osu.Game.Rulesets.Bms.Skinning;
 using osu.Game.Rulesets.Bms.UI;
@@ -39,6 +44,9 @@ namespace osu.Game.Rulesets.Bms.Tests
         private readonly BmsBeatmapDecoder decoder = new BmsBeatmapDecoder();
 
         private TestableDrawableBmsRuleset drawableRuleset = null!;
+
+        [Resolved]
+        private SkinManager skinManager { get; set; } = null!;
 
         [Test]
         public void TestStrictProfileIgnoresConfiguredLaneAndPlayfieldGeometryOverrides()
@@ -84,7 +92,7 @@ namespace osu.Game.Rulesets.Bms.Tests
             // the other valid fields.
             var skin = new TestBmsLegacySkin("[Bms]\nKeymode: 7K\nPlayfieldWidth: 0.5\nPlayfieldHeight: 0.8\nScratchLaneWidth: 2.0\nHitTargetBarHeight: 20\nBarLineHeight: 5\n");
 
-            setupScene(skin: skin);
+            setupScene(getSkin: () => skin);
 
             AddAssert("profile playfield width from skin", () => drawableRuleset.Playfield.LayoutProfile.PlayfieldWidth, () => Is.EqualTo(0.5f).Within(0.0001f));
             AddAssert("profile playfield height from skin", () => drawableRuleset.Playfield.LayoutProfile.PlayfieldHeight, () => Is.EqualTo(0.8f).Within(0.0001f));
@@ -117,6 +125,44 @@ namespace osu.Game.Rulesets.Bms.Tests
 
             AddAssert("scratch lane is visual leftmost", () => drawableRuleset.Playfield.Lanes[0].ScreenSpaceDrawQuad.TopLeft.X, () => Is.EqualTo(drawableRuleset.Playfield.Lanes.Min(lane => lane.ScreenSpaceDrawQuad.TopLeft.X)).Within(1f));
             AddAssert("single playfield leaves left screen inset", () => drawableRuleset.Playfield.Lanes.Min(lane => lane.ScreenSpaceDrawQuad.TopLeft.X) - drawableRuleset.Playfield.ScreenSpaceDrawQuad.TopLeft.X, () => Is.EqualTo(drawableRuleset.Playfield.ScreenSpaceDrawQuad.Width * expected_side_anchored_screen_inset_ratio).Within(2f));
+        }
+
+        [TestCase(0)]
+        [TestCase(250)]
+        public void TestSimpleTouKeyFlashEndsAtTheLitReceptor(int lift)
+        {
+            var liftMod = new BmsModLift();
+            liftMod.LiftUnits.Value = lift;
+            setupScene(getSkin: () => skinManager.BuiltInSimpleTouSkin, mods: [liftMod]);
+            Sprite[] beams = null!;
+            AddStep("press every real lane including scratch", () =>
+            {
+                var bindings = drawableRuleset.ChildrenOfType<BmsInputManager>().Single().KeyBindingContainer;
+                beams = drawableRuleset.Playfield.Lanes.Select(lane =>
+                {
+                    bindings.TriggerPressed(lane.Action.Value);
+                    return (Sprite)((Container)lane.HitTarget.GameplaySkinKeyFlashFallbackVisual!).Child;
+                }).ToArray();
+                Assert.That(beams, Has.Length.EqualTo(8));
+            });
+            AddUntilStep("all held lanes light up", () => beams.All(beam => beam.Alpha == 1 && beam.Scale.Y == 1));
+            AddStep("each beam meets the lit pixel row of the original image", () =>
+            {
+                foreach (var (lane, beam) in drawableRuleset.Playfield.Lanes.Zip(beams))
+                {
+                    var hint = ((Container)lane.HitTarget.GameplaySkinHitTargetFallbackVisual!).Children.OfType<Sprite>().Single(sprite => sprite is not Box);
+                    Assert.That(beam.ScreenSpaceDrawQuad.BottomLeft.Y, Is.EqualTo(hint.ScreenSpaceDrawQuad.Centre.Y).Within(0.01f));
+                    Assert.That(beam.ScreenSpaceDrawQuad.BottomLeft.Y, Is.EqualTo(lane.HitObjectContainer.ScreenSpaceDrawQuad.BottomLeft.Y).Within(0.01f));
+                    Assert.That(hint.Blending, Is.EqualTo(BlendingParameters.Additive), "Black trim above the red line must let the beam through.");
+                }
+            });
+            AddStep("release the same lanes", () =>
+            {
+                var bindings = drawableRuleset.ChildrenOfType<BmsInputManager>().Single().KeyBindingContainer;
+                foreach (var lane in drawableRuleset.Playfield.Lanes)
+                    bindings.TriggerReleased(lane.Action.Value);
+            });
+            AddUntilStep("all beams fade and retract", () => beams.All(beam => beam.Alpha == 0 && beam.Scale.Y == 0));
         }
 
         [Test]
@@ -197,7 +243,7 @@ namespace osu.Game.Rulesets.Bms.Tests
                          - drawableRuleset.LayoutSnapshot.HitTargetRect.Height) <= 0.001f);
         }
 
-        private void setupScene(BmsPlayfieldStyle? playfieldStyle = null, double? playfieldWidth = null, double? playfieldHeight = null, double? laneSpacing = null, double? laneWidth = null, double? scratchLaneSpacing = null, double? scratchLaneWidthRatio = null, double? hitTargetHeight = null, double? hitTargetBarHeight = null, double? hitTargetLineHeight = null, double? hitTargetGlowRadius = null, double? hitTargetVerticalOffset = null, double? barLineHeight = null, IReadOnlyList<Mod>? mods = null, ISkin? skin = null, BmsGameplayLayoutEnvironment? environment = null)
+        private void setupScene(BmsPlayfieldStyle? playfieldStyle = null, double? playfieldWidth = null, double? playfieldHeight = null, double? laneSpacing = null, double? laneWidth = null, double? scratchLaneSpacing = null, double? scratchLaneWidthRatio = null, double? hitTargetHeight = null, double? hitTargetBarHeight = null, double? hitTargetLineHeight = null, double? hitTargetGlowRadius = null, double? hitTargetVerticalOffset = null, double? barLineHeight = null, IReadOnlyList<Mod>? mods = null, Func<ISkin>? getSkin = null, BmsGameplayLayoutEnvironment? environment = null)
         {
             AddStep($"configure layout bridge", () =>
             {
@@ -221,6 +267,7 @@ namespace osu.Game.Rulesets.Bms.Tests
                 {
                     RelativeSizeAxes = Axes.Both,
                 };
+                ISkin? skin = getSkin?.Invoke();
                 drawableRuleset.InitialiseCompatibilityLayoutForTesting(playfieldStyle ?? BmsPlayfieldStyle.Center, skin, environment);
 
                 // Wrap in the supplied skin so the playfield resolves its per-keymode geometry overrides; with no skin the

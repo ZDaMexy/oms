@@ -20,6 +20,18 @@ namespace osu.Game.Rulesets.Bms.Tests
     {
         private readonly BmsBeatmapDecoder decoder = new BmsBeatmapDecoder();
 
+        [TestCase("all-nine.bms")]
+        [TestCase("all-nine.pms")]
+        public void TestNineKeyAutoplayPressesEveryLane(string filename)
+        {
+            var chart = decoder.DecodeText("#TITLE All nine keys\n#BPM 120\n#WAV01 key.wav\n"
+                                           + string.Join("\n", Enumerable.Range(11, 9).Select(channel => $"#001{channel}:01")), filename);
+            var beatmap = (BmsBeatmap)new BmsBeatmapConverter(new BmsDecodedBeatmap(chart), new BmsRuleset()).Convert();
+            var replay = new BmsAutoGenerator(beatmap).Generate();
+            var chord = replay.Frames.Cast<BmsReplayFrame>().Single(frame => frame.Actions.Count > 0);
+            Assert.That(chord.Actions, Is.EquivalentTo(Enumerable.Range(0, 9).Select(BmsActionExtensions.GetKeyAction)));
+        }
+
         [Test]
         public void TestExposesLaneCoverMods()
         {

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using osu.Game.Beatmaps.Formats;
 
 namespace osu.Game.Skinning.Gameplay
 {
@@ -26,13 +27,14 @@ namespace osu.Game.Skinning.Gameplay
         public static IReadOnlyList<int> GetSupportedKeyCounts(string rulesetId) => rulesetId switch
         {
             "bms" => bms_keys,
-            // Mania supports 1–10 keys in a single stage and 1–10 per side in dual stages.
             "mania" => mania_keys,
             _ => throw new ArgumentException("Unknown skin ruleset.", nameof(rulesetId)),
         };
 
         private static readonly IReadOnlyList<int> bms_keys = Array.AsReadOnly(new[] { 5, 7, 9, 14 });
-        private static readonly IReadOnlyList<int> mania_keys = Array.AsReadOnly(Enumerable.Range(1, 10).Concat(new[] { 12, 14, 16, 18, 20 }).ToArray());
+
+        // In addition to native charts, the 10+10 variant has its own 20K preference.
+        private static readonly IReadOnlyList<int> mania_keys = Array.AsReadOnly(Enumerable.Range(1, LegacyBeatmapDecoder.MAX_MANIA_KEY_COUNT).Append(20).ToArray());
 
         internal string PreferenceSuffix => RulesetId + (KeyCount is int keys ? "/" + keys.ToString(CultureInfo.InvariantCulture) : string.Empty);
 

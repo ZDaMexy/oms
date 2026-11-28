@@ -14,6 +14,7 @@ using osu.Game.Rulesets.Bms.Difficulty;
 using osu.Game.Rulesets.Bms.Skinning;
 using osu.Game.Skinning;
 using osu.Game.Skinning.Gameplay;
+using osuTK;
 using osuTK.Graphics;
 
 namespace osu.Game.Rulesets.Bms.UI
@@ -311,6 +312,7 @@ namespace osu.Game.Rulesets.Bms.UI
     {
         private readonly bool isScratch;
         private readonly BmsKeymode keymode;
+        private readonly bool reverse;
 
         private Container hitTargetVisual = null!;
         private Box bar = null!;
@@ -320,6 +322,8 @@ namespace osu.Game.Rulesets.Bms.UI
         private Box pressedOverlay = null!;
         private Box focusEdge = null!;
         private Sprite? textureBase;
+        private Sprite? pressBeam;
+        private BmsHitObjectArea? hitArea;
         private bool isPressed;
         private bool isFocused;
         private Color4 glowColour;
@@ -356,6 +360,7 @@ namespace osu.Game.Rulesets.Bms.UI
         {
             this.isScratch = isScratch;
             this.keymode = keymode;
+            reverse = layoutSnapshot?.Context.ScrollDirection == GameplaySkinScrollDirection.Up;
             RelativeSizeAxes = Axes.Both;
 
             var barColour = isScratch ? BmsDefaultPlayfieldPalette.ScratchHitTargetBar : BmsDefaultPlayfieldPalette.HitTargetBar;
@@ -415,8 +420,8 @@ namespace osu.Game.Rulesets.Bms.UI
             updateState();
         }
 
-        [BackgroundDependencyLoader]
-        private void load(ISkinSource skin)
+        [BackgroundDependencyLoader(true)]
+        private void load(ISkinSource skin, BmsHitObjectArea? area)
         {
             // Colour overrides drive the programmatic bar / line / glow; a texture (below) instead owns the look.
             var configuredBar = skin.GetBmsSkinConfig<Color4>(isScratch ? BmsSkinConfigurationLookups.ScratchHitTargetBarColour : BmsSkinConfigurationLookups.HitTargetBarColour, keymode)?.Value;
@@ -440,12 +445,47 @@ namespace osu.Game.Rulesets.Bms.UI
             string? imagePath = skin.GetBmsSkinConfig<string>(BmsSkinConfigurationLookups.HitTargetImage, keymode)?.Value;
             var texture = !string.IsNullOrEmpty(imagePath) ? skin.GetTexture(imagePath) : null;
 
+            string? beamPath = skin.GetBmsSkinConfig<string>(BmsSkinConfigurationLookups.KeyFlashImage, keymode)?.Value;
+            var beamTexture = !string.IsNullOrEmpty(beamPath) ? skin.GetTexture(beamPath) : null;
+            if (beamTexture != null && area != null)
+            {
+                hitArea = area;
+                keyFlashVisual.Anchor = keyFlashVisual.Origin = Anchor.Centre;
+                if (reverse)
+                    keyFlashVisual.Scale = new Vector2(1, -1);
+                keyFlashVisual.Child = pressBeam = new Sprite
+                {
+                    Texture = beamTexture,
+                    Anchor = Anchor.BottomLeft,
+                    Origin = Anchor.BottomLeft,
+                    RelativeSizeAxes = Axes.X,
+                    Width = 1,
+                    Alpha = 0,
+                    Colour = glowColour,
+                };
+            }
+
             if (texture != null)
             {
                 bar.Alpha = 0;
                 line.Alpha = 0;
                 hitTargetVisual.Add(textureBase = new Sprite { RelativeSizeAxes = Axes.Both, Texture = texture, Depth = 1 });
+                if (pressBeam != null)
+                {
+                    // A lit receptor overlays the beam. Black pixels around the line emit no light.
+                    textureBase.Blending = BlendingParameters.Additive;
+                    textureBase.Anchor = reverse ? Anchor.TopLeft : Anchor.BottomLeft;
+                    textureBase.Origin = Anchor.CentreLeft;
+                    if (reverse)
+                        textureBase.Scale = new Vector2(1, -1);
+                }
             }
+        }
+
+        protected override void LoadComplete()
+        {
+            base.LoadComplete();
+            hitArea?.AddKeyFlashUnderlay(keyFlashVisual);
         }
 
         private void initialiseLayout(BmsPlayfieldLayoutProfile layoutProfile, BmsGameplayLayoutSnapshot? layoutSnapshot)
@@ -496,7 +536,16 @@ namespace osu.Game.Rulesets.Bms.UI
 
         public void SetPressed(bool isPressed)
         {
+            if (this.isPressed == isPressed)
+                return;
+
             this.isPressed = isPressed;
+            if (pressBeam != null)
+            {
+                const int release_duration = 250;
+                pressBeam.FadeTo(isPressed ? 1 : 0, isPressed ? 0 : release_duration);
+                pressBeam.ScaleTo(new Vector2(1, isPressed ? 1 : 0), isPressed ? 0 : release_duration);
+            }
             updateState();
         }
 
@@ -511,7 +560,8 @@ namespace osu.Game.Rulesets.Bms.UI
             if (pressedOverlay == null || focusEdge == null)
                 return;
 
-            pressedOverlay.Alpha = isPressed ? 0.18f : 0;
+            if (pressBeam == null)
+                pressedOverlay.Alpha = isPressed ? 0.18f : 0;
             focusEdge.Alpha = isFocused ? 1 : 0;
         }
     }

@@ -30,5 +30,11 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
         /// <param name="column">The 0-based column index.</param>
         /// <returns>Whether the column is a special column.</returns>
         public bool IsSpecialColumn(int column) => Columns % 2 == 1 && column == Columns / 2;
+
+        internal static (int Left, int Right) SplitDualColumns(int totalColumns)
+        {
+            int left = totalColumns / 2;
+            return (left, totalColumns - left);
+        }
     }
 }

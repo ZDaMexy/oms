@@ -741,6 +741,7 @@ namespace osu.Game.Rulesets.Bms.Skinning
                     return hasLane ? $"LaneDividerImage{laneToken}" : null;
 
                 case BmsSkinConfigurationLookups.HitTargetImage:
+                case BmsSkinConfigurationLookups.KeyFlashImage:
                 case BmsSkinConfigurationLookups.StageLeftImage:
                 case BmsSkinConfigurationLookups.StageRightImage:
                 case BmsSkinConfigurationLookups.StageBottomImage:

@@ -17,6 +17,7 @@ using osu.Framework.Platform;
 using osu.Game.Database;
 using osu.Game.Input;
 using osu.Game.Localisation;
+using osu.Game.Rulesets.Bms.Difficulty;
 using osu.Game.Rulesets.UI;
 using osu.Game.Screens.Play;
 
@@ -683,6 +684,11 @@ namespace osu.Game.Rulesets.Bms.Input
 
             return GetKeyAction(keyIndex);
         }
+
+        public static BmsAction GetLaneAction(BmsKeymode keymode, int laneIndex, bool isScratch)
+            => keymode is BmsKeymode.Key9K_Bms or BmsKeymode.Key9K_Pms
+                ? GetKeyAction(laneIndex)
+                : GetLaneAction(laneIndex, isScratch);
 
         public static int GetHiSpeedAdjustmentDirection(this BmsAction action, int variant)
         {

@@ -1,6 +1,7 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using System;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions;
@@ -20,7 +21,6 @@ namespace osu.Game.Rulesets.Mania.Edit.Setup
     {
         public override LocalisableString Title => EditorSetupStrings.DifficultyHeader;
 
-        private FormSliderBar<int> keyCountSlider { get; set; } = null!;
         private FormCheckBox dualStages { get; set; } = null!;
         private FormCheckBox specialStyle { get; set; } = null!;
         private FormSliderBar<float> healthDrainSlider { get; set; } = null!;
@@ -28,13 +28,13 @@ namespace osu.Game.Rulesets.Mania.Edit.Setup
         private FormSliderBar<double> baseVelocitySlider { get; set; } = null!;
         private FormSliderBar<double> tickRateSlider { get; set; } = null!;
 
-        private readonly BindableInt singleStageKeyCount = new BindableInt
+        private readonly BindableInt actualKeyCount = new BindableInt
         {
             Default = (int)BeatmapDifficulty.DEFAULT_DIFFICULTY,
+            MinValue = 1,
+            MaxValue = LegacyBeatmapDecoder.MAX_MANIA_KEY_COUNT,
             Precision = 1,
         };
-
-        private readonly BindableInt actualKeyCount = new BindableInt();
 
         [Resolved]
         private Editor? editor { get; set; }
@@ -47,18 +47,18 @@ namespace osu.Game.Rulesets.Mania.Edit.Setup
         {
             Children = new Drawable[]
             {
-                keyCountSlider = new FormSliderBar<int>
+                new FormSliderBar<int>
                 {
                     Caption = BeatmapsetsStrings.ShowStatsCsMania,
                     HintText = "The number of columns in the beatmap",
-                    Current = singleStageKeyCount,
+                    Current = actualKeyCount,
                     TransferValueOnCommit = true,
                     TabbableContentContainer = this,
                 },
                 dualStages = new FormCheckBox
                 {
                     Caption = "Dual stages",
-                    HintText = "Doubles the number of keys by adding a second stage."
+                    HintText = "Splits the columns between two stages. An extra column goes on the right."
                 },
                 specialStyle = new FormCheckBox
                 {
@@ -126,13 +126,18 @@ namespace osu.Game.Rulesets.Mania.Edit.Setup
                 },
             };
 
-            setStateFromActualKeyCount((int)Beatmap.Difficulty.CircleSize);
+            actualKeyCount.Value = (int)Beatmap.Difficulty.CircleSize;
+            dualStages.Current.Value = actualKeyCount.Value > ManiaRuleset.MAX_STAGE_KEYS;
 
-            keyCountSlider.Current.BindValueChanged(_ => calculateActualKeyCount());
-            dualStages.Current.BindValueChanged(_ =>
+            dualStages.Current.BindValueChanged(change =>
             {
-                updateSingleStageKeyCountBounds();
-                calculateActualKeyCount();
+                if (change.NewValue == (actualKeyCount.Value > ManiaRuleset.MAX_STAGE_KEYS))
+                    return;
+
+                // Keep the existing checkbox shortcut to a symmetric dual-stage chart.
+                actualKeyCount.Value = change.NewValue
+                    ? Math.Clamp(actualKeyCount.Value * 2, ManiaRuleset.MAX_STAGE_KEYS + 2, LegacyBeatmapDecoder.MAX_MANIA_KEY_COUNT)
+                    : actualKeyCount.Value / 2;
             });
             actualKeyCount.BindValueChanged(updateKeyCount);
 
@@ -142,39 +147,11 @@ namespace osu.Game.Rulesets.Mania.Edit.Setup
             tickRateSlider.Current.BindValueChanged(_ => updateValues());
         }
 
-        private void updateSingleStageKeyCountBounds()
-        {
-            singleStageKeyCount.MinValue = dualStages.Current.Value ? ManiaRuleset.MAX_STAGE_KEYS / 2 + 1 : 1;
-            singleStageKeyCount.MaxValue = dualStages.Current.Value ? LegacyBeatmapDecoder.MAX_MANIA_KEY_COUNT / 2 : ManiaRuleset.MAX_STAGE_KEYS;
-        }
-
-        private void setStateFromActualKeyCount(int keyCount)
-        {
-            actualKeyCount.Value = keyCount;
-
-            if (keyCount > 10)
-            {
-                dualStages.Current.Value = true;
-                singleStageKeyCount.Value = keyCount / 2;
-            }
-            else
-            {
-                dualStages.Current.Value = false;
-                singleStageKeyCount.Value = keyCount;
-            }
-
-            updateSingleStageKeyCountBounds();
-        }
-
-        private void calculateActualKeyCount()
-        {
-            actualKeyCount.Value = keyCountSlider.Current.Value * (dualStages.Current.Value ? 2 : 1);
-        }
-
         private bool updatingKeyCount;
 
         private void updateKeyCount(ValueChangedEvent<int> keyCount)
         {
+            dualStages.Current.Value = keyCount.NewValue > ManiaRuleset.MAX_STAGE_KEYS;
             if (updatingKeyCount) return;
 
             updateValues();
@@ -191,7 +168,7 @@ namespace osu.Game.Rulesets.Mania.Edit.Setup
                     {
                         changeHandler!.RestoreState(-1);
                         Beatmap.Difficulty.CircleSize = keyCount.OldValue;
-                        setStateFromActualKeyCount(keyCount.OldValue);
+                        actualKeyCount.Value = keyCount.OldValue;
                         updatingKeyCount = false;
                     });
                 }

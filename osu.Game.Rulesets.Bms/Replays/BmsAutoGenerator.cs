@@ -58,7 +58,7 @@ namespace osu.Game.Rulesets.Bms.Replays
             for (int i = 0; i < playableObjects.Count; i++)
             {
                 var currentObject = playableObjects[i];
-                var action = BmsActionExtensions.GetLaneAction(currentObject.LaneIndex, currentObject.IsScratch);
+                var action = BmsActionExtensions.GetLaneAction(Beatmap.BmsInfo.Keymode, currentObject.LaneIndex, currentObject.IsScratch);
                 var nextObject = GetNextObject(i) as BmsHitObject;
                 double releaseTime = calculateReleaseTime(currentObject, nextObject);
 

@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -17,9 +18,10 @@ using osu.Framework.Graphics.Pooling;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Platform;
 using osu.Framework.Testing;
-using osu.Game.Beatmaps.ControlPoints;
+using osu.Game.Beatmaps.Formats;
 using osu.Game.Database;
 using osu.Game.Graphics.UserInterfaceV2;
+using osu.Game.IO;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Settings;
 using osu.Game.Overlays.Settings.Sections;
@@ -27,6 +29,7 @@ using osu.Game.Rulesets.Mania.Beatmaps;
 using osu.Game.Rulesets.Mania.Objects;
 using osu.Game.Rulesets.Mania.Objects.Drawables;
 using osu.Game.Rulesets.Mania.Skinning;
+using osu.Game.Rulesets.Mania.Skinning.Legacy;
 using osu.Game.Rulesets.Mania.UI;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Scoring;
@@ -56,8 +59,8 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
         private Player player = null!;
         private DrawableManiaRuleset renderer = null!;
         private ScoreProcessor score = null!;
-        private int columns;
-        private bool dual;
+        private int totalColumns;
+        private int windowWidth;
         private readonly Dictionary<string, (float Width, float Height)> effectGeometry = new Dictionary<string, (float, float)>();
         private readonly Dictionary<string, object> noteGeometry = new Dictionary<string, object>();
 
@@ -76,6 +79,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
         public void CaptureImportedManiaPackageThroughCompletePlayer()
         {
             bool captureStartOptions = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_START_OPTIONS") == "1";
+            bool verifyKeyFlash = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_KEY_FLASH") == "1";
             AddStep("resolve the requested skin in disposable desktop storage", () =>
             {
                 if (host is HeadlessGameHost)
@@ -85,21 +89,20 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                     Assert.Ignore("Set OMS_AUTHOR_SKIN_CAPTURE_DIRECTORY.");
                 output = Path.GetFullPath(directory!);
                 Directory.CreateDirectory(output);
-                int total = int.Parse(Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_KEYMODE")!.TrimEnd('K', 'k'));
-                if (total is not (>= 1 and <= 10 or 12 or 14 or 16 or 18))
+                totalColumns = int.Parse(Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_KEYMODE")!.TrimEnd('K', 'k'));
+                if (totalColumns is < 1 or > LegacyBeatmapDecoder.MAX_MANIA_KEY_COUNT)
                     throw new InvalidOperationException("Unsupported author capture key count.");
-                dual = total > 10;
-                columns = dual ? total / 2 : total;
                 var framework = Game.Dependencies.Get<FrameworkConfigManager>();
+                windowWidth = int.Parse(Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_WIDTH") ?? "1920");
                 framework.SetValue(FrameworkSetting.WindowMode, WindowMode.Windowed);
-                framework.SetValue(FrameworkSetting.WindowedSize, new System.Drawing.Size(1920, 1080));
+                framework.SetValue(FrameworkSetting.WindowedSize, new System.Drawing.Size(windowWidth, 1080));
                 captureSkin = AuthorSkinCaptureSource.Resolve(Game.Dependencies.Get<SkinManager>());
             });
             AddStep("select native mania and a chart with exact stage definitions", () =>
             {
                 var ruleset = new ManiaRuleset();
                 Game.Ruleset.Value = ruleset.RulesetInfo;
-                Game.Beatmap.Value = CreateWorkingBeatmap(createChart(ruleset));
+                Game.Beatmap.Value = CreateWorkingBeatmap(createChart(ruleset, verifyKeyFlash));
                 Game.SelectedMods.Value = new[] { ruleset.GetAutoplayMod()! };
                 DismissAnyNotifications();
             });
@@ -330,10 +333,10 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 score = renderer.Dependencies.Get<ScoreProcessor>();
                 var owner = renderer.Dependencies.Get<GameplaySkinLayoutRevisionOwner>();
                 AuthorSkinCaptureSource.VerifyPublication(Game.Dependencies.Get<SkinManager>(), owner, captureSkin);
-                string expectedKeymode = dual ? $"{columns}k-{columns}k" : $"{columns}k";
+                string expectedKeymode = string.Join("-", ((ManiaBeatmap)renderer.Beatmap).Stages.Select(stage => $"{stage.Columns}k"));
                 Assert.That(owner.CurrentPublication!.Snapshot.Context.KeymodeId, Is.EqualTo(expectedKeymode));
                 Assert.That(owner.CurrentPublication.Snapshot.Context.Topology.LanesInLogicalOrder.Count,
-                    Is.EqualTo(columns * (dual ? 2 : 1)));
+                    Is.EqualTo(totalColumns));
                 var materials = owner.CurrentPublication.MaterialSet;
                 File.WriteAllText(Path.Combine(output, "materials.json"), JsonSerializer.Serialize(new
                 {
@@ -421,7 +424,10 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             if (Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_OPENING") == "1")
                 addOpeningCaptureSteps();
             bool verifyNotes = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_NOTE_GEOMETRY") == "omni";
-            foreach (int time in verifyNotes ? new[] { 1850, 2600, 3250, 3600, 4100, 4300, 5200, 6800, 10000 } : new[] { 2600, 3600, 5200, 6800, 10000 })
+            int[] sampleTimes = verifyNotes ? [1850, 2600, 3250, 3600, 4100, 4300, 5200, 6800, 10000] : [2600, 3600, 5200, 6800, 10000];
+            if (verifyKeyFlash)
+                sampleTimes = [.. sampleTimes, 14030];
+            foreach (int time in sampleTimes)
             {
                 int sample = time;
                 AddUntilStep("play naturally to " + sample, () => renderer.GameplaySkinEventRuntime!.AuthoritativeGameplayTime >= sample);
@@ -432,6 +438,22 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                     Assert.That(renderer.GameplaySkinSceneRuntime!.RuntimeFaults, Is.Empty);
                     if (verifyNotes)
                         recordNoteGeometry();
+                    if (verifyKeyFlash && sample == 14030)
+                    {
+                        int count = 0;
+                        foreach (var stage in renderer.Playfield.Stages)
+                        {
+                            var target = (IManiaGameplaySkinProgrammaticVisualPartProvider)stage.ChildrenOfType<LegacyHitTarget>().First();
+                            var line = target.GameplaySkinProgrammaticVisualParts.Single(part => part.Slot == GameplaySkinSlotCatalog.JudgementLine).Owner;
+                            foreach (IManiaGameplaySkinProgrammaticVisualPartProvider lane in stage.ChildrenOfType<LegacyColumnBackground>())
+                            {
+                                var flash = (Container)lane.GameplaySkinProgrammaticVisualParts.Single(part => part.Slot == GameplaySkinSlotCatalog.KeyFlash).Owner;
+                                Assert.That(flash.Child.ScreenSpaceDrawQuad.AABBFloat.Bottom, Is.EqualTo(line.ScreenSpaceDrawQuad.AABBFloat.Top).Within(0.01));
+                                count++;
+                            }
+                        }
+                        Assert.That(count, Is.EqualTo(totalColumns));
+                    }
                     capture = save(sample);
                 });
                 AddUntilStep("wait for PNG", () => capture?.IsCompleted == true);
@@ -448,7 +470,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 AddStep("verify each lane rendered single notes and both hold caps", () =>
                 {
                     File.WriteAllText(Path.Combine(output, "note-geometry.json"), JsonSerializer.Serialize(noteGeometry));
-                    Assert.That(noteGeometry.Count, Is.EqualTo(columns * (dual ? 2 : 1) * 3));
+                    Assert.That(noteGeometry.Count, Is.EqualTo(totalColumns * 3));
                 });
             }
             AddStep("verify original effect geometry in the actual native host", () =>
@@ -503,7 +525,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 var quad = sprite.ScreenSpaceDrawQuad;
                 var topLeft = canvas.ToLocalSpace(quad.TopLeft);
                 var bottomRight = canvas.ToLocalSpace(quad.BottomRight);
-                double width = (bottomRight.X - topLeft.X) / canvas.DrawWidth * 1920;
+                double width = (bottomRight.X - topLeft.X) / canvas.DrawWidth * windowWidth;
                 double height = (bottomRight.Y - topLeft.Y) / canvas.DrawHeight * 1080;
                 double expectedHeight = sprite.Texture!.DisplayHeight * (visual.Key.Slot == GameplaySkinSlotCatalog.Note ? noteScale : 1);
                 string key = visual.Key.Target.LaneId!.Value + "/" + visual.Key.Slot.Id;
@@ -564,18 +586,36 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             await image.SaveAsPngAsync(Path.Combine(output, $"mania-{time:00000}.png")).ConfigureAwait(false);
         }
 
-        private ManiaBeatmap createChart(ManiaRuleset ruleset)
+        private ManiaBeatmap createChart(ManiaRuleset ruleset, bool finishWithChord)
         {
-            var beatmap = new ManiaBeatmap(new StageDefinition(columns)) { BeatmapInfo = { Ruleset = ruleset.RulesetInfo } };
-            beatmap.ControlPointInfo.Add(0, new TimingControlPoint { BeatLength = 500 });
-            if (dual)
-                beatmap.Stages.Add(new StageDefinition(columns));
-            beatmap.Difficulty.CircleSize = columns * (dual ? 2 : 1);
+            var chart = new StringBuilder(FormattableString.Invariant(
+                $"osu file format v14\n[General]\nMode:3\n[Difficulty]\nCircleSize:{totalColumns}\n[TimingPoints]\n0,500,4,2,0,100,1,0\n[HitObjects]\n"));
             for (int row = 0; row < 8; row++)
-                for (int lane = 0; lane < beatmap.TotalColumns; lane++)
-                    beatmap.HitObjects.Add(row % 2 == 0
-                        ? new Note { Column = lane, StartTime = 2000 + row * 1500 + lane * 30 }
-                        : new HoldNote { Column = lane, StartTime = 2000 + row * 1500 + lane * 30, Duration = 700 });
+            {
+                for (int lane = 0; lane < totalColumns; lane++)
+                {
+                    int x = (2 * lane + 1) * 256 / totalColumns;
+                    int start = 2000 + row * 1500 + lane * 30;
+                    chart.AppendLine(row % 2 == 0
+                        ? FormattableString.Invariant($"{x},192,{start},1,0,0:0:0:0:")
+                        : FormattableString.Invariant($"{x},192,{start},128,0,{start + 700}:0:0:0:0:"));
+                }
+            }
+
+            if (finishWithChord)
+            {
+                for (int lane = 0; lane < totalColumns; lane++)
+                    chart.AppendLine(FormattableString.Invariant($"{(2 * lane + 1) * 256 / totalColumns},192,14000,1,0,0:0:0:0:"));
+                // Keep gameplay visible while the simultaneous flash is captured.
+                chart.AppendLine("256,192,15500,1,0,0:0:0:0:");
+            }
+
+            using var reader = new LineBufferedReader(new MemoryStream(Encoding.UTF8.GetBytes(chart.ToString())));
+            var decoded = new LegacyBeatmapDecoder(14) { ApplyOffsets = false }.Decode(reader);
+            decoded.BeatmapInfo.Ruleset = ruleset.RulesetInfo;
+            var beatmap = (ManiaBeatmap)new ManiaBeatmapConverter(decoded, ruleset).Convert();
+            Assert.That(beatmap.HitObjects.OfType<Note>().Select(note => note.Column).Distinct().Count(), Is.EqualTo(totalColumns));
+            Assert.That(beatmap.HitObjects.OfType<HoldNote>().Select(note => note.Column).Distinct().Count(), Is.EqualTo(totalColumns));
             return beatmap;
         }
     }

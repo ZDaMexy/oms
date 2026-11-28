@@ -30,7 +30,10 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
         /// <summary>
         /// The total number of columns.
         /// </summary>
-        public int TotalColumns => TargetColumns * (Dual ? 2 : 1);
+        public int TotalColumns => TargetColumns + (Dual ? secondStageColumns : 0);
+
+        private readonly int? nativeSecondStageColumns;
+        private int secondStageColumns => nativeSecondStageColumns ?? TargetColumns;
 
         /// <summary>
         /// The number of columns per-stage.
@@ -66,7 +69,7 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
 
             if (IsForCurrentRuleset && TargetColumns > ManiaRuleset.MAX_STAGE_KEYS)
             {
-                TargetColumns /= 2;
+                (TargetColumns, nativeSecondStageColumns) = StageDefinition.SplitDualColumns(TargetColumns);
                 Dual = true;
             }
 
@@ -126,7 +129,7 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
             ManiaBeatmap beatmap = new ManiaBeatmap(new StageDefinition(TargetColumns));
 
             if (Dual)
-                beatmap.Stages.Add(new StageDefinition(TargetColumns));
+                beatmap.Stages.Add(new StageDefinition(secondStageColumns));
 
             return beatmap;
         }

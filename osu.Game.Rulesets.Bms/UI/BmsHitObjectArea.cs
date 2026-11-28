@@ -10,6 +10,7 @@ using osu.Game.Rulesets.UI.Scrolling;
 
 namespace osu.Game.Rulesets.Bms.UI
 {
+    [Cached]
     public partial class BmsHitObjectArea : Container
     {
         private readonly BindableDouble scrollLengthRatio = new(1);
@@ -36,6 +37,13 @@ namespace osu.Game.Rulesets.Bms.UI
         internal float AppliedLiftUnits => layoutController.AppliedLiftUnits;
 
         internal bool AppliedReverse => layoutController.AppliedReverse;
+
+        internal void AddKeyFlashUnderlay(Drawable flash)
+        {
+            var proxy = flash.CreateProxy();
+            proxy.Depth = float.MaxValue;
+            content.Add(proxy);
+        }
 
         public BmsHitObjectArea(
             BmsHitTarget hitTarget,

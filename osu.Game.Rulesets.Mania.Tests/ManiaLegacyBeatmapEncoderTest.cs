@@ -7,27 +7,19 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using NUnit.Framework;
+using osu.Framework.Input.Bindings;
 using osu.Game.Beatmaps.Formats;
 using osu.Game.IO;
 using osu.Game.Rulesets.Mania.Beatmaps;
+using osu.Game.Rulesets.Mania.Replays;
 using osu.Game.Rulesets.Objects;
 
 namespace osu.Game.Rulesets.Mania.Tests
 {
     public class ManiaLegacyBeatmapEncoderTest
     {
-        [TestCase(4)]
-        [TestCase(5)]
-        [TestCase(6)]
-        [TestCase(7)]
-        [TestCase(8)]
-        [TestCase(9)]
-        [TestCase(10)]
-        [TestCase(12)]
-        [TestCase(14)]
-        [TestCase(16)]
-        [TestCase(18)]
-        public void TestNativeLanesRoundTrip(int keys)
+        [Test]
+        public void TestNativeLanesRoundTrip([Range(1, LegacyBeatmapDecoder.MAX_MANIA_KEY_COUNT)] int keys)
         {
             var mapText = new StringBuilder(FormattableString.Invariant(
                 $"osu file format v128\n[General]\nMode:3\n[Difficulty]\nCircleSize:{keys}\n[TimingPoints]\n0,500,4,2,0,100,1,0\n[HitObjects]\n"));
@@ -40,6 +32,8 @@ namespace osu.Game.Rulesets.Mania.Tests
             }
 
             ManiaBeatmap initial = decode(mapText.ToString());
+            int[] stages = keys > ManiaRuleset.MAX_STAGE_KEYS ? new[] { keys / 2, keys - keys / 2 } : new[] { keys };
+            Assert.That(initial.Stages.Select(stage => stage.Columns), Is.EqualTo(stages));
             Assert.That(initial.HitObjects.Select(h => h.Column), Is.EqualTo(Enumerable.Range(0, keys).SelectMany(lane => new[] { lane, lane })));
 
             using var output = new StringWriter(CultureInfo.InvariantCulture);
@@ -48,6 +42,28 @@ namespace osu.Game.Rulesets.Mania.Tests
             ManiaBeatmap reloaded = decode(output.ToString());
             Assert.That(reloaded.HitObjects.Select(h => (h.Column, h.StartTime, h.GetEndTime())),
                 Is.EqualTo(initial.HitObjects.Select(h => (h.Column, h.StartTime, h.GetEndTime()))));
+        }
+
+        [TestCase(11, "5K + 6K")]
+        [TestCase(13, "6K + 7K")]
+        [TestCase(15, "7K + 8K")]
+        [TestCase(17, "8K + 9K")]
+        public void TestOddDualStageInputAndReplay(int keys, string name)
+        {
+            var ruleset = new ManiaRuleset();
+            int variant = (int)PlayfieldType.Dual + keys;
+            Assert.That(ruleset.AvailableVariants, Does.Contain(variant));
+            Assert.That(ruleset.GetVariantName(variant).ToString(), Is.EqualTo(name));
+            var bound = ruleset.GetDefaultKeyBindings(variant).Where(binding => !binding.KeyCombination.Equals(new KeyCombination(InputKey.None))).ToArray();
+            Assert.That(bound.Select(binding => binding.KeyCombination).Distinct().Count(), Is.EqualTo(keys));
+            Assert.That(bound.Select(binding => (int)binding.GetAction<ManiaAction>()), Is.EqualTo(Enumerable.Range(0, keys)));
+
+            var beatmap = decode($"osu file format v128\n[General]\nMode:3\n[Difficulty]\nCircleSize:{keys}\n[HitObjects]\n511,192,500,1,0,0:0:0:0:\n");
+            Assert.That(ruleset.GetKeyCount(beatmap.BeatmapInfo), Is.EqualTo(keys));
+            var pressed = new ManiaAutoGenerator(beatmap).Generate().Frames.Cast<ManiaReplayFrame>().First(frame => frame.Actions.Count > 0);
+            var replayed = new ManiaReplayFrame();
+            replayed.FromLegacy(pressed.ToLegacy(beatmap), beatmap);
+            Assert.That(replayed.Actions, Is.EqualTo(new[] { (ManiaAction)(keys - 1) }));
         }
 
         private static ManiaBeatmap decode(string beatmap)

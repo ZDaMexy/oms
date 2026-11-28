@@ -100,7 +100,8 @@ namespace osu.Game.Rulesets.Bms.UI
             HandleUserInput = SupportsPlayerInput(hitObject);
 
             if (hitObject is BmsHitObject bmsHitObject)
-                Action.Value = BmsActionExtensions.GetLaneAction(bmsHitObject.LaneIndex, bmsHitObject.IsScratch);
+                Action.Value = gameplayLayoutSnapshot?.GetLaneByLogicalIndex(bmsHitObject.LaneIndex).Action
+                               ?? BmsActionExtensions.GetLaneAction(bmsHitObject.LaneIndex, bmsHitObject.IsScratch);
 
             if (hitObject is BmsBgmEvent)
             {

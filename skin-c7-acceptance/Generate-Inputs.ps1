@@ -124,7 +124,7 @@ foreach ($mode in $bmsModes) {
     } finally { $graphics.Dispose(); $bitmap.Dispose() }
 }
 
-foreach ($keys in @(1..10) + @(12, 14, 16, 18)) {
+foreach ($keys in 1..18) {
     $chart = "osu file format v14`n`n[General]`nAudioFilename: silent.wav`nAudioLeadIn: 0`nPreviewTime: 5000`nMode: 3`n`n[Metadata]`nTitle:OMS C7 mania Short and Hold`nArtist:OMS contributors`nCreator:OMS acceptance fixture`nVersion:${keys}K`nBeatmapID:0`nBeatmapSetID:-1`n`n[Difficulty]`nHPDrainRate:3`nCircleSize:$keys`nOverallDifficulty:5`nApproachRate:5`nSliderMultiplier:1.4`nSliderTickRate:1`n`n[TimingPoints]`n0,500,4,1,0,60,1,0`n`n[HitObjects]`n"
     for ($lane = 0; $lane -lt $keys; $lane++) {
         $x = [int][Math]::Floor((($lane + 0.5) * 512) / $keys)

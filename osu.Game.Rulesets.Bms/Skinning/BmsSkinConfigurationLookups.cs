@@ -98,5 +98,8 @@ namespace osu.Game.Rulesets.Bms.Skinning
 
         /// <summary>Optional gap between 14K stages as a fraction of the complete playfield width.</summary>
         DualStageGap,
+
+        /// <summary>Optional press beam texture for every lane of this keymode, aligned to the centre of its hit-target image.</summary>
+        KeyFlashImage,
     }
 }
