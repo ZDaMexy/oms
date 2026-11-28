@@ -575,6 +575,14 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             });
             AddStep("original components retain their visual gates", () =>
             {
+                var layout = scene.MaterialSet.Snapshot;
+                Assert.That(layout.LanesInLogicalOrder.Select(lane => lane.Rect.Top), Is.All.EqualTo(layout.Context.SafeBounds.Top));
+                var playfield = (ManiaPlayfield)host.Drawable.Playfield;
+                var stageBounds = playfield.Stages.Single().ScreenSpaceDrawQuad.AABBFloat;
+                var hudBounds = playfield.SkinnableComponentScreenSpaceDrawQuad.AABBFloat;
+                Assert.That(stageBounds.Height, Is.GreaterThan(0));
+                Assert.That(hudBounds.Top, Is.EqualTo(stageBounds.Top + stageBounds.Height * 0.08f).Within(0.01f));
+                Assert.That(hudBounds.Bottom, Is.EqualTo(stageBounds.Bottom).Within(0.01f));
                 foreach (var slot in new[] { GameplaySkinSlotCatalog.LaneSurface, GameplaySkinSlotCatalog.LaneDivider, GameplaySkinSlotCatalog.JudgementDisplay })
                 {
                     foreach (var entry in scene.MaterialSet.Entries.Where(entry => entry.Slot == slot))

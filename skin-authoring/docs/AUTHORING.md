@@ -9,6 +9,8 @@ OMS 内置静线与 SimpleTou，两款均可直接选择。静线负责首次默
 GameplayVisuals: Legacy
 ```
 
+使用此设置时，mania 默认将轨道延伸到窗口安全区域的顶边，连击等原作 HUD 组件保留各自的布局。若在清单中为当前键数指定了舞台矩形，则按该矩形放置轨道。
+
 制作分成两个常用方式。改色和复现官方作品时，编辑 `author.json`，然后运行 `generate`。自己画素材、调整舞台或编写演出时，直接编辑 `bms/*.png`、`mania/*.png`、`scene/*.png`、`skin.ini`、`gameplay-skin.scene.json` 和可选 `gameplay-skin.script`，随后运行 `check`、`pack`；此时不要再运行 `generate` 覆盖手工修改。
 
 静线的 `author.json` 显式设置 `compactLayout: true`，生成独立 BMS 键区、较大 BGA 和精简信息区。未声明时保留原布局，旧 Aurora 演练作品可以原样重做。这是作者工具的生成选项；游戏只读取生成后的普通皮肤声明，不识别作品名称或这个选项。

@@ -29,6 +29,7 @@ namespace osu.Game.Rulesets.Mania.Skinning
         public const string HIT_TARGET_SURFACE = "mania.hit-target";
         public const string JUDGEMENT_SURFACE = "mania.judgement";
         public const string HUD_SURFACE = "mania.hud";
+        public const string PLAYFIELD_HUD_SURFACE = "mania.playfield-hud";
         public const string GAUGE_SURFACE = "mania.gauge";
         public const string COMBO_SURFACE = "mania.combo";
         public const string KEY_VISUAL_SURFACE_PREFIX = "mania.key-visual.";
@@ -528,8 +529,10 @@ namespace osu.Game.Rulesets.Mania.Skinning
             float currentX = environment.SafeBounds.Left + (environment.SafeBounds.Width - combinedWidth) / 2;
 
             float hudHeight = environment.SafeBounds.Height * 0.08f;
+            // The legacy HUD overlays the lanes. Its top row still defines HUD geometry and receptor spacing.
+            float fieldTopInset = contentSelection?.MaterialDocument.UsesLegacyGameplayVisuals == true ? 0 : hudHeight;
             float verticalUnit = (environment.SafeBounds.Height - hudHeight) / reference_height;
-            float fieldTop = environment.SafeBounds.Top + hudHeight + paddingTop * verticalUnit;
+            float fieldTop = environment.SafeBounds.Top + fieldTopInset + paddingTop * verticalUnit;
             float fieldBottom = environment.SafeBounds.Bottom - paddingBottom * verticalUnit;
             float fieldHeight = fieldBottom - fieldTop;
 
@@ -538,7 +541,7 @@ namespace osu.Game.Rulesets.Mania.Skinning
             if (!float.IsFinite(fieldHeight) || fieldHeight <= environment.SafeBounds.Height * 0.1f)
             {
                 diagnostics.Add(new GameplaySkinLayoutDiagnostic("mania.layout.stage-height-fallback"));
-                fieldTop = environment.SafeBounds.Top + hudHeight;
+                fieldTop = environment.SafeBounds.Top + fieldTopInset;
                 fieldBottom = environment.SafeBounds.Bottom;
                 fieldHeight = fieldBottom - fieldTop;
             }
@@ -575,11 +578,12 @@ namespace osu.Game.Rulesets.Mania.Skinning
             }
 
             GameplaySkinLayoutRect playfieldRect = GameplaySkinLayoutRect.Union(groups.Select(group => group.Rect));
+            float playfieldHudTop = fieldTop + (hudHeight - fieldTopInset);
             float lineHeight = Math.Max(environment.SafeBounds.Height / 768, 0.001f);
             float barlineSurfaceHeight = barlineHeight * verticalUnit;
             float hitY = direction == GameplaySkinScrollDirection.Down
                 ? fieldBottom - hitPosition * verticalUnit
-                : fieldTop + hitPosition * verticalUnit;
+                : playfieldHudTop + hitPosition * verticalUnit;
             hitY = Math.Clamp(hitY, fieldTop, fieldBottom - lineHeight);
             var hitTargetRect = GameplaySkinLayoutRect.Create(playfieldRect.Left, hitY, playfieldRect.Width, lineHeight);
             float judgementHeight = Math.Min(fieldHeight * 0.18f, environment.SafeBounds.Height * 0.16f);
@@ -619,6 +623,8 @@ namespace osu.Game.Rulesets.Mania.Skinning
                 new[]
                 {
                     new GameplaySkinLayoutSurface(ManiaGameplaySkinLayout.PLAYFIELD_SURFACE, playfieldRect, 10, true, true),
+                    new GameplaySkinLayoutSurface(ManiaGameplaySkinLayout.PLAYFIELD_HUD_SURFACE,
+                        GameplaySkinLayoutRect.Create(playfieldRect.Left, playfieldHudTop, playfieldRect.Width, fieldBottom - playfieldHudTop), 60, false, false),
                     new GameplaySkinLayoutSurface(ManiaGameplaySkinLayout.BARLINE_SURFACE,
                         GameplaySkinLayoutRect.Create(playfieldRect.Left, fieldTop, playfieldRect.Width, barlineSurfaceHeight), 20, true, false),
                     new GameplaySkinLayoutSurface(ManiaGameplaySkinLayout.HIT_TARGET_SURFACE, hitTargetRect, 40, true, false),

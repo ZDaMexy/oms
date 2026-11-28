@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using JetBrains.Annotations;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
@@ -32,6 +33,7 @@ namespace osu.Game.Rulesets.Mania.UI
         private readonly Container stageContainer;
 
         private readonly StageDefinition[] stageDefinitions;
+        private float playfieldHudTopInset;
 
         public GameplaySkinLayoutSnapshot LayoutSnapshot { get; private set; } = null!;
 
@@ -45,7 +47,11 @@ namespace osu.Game.Rulesets.Mania.UI
 
                 for (int i = 0; i < Stages.Count; ++i)
                 {
-                    var stageArea = Stages[i].ScreenSpaceDrawQuad.AABBFloat;
+                    Stage stage = Stages[i];
+                    float inset = playfieldHudTopInset * stage.DrawHeight;
+                    var stageArea = inset > 0
+                        ? stage.ToScreenSpace(new RectangleF(0, inset, stage.DrawWidth, stage.DrawHeight - inset)).AABBFloat
+                        : stage.ScreenSpaceDrawQuad.AABBFloat;
                     totalArea = i == 0 ? stageArea : RectangleF.Union(totalArea, stageArea);
                 }
 
@@ -139,6 +145,9 @@ namespace osu.Game.Rulesets.Mania.UI
         {
             LayoutSnapshot = layoutSnapshot;
             GameplaySkinLayoutRect screen = layoutSnapshot.Context.ScreenBounds;
+            GameplaySkinLayoutSurface hud = layoutSnapshot.Surfaces.FirstOrDefault(s => s.Id == ManiaGameplaySkinLayout.PLAYFIELD_HUD_SURFACE);
+            GameplaySkinLayoutRect field = layoutSnapshot.GetSurface(ManiaGameplaySkinLayout.PLAYFIELD_SURFACE).Rect;
+            playfieldHudTopInset = hud == null ? 0 : (hud.Rect.Top - field.Top) / field.Height;
 
             if (layoutSnapshot.GroupsInLogicalOrder.Count != stages.Count)
                 throw new InvalidOperationException("The exact mania layout stage vector does not match the production playfield.");
