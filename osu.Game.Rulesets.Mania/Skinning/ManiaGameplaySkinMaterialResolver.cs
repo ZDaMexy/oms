@@ -116,6 +116,7 @@ namespace osu.Game.Rulesets.Mania.Skinning
             addDocumentDiagnostics(selectedDocument, snapshot, selectedIdentity, diagnostics, cancellationToken);
             addUnsupportedCapabilityDiagnostics(selectedDocument, snapshot, selectedIdentity, diagnostics, cancellationToken);
 
+            bool keyFlashVisible = snapshot.Context.OptionValues.KeyFlashVisible;
             foreach (GameplaySkinLayoutLane layoutLane in snapshot.LanesInLogicalOrder)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -123,6 +124,9 @@ namespace osu.Game.Rulesets.Mania.Skinning
                 GameplaySkinLaneTopologyGroup group = snapshot.Context.Topology.GroupsInLogicalOrder
                                                                .Single(candidate => candidate.Identity.Id.Equals(lane.Identity.Group.Id));
                 GameplaySkinResolvedMaterialTarget target = GameplaySkinResolvedMaterialTarget.ForLane(group, lane);
+
+                if (!keyFlashVisible)
+                    entries.Add(GameplaySkinResolvedMaterialEntry.Suppress(GameplaySkinSlotCatalog.KeyFlash, target, selectedIdentity));
 
                 foreach (ManiaSkinComponents component in supported_components)
                 {
@@ -268,7 +272,8 @@ namespace osu.Game.Rulesets.Mania.Skinning
                 RuntimeCapabilities,
                 GameplaySkinSlotCatalog.Common.Where(descriptor =>
                     GameplaySkinRuntimeSupportProfile.Mania.IsSupported(descriptor)
-                    && !specialised_descriptors.Contains(descriptor)),
+                    && !specialised_descriptors.Contains(descriptor)
+                    && (keyFlashVisible || !ReferenceEquals(descriptor, GameplaySkinSlotCatalog.KeyFlash))),
                 selectedIdentity,
                 programmaticIdentity,
                 resourceName => selected.Transformed.GetTexture(resourceName, WrapMode.ClampToEdge, WrapMode.ClampToEdge),

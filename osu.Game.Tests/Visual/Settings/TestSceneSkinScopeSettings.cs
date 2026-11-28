@@ -340,6 +340,42 @@ namespace osu.Game.Tests.Visual.Settings
             RoundedButton next() => notes().ChildrenOfType<RoundedButton>().Single(button => button.Text.ToString() == "下一页");
         }
 
+        [Test]
+        public void TestSimpleTouKeyFlashToggleUsesManiaSkinAndKeyScopes()
+        {
+            var mania = new SkinSelectionScope("mania");
+            var eight = new SkinSelectionScope("mania", 8);
+            Guid simpleTou = SkinInfo.OMS_SIMPLETOU_SKIN;
+            AddStep("assign SimpleTou in both modes and open skin settings", () =>
+            {
+                skins.SelectionPreferences!.SetSkin(mania, simpleTou);
+                skins.SelectionPreferences.SetSkin(new SkinSelectionScope("bms"), simpleTou);
+                Game.Settings.Show();
+            });
+            AddUntilStep("settings section loaded", () => Game.Settings.SectionsContainer.ChildrenOfType<SkinSection>().SingleOrDefault()?.IsLoaded == true);
+            AddStep("inspect the mania mode defaults", () => section.ScopeSelector.Current.Value = mania);
+            AddUntilStep("SimpleTou has the enabled flash toggle", () => section.IsTargetReady && section.DisplayedSkinId == simpleTou && toggle()?.Current.Value == true);
+            AddStep("turn off SimpleTou mania flashes", () => toggle()!.Current.Value = false);
+            AddUntilStep("the mode preference was saved", () => options.GetLocalOverrides(simpleTou, "mania").GetValueOrDefault("key-flash") == "false");
+            AddStep("select mania eight", () => section.ScopeSelector.Current.Value = eight);
+            AddUntilStep("eight inherits the disabled toggle", () => section.IsTargetReady && toggle()?.Current.Value == false);
+            AddStep("enable flashes only for eight", () => toggle()!.Current.Value = true);
+            AddUntilStep("the key override was saved", () => options.GetLocalOverrides(simpleTou, "mania", 8).GetValueOrDefault("key-flash") == "true");
+            AddAssert("seven still follows mode", () => options.GetOverrides(simpleTou, "mania", 7).GetValueOrDefault("key-flash") == "false");
+            AddStep("inspect SimpleTou BMS seven", () => section.ScopeSelector.Current.Value = new SkinSelectionScope("bms", 7));
+            AddUntilStep("BMS retains its author dropdown without the mania toggle", () => section.IsTargetReady && section.DisplayedSkinId == simpleTou
+                && section.ChildrenOfType<SkinOptionsSettings>().Single().ChildrenOfType<FormDropdown<string>>().Any() && toggle() == null);
+            AddStep("inspect the default skin for mania eight", () =>
+            {
+                skins.SelectionPreferences!.SetSkin(eight, SkinInfo.OMS_SKIN);
+                section.ScopeSelector.Current.Value = eight;
+            });
+            AddUntilStep("the other skin has no SimpleTou toggle", () => section.IsTargetReady && section.DisplayedSkinId == SkinInfo.OMS_SKIN && toggle() == null);
+
+            FormCheckBox? toggle() => section.ChildrenOfType<SkinOptionsSettings>().Single().ChildrenOfType<FormCheckBox>()
+                                             .SingleOrDefault(control => control.Caption.ToString() == "按键光柱");
+        }
+
         [TestCase(false, false)]
         [TestCase(true, false)]
         [TestCase(true, true)]

@@ -440,6 +440,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                         recordNoteGeometry();
                     if (verifyKeyFlash && sample == 14030)
                     {
+                        bool visible = renderer.GameplaySkinSceneRuntime.MaterialSet.Snapshot.Context.OptionValues.KeyFlashVisible;
                         int count = 0;
                         foreach (var stage in renderer.Playfield.Stages)
                         {
@@ -448,7 +449,13 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                             foreach (IManiaGameplaySkinProgrammaticVisualPartProvider lane in stage.ChildrenOfType<LegacyColumnBackground>())
                             {
                                 var flash = (Container)lane.GameplaySkinProgrammaticVisualParts.Single(part => part.Slot == GameplaySkinSlotCatalog.KeyFlash).Owner;
-                                Assert.That(flash.Child.ScreenSpaceDrawQuad.AABBFloat.Bottom, Is.EqualTo(line.ScreenSpaceDrawQuad.AABBFloat.Top).Within(0.01));
+                                if (visible)
+                                {
+                                    Assert.That(flash.Alpha, Is.EqualTo(1));
+                                    Assert.That(flash.Child.ScreenSpaceDrawQuad.AABBFloat.Bottom, Is.EqualTo(line.ScreenSpaceDrawQuad.AABBFloat.Top).Within(0.01));
+                                }
+                                else
+                                    Assert.That(flash.Alpha, Is.Zero);
                                 count++;
                             }
                         }

@@ -19,6 +19,7 @@ namespace osu.Game.Skinning.Gameplay
     {
         None,
         Presentation,
+        KeyFlash,
     }
 
     public static class GameplaySkinOptionBudgets
@@ -146,15 +147,17 @@ namespace osu.Game.Skinning.Gameplay
     /// </summary>
     public sealed class GameplaySkinOptionValues
     {
-        public static GameplaySkinOptionValues Empty { get; } = new GameplaySkinOptionValues([], null);
+        public static GameplaySkinOptionValues Empty { get; } = new GameplaySkinOptionValues([], null, true);
 
         public IReadOnlyDictionary<string, GameplaySkinOptionValue> Values { get; }
         public string? Presentation { get; }
+        public bool KeyFlashVisible { get; }
 
-        private GameplaySkinOptionValues(Dictionary<string, GameplaySkinOptionValue> values, string? presentation)
+        private GameplaySkinOptionValues(Dictionary<string, GameplaySkinOptionValue> values, string? presentation, bool keyFlashVisible)
         {
             Values = new ReadOnlyDictionary<string, GameplaySkinOptionValue>(values);
             Presentation = presentation;
+            KeyFlashVisible = keyFlashVisible;
         }
 
         public bool TryGetValue(string id, out GameplaySkinOptionValue value) => Values.TryGetValue(id, out value);
@@ -165,6 +168,7 @@ namespace osu.Game.Skinning.Gameplay
             ArgumentNullException.ThrowIfNull(definitions);
             var values = new Dictionary<string, GameplaySkinOptionValue>(StringComparer.Ordinal);
             string? presentation = null;
+            bool keyFlashVisible = true;
             foreach (GameplaySkinOptionDefinition definition in definitions)
             {
                 if (!definition.AppliesTo(rulesetId, keymodeId))
@@ -179,8 +183,10 @@ namespace osu.Game.Skinning.Gameplay
                 values.Add(definition.Id, value);
                 if (definition.Effect == GameplaySkinOptionEffect.Presentation)
                     presentation = value.StringValue;
+                else if (definition.Effect == GameplaySkinOptionEffect.KeyFlash)
+                    keyFlashVisible = value.BooleanValue;
             }
-            return values.Count == 0 ? Empty : new GameplaySkinOptionValues(values, presentation);
+            return values.Count == 0 ? Empty : new GameplaySkinOptionValues(values, presentation, keyFlashVisible);
         }
     }
 }

@@ -115,6 +115,31 @@ namespace osu.Game.Tests.NonVisual.Skinning
             Assert.That(JToken.DeepEquals(legacy, oldEncoded), Is.True);
         }
 
+        [Test]
+        public void TestKeyFlashEffectRequiresOptInAndOnlyAppliesInScope()
+        {
+            JObject json = ManifestJson();
+            var toggle = (JObject)json["options"]![2]!;
+            toggle["id"] = "key-flash";
+            toggle["rulesets"] = new JArray("mania");
+            toggle["keymodes"] = new JArray("7k-8k");
+            var saved = new Dictionary<string, string> { ["key-flash"] = "false" };
+
+            Assert.That(GameplaySkinOptionValues.Resolve(DecodeManifest(json).Options, saved, "mania", "7k-8k").KeyFlashVisible, Is.True,
+                "An existing skin can use the same ID for an unrelated scene binding.");
+
+            toggle["effect"] = "key-flash";
+            GameplaySkinSceneManifest manifest = DecodeManifest(JObject.Parse(GameplaySkinSceneCodec.EncodeManifest(DecodeManifest(json))));
+            Assert.Multiple(() =>
+            {
+                Assert.That(manifest.Options[2].Effect, Is.EqualTo(GameplaySkinOptionEffect.KeyFlash));
+                Assert.That(GameplaySkinOptionValues.Resolve(manifest.Options, saved, "mania", "7k-8k").KeyFlashVisible, Is.False);
+                Assert.That(GameplaySkinOptionValues.Resolve(manifest.Options, null, "mania", "7k-8k").KeyFlashVisible, Is.True);
+                Assert.That(GameplaySkinOptionValues.Resolve(manifest.Options, saved, "mania", "8k").KeyFlashVisible, Is.True);
+                Assert.That(GameplaySkinOptionValues.Resolve(manifest.Options, saved, "bms", "7k").KeyFlashVisible, Is.True);
+            });
+        }
+
         [TestCase("missing-default", GameplaySkinSceneDiagnosticCode.MissingField)]
         [TestCase("unknown-field", GameplaySkinSceneDiagnosticCode.UnknownField)]
         [TestCase("unknown-kind", GameplaySkinSceneDiagnosticCode.InvalidPropertyValue)]
@@ -136,6 +161,9 @@ namespace osu.Game.Tests.NonVisual.Skinning
         [TestCase("number-presentation", GameplaySkinSceneDiagnosticCode.InvalidPropertyValue)]
         [TestCase("unknown-presentation", GameplaySkinSceneDiagnosticCode.InvalidPropertyValue)]
         [TestCase("overlapping-presentation", GameplaySkinSceneDiagnosticCode.InvalidPropertyValue)]
+        [TestCase("key-flash-bms", GameplaySkinSceneDiagnosticCode.InvalidPropertyValue)]
+        [TestCase("key-flash-choice", GameplaySkinSceneDiagnosticCode.InvalidPropertyValue)]
+        [TestCase("overlapping-key-flash", GameplaySkinSceneDiagnosticCode.InvalidPropertyValue)]
         [TestCase("empty-rulesets", GameplaySkinSceneDiagnosticCode.InvalidPropertyValue)]
         [TestCase("unknown-ruleset", GameplaySkinSceneDiagnosticCode.InvalidPropertyValue)]
         [TestCase("duplicate-keymode", GameplaySkinSceneDiagnosticCode.DuplicateField)]
@@ -170,6 +198,21 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 case "large-range": number["max"] = GameplaySkinOptionBudgets.MAX_ABSOLUTE_NUMBER + 1; break;
                 case "too-many-steps": number["step"] = 0.00001; break;
                 case "unknown-effect": notes["effect"] = "change-input"; break;
+                case "key-flash-bms":
+                    options[2]!["effect"] = "key-flash";
+                    options[2]!["rulesets"] = new JArray("bms");
+                    break;
+                case "key-flash-choice":
+                    notes["effect"] = "key-flash";
+                    notes["rulesets"] = new JArray("mania");
+                    break;
+                case "overlapping-key-flash":
+                    options[2]!["effect"] = "key-flash";
+                    options[2]!["rulesets"] = new JArray("mania");
+                    var duplicateFlash = (JObject)options[2]!.DeepClone();
+                    duplicateFlash["id"] = "another-key-flash";
+                    options.Add(duplicateFlash);
+                    break;
                 case "number-presentation": number["effect"] = "presentation"; break;
                 case "unknown-presentation": layout["choices"]![0]!["value"] = "mirror-input"; break;
                 case "overlapping-presentation": var other = (JObject)layout.DeepClone(); other["id"] = "another-layout"; options.Add(other); break;

@@ -56,6 +56,8 @@ namespace osu.Game.Skinning.Gameplay
                     string? effectId = getString(option, "effect", context);
                     if (effectId == "presentation")
                         effect = GameplaySkinOptionEffect.Presentation;
+                    else if (effectId == "key-flash")
+                        effect = GameplaySkinOptionEffect.KeyFlash;
                     else
                         context.Add(GameplaySkinSceneDiagnosticCode.InvalidPropertyValue);
                 }
@@ -144,6 +146,11 @@ namespace osu.Game.Skinning.Gameplay
                 {
                     context.Add(GameplaySkinSceneDiagnosticCode.InvalidPropertyValue);
                 }
+                if (effect == GameplaySkinOptionEffect.KeyFlash
+                    && (kind != GameplaySkinOptionKind.Toggle || rulesets.Length != 1 || rulesets[0] != "mania"))
+                {
+                    context.Add(GameplaySkinSceneDiagnosticCode.InvalidPropertyValue);
+                }
                 if (id == null || label == null || defaultValue == null)
                     continue;
                 var definition = new GameplaySkinOptionDefinition(id, label, kind, defaultValue, choices, minimum, maximum, step, rulesets, keymodes, effect);
@@ -152,7 +159,7 @@ namespace osu.Game.Skinning.Gameplay
                     context.Add(GameplaySkinSceneDiagnosticCode.InvalidPropertyValue);
                     continue;
                 }
-                if (effect == GameplaySkinOptionEffect.Presentation && result.Any(other => other.Effect == effect
+                if (effect != GameplaySkinOptionEffect.None && result.Any(other => other.Effect == effect
                         && scopesOverlap(other.Rulesets, rulesets) && scopesOverlap(other.Keymodes, keymodes)))
                 {
                     context.Add(GameplaySkinSceneDiagnosticCode.InvalidPropertyValue);
@@ -248,6 +255,8 @@ namespace osu.Game.Skinning.Gameplay
                 value["keymodes"] = new JArray(option.Keymodes);
             if (option.Effect == GameplaySkinOptionEffect.Presentation)
                 value["effect"] = "presentation";
+            else if (option.Effect == GameplaySkinOptionEffect.KeyFlash)
+                value["effect"] = "key-flash";
             return value;
         }));
 

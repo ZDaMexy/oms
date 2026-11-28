@@ -37,6 +37,14 @@
   ],
   "options": [
     {
+      "id": "key-flash",
+      "type": "toggle",
+      "label": "按键光柱",
+      "default": true,
+      "effect": "key-flash",
+      "rulesets": ["mania"]
+    },
+    {
       "id": "layout",
       "type": "choice",
       "label": "\u6e38\u73a9\u533a\u57df\u6837\u5f0f",

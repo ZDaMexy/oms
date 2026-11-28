@@ -283,6 +283,8 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 
 `effect:"presentation"` 只用于 choice，值限 `p1/p2/center-p1/center-p2`，交给各玩法既有布局准备入口；每个适用组合只能有一项。作者默认替代旧全局 BMS 样式设置，未声明仍取原居中默认。mania侧置还需匹配的layouts；仅声明choice而没有布局时保留原居中几何。
 
+mania 皮肤可用 `{"id":"key-flash","type":"toggle","label":"按键光柱","default":true,"rulesets":["mania"],"effect":"key-flash"}` 控制正在使用的光柱素材。关闭时，所有游玩列的 `effect.key-flash` 槽都会关闭。开启时按皮肤原有资源和可选槽声明绘制。这个效果必须用于 `rulesets: ["mania"]` 的 toggle，每个键型最多一项，`id` 可由作者命名。只使用同名 `id` 的旧皮肤配置继续按原声明工作。
+
 只读来源 `layout.ruleset` 将当前context投影为 `bms/mania`，可写普通文字或用于resource/visible variants；不修改玩法。需要给两种计分格式不同排版时分别放节点并按此显隐。option toggle显式投影的0/1，以及min和step均为整数的number，还可用于已有整数位图格式；其它bool来源和不符合整数约束的option不因此获准。
 
 场景 binding 的 `source:"option.<id>"` 读取冻结值：toggle 可驱动 visible / 普通文字或作0/1数值；number 可驱动已有受限数值属性或数值文字；choice 写普通文字。variants 同样接受 `option.<id>`：choice 的 case key 来自 choices，toggle 为 `true/false`；按原规则提供 default 与至少一条 case，控制 resource、visible或横向x/width。x/width使用数字default/case值，沿同一属性的有限数值/范围限制，不开放其它数字属性。所有资源仍须提前声明并受完整包预算限制。没有命中适用范围时，binding 保留作者原值，variant 使用自己的 default；未知来源拒绝。用不同节点承载输入显隐和用户开关，避免两个写入者争抢同一属性。
