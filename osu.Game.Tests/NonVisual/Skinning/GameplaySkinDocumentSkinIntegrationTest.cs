@@ -78,6 +78,19 @@ namespace osu.Game.Tests.NonVisual.Skinning
             });
         }
 
+        [TestCase(true, "", true)]
+        [TestCase(true, "LightPosition: 415", true)]
+        [TestCase(true, "LightPosition: 413", false)]
+        [TestCase(true, "LightPosition: 0", false)]
+        [TestCase(false, "", false)]
+        public void TestManiaLightFollowsHitTargetOnlyWhenRequested(bool legacyVisuals, string lightSetting, bool follows)
+        {
+            string ini = (legacyVisuals ? "[OMS]\nGameplayVisuals: Legacy\n" : "")
+                         + $"[Mania]\nKeys: 8\nHitPosition: 415\n{lightSetting}\n";
+            using var skin = new TestLegacySkin(new MutableConfigurationStore(Encoding.UTF8.GetBytes(ini)));
+            Assert.That(skin.ManiaLightFollowsHitTarget(8), Is.EqualTo(follows));
+        }
+
         private sealed class TestLegacySkin : LegacySkin
         {
             public IReadOnlyList<LegacyManiaSkinConfiguration> ParsedManiaConfigurations

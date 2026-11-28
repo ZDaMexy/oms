@@ -92,6 +92,12 @@ namespace osu.Game.Skinning
         internal IReadOnlyList<LegacyManiaSkinConfiguration> GetParsedManiaConfigurationsForGameplaySkinCompatibility()
             => Array.AsReadOnly(maniaConfigurations.Values.OrderBy(configuration => configuration.Keys).ToArray());
 
+        internal bool ManiaLightFollowsHitTarget(int totalColumns)
+            => GameplaySkinDocument.UsesLegacyGameplayVisuals
+               && (!maniaConfigurations.TryGetValue(totalColumns, out var config)
+                   || !config.AcceptedLightPosition.TryGetValue(out float lightPosition)
+                   || lightPosition == config.HitPosition);
+
         [SuppressMessage("ReSharper", "RedundantAssignment")] // for `wasHit` assignments used in `finally` debug logic
         public override IBindable<TValue>? GetConfig<TLookup, TValue>(TLookup lookup)
         {

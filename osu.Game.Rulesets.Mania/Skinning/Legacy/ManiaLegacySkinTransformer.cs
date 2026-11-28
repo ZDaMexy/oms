@@ -165,7 +165,10 @@ namespace osu.Game.Rulesets.Mania.Skinning.Legacy
                     switch (maniaComponent.Component)
                     {
                         case ManiaSkinComponents.ColumnBackground:
-                            return new LegacyColumnBackground();
+                            return new LegacyColumnBackground
+                            {
+                                FollowHitTarget = Skin is LegacySkin legacy && legacy.ManiaLightFollowsHitTarget(beatmap.TotalColumns),
+                            };
 
                         case ManiaSkinComponents.HitTarget:
                             // Legacy skins sandwich the hit target between the column background and the column light.

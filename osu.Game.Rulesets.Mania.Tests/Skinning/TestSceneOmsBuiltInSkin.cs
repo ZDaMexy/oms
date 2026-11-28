@@ -641,6 +641,30 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
         }
 
         [Test]
+        public void TestSimpleTouEightKeyFlashMeetsJudgementLine()
+        {
+            CanonicalFallbackManiaHost host = null!;
+            AddStep("select SimpleTou", () => skinManager.SetSkinFromConfiguration(SkinInfo.OMS_SIMPLETOU_SKIN.ToString()));
+            AddUntilStep("SimpleTou selected", () => skinManager.CurrentSkin.Value.SkinInfo.ID == SkinInfo.OMS_SIMPLETOU_SKIN);
+            AddStep("create an eight-key playfield", () => Add(host = new CanonicalFallbackManiaHost(skinManager.CurrentSkin.Value, 8)));
+            AddUntilStep("all eight columns loaded", () => host.Drawable.ChildrenOfType<LegacyColumnBackground>().Count(column => column.IsLoaded) == 8
+                                                         && host.Drawable.ChildrenOfType<LegacyHitTarget>().Any(target => target.IsLoaded));
+            AddStep("each flash sprite ends at the judgement line", () =>
+            {
+                var target = (IManiaGameplaySkinProgrammaticVisualPartProvider)host.Drawable.ChildrenOfType<LegacyHitTarget>().First();
+                var line = target.GameplaySkinProgrammaticVisualParts.Single(part => part.Slot == GameplaySkinSlotCatalog.JudgementLine).Owner;
+                foreach (IManiaGameplaySkinProgrammaticVisualPartProvider column in host.Drawable.ChildrenOfType<LegacyColumnBackground>())
+                {
+                    var flash = (Container)column.GameplaySkinProgrammaticVisualParts.Single(part => part.Slot == GameplaySkinSlotCatalog.KeyFlash).Owner;
+                    Assert.That(flash.Child.DrawHeight, Is.GreaterThan(0));
+                    Assert.That(flash.Child.ScreenSpaceDrawQuad.AABBFloat.Bottom, Is.EqualTo(line.ScreenSpaceDrawQuad.AABBFloat.Top).Within(0.01f));
+                }
+            });
+            AddStep("detach playfield", () => host.Expire());
+            AddUntilStep("consumers detached", () => host.Parent == null);
+        }
+
+        [Test]
         public void TestOmsSkinUsesSharedTransformerShell()
         {
             ISkin transformedSkin = null!;

@@ -9,7 +9,7 @@ OMS 内置静线与 SimpleTou，两款均可直接选择。静线负责首次默
 GameplayVisuals: Legacy
 ```
 
-使用此设置时，mania 默认将轨道延伸到窗口安全区域的顶边，连击等原作 HUD 组件保留各自的布局。若在清单中为当前键数指定了舞台矩形，则按该矩形放置轨道。
+使用此设置时，mania 默认将轨道延伸到窗口安全区域的顶边，连击等原作 HUD 组件保留各自的布局。若在清单中为当前键数指定了舞台矩形，则按该矩形放置轨道。按键光柱默认贴合判定线。`[Mania]` 中的 `LightPosition` 与 `HitPosition` 相同时也会贴线，两个值不同时使用作者单独设置的灯光位置。
 
 制作分成两个常用方式。改色和复现官方作品时，编辑 `author.json`，然后运行 `generate`。自己画素材、调整舞台或编写演出时，直接编辑 `bms/*.png`、`mania/*.png`、`scene/*.png`、`skin.ini`、`gameplay-skin.scene.json` 和可选 `gameplay-skin.script`，随后运行 `check`、`pack`；此时不要再运行 `generate` 覆盖手工修改。
 

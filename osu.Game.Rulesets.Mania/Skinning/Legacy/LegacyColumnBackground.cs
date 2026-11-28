@@ -25,6 +25,8 @@ namespace osu.Game.Rulesets.Mania.Skinning.Legacy
         private Container lightContainer = null!;
         private Drawable light = null!;
 
+        internal bool FollowHitTarget { get; init; }
+
         private IReadOnlyList<ManiaGameplaySkinProgrammaticVisualPart> gameplaySkinProgrammaticVisualParts
             = Array.Empty<ManiaGameplaySkinProgrammaticVisualPart>();
 
@@ -44,32 +46,34 @@ namespace osu.Game.Rulesets.Mania.Skinning.Legacy
             string lightImage = skin.GetManiaSkinConfig<string>(LegacyManiaSkinConfigurationLookups.LightImage)?.Value
                                 ?? "mania-stage-light";
 
-            float lightPosition = GetColumnSkinConfig<float>(skin, LegacyManiaSkinConfigurationLookups.LightPosition)?.Value
-                                  ?? 0;
-
             Color4 lightColour = GetColumnSkinConfig<Color4>(skin, LegacyManiaSkinConfigurationLookups.ColumnLightColour)?.Value
                                  ?? Color4.White;
 
             int lightFramePerSecond = skin.GetManiaSkinConfig<int>(LegacyManiaSkinConfigurationLookups.LightFramePerSecond)?.Value ?? 60;
 
-            InternalChildren = new[]
+            lightContainer = new Container
             {
-                lightContainer = new Container
+                Origin = Anchor.BottomCentre,
+                RelativeSizeAxes = Axes.Both,
+                Child = light = skin.GetAnimation(lightImage, true, true, frameLength: 1000d / lightFramePerSecond)?.With(l =>
                 {
-                    Origin = Anchor.BottomCentre,
-                    RelativeSizeAxes = Axes.Both,
-                    Padding = new MarginPadding { Bottom = lightPosition },
-                    Child = light = skin.GetAnimation(lightImage, true, true, frameLength: 1000d / lightFramePerSecond)?.With(l =>
-                    {
-                        l.Anchor = Anchor.BottomCentre;
-                        l.Origin = Anchor.BottomCentre;
-                        l.Colour = LegacyColourCompatibility.DisallowZeroAlpha(lightColour);
-                        l.RelativeSizeAxes = Axes.X;
-                        l.Width = 1;
-                        l.Alpha = 0;
-                    }) ?? Empty(),
-                }
+                    l.Anchor = Anchor.BottomCentre;
+                    l.Origin = Anchor.BottomCentre;
+                    l.Colour = LegacyColourCompatibility.DisallowZeroAlpha(lightColour);
+                    l.RelativeSizeAxes = Axes.X;
+                    l.Width = 1;
+                    l.Alpha = 0;
+                }) ?? Empty(),
             };
+
+            if (FollowHitTarget)
+                InternalChild = new HitTargetInsetContainer { Child = lightContainer };
+            else
+            {
+                float lightPosition = GetColumnSkinConfig<float>(skin, LegacyManiaSkinConfigurationLookups.LightPosition)?.Value ?? 0;
+                lightContainer.Padding = new MarginPadding { Bottom = lightPosition };
+                InternalChild = lightContainer;
+            }
 
             gameplaySkinProgrammaticVisualParts = Array.AsReadOnly(new[]
             {
