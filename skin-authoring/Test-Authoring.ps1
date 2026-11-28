@@ -26,6 +26,7 @@ function Assert-SimpleTouSource([string]$Reference, [string]$Source) {
     }
 
     $utf8 = [Text.UTF8Encoding]::new($false, $true)
+    $transparentKeyHash = Get-ContentHash (Join-Path $originalRoot '4k/1.png')
     foreach ($original in Get-ChildItem -LiteralPath $originalRoot -File -Recurse -Force) {
         $name = $original.FullName.Substring($originalRoot.Length + 1)
         if (-not $files.ContainsKey($name)) { throw "SimpleTou 缺少原文件：$name" }
@@ -51,6 +52,8 @@ function Assert-SimpleTouSource([string]$Reference, [string]$Source) {
             } elseif (-not [string]::Equals($actual, $expected, [StringComparison]::Ordinal)) {
                 throw "SimpleTou 原布局或元数据已改变：$name"
             }
+        } elseif ($name.Replace('\', '/') -cmatch '^(7k/[0-7]p?|mania-key[12S]D?)\.png$') {
+            if ((Get-ContentHash $adapted) -ne $transparentKeyHash) { throw "SimpleTou 装饰键面应使用原作透明键图：$name" }
         } elseif ((Get-ContentHash $adapted) -ne (Get-ContentHash $original.FullName)) {
             throw "SimpleTou 原素材字节已改变：$name"
         }
@@ -106,7 +109,7 @@ foreach ($name in @('oms-simple', 'oms-simpletou', 'aurora-study')) {
     if ($name -eq 'oms-simpletou') {
         if ($SimpleTouReference) {
             Assert-SimpleTouSource $SimpleTouReference $source
-            $results.Add([pscustomobject]@{ Case = 'SimpleTou original files, layouts and INI prefix'; ExitCode = 0; Output = 'Original files verified.' })
+            $results.Add([pscustomobject]@{ Case = 'SimpleTou original assets, transparent keyboard, layouts and INI prefix'; ExitCode = 0; Output = 'Original assets and transparent key replacements verified.' })
         }
         continue
     }

@@ -1,5 +1,11 @@
 # P1-A 变动日志
 
+## 2026-11-29 SimpleTou 移除装饰键盘
+
+移除游玩区底部的银黑键面和绿色 MANIA 底板。OMS 适配包的 22 张松开、按下键图直接复用 SimpleTou 原包的透明图 `4k/1.png`。BMS 移除对应的键面动画与独立键区，血槽紧接判定线。原始素材目录保留供对照。
+
+本机桌面完成 9 场测试谱回放，共 45 张 1920×1080 截图。覆盖 mania 5K、8K、10K、16K，BMS 5K、7K 左右皿与 14K 双盘，另从普通导入入口复跑 mania 8K。对照 mania 8K、16K 和 BMS 7K 左右皿的同谱各五个时点，旧版绿色底板已消失。判定线与计分正常显示。Debug、Release 内置和[可导入包](../../../skin-authoring/dist/oms-simpletou.osk)的 SHA-256 同为 `625aac1111cee3969f74f6f1eed9965aaf72f43e409fba99e2436e4dc5f3d699`。
+
 ## 2026-11-29 SimpleTou 原包适配与第二套内置
 
 当前开发构建在「设置 → 皮肤」中提供 Lazer 原作 SimpleTou。静线保持首次默认和最终保底。两套均可按 BMS、osu!mania 或单一键数选择。可选原件损坏时撤下该项，静线和普通用户皮肤仍可使用。内置成品与独立导入包为同一文件，见[可导入成品](../../../skin-authoring/dist/oms-simpletou.osk)。
