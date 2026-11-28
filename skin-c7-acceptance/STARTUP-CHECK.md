@@ -1,6 +1,6 @@
 # 发行副本的启动、保存位置与退出核对
 
-这些步骤验证完整发行副本能启动、使用预期保存目录并正常关闭。它们不替代静线及普通第三方皮肤的画面、输入设备、视频和长时体验签收。每次记录实际发行包、程序和 `release-files.json` 的校验，以及这一轮新产生的日志。
+这些步骤验证完整发行副本能启动、使用预期保存目录并正常关闭。它们不替代静线、SimpleTou 及普通第三方皮肤的画面、输入设备、视频和长时体验签收。每次记录实际发行包、程序和 `release-files.json` 的校验，以及这一轮新产生的日志。
 
 **结果须对应实际检查的发行包。** 每次以该包的 `release-files.json` 校验和检查输出的 `results.json` 为准，不能借用另一候选包的通过记录。2026-09-11 的旧完整自解压候选包没有使用安装旁的便携标记，曾进入当前账户已有自定义保存根并运行 Realm schema 57 迁移。事后数据与指针已完整逐字节保全到私有事故记录；没有事前该根快照，不能声称无损或已经回滚，也不在本清单披露账户路径。旧窗口/进程 smoke 不能证明保存位置正确。以下流程只适用于修正后的完整自包含多文件包。
 
@@ -20,10 +20,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Test-ReleaseStartup.ps
 
 1. 使用 Windows 资源管理器将修正后的完整自包含多文件 ZIP 解压到新的普通目录。确认 `osu!.exe` 旁保留清单中的全部运行文件、BMS/mania DLL、`portable.ini` 和原件；不要只复制 exe 或从开发构建目录挑少量文件。首次安装检查时必须还没有 `data/` 和 `cache/`。
 2. 检查当前没有 `osu!`、`osu` 或 `OMS` 进程，也没有占用 `oms` 的命名管道；若有，先保留当前状态，暂不启动验收副本，不关闭别人的游戏。管道只枚举，不连接、不发消息。
-3. 确认唯一内置原件 `Skins/Canonical/oms-simple.osk` 与发行清单一致，并实际保留只读属性；记录来源和副本属性，不在检查前手动补属性。启动命令不传皮肤、谱面或协议参数。当前普通程序即使遇到第二实例竞态，零参数只会拒绝第二实例，不会把文件导入另一个正在使用的游戏。
+3. 核对 `Skins/Canonical/` 中的 `oms-simple.osk` 与 `oms-simpletou.osk`，两份原件都应与发行清单一致并保留只读属性；记录来源和副本属性，不在检查前手动补属性。启动命令不传皮肤、谱面或协议参数。当前普通程序即使遇到第二实例竞态，零参数只会拒绝第二实例，不会把文件导入另一个正在使用的游戏。
 4. 保留启动前的隔离副本内容与指针记录，并明确写下预期用户库与缓存位置。旧完整自解压会将程序基准目录移到 TEMP；只取消完整自解压仍会影响物理玩法 DLL 发现。两类旧包都不能拿当前账户的已有资料尝试验证。非便携检查使用独立 Windows 账户或虚拟机。
 
-发行 ZIP 明确保存静线原件的 DOS 只读属性，本机实际 Windows Shell 解包会保留；`Expand-Archive` 和 .NET 解包会忽略该属性，因此不能用它们的结果声称 Windows 标准解包已验证，也不能把解包器差异说成所有工具都支持。游戏始终只读捕获并核对固化内容摘要，完整性保护不依赖 DOS 属性；本检查则必须如实验证发行属性，拒绝预先补标后冒充通过。
+发行 ZIP 明确保存两套内置皮肤原件的 DOS 只读属性，本机实际 Windows Shell 解包会保留；`Expand-Archive` 和 .NET 解包会忽略该属性，因此不能用它们的结果声称 Windows 标准解包已验证，也不能把解包器差异说成所有工具都支持。游戏始终只读捕获并核对固化内容摘要，完整性保护不依赖 DOS 属性；本检查则必须如实验证发行属性，拒绝预先补标后冒充通过。
 
 ```powershell
 Get-Process -Name 'osu!', 'osu', 'OMS' -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, Path
@@ -50,7 +50,7 @@ $game = Start-Process -FilePath (Join-Path $install 'osu!.exe') -WorkingDirector
 | 实际打开预期用户库 | `Opened realm "<实际保存目录>\client.realm"` |
 | 首次设置和设置页已加载 | `Loaded FirstRunSetupOverlay!`、`Loaded SettingsOverlay!` |
 | 界面已进入启动页或主菜单 | `OsuScreenStack` 的 `entered Intro...` 或 `entered MainMenu...`；第一次向导未完成时如实记录停留位置 |
-| 正式保底工作副本已准备 | 实际保存目录中的 `skin-canonical/oms-simple.osk` 与本轮安装原件校验一致 |
+| 两套内置皮肤工作副本已准备 | 实际保存目录 `skin-canonical/` 中的 `oms-simple.osk` 和 `oms-simpletou.osk` 分别与本轮对应安装原件校验一致 |
 | 两种玩法可发现 | 安装旁 BMS/mania 玩法 DLL 与清单一致，并从本轮加载记录或实际页面确认两种玩法可用；仅文件存在不算运行成功 |
 | 便携缓存使用独立位置 | 本轮缓存实际建立于 `<安装目录>/cache/`；记录完整隔离副本中的相对路径和新文件，不将其当作用户库 |
 

@@ -1,0 +1,182 @@
+{
+  "contract": "oms-gameplay-skin-manifest.v1",
+  "scene": "gameplay-skin.scene.json",
+  "sceneContract": "oms-gameplay-skin-scene.v1",
+  "eventContract": "oms-gameplay-skin-event.v1",
+  "resources": [
+    {
+      "id": "judge.perfect",
+      "type": "texture",
+      "path": "mania-hit300g.png"
+    },
+    {
+      "id": "judge.great",
+      "type": "texture",
+      "path": "mania-hit300.png"
+    },
+    {
+      "id": "judge.good",
+      "type": "texture",
+      "path": "mania-hit200.png"
+    },
+    {
+      "id": "judge.ok",
+      "type": "texture",
+      "path": "mania-hit100.png"
+    },
+    {
+      "id": "judge.meh",
+      "type": "texture",
+      "path": "mania-hit50.png"
+    },
+    {
+      "id": "judge.miss",
+      "type": "texture",
+      "path": "mania-hit0.png"
+    },
+    {
+      "id": "key.column-0.up",
+      "path": "7k/0.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-0.down",
+      "path": "7k/0p.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-1.up",
+      "path": "7k/1.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-1.down",
+      "path": "7k/1p.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-2.up",
+      "path": "7k/2.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-2.down",
+      "path": "7k/2p.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-3.up",
+      "path": "7k/3.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-3.down",
+      "path": "7k/3p.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-4.up",
+      "path": "7k/4.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-4.down",
+      "path": "7k/4p.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-5.up",
+      "path": "7k/5.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-5.down",
+      "path": "7k/5p.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-6.up",
+      "path": "7k/6.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-6.down",
+      "path": "7k/6p.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-7.up",
+      "path": "7k/7.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.column-7.down",
+      "path": "7k/7p.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.mania-key1.up",
+      "path": "mania-key1.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.mania-key1.down",
+      "path": "mania-key1D.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.mania-key2.up",
+      "path": "mania-key2.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.mania-key2.down",
+      "path": "mania-key2D.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.mania-keys.up",
+      "path": "mania-keyS.png",
+      "type": "texture"
+    },
+    {
+      "id": "key.mania-keys.down",
+      "path": "mania-keySD.png",
+      "type": "texture"
+    }
+  ],
+  "options": [
+    {
+      "id": "layout",
+      "type": "choice",
+      "label": "\u6e38\u73a9\u533a\u57df\u6837\u5f0f",
+      "default": "center-p1",
+      "effect": "presentation",
+      "rulesets": [
+        "bms"
+      ],
+      "keymodes": [
+        "5k",
+        "7k"
+      ],
+      "choices": [
+        {
+          "value": "p1",
+          "label": "1P\uff08\u5c45\u5de6\uff09"
+        },
+        {
+          "value": "p2",
+          "label": "2P\uff08\u5c45\u53f3\uff09"
+        },
+        {
+          "value": "center-p1",
+          "label": "\u5c45\u4e2d\uff08\u5de6\u76bf\uff09"
+        },
+        {
+          "value": "center-p2",
+          "label": "\u5c45\u4e2d\uff08\u53f3\u76bf\uff09"
+        }
+      ]
+    }
+  ]
+}

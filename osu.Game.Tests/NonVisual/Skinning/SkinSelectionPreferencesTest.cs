@@ -4,6 +4,7 @@ using System;
 using NUnit.Framework;
 using osu.Framework.Testing;
 using osu.Game.Configuration;
+using osu.Game.Skinning;
 using osu.Game.Skinning.Gameplay;
 
 namespace osu.Game.Tests.NonVisual.Skinning
@@ -36,7 +37,7 @@ namespace osu.Game.Tests.NonVisual.Skinning
         public void TestSparseAssignmentsPersistAndResetOnlyTheChosenKeyCount()
         {
             using var storage = new TemporaryNativeStorage("skin-scope-persist");
-            Guid modeDefault = Guid.NewGuid(), explicitSeven = Guid.NewGuid(), mania = Guid.NewGuid();
+            Guid modeDefault = Guid.NewGuid(), explicitSeven = SkinInfo.OMS_SIMPLETOU_SKIN, mania = Guid.NewGuid();
             using (var config = new OsuConfigManager(storage))
             {
                 var preferences = new SkinSelectionPreferences(config);

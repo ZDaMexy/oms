@@ -28,10 +28,11 @@
     </None>
   </ItemGroup>
   <ItemGroup Label="OMS Skin Resources">
-    <UpToDateCheckInput Include="..\skin-authoring\sources\oms-simple\**\*;..\skin-authoring\Build-BuiltInSkins.ps1" />
-    <UpToDateCheckOutput Include="$(BaseIntermediateOutputPath)canonical\$(Configuration)\oms-simple.osk;$(BaseIntermediateOutputPath)canonical\$(Configuration)\oms-simple.sha256" />
+    <UpToDateCheckInput Include="..\skin-authoring\sources\oms-simple\**\*;..\skin-authoring\sources\oms-simpletou\**\*;..\skin-authoring\Build-BuiltInSkins.ps1" />
+    <UpToDateCheckOutput Include="$(BaseIntermediateOutputPath)canonical\$(Configuration)\oms-simple.osk;$(BaseIntermediateOutputPath)canonical\$(Configuration)\oms-simple.sha256;$(BaseIntermediateOutputPath)canonical\$(Configuration)\oms-simpletou.osk;$(BaseIntermediateOutputPath)canonical\$(Configuration)\oms-simpletou.sha256" />
     <EmbeddedResource Include="$(BaseIntermediateOutputPath)canonical\$(Configuration)\oms-simple.sha256" LogicalName="osu.Game.Skins.Canonical.oms-simple.sha256" />
-    <Content Include="$(BaseIntermediateOutputPath)canonical\$(Configuration)\oms-simple.osk">
+    <EmbeddedResource Include="$(BaseIntermediateOutputPath)canonical\$(Configuration)\oms-simpletou.sha256" LogicalName="osu.Game.Skins.Canonical.oms-simpletou.sha256" />
+    <Content Include="$(BaseIntermediateOutputPath)canonical\$(Configuration)\oms-simple.osk;$(BaseIntermediateOutputPath)canonical\$(Configuration)\oms-simpletou.osk">
       <Link>Skins\Canonical\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>

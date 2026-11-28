@@ -221,7 +221,10 @@ namespace osu.Game.Skinning.Gameplay
             var diagnostics = new List<GameplaySkinResolvedMaterialDiagnostic>();
             var preparedTextures = new Dictionary<string, Texture?>(StringComparer.Ordinal);
             var canonicalTextures = new Dictionary<string, Texture?>(StringComparer.Ordinal);
-            GameplaySkinDocument? canonicalDocument = canonicalSkin?.GameplaySkinDocument.BindToPublication(snapshot);
+            // An original legacy layout already owns its columns, judgement animation and skinnable HUD.
+            // Selected public declarations may override individual parts; the others keep their native hosts.
+            GameplaySkinDocument? canonicalDocument = selectedDocument?.UsesLegacyGameplayVisuals == true
+                ? null : canonicalSkin?.GameplaySkinDocument.BindToPublication(snapshot);
             GameplaySkinResolvedMaterialSourceIdentity? canonicalIdentity = canonicalDocument == null ? null
                 : GameplaySkinResolvedMaterialSourceIdentity.Create(
                     GameplaySkinResolvedMaterialSourceKind.CanonicalPackage,

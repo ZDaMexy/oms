@@ -18,12 +18,12 @@ function Snapshot([string]$Root){
     };return ,$snapshot
 }
 function Assert-Unchanged($Before,$After,[string]$Label){if($Before.Count -ne $After.Count){throw "$Label 文件数量改变。"};foreach($key in $Before.Keys){if(-not $After.Contains($key) -or $Before[$key].Hash -ne $After[$key].Hash -or $Before[$key].Attributes -ne $After[$key].Attributes){throw "$Label 内容或属性改变：$key"}}}
-function New-Release([string]$Name){
+function New-Release([string]$Name,[string]$SecondSkin='oms-complex.osk'){
     $root=Join-Path $proofRoot $Name;$files=@()
-    $contents=[ordered]@{'osu!.exe'='new program fixture, not executable';'runtime/locked.dll'='new runtime fixture';'Skins/Canonical/oms-simple.osk'='new simple fixture';'Skins/Canonical/oms-complex.osk'='new complex fixture';'runtime/new.dat'='new runtime file';'portable.ini'=''}
+    $contents=[ordered]@{'osu!.exe'='new program fixture, not executable';'runtime/locked.dll'='new runtime fixture';'Skins/Canonical/oms-simple.osk'='new simple fixture';("Skins/Canonical/$SecondSkin")="new $SecondSkin fixture";'runtime/new.dat'='new runtime file';'portable.ini'=''}
     foreach($name in $contents.Keys){$path=Join-Path $root $name;Write-Fixture $path $contents[$name];$files += [ordered]@{Path=$name;Length=(Get-Item -LiteralPath $path).Length;Sha256=(Sha $path)}}
     Write-Fixture (Join-Path $root 'release-files.json') ([ordered]@{Format='oms-offline-release-files.v1';Files=$files}|ConvertTo-Json -Depth 5)
-    foreach($name in @('oms-simple.osk','oms-complex.osk')){$path=Join-Path $root "Skins/Canonical/$name";[IO.File]::SetAttributes($path,([IO.File]::GetAttributes($path) -bor [IO.FileAttributes]::ReadOnly))};return $root
+    foreach($name in @('oms-simple.osk',$SecondSkin)){$path=Join-Path $root "Skins/Canonical/$name";[IO.File]::SetAttributes($path,([IO.File]::GetAttributes($path) -bor [IO.FileAttributes]::ReadOnly))};return $root
 }
 function New-Target([string]$Name,[string]$Mode){
     $root=Join-Path $proofRoot $Name;Write-Fixture (Join-Path $root 'osu!.exe') 'old program fixture';Write-Fixture (Join-Path $root 'runtime/locked.dll') 'old runtime fixture'
@@ -42,7 +42,9 @@ function Assert-Installed([string]$Source,$Target){
     $manifest=[IO.File]::ReadAllText((Join-Path $Source 'release-files.json'))|ConvertFrom-Json
     foreach($file in $manifest.Files){if($file.Path -ne 'portable.ini' -and (Sha (Join-Path $Target.Root $file.Path)) -ne $file.Sha256){throw "更新后文件不完整：$($file.Path)"}}
     if((Test-Path -LiteralPath (Join-Path $Target.Root 'portable.ini')) -ne ($Target.Mode -ne 'nonportable')){throw '原运行模式改变。'}
-    foreach($name in @('oms-simple.osk','oms-complex.osk')){if(([IO.File]::GetAttributes((Join-Path $Target.Root "Skins/Canonical/$name")) -band [IO.FileAttributes]::ReadOnly) -eq 0){throw '安装原件失去只读保护。'}}
+    foreach ($file in $manifest.Files | Where-Object { $_.Path -like 'Skins/Canonical/*.osk' }) {
+        if (([IO.File]::GetAttributes((Join-Path $Target.Root $file.Path)) -band [IO.FileAttributes]::ReadOnly) -eq 0) { throw "安装原件失去只读保护：$($file.Path)" }
+    }
 }
 $results=[Collections.Generic.List[object]]::new()
 $facts=[ordered]@{Format='oms-c7-update-protection-proof.v3';StartedUtc=[DateTime]::UtcNow.ToString('O');FinishedUtc=$null;UpdaterSha256=(Sha $updater);GameStarted=$false;Outcome='Failed';Results=@();Error=$null}
@@ -61,6 +63,22 @@ try{
         foreach($name in @('oms-simple.osk','oms-complex.osk')){$old=Join-Path $backup[0].FullName "old/Skins/Canonical/$name";if([IO.File]::ReadAllText($old) -ne ('old '+$name) -or ([IO.File]::GetAttributes($old) -band [IO.FileAttributes]::ReadOnly) -eq 0){throw '旧原件内容或属性未保留。'}}
         $results.Add([ordered]@{Case=$mode;Passed=$true;Scope='complete replacement and new file; original mode/marker; both readonly originals/backups; actual isolated data/bootstrap/author roots and unknown operation preserved'})
     }
+    $currentSource = New-Release 'release-with-simpletou' 'oms-simpletou.osk'
+    $target = New-Target 'upgrade-to-simpletou' 'portable'
+    $retired = Join-Path $target.Root 'Skins/Canonical/oms-complex.osk'
+    $retiredBefore = Sha $retired
+    $retiredAttributes = [IO.File]::GetAttributes($retired)
+    Invoke-Update $currentSource $target.Root 'install-simpletou.log'
+    Assert-Installed $currentSource $target
+    $simpleTou = Join-Path $target.Root 'Skins/Canonical/oms-simpletou.osk'
+    New-Item -ItemType HardLink -Path (Join-Path $target.Author 'linked-simpletou.osk') -Target $simpleTou | Out-Null
+    $authorBefore = Snapshot $target.Author
+    Invoke-Update $currentSource $target.Root 'update-simpletou.log'
+    Assert-Installed $currentSource $target
+    Assert-Unchanged $authorBefore (Snapshot $target.Author) 'SimpleTou 硬链接旧原件'
+    if ((Sha $retired) -ne $retiredBefore -or [IO.File]::GetAttributes($retired) -ne $retiredAttributes) { throw '旧版未列入更新清单的星轨原件被修改。' }
+    $results.Add([ordered]@{ Case='add-and-update-simpletou'; Passed=$true; Scope='new readonly built-in added to old installation, then updated with an external hardlink, retired complex left untouched' })
+
     foreach($damage in @('corrupt','missing','invalid-manifest')){
         $damaged=New-Release "source-$damage";$path=Join-Path $damaged 'Skins/Canonical/oms-simple.osk';[IO.File]::SetAttributes($path,([IO.File]::GetAttributes($path) -band (-bnot [IO.FileAttributes]::ReadOnly)))
         switch($damage){'corrupt'{[IO.File]::AppendAllText($path,'corrupt bytes')};'missing'{[IO.File]::Delete($path)};'invalid-manifest'{[IO.File]::WriteAllText((Join-Path $damaged 'release-files.json'),'{}')}}

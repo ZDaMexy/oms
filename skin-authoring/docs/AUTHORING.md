@@ -1,6 +1,13 @@
 # 从完整模板制作自己的皮肤
 
-静线是 OMS 唯一内置默认与保底，使用它不需要制作或导入。本文面向自己的皮肤副本；complex 已退出内置、构建和启动依赖，历史作者文件仅供参考。
+OMS 内置静线与 SimpleTou，两款均可直接选择。静线负责首次默认与必要部件回退。本文面向自己的皮肤副本；complex 已退出内置、构建和启动依赖，历史作者文件仅供参考。
+
+沿用已有 lazer／mania 皮肤时，可以在 `skin.ini` 末尾追加以下设置。游玩时会显示原作的 HUD、判定和轨道。个别玩法需要适配时，可用 `[GameplaySkin.Common:1]` 单独配置该玩法的槽位。例如 SimpleTou 在 BMS 两个舞台的判定槽按等级显示原作的 `mania-hit*` 图，mania 继续使用原判定配置。保留原图、音效及布局 JSON 后直接运行 `check` 和 `pack`。
+
+```ini
+[OMS]
+GameplayVisuals: Legacy
+```
 
 制作分成两个常用方式。改色和复现官方作品时，编辑 `author.json`，然后运行 `generate`。自己画素材、调整舞台或编写演出时，直接编辑 `bms/*.png`、`mania/*.png`、`scene/*.png`、`skin.ini`、`gameplay-skin.scene.json` 和可选 `gameplay-skin.script`，随后运行 `check`、`pack`；此时不要再运行 `generate` 覆盖手工修改。
 

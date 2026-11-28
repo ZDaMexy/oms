@@ -74,6 +74,7 @@ namespace osu.Game.Skinning
 
             string filename = Path.GetFileName(path);
             if ((string.Equals(filename, "oms-simple.osk", StringComparison.OrdinalIgnoreCase)
+                 || string.Equals(filename, CanonicalSkinPackage.SIMPLETOU_PACKAGE_FILENAME, StringComparison.OrdinalIgnoreCase)
                  || string.Equals(filename, "oms-complex.osk", StringComparison.OrdinalIgnoreCase))
                 && string.Equals(Path.GetFullPath(path), Path.Combine(AppContext.BaseDirectory, "Skins", "Canonical", filename), StringComparison.OrdinalIgnoreCase))
             {

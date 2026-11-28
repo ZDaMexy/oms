@@ -558,9 +558,7 @@ namespace osu.Game.Rulesets.Mania.Skinning
 
                 cancellationToken.ThrowIfCancellationRequested();
 
-                if (slot.Context.Component == ManiaSkinComponents.KeyArea
-                    && material is ManiaGameplaySkinKeyMaterial key
-                    && ReferenceEquals(key.UpTexture, key.DownTexture))
+                if (material is ManiaGameplaySkinKeyMaterial { UsesKeyUpFallback: true })
                 {
                     diagnostics.Add(new GameplaySkinResolvedMaterialDiagnostic(
                         "mania.legacy.key-down-fallback",
@@ -711,8 +709,6 @@ namespace osu.Game.Rulesets.Mania.Skinning
                             getLegacyName(skin, LegacyManiaSkinConfigurationLookups.KeyImageDown, globalIndex, $"mania-key{fallback}D"),
                             WrapMode.ClampToEdge,
                             default);
-                    down ??= up;
-
                     bool keysUnderNotes = !commonDeclaration
                                           && (skin.GetManiaSkinConfig<bool>(LegacyManiaSkinConfigurationLookups.KeysUnderNotes, globalIndex)?.Value ?? false);
                     material = new ManiaGameplaySkinKeyMaterial(up, down, keysUnderNotes);

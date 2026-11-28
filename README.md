@@ -118,7 +118,9 @@ dotnet test osu.Game.Rulesets.Bms.Tests/osu.Game.Rulesets.Bms.Tests.csproj --no-
 
 ## 项目状态
 
-OMS 处于 **Phase 1.x**（本地 BMS / mania 主流程与皮肤）收尾阶段。静线是支持 BMS 与 mania 的唯一内置、默认与保底皮肤，正常开发启动、构建与发布会带上作者源更新，玩家无需导入；星轨已退出内置，仓库旧文件仅保留历史参考。作者可从模板修改、检查、打包并导入自己的作品，见[皮肤制作套件](skin-authoring/README.md)。设置中可分别选择 BMS/mania 皮肤，使用固定 `chartskin` 文件夹并手动刷新；原组件布局编辑器可调整组件和属性、导入图片，保存独立副本。静线已更新两玩法的原创控制台、音符与仪表；整体画面、输入设备与长时间体验仍未验收，Skin V1 与整体发行未完成。独立 IR 按需试运行，其余 Phase 3 联网功能保持冻结。具体进度与验收状态只以 [DEVELOPMENT_STATUS.md](doc_md/mainline/DEVELOPMENT_STATUS.md) 为准。
+OMS 处于 **Phase 1.x**（本地 BMS / mania 与皮肤）收尾阶段。当前开发版在设置 → 皮肤中可直接选择静线和 SimpleTou。两款都覆盖 BMS 与 osu!mania，可以分别按玩法和键数选择。新安装默认使用静线，所选皮肤缺少必要部件时也由静线补齐。SimpleTou 直接采用 Lazer 同名作品的图像和音色，并适配 OMS 的各个键数。星轨已退出内置列表。玩家可以从固定的 `chartskin` 文件夹手动刷新作品，作者可以检查、打包并导入自制皮肤。组件编辑器支持调整布局和属性、导入图片及保存独立副本。详见[皮肤制作套件](skin-authoring/README.md)。
+
+整体视觉、实际设备与长时间游玩仍待验收。独立 IR 按需试运行，其余 Phase 3 联网功能保持冻结。详见[当前开发状态](doc_md/mainline/DEVELOPMENT_STATUS.md)。
 
 ## 贡献
 

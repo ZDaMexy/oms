@@ -104,6 +104,9 @@ namespace osu.Game.Skinning
         /// </summary>
         public Skin DefaultOmsSkin { get; }
 
+        [CanBeNull]
+        internal Skin BuiltInSimpleTouSkin { get; }
+
         private CanonicalSkinInstallationFailure canonicalInstallationFailure;
 
         public bool IsGameplaySkinInstallationAvailable => canonicalInstallationFailure == CanonicalSkinInstallationFailure.None
@@ -428,8 +431,6 @@ namespace osu.Game.Skinning
 
             InitialManagedFolderMutationRecoveryResult = RecoverManagedFolderMutations();
 
-            // Simple is the only protected installation skin. Retired built-ins remain
-            // available as compatibility types, but are no longer registered as selectable entries.
             realm.Write(r =>
             {
                 var existingOmsSkin = r.Find<SkinInfo>(DefaultOmsSkin.SkinInfo.ID);
@@ -477,6 +478,35 @@ namespace osu.Game.Skinning
                 }
             });
 
+            if (IsGameplaySkinInstallationAvailable && InitialManagedFolderMutationRecoveryResult.IsResolved)
+            {
+                var simpleTou = CanonicalSkinPackage.LoadSimpleTou(storage, this);
+                if (simpleTou.Skin is { } installed)
+                {
+                    SkinInfo expected = CanonicalSkinPackage.CreateSimpleTouInfo();
+                    bool registered = false;
+                    realm.Write(r =>
+                    {
+                        SkinInfo existing = r.Find<SkinInfo>(expected.ID);
+                        if (existing == null)
+                            r.Add(expected);
+                        else if (!SkinManagedFolderDeleteOperation.IsExactProtectedRecord(existing, expected))
+                            return;
+                        registered = true;
+                    });
+
+                    if (registered)
+                        BuiltInSimpleTouSkin = installed;
+                    else
+                    {
+                        installed.Dispose();
+                        Logger.Log("SimpleTou was not registered because its reserved identity is occupied.", level: LogLevel.Important);
+                    }
+                }
+                else
+                    Logger.Log($"Optional SimpleTou installation unavailable ({simpleTou.Failure}).", level: LogLevel.Important);
+            }
+
             ((SkinSelectionBindable)CurrentSkinInfo).CommitPrepared(DefaultOmsSkin.SkinInfo);
             ((SkinInstanceBindable)CurrentSkin).CommitPrepared(DefaultOmsSkin);
             currentRevisionPublication = new SkinCurrentRevisionPublication(
@@ -497,7 +527,7 @@ namespace osu.Game.Skinning
             ((SkinSelectionBindable)CurrentSkinInfo).IsAuthoritativeRoot = true;
             ((SkinSelectionBindable)CurrentSkinInfo).SelectionRequested = requestSelection;
 
-            skinExporter = new CanonicalSkinExporter(storage, DefaultOmsSkin)
+            skinExporter = new CanonicalSkinExporter(storage, BuiltInSimpleTouSkin == null ? [DefaultOmsSkin] : [DefaultOmsSkin, BuiltInSimpleTouSkin])
             {
                 PostNotification = obj => PostNotification?.Invoke(obj)
             };
@@ -877,7 +907,7 @@ namespace osu.Game.Skinning
             return owner.SkinInfo.PerformRead(info =>
             {
                 if (info.Protected)
-                    return SkinCurrentRevisionSourceKind.ProtectedFallback;
+                    return info.ID == SkinInfo.OMS_SIMPLETOU_SKIN ? SkinCurrentRevisionSourceKind.ProtectedBuiltIn : SkinCurrentRevisionSourceKind.ProtectedFallback;
 
                 if (info.IsExternalFilesystemStorage)
                     return SkinCurrentRevisionSourceKind.ExternalFolder;
@@ -4576,7 +4606,7 @@ namespace osu.Game.Skinning
 
         /// <summary>
         /// Returns the dropdown ordering for use mainly by the skin selection UI.
-        /// Inserts OMS Simple first, then user skins.
+        /// Inserts the available installation skins first, then user skins.
         /// Returns a list of <see cref="Live{SkinInfo}"/> items.
         /// </summary>
         public IList<Live<SkinInfo>> GetAllUsableSkins()
@@ -4585,9 +4615,7 @@ namespace osu.Game.Skinning
 
             Realm.Run(realm =>
             {
-                // Repair states deliberately leave missing protected evidence absent from Realm. Keep the settings
-                // surface usable through the existing in-memory item without manufacturing a persistent record.
-                skins.Add(realm.Find<SkinInfo>(SkinInfo.OMS_SKIN)?.ToLive(Realm) ?? DefaultOmsSkin.SkinInfo);
+                addInstalledSkins(realm, skins);
 
                 var userSkins = realm.All<SkinInfo>()
                                      .Where(s => !s.DeletePending && !s.Protected)
@@ -4603,6 +4631,21 @@ namespace osu.Game.Skinning
 
             return skins;
         }
+
+        private void addInstalledSkins(Realm realm, List<Live<SkinInfo>> skins)
+        {
+            // A missing fallback record during repair must remain missing. The in-memory item keeps settings usable.
+            skins.Add(realm.Find<SkinInfo>(SkinInfo.OMS_SKIN)?.ToLive(Realm) ?? DefaultOmsSkin.SkinInfo);
+            if (findInstalledSimpleTou(realm) is { } simpleTou)
+                skins.Add(simpleTou);
+        }
+
+        [CanBeNull]
+        private Live<SkinInfo> findInstalledSimpleTou(Realm realm)
+            => BuiltInSimpleTouSkin != null && realm.Find<SkinInfo>(SkinInfo.OMS_SIMPLETOU_SKIN) is { } record
+                                            && SkinManagedFolderDeleteOperation.IsExactProtectedRecord(record, CanonicalSkinPackage.CreateSimpleTouInfo())
+                ? record.ToLive(Realm)
+                : null;
 
         public Task<IList<Live<SkinInfo>>> GetAllUsableSkinsAsync(CancellationToken cancellationToken = default)
             => Task.Run(() => GetAllUsableSkins(), cancellationToken);
@@ -4646,7 +4689,7 @@ namespace osu.Game.Skinning
 
             Realm.Run(realm =>
             {
-                skins.Add(realm.Find<SkinInfo>(SkinInfo.OMS_SKIN)?.ToLive(Realm) ?? DefaultOmsSkin.SkinInfo);
+                addInstalledSkins(realm, skins);
 
                 foreach (SkinInfo skin in realm.All<SkinInfo>()
                                               .Where(s => !s.DeletePending
@@ -4684,6 +4727,13 @@ namespace osu.Game.Skinning
             cancellationToken.ThrowIfCancellationRequested();
             if (skinInfo.ID == SkinInfo.OMS_SKIN)
                 return DefaultOmsSkin;
+
+            if (skinInfo.ID == SkinInfo.OMS_SIMPLETOU_SKIN && skinInfo.Protected)
+            {
+                if (BuiltInSimpleTouSkin == null || !SkinManagedFolderDeleteOperation.IsExactProtectedRecord(skinInfo, CanonicalSkinPackage.CreateSimpleTouInfo()))
+                    throw new InvalidOperationException("The SimpleTou installation is unavailable.");
+                return BuiltInSimpleTouSkin;
+            }
 
             SkinFilesystemStorageResolution resolution = SkinFilesystemStorageResolver.ResolveExisting(skinInfo, storage);
 
@@ -6567,8 +6617,12 @@ namespace osu.Game.Skinning
             if (skin.PerformRead(isFilesystemBacked))
                 throw new InvalidOperationException("Filesystem-backed skins cannot be exported as Realm packages.");
 
-            if (!IsGameplaySkinInstallationAvailable && skin.PerformRead(info => info.ID == SkinInfo.OMS_SKIN))
+            if (!IsGameplaySkinInstallationAvailable && skin.ID == SkinInfo.OMS_SKIN)
                 throw new InvalidOperationException(GameplaySkinInstallationRepairMessage);
+
+            if (skin.ID == SkinInfo.OMS_SIMPLETOU_SKIN && BuiltInSimpleTouSkin == null
+                && skin.PerformRead(info => SkinManagedFolderDeleteOperation.IsExactProtectedRecord(info, CanonicalSkinPackage.CreateSimpleTouInfo())))
+                throw new InvalidOperationException("The SimpleTou installation is unavailable.");
 
             return skinExporter.ExportAsync(skin);
         }
@@ -6918,8 +6972,10 @@ namespace osu.Game.Skinning
             => skin.PerformRead(info => !isFilesystemBacked(info)
                                         && (!info.Protected
                                             || IsGameplaySkinInstallationAvailable
-                                            && CanonicalSkinPackage.IsCanonicalSkin(DefaultOmsSkin)
-                                            && SkinManagedFolderDeleteOperation.IsExactProtectedRecord(info, CanonicalSkinPackage.CreateInfo())));
+                                            && ((CanonicalSkinPackage.IsCanonicalSkin(DefaultOmsSkin)
+                                                 && SkinManagedFolderDeleteOperation.IsExactProtectedRecord(info, CanonicalSkinPackage.CreateInfo()))
+                                                || (BuiltInSimpleTouSkin != null
+                                                    && SkinManagedFolderDeleteOperation.IsExactProtectedRecord(info, CanonicalSkinPackage.CreateSimpleTouInfo())))));
 
         /// <summary>
         /// Returns the settings delete affordance from a fresh authoritative Realm read. This grants no mutation
@@ -7536,10 +7592,7 @@ namespace osu.Game.Skinning
 
             if (Guid.TryParse(guidString, out var guid))
             {
-                if (guid == SkinInfo.OMS_SKIN)
-                    skinInfo = DefaultOmsSkin.SkinInfo;
-                else
-                    skinInfo = Query(s => s.ID == guid && !s.Protected);
+                skinInfo = FindSelectableSkin(guid);
             }
 
             CurrentSkinInfo.Value = skinInfo ?? DefaultOmsSkin.SkinInfo;

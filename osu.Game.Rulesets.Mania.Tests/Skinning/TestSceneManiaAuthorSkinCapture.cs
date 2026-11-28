@@ -26,6 +26,7 @@ using osu.Game.Overlays.Settings.Sections;
 using osu.Game.Rulesets.Mania.Beatmaps;
 using osu.Game.Rulesets.Mania.Objects;
 using osu.Game.Rulesets.Mania.Objects.Drawables;
+using osu.Game.Rulesets.Mania.Skinning;
 using osu.Game.Rulesets.Mania.UI;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Scoring;
@@ -35,6 +36,7 @@ using osu.Game.Skinning;
 using osu.Game.Skinning.Gameplay;
 using osu.Game.Tests;
 using osu.Game.Tests.Visual;
+using osu.Game.Tests.Visual.Skinning;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -47,7 +49,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
         [Resolved]
         private GameHost host { get; set; } = null!;
 
-        private Task<Live<SkinInfo>>? import;
+        private Live<SkinInfo> captureSkin = null!;
         private Task<(bool Applied, double Milliseconds)>? selection;
         private Task? capture;
         private string output = null!;
@@ -74,29 +76,25 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
         public void CaptureImportedManiaPackageThroughCompletePlayer()
         {
             bool captureStartOptions = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_START_OPTIONS") == "1";
-            AddStep("import an author package into disposable desktop storage", () =>
+            AddStep("resolve the requested skin in disposable desktop storage", () =>
             {
                 if (host is HeadlessGameHost)
                     Assert.Ignore("Opt-in desktop pixel evidence.");
-                string? package = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_PACKAGE");
                 string? directory = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_DIRECTORY");
-                if (package == null || directory == null)
-                    Assert.Ignore("Set OMS_AUTHOR_SKIN_PACKAGE and OMS_AUTHOR_SKIN_CAPTURE_DIRECTORY.");
+                if (string.IsNullOrEmpty(directory))
+                    Assert.Ignore("Set OMS_AUTHOR_SKIN_CAPTURE_DIRECTORY.");
                 output = Path.GetFullPath(directory!);
                 Directory.CreateDirectory(output);
                 int total = int.Parse(Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_KEYMODE")!.TrimEnd('K', 'k'));
-                if (total is not (5 or 6 or 7 or 8 or 14 or 16))
+                if (total is not (>= 1 and <= 10 or 12 or 14 or 16 or 18))
                     throw new InvalidOperationException("Unsupported author capture key count.");
-                dual = total > 8;
+                dual = total > 10;
                 columns = dual ? total / 2 : total;
                 var framework = Game.Dependencies.Get<FrameworkConfigManager>();
                 framework.SetValue(FrameworkSetting.WindowMode, WindowMode.Windowed);
                 framework.SetValue(FrameworkSetting.WindowedSize, new System.Drawing.Size(1920, 1080));
-                import = Game.Dependencies.Get<SkinManager>().Import(new PreservingImportTask(File.OpenRead(package!), Path.GetFileName(package!)));
-                // The full local library is bounded by the isolated host watchdog, not the ten-second visual step.
-                import.GetAwaiter().GetResult();
+                captureSkin = AuthorSkinCaptureSource.Resolve(Game.Dependencies.Get<SkinManager>());
             });
-            AddUntilStep("wait for normal import", () => import?.IsCompleted == true);
             AddStep("select native mania and a chart with exact stage definitions", () =>
             {
                 var ruleset = new ManiaRuleset();
@@ -105,17 +103,17 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 Game.SelectedMods.Value = new[] { ruleset.GetAutoplayMod()! };
                 DismissAnyNotifications();
             });
-            AddStep("select the normally imported skin as the actual mania preference", () =>
+            AddStep("select the skin as the actual mania preference", () =>
             {
                 var skins = Game.Dependencies.Get<SkinManager>();
-                Live<SkinInfo> selected = import!.GetAwaiter().GetResult();
                 var watch = Stopwatch.StartNew();
                 selection = select();
                 async Task<(bool, double)> select() =>
-                    (await skins.SelectSkinForScopeAsync(new SkinSelectionScope("mania"), selected).ConfigureAwait(false), watch.Elapsed.TotalMilliseconds);
+                    (await skins.SelectSkinForScopeAsync(new SkinSelectionScope("mania"), captureSkin).ConfigureAwait(false), watch.Elapsed.TotalMilliseconds);
             });
             // The real package preparation has its own budget outside the framework's ten-second UntilStep.
-            AddWaitStep("allow the large author selection its separate preparation budget", 600);
+            if (!AuthorSkinCaptureSource.UsesInstalledPackage)
+                AddWaitStep("allow the large author selection its separate preparation budget", 600);
             AddUntilStep("wait for coherent selection", () =>
             {
                 if (selection?.IsCompleted != true)
@@ -125,17 +123,18 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 Assert.Multiple(() =>
                 {
                     Assert.That(selection.GetAwaiter().GetResult().Applied, Is.True);
-                    Assert.That(skins.CurrentSkin.Value.SkinInfo.ID, Is.EqualTo(import!.GetAwaiter().GetResult().ID));
-                    Assert.That(skins.CurrentSkinInfo.Value.ID, Is.EqualTo(import!.GetAwaiter().GetResult().ID));
+                    Assert.That(skins.CurrentSkin.Value.SkinInfo.ID, Is.EqualTo(captureSkin.ID));
+                    Assert.That(skins.CurrentSkinInfo.Value.ID, Is.EqualTo(captureSkin.ID));
                     Assert.That(skins.CurrentSkinScope, Is.EqualTo(new SkinSelectionScope("mania")));
                     Assert.That(skins.SelectionPreferences!.GetConfiguredSkinId(new SkinSelectionScope("mania")),
-                        Is.EqualTo(import!.GetAwaiter().GetResult().ID));
+                        Is.EqualTo(captureSkin.ID));
                 });
                 File.WriteAllText(Path.Combine(output, "skin-selection.json"), JsonSerializer.Serialize(new
                 {
                     selection.GetAwaiter().GetResult().Applied,
                     selection.GetAwaiter().GetResult().Milliseconds,
                     selectedId = skins.CurrentSkinInfo.Value.ID,
+                    source = skins.CurrentRevision.SourceKind.ToString(),
                     scope = skins.CurrentSkinScope.ToString(),
                 }));
                 return true;
@@ -151,7 +150,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 bool verifySubTarget = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_GAMEPLAY_CONTROLS") == "1";
                 AddStep("open the complete skin configuration", () =>
                 {
-                    Game.Dependencies.Get<SkinManager>().SelectionPreferences!.SetSkin(new SkinSelectionScope("mania"), import!.GetAwaiter().GetResult().ID);
+                    Game.Dependencies.Get<SkinManager>().SelectionPreferences!.SetSkin(new SkinSelectionScope("mania"), captureSkin.ID);
                     settings = Game.ChildrenOfType<SettingsOverlay>().Single();
                     settings.Show();
                 });
@@ -172,7 +171,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 AddStep("change a frame, a note style, an effect size and a toggle", () =>
                 {
                     var controls = settings.ChildrenOfType<SkinOptionsSettings>().Single();
-                    Assert.That(Game.Dependencies.Get<SkinOptionPreferences>().GetOverrides(import!.GetAwaiter().GetResult().ID, "mania"), Is.Empty);
+                    Assert.That(Game.Dependencies.Get<SkinOptionPreferences>().GetOverrides(captureSkin.ID, "mania"), Is.Empty);
                     controls.ChildrenOfType<SkinOptionChoiceSettings>().Single(choice => choice.OptionId == "frame").Current.Value = "bpl-tradz";
                     controls.ChildrenOfType<SkinOptionChoiceSettings>().Single(choice => choice.OptionId == "notes").Current.Value = "n03";
                     originalScale = controls.ChildrenOfType<FormSliderBar<double>>().Single(slider => slider.Caption.ToString() == "爆炸缩放");
@@ -204,7 +203,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 });
                 AddUntilStep("save the independent typed values for this package and mode", () =>
                 {
-                    var saved = Game.Dependencies.Get<SkinOptionPreferences>().GetOverrides(import!.GetAwaiter().GetResult().ID, "mania");
+                    var saved = Game.Dependencies.Get<SkinOptionPreferences>().GetOverrides(captureSkin.ID, "mania");
                     return saved.Count == 4 + changedNumbers.Count + (verifySubTarget ? 1 : 0) && saved["frame"] == "bpl-tradz" && saved["notes"] == "n03"
                         && saved["explosion-scale"] == "1.25" && saved["graph-visible"] == graphValue
                         && (!verifySubTarget || saved.TryGetValue("graph-sub-target", out string? subTarget) && subTarget == "aaa")
@@ -228,7 +227,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 AddStep("restore the package defaults", () => settings.ChildrenOfType<SkinOptionsSettings>().Single()
                     .ChildrenOfType<SettingsButtonV2>().Single().Action());
                 AddUntilStep("reset clears only these overrides", () =>
-                    Game.Dependencies.Get<SkinOptionPreferences>().GetOverrides(import!.GetAwaiter().GetResult().ID, "mania").Count == 0);
+                    Game.Dependencies.Get<SkinOptionPreferences>().GetOverrides(captureSkin.ID, "mania").Count == 0);
                 AddUntilStep("all generated numeric controls restore the author values", () =>
                 {
                     SkinOptionsSettings controls = settings.ChildrenOfType<SkinOptionsSettings>().Single();
@@ -275,7 +274,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 AddStep("change an actual generated dropdown and number control", () =>
                 {
                     var options = settings.ChildrenOfType<SkinOptionsSettings>().Single();
-                    Assert.That(Game.Dependencies.Get<SkinOptionPreferences>().GetOverrides(import!.GetAwaiter().GetResult().ID, "mania"), Is.Empty,
+                    Assert.That(Game.Dependencies.Get<SkinOptionPreferences>().GetOverrides(captureSkin.ID, "mania"), Is.Empty,
                         "Loading generated controls must not manufacture player overrides.");
                     oldNumber = options.ChildrenOfType<FormSliderBar<double>>().Single();
                     Assert.That(oldNumber.Current.Value, Is.EqualTo(offsetNumber ? 0.08 : 1).Within(0.000001));
@@ -285,7 +284,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 });
                 AddUntilStep("settings save both typed values for this skin and mode", () =>
                 {
-                    var values = Game.Dependencies.Get<SkinOptionPreferences>().GetOverrides(import!.GetAwaiter().GetResult().ID, "mania");
+                    var values = Game.Dependencies.Get<SkinOptionPreferences>().GetOverrides(captureSkin.ID, "mania");
                     return values.TryGetValue("notes", out string? notes) && notes == "n03"
                         && values.TryGetValue("bomb-scale", out string? scale)
                         && Math.Abs(double.Parse(scale, System.Globalization.CultureInfo.InvariantCulture) - expectedNumber) < 0.000001
@@ -304,17 +303,18 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                     settings.ChildrenOfType<SkinOptionsSettings>().Single().ChildrenOfType<SettingsButtonV2>().Single().Action();
                 });
                 AddUntilStep("reset clears only the selected skin and mode overrides", () =>
-                    Game.Dependencies.Get<SkinOptionPreferences>().GetOverrides(import!.GetAwaiter().GetResult().ID, "mania").Count == 0);
+                    Game.Dependencies.Get<SkinOptionPreferences>().GetOverrides(captureSkin.ID, "mania").Count == 0);
                 AddStep("close settings and propagate capture errors", () => { capture!.GetAwaiter().GetResult(); settings.Hide(); });
             }
             AddStep("enter the normal replay Player", () =>
             {
                 var preferences = Game.Dependencies.Get<SkinOptionPreferences>();
-                preferences.SetOverride(import!.GetAwaiter().GetResult().ID, "mania", "layout",
-                    Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_PRESENTATION") == "p2" ? "p2" : "p1");
+                if (Game.Dependencies.Get<SkinManager>().CurrentSkin.Value.PreparedGameplaySkinPackage?.Manifest?.Options.Any(option => option.Id == "layout") == true)
+                    preferences.SetOverride(captureSkin.ID, "mania", "layout",
+                        Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_PRESENTATION") == "p2" ? "p2" : "p1");
                 if (Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_OPTIONS") is string overrides)
                     foreach (var choice in JsonSerializer.Deserialize<Dictionary<string, string>>(overrides)!)
-                        preferences.SetOverride(import.GetAwaiter().GetResult().ID, "mania", choice.Key, choice.Value);
+                        preferences.SetOverride(captureSkin.ID, "mania", choice.Key, choice.Value);
                 var ruleset = new ManiaRuleset();
                 Game.ScreenStack.Push(new PlayerLoader(() => player = new ReplayPlayer(ruleset.GetAutoplayMod()!.CreateScoreFromReplayData)));
             });
@@ -329,12 +329,26 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                     recordBeamLayer(beamCheck == "verify");
                 score = renderer.Dependencies.Get<ScoreProcessor>();
                 var owner = renderer.Dependencies.Get<GameplaySkinLayoutRevisionOwner>();
-                Assert.That(owner.CurrentPublication!.Snapshot.Context.Topology.LanesInLogicalOrder.Count,
+                AuthorSkinCaptureSource.VerifyPublication(Game.Dependencies.Get<SkinManager>(), owner, captureSkin);
+                string expectedKeymode = dual ? $"{columns}k-{columns}k" : $"{columns}k";
+                Assert.That(owner.CurrentPublication!.Snapshot.Context.KeymodeId, Is.EqualTo(expectedKeymode));
+                Assert.That(owner.CurrentPublication.Snapshot.Context.Topology.LanesInLogicalOrder.Count,
                     Is.EqualTo(columns * (dual ? 2 : 1)));
-                Assert.That(owner.CurrentPublication.MaterialSet.Diagnostics, Is.Empty);
+                var materials = owner.CurrentPublication.MaterialSet;
+                File.WriteAllText(Path.Combine(output, "materials.json"), JsonSerializer.Serialize(new
+                {
+                    entries = materials.Entries.Select(entry => new
+                    {
+                        slot = entry.Slot.Id,
+                        target = entry.Target.ToString(),
+                        source = entry.Source.StableId,
+                        state = entry.State.ToString(),
+                    }),
+                    diagnostics = materials.Diagnostics.Select(diagnostic => diagnostic.ToString()),
+                }));
                 Assert.That(renderer.GameplaySkinSceneRuntime, Is.Not.Null);
                 Assert.That(player.ChildrenOfType<GameplaySkinAuxiliaryPanel>().Count(),
-                    Is.EqualTo(Game.Dependencies.Get<SkinManager>().CurrentSkin.Value.PreparedGameplaySkinPackage!.Manifest!.AuxiliaryDisplay == null ? 0 : 1));
+                    Is.EqualTo(Game.Dependencies.Get<SkinManager>().CurrentSkin.Value.PreparedGameplaySkinPackage?.Manifest?.AuxiliaryDisplay == null ? 0 : 1));
                 GameplaySkinOptionValues publishedOptions = owner.CurrentPublication.Snapshot.Context.OptionValues;
                 File.WriteAllText(Path.Combine(output, "options.json"), JsonSerializer.Serialize(
                     publishedOptions.Values.ToDictionary(pair => pair.Key, pair => pair.Value.CanonicalValue)));
@@ -387,6 +401,8 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 {
                     context = owner.CurrentPublication.Snapshot.Context.KeymodeId,
                     presentation = owner.CurrentPublication.Snapshot.Context.PresentationStyleId,
+                    hitTarget = owner.CurrentPublication.Snapshot.GetSurface(ManiaGameplaySkinLayout.HIT_TARGET_SURFACE).Rect,
+                    judgement = owner.CurrentPublication.Snapshot.GetSurface(ManiaGameplaySkinLayout.JUDGEMENT_SURFACE).Rect,
                     lanes = owner.CurrentPublication.Snapshot.LanesInLogicalOrder.Select(lane => new { id = lane.TopologyEntry.Identity.Id.Value, lane.Rect }),
                 }));
                 OsuGameBase? outer = null;
@@ -425,6 +441,8 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             AddAssert("autoplay produced real score and combo", () => score.TotalScore.Value > 0 && score.HighestCombo.Value > 0);
             AddUntilStep("normal results transition", () => !ReferenceEquals(Game.ScreenStack.CurrentScreen, player));
             AddAssert("no scene runtime faults", () => renderer.GameplaySkinSceneRuntime!.RuntimeFaults.Count == 0);
+            AddStep("verify captured material diagnostics", () =>
+                Assert.That(renderer.GameplaySkinSceneRuntime!.MaterialSet.Diagnostics, Is.Empty));
             if (verifyNotes)
             {
                 AddStep("verify each lane rendered single notes and both hold caps", () =>
@@ -559,12 +577,6 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                         ? new Note { Column = lane, StartTime = 2000 + row * 1500 + lane * 30 }
                         : new HoldNote { Column = lane, StartTime = 2000 + row * 1500 + lane * 30, Duration = 700 });
             return beatmap;
-        }
-
-        private sealed class PreservingImportTask : ImportTask
-        {
-            public PreservingImportTask(Stream stream, string filename) : base(stream, filename) { }
-            public override void DeleteFile() { }
         }
     }
 }

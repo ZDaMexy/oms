@@ -3,6 +3,7 @@
 
   <ItemGroup>
     <Compile Include="..\osu.Game.Tests\Visual\Skinning\GameplaySkinOptionPresentationCapture.cs" Link="Skinning\GameplaySkinOptionPresentationCapture.cs" />
+    <Compile Include="..\osu.Game.Tests\Visual\Skinning\AuthorSkinCaptureSource.cs" Link="Skinning\AuthorSkinCaptureSource.cs" />
   </ItemGroup>
   <ItemGroup Label="Package References">
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />

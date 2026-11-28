@@ -658,6 +658,8 @@ namespace osu.Game.Skinning.Gameplay
 
         public IReadOnlyList<GameplaySkinLegacySection> LegacySections { get; }
 
+        internal bool UsesLegacyGameplayVisuals { get; }
+
         public IReadOnlyList<GameplaySkinCodecDiagnostic> Diagnostics { get; }
 
         public bool HasFatalDiagnostics => Diagnostics.Any(diagnostic => diagnostic.Severity == GameplaySkinCodecDiagnosticSeverity.DocumentFatal);
@@ -681,6 +683,11 @@ namespace osu.Game.Skinning.Gameplay
             Identity = identity;
             Sections = sections;
             LegacySections = legacySections;
+            string? visualStyle = legacySections.Where(section => string.Equals(section.Name, "OMS", StringComparison.OrdinalIgnoreCase))
+                                                .SelectMany(section => section.Lines)
+                                                .LastOrDefault(line => line.Kind == GameplaySkinLegacyLineKind.Field
+                                                                       && string.Equals(line.Key, "GameplayVisuals", StringComparison.OrdinalIgnoreCase))?.Value;
+            UsesLegacyGameplayVisuals = string.Equals(visualStyle, "Legacy", StringComparison.OrdinalIgnoreCase);
             Diagnostics = diagnostics;
             NormalizedSourceLines = normalizedSourceLines;
             this.boundPublicationSnapshot = boundPublicationSnapshot;

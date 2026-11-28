@@ -92,7 +92,7 @@
 
 冷启动的配置皮肤恢复必须在 update thread 的 LoadComplete 阶段、初始画面图构造之前进入既有 selection publication；BackgroundDependencyLoader 不得直接发布选择。验证必须包含顶层 GameHost bootstrap 的已配置非默认皮肤，不能以 update thread 上嵌套重建 Game 的视觉测试代替。
 
-内置静线必须随正常开发启动、build、publish 从当前作者源文件更新；不得要求玩家导入或开发者先手工打包。当前实现与验证见[构建更新记录](../../other/SKIN_BUILTIN_BUILD_20260912.md)。普通构建不重生成覆盖作者美术，发行作者副本须与本次安装原件一致。
+静线与 SimpleTou 必须随正常开发启动、build、publish 从当前作者源文件更新；不得要求玩家导入或开发者先手工打包。安装与发行路径见[发行说明](../../other/RELEASE.md#内置皮肤发行约束)。普通构建不重生成覆盖作者美术，发行作者副本须与本次安装原件一致。
 
 1. P1-A 拥有 shared skin package/runtime/fallback、BMS playfield/BGA skin boundary、G1 和 release gate；判定/反馈、输入、BGA 时间线、存储底层语义仍分别归 P1-C/P1-E、P1-B/P1-D、P1-L、P1-H。
 2. 不得借 Skin V1 提前带入dan、1P/2P binding flip、BSS/MSS、联网或其它 Phase 2/3 功能。本轮用户明确授权的Start/Floating/甩盘与挡板专项按[游玩调速记录](../../other/OMNI_GAMEPLAY_CONTROLS_20261025.md)推进，不扩大为未验证的整套IIDX FHS等价声明。5K/7K 的 P1/P2/center style 是视觉 lane order/停靠，不是 binding flip。
@@ -285,7 +285,7 @@ L12. lane-resource candidate/snapshot与configuration candidate已经接入BMS e
 3. `[Bms]`、declarative manifest 和 optional script 是 OMS 对第一类 BMS ruleset 的版本化扩展。扩展文件必须可被 OMS validator 识别并产生清晰诊断，不要求作者编译 DLL，也不得冒充上游 osu! 已原生支持的格式。
 4. 只做 mania、只做 BMS 或同时做两者的 `.osk` 都合法；`oms-simple.osk` 必须在一个包内同时提供 mania/BMS，并可作为第三方作者的真实参考源。
 5. common mania assets/ini 在 OMS 中的行为须有代表性社区皮肤 fixture；OMS 生成的组合包若宣称 mania-compatible，也须验证其 mania 部分不会因 BMS 扩展而改变。
-6. 制作者套件（Skin Authoring Kit）至少包含：唯一内置 `oms-simple` 的可编辑源、带注释模板、字段/素材/事件/layout/capability/budget 参考、validator/diagnostic 用法、打包与导入说明；当前同时携带 Aurora 制作演练源。历史 complex 源只留仓库参考，不是发行依赖。套件不是 SDK DLL，也不是第三种 package 格式。
+6. 制作者套件（Skin Authoring Kit）至少包含：`oms-simple` 与 `oms-simpletou` 各自的可编辑源、带注释模板、字段/素材/事件/layout/capability/budget 参考、validator/diagnostic 用法、打包与导入说明；当前同时携带 Aurora 制作演练源。历史 complex 源只留仓库参考，不是发行依赖。套件不是 SDK DLL，也不是第三种 package 格式。
 
 ## fallback 与最小可玩约束
 
@@ -432,9 +432,13 @@ BMS原生挡板的覆盖范围、上下位置和透明度继续由原生owner控
 7. 每 callback 4096 / 每 update 16384 instruction、固定 state/heap、每 frame 256 set 和 16384 实际 clone 属性应用分别限额；每 instruction 检查取消。仅允许六个数值 scene 属性，不暴露 CLR/对象/任意 IO/玩法写 API。超限、越权或数值异常只熔断脚本，保持同一 scene 的基础表现；普通 note/key/judgement 不依赖用户授权。
 8. presentation tick 固定 60 Hz gameplay time，先处理 tick 前的旧 baseline，再按 canonical sequence 折叠同时间事件；必须等引擎 time 严格越过 tick 时间才封闭该 tick，不能由同帧暂时空的 queue 推断后续 playfield 已停止生产等时事件。render FPS 不改变结果。pause 不推进 tick；seek/retry/reload 的完整 Snapshot/Reset 重建 state/heap/seed。seed 来自 immutable program 指纹；profiler wall clock 只用于测量。故障不能由普通 Reset 隐式解除。Settings 提供稳定诊断、源行、callback/instruction/heap 与 VM elapsed，性能报告须分别说明 VM 和实际 scene host 测量及机器环境。
 
-## 唯一内置与星轨退役
+## 内置皮肤与星轨退役
 
-用户已明确放弃 complex，只继续打磨 simple。静线是唯一内置、首次默认与正式保底；星轨不再是内置选项、启动依赖或构建对象，历史作者文件仅保留参考。旧内置星轨选择迁回静线，普通用户导入的皮肤不清除；不再要求星轨视觉签收。仅可识别并退役旧固定内置身份，不按名字、内容相似度或历史 complex hash 清除普通用户导入包；不删除用户文件。固定身份不能登记为外部或受管目录。静线继续经同一 publication/lease/detach 协议承担唯一 fallback。
+静线（`oms-simple.osk`）是首次默认与唯一必要部件保底。SimpleTou（`oms-simpletou.osk`）使用独立固定身份，玩家可在 BMS 或 mania 的模式及键数设置中选择。两者均从各自普通作者源打包，安装原件只读，各有与本次构建配对的校验和及工作副本。玩家可以导出内置皮肤，或在编辑器里保存独立副本。缺失或损坏 SimpleTou 原件时，只撤下这款选择。静线原件故障时提示修复安装，阻止游玩和预览。
+
+星轨已退役。只将旧内置星轨的固定身份迁回静线，同名或内容相似的普通用户导入包继续保留。内置固定身份不能登记为外部或受管目录。静线经 publication/lease/detach 协议提供最终回落。
+
+作者可在原皮肤的 `skin.ini` 显式启用 `[OMS]` 下的 `GameplayVisuals: Legacy`。未声明的公共视觉槽交给原游玩宿主，作者指定的单槽 Provide/Suppress 仍优先。舞台边缘、提示线和判定省略文件名时，先使用包内标准名或其动画首帧；透明图也算已有素材。必要的音符和长条继续按现有规则查找。SimpleTou 的 BMS 判定、键面动画使用同包原图，同一份包既能内置也能普通导入。
 
 ## playfield 与 BGA 布局约束
 
@@ -597,7 +601,7 @@ BMS选定包`BlackLaneWidth`是与NormalLaneWidth同单位的0.25..4横向权重
 
 用户对作品整体动画、美术安排或精细度的明确否定是产品修改依据，不能降格为“尚未观察”，也不能被可导入、渲染链/自动检查通过或历史 campaign 关闭记录抵消。总体反馈不自动提供特定玩法、键数、分辨率、设备或矩阵单项结果；未证实项继续未签收，不凭它为另一款皮肤签收或推断具体实现根因。当前状态和修改时机分别由 STATUS/PLAN 维护；用户明确结束本轮时只完成获准收尾，不借未达质量目标越过停止边界继续开发。
 
-1. 验证按实际改动面分层：仅改BMS ruleset组件且未触碰shared skin、mania compatibility或fallback authority时，至少覆盖用户package、Provide/Inherit/Suppress、BMS relevant/full与Release；修改shared skin、mania compatibility、scene/event或fallback authority时，必须追加core skin focused、mania relevant/full、BMS relevant/full与Release。C4还必须覆盖shared codec/catalog/resolver、三源exact material，C5还必须覆盖scene codec/runtime、event Snapshot/Reset、全部适用slot与revision并发矩阵；C6追加真实source/CLI bytecode作者包、Settings授权/拒绝/撤销/重启、版本失效、暂停及并发授权、预算熔断、三源无host整包验证与备份数据根G1。C7的真实静线、第三方缺件、canonical完整性/工作副本恢复、旧journal和保护记录迁移、真实设置导出、portable/custom-root/覆盖更新均属于自动gate；实际结论见STATUS，原人工签收门前仍保留`OmsSkin`隔离对照。
+1. 验证按实际改动面分层：仅改BMS ruleset组件且未触碰shared skin、mania compatibility或fallback authority时，至少覆盖用户package、Provide/Inherit/Suppress、BMS relevant/full与Release；修改shared skin、mania compatibility、scene/event或fallback authority时，必须追加core skin focused、mania relevant/full、BMS relevant/full与Release。C4还必须覆盖shared codec/catalog/resolver、三源exact material，C5还必须覆盖scene codec/runtime、event Snapshot/Reset、全部适用slot与revision并发矩阵；C6追加真实source/CLI bytecode作者包、Settings授权/拒绝/撤销/重启、版本失效、暂停及并发授权、预算熔断、三源无host整包验证与备份数据根G1。C7 的静线、SimpleTou、第三方缺件、canonical完整性/工作副本恢复、旧journal和保护记录迁移、真实设置导出、portable/custom-root/覆盖更新均属于自动gate；实际结论见STATUS，原人工签收门前仍保留`OmsSkin`隔离对照。
 2. parser/type assertion 不能替代真实 `SkinManager`、选择链、folder authority、event order 和生产 host 测试。进入画面必须另有真实 `OsuGame` → `PlayerLoader` → 普通 Player/自动演示的回归：宿主不得预先缓存具体 ruleset config；需要玩法配置的 layout preparer（如 mania 方向）从游戏的 `IRulesetConfigCache` 读取与实际 renderer 相同的最终配置，不能依赖后加载的 drawable 子树；BMS 外观样式只取选定包声明与该包配置覆盖。以非默认样式/方向验证进入、重试、退出及 live reload 拒绝；`OsuTestScene.CreateRuleset()` 自动注入的 `DrawableRulesetDependencies` 不能充当这一入口证据。
 3. layout最低矩阵：P1-K decode/override→converter→manager/layout owner→真实renderer；5K/7K × P1/P2/CenterP1/CenterP2、9K BMS、9K PMS、14K及mania single/dual。每格覆盖stable identity、explicit logical/visual/global/group-local index、lane order/bounds/scratch/deck/centre gap、BGA viewport、gauge/combo/HUD safe slot、aspect/DPI/safe-area、逐字段fallback、mod后LaneId与时序不变，并证明全部production consumer持同一snapshot reference。
 4. sandbox 最低矩阵：权限拒绝、无限循环、内存/节点超限、异常熔断、replay determinism、seek/retry/pause/reload 和 profiler。

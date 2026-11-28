@@ -1,8 +1,8 @@
 ﻿param([switch]$RebuildAssets)
 $ErrorActionPreference = 'Stop'
-foreach ($name in @('oms-simple')) {
+foreach ($name in @('oms-simple', 'oms-simpletou')) {
     $source = Join-Path $PSScriptRoot ('sources/' + $name)
-    if ($RebuildAssets) { & (Join-Path $PSScriptRoot 'Author.ps1') -Action generate -Source $source }
+    if ($RebuildAssets -and $name -eq 'oms-simple') { & (Join-Path $PSScriptRoot 'Author.ps1') -Action generate -Source $source }
     & (Join-Path $PSScriptRoot 'Author.ps1') -Action pack -Source $source -Output (Join-Path $PSScriptRoot ('dist/' + $name + '.osk'))
     $stream = [IO.File]::OpenRead((Join-Path $PSScriptRoot ('dist/' + $name + '.osk')))
     $algorithm = [Security.Cryptography.SHA256]::Create()

@@ -89,7 +89,7 @@ try {
         Assert-RegularPath $file.Target
         [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file.Target)) | Out-Null
         $staged = Join-Path $backupRoot ('new/' + $file.Relative)
-        $isCanonical = $file.Relative -in @('Skins/Canonical/oms-simple.osk', 'Skins/Canonical/oms-complex.osk')
+        $isCanonical = $file.Relative -in @('Skins/Canonical/oms-simple.osk', 'Skins/Canonical/oms-simpletou.osk', 'Skins/Canonical/oms-complex.osk')
         if ($isCanonical) {
             # ReadOnly belongs to the file, including any external hard links. Never change the old file.
             # Prepare only this invocation's private copy, then preserve the old name before installing it.

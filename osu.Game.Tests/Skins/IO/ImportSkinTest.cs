@@ -356,6 +356,7 @@ namespace osu.Game.Tests.Skins.IO
         });
 
         [TestCase("oms-simple.osk")]
+        [TestCase("oms-simpletou.osk")]
         public Task TestImportingInstalledCanonicalArchivePreservesOriginalAndUsesOrdinaryUserRecords(string filename) => runSkinTest(async osu =>
         {
             var skinManager = osu.Dependencies.Get<SkinManager>();
@@ -363,6 +364,16 @@ namespace osu.Game.Tests.Skins.IO
             byte[] bytes = File.ReadAllBytes(original);
             DateTime lastWrite = File.GetLastWriteTimeUtc(original);
             FileAttributes attributes = File.GetAttributes(original);
+
+            Guid installedId = filename == CanonicalSkinPackage.SIMPLETOU_PACKAGE_FILENAME ? SkinInfo.OMS_SIMPLETOU_SKIN : SkinInfo.OMS_SKIN;
+            var installed = skinManager.GetAllUsableSkins().Single(skin => skin.ID == installedId);
+            var storage = osu.Dependencies.Get<Storage>();
+            var exports = (storage as OsuStorage)?.GetExportStorage() ?? storage.GetStorageForDirectory("exports");
+            var previousExports = exports.GetFiles(string.Empty, "*.osk").ToArray();
+            await skinManager.ExportSkin(installed);
+            string exported = exports.GetFiles(string.Empty, "*.osk").Except(previousExports).Single();
+            Assert.That(File.ReadAllBytes(exports.GetFullPath(exported)), Is.EqualTo(bytes));
+
             var imported = await skinManager.Import(new ImportTask(original));
             Assert.Multiple(() =>
             {
@@ -372,6 +383,7 @@ namespace osu.Game.Tests.Skins.IO
                 Assert.That(File.GetAttributes(original), Is.EqualTo(attributes));
                 Assert.That(imported.PerformRead(info => info.Protected), Is.False);
                 Assert.That(imported.ID, Is.Not.EqualTo(SkinInfo.OMS_SKIN));
+                Assert.That(imported.ID, Is.Not.EqualTo(SkinInfo.OMS_SIMPLETOU_SKIN));
                 Assert.That(imported.PerformRead(info => info.InstantiationInfo), Is.EqualTo(SkinManagedFolderFactory.ALLOWED_INSTANTIATION_INFO));
                 Assert.That(imported.PerformRead(info => info.Files.Count), Is.GreaterThan(1));
             });

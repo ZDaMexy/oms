@@ -25,6 +25,8 @@ namespace osu.Game.Skinning
     public static class CanonicalSkinPackage
     {
         internal const string PACKAGE_FILENAME = "oms-simple.osk";
+        internal const string SIMPLETOU_PACKAGE_FILENAME = "oms-simpletou.osk";
+        private const string simpletou_hash_resource_name = "osu.Game.Skins.Canonical.oms-simpletou.sha256";
         internal const string COMPLEX_RECORD_HASH = "oms.skin.builtin.complex.v1";
         internal const string WORKING_DIRECTORY = "skin-canonical";
         internal const string HASH_RESOURCE_NAME = "osu.Game.Skins.Canonical.oms-simple.sha256";
@@ -48,6 +50,16 @@ namespace osu.Game.Skinning
             // Stable installation metadata permits recovery across package upgrades. Runtime content identity is
             // always the independently verified immutable capsule revision, never this record marker.
             Hash = RECORD_HASH,
+        };
+
+        internal static SkinInfo CreateSimpleTouInfo() => new SkinInfo
+        {
+            ID = SkinInfo.OMS_SIMPLETOU_SKIN,
+            Name = "SimpleTou",
+            Creator = "Lazer",
+            Protected = true,
+            InstantiationInfo = SkinManagedFolderFactory.ALLOWED_INSTANTIATION_INFO,
+            Hash = "oms.skin.builtin.simpletou.v1",
         };
 
         // Exact retired installation metadata, used only to remove its fileless protected Realm record.
@@ -76,6 +88,9 @@ namespace osu.Game.Skinning
 
         internal static CanonicalSkinInstallationResult Load(Storage storage, IStorageResourceProvider resources)
             => loadInstalled(storage, resources, PACKAGE_FILENAME, HASH_RESOURCE_NAME, CreateInfo());
+
+        internal static CanonicalSkinInstallationResult LoadSimpleTou(Storage storage, IStorageResourceProvider resources)
+            => loadInstalled(storage, resources, SIMPLETOU_PACKAGE_FILENAME, simpletou_hash_resource_name, CreateSimpleTouInfo());
 
         private static CanonicalSkinInstallationResult loadInstalled(Storage storage, IStorageResourceProvider resources,
             string packageFilename, string hashResourceName, SkinInfo info)

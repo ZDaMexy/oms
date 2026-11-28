@@ -791,23 +791,23 @@ OMS continues to use osu!lazer's `ISkin` / `ISkinSource` / `SkinnableDrawable` a
 
 ### 13.1 Product Direction
 
-- OMS ships **`oms-simple`** as the sole built-in, initial default and immutable final fallback. `oms-complex` is retired; its author files and prior public-API validation remain historical references, not a shipping or acceptance dependency. Migrate only its exact former built-in identity; never remove ordinary user imports by name or visual similarity.
+- The built-in choices are **`oms-simple` (静线)** and **`oms-simpletou` (SimpleTou)**. Both cover BMS and mania. 静线 alone supplies the initial default and final fallback. If the SimpleTou original is unavailable, omit that choice and keep the other usable skins available. Migrate only the retired `oms-complex` built-in identity. Preserve ordinary user imports.
 - Automated rendering, campaign closure and local improvement feedback do not constitute complete visual acceptance. Preserve outstanding matrix/device gates and current product feedback in [P1-A STATUS](../subline/P1-A/DEVELOPMENT_STATUS.md), without resuming complex or inferring release approval.
 - Each package contains a **global layer plus separate mania and BMS ruleset layers**.
 - Mania and BMS do not need to share the same gameplay asset semantics; they are integrated into each package, but remain independent ruleset skin implementations.
 - `Argon`, `Triangles`, `DefaultLegacy`, `Retro`, and other osu!lazer-native built-in default skins must be removed from OMS's final shipped default selection surface once OMS replacement coverage is complete.
 - During transition, code may temporarily retain upstream classes or resources, but no new OMS feature may depend on them as the intended release fallback.
 - Hard-coded placeholder `Box`-based visuals are acceptable only as temporary development scaffolding. They are not an acceptable release-state fallback once the corresponding Phase 1.1 task is complete.
-- `SKIN/SimpleTou-Lazer` may remain a mania compatibility/reference source, but it is not the architecture or private resource source for the BMS runtime. Direct-drawn BMS visuals are migration/failure feedback, not proof of release-ready default coverage.
+- Lazer’s original `SKIN/SimpleTou-Lazer` supplies artwork and sound for the editable SimpleTou adaptation. The OMS mappings for BMS and mania and their layouts live in `skin-authoring/sources/oms-simpletou`.
 - `BmsLegacySkin : LegacySkin`, `.osk` routing and F1 static config form the compatibility authoring base. The final fallback is validated `oms-simple.osk`; programmatic themed rendering is migration scaffolding only. Authority lives in [P1-A CONSTRAINTS](../subline/P1-A/TECHNICAL_CONSTRAINTS.md), [P1-A PLAN](../subline/P1-A/DEVELOPMENT_PLAN.md) and [SKINNING.md](../other/SKINNING.md).
 - Abnormal-period G1/F2/Lua/mania-adapter/reference-default work may re-enter only as isolated slices with authority-specific tests, path-containment proof and real-device acceptance; never restore it in bulk. Recovery evidence is preserved in the [recovery audit](../other/SKIN_SYSTEM_RECOVERY_20260710.md).
-- **Skin V1 authority:** the first complete version is an external gameplay-skin runtime, not a larger family of fixed BMS C# visuals. The engine owns gameplay truth, playfield/BGA layout, generic rendering, package isolation and fallback resolution; `.osk` packages own every concrete colour, asset, node and animation. Mania/BMS share a neutral ini/asset/animation/event runtime and keep ruleset-specific topology adapters. V1 ships `oms-simple.osk` containing mania+BMS, editable source and the same authoring path as third-party skins. Development builds and publishing regenerate its canonical package and embedded integrity anchor from the author source; manually refreshing the author distribution ZIP is not a runtime prerequisite.
+- **Skin V1 authority:** the first complete version is an external gameplay-skin runtime, not a larger family of fixed BMS C# visuals. The engine owns gameplay truth, playfield/BGA layout, generic rendering, package isolation and fallback resolution; `.osk` packages own every concrete colour, asset, node and animation. Mania/BMS share a neutral ini/asset/animation/event runtime and keep ruleset-specific topology adapters. V1 provides both built-ins as editable mania+BMS packages through the public authoring path. Development builds and publishing regenerate each canonical package and its embedded integrity checksum from its own author source.
 
 - **Selection and editing:** BMS and mania persist separate skin choices. Settings exposes a fixed data-root `chartskin` folder and manual refresh; external-folder registration is no longer a settings surface, while existing records remain preserved and read-only. The restored component layout editor writes an independent Realm copy and applies saved changes through normal selection after preview detachment; it does not mutate the active package or expose a new scene/script editor. Detailed authority remains in [P1-A CONSTRAINTS](../subline/P1-A/TECHNICAL_CONSTRAINTS.md#g1选择ui与startup协调).
 
 ### 13.1.1 Phase 1.1 implementation boundaries
 
-- `SKIN/SimpleTou-Lazer` remains a mania-side compatibility/reference source, not the architecture or private resource source for the BMS runtime.
+- Both rulesets access the SimpleTou adaptation through the same authoring interfaces as other skins. No BMS runtime dependency on the legacy source tree is needed.
 - Current execution order and gates are not repeated here; read [mainline PLAN](DEVELOPMENT_PLAN.md) and [P1-A PLAN](../subline/P1-A/DEVELOPMENT_PLAN.md).
 - Do not build mania and BMS twice. Share codecs, scene/animation primitives, event envelopes, diagnostics, reload and sandbox; keep mania stage/column and BMS scratch/DP/BGA/gauge adapters separate.
 - Do not resume post-cutoff G1/F2/Lua/reference-default code in bulk. The old F/G labels remain historical indexes only; current execution authority is the P1-A campaign plan and its exit gates.
@@ -820,9 +820,9 @@ OMS Skin V1 lookup is tri-state:
 - `Inherit`: continue per-component through the fallback chain.
 - `Suppress`: intentionally omit an optional visual; do not re-inject the OMS visual behind it.
 
-The gameplay-package `Inherit` order is shown below. The runtime now terminates at the verified ordinary `oms-simple.osk` package. Installation failure requires explicit repair and blocks gameplay/preview; it must not silently restore programmatic `OmsSkin`. Retained legacy classes are historical/manual comparison material. Physical deletion and final product acceptance remain gated by [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md).
+The gameplay-package `Inherit` order is shown below. The runtime now terminates at the verified ordinary `oms-simple.osk` package. Failure of the required `oms-simple.osk` installation requires explicit repair and blocks gameplay/preview; it must not silently restore programmatic `OmsSkin`. Retained legacy classes are historical/manual comparison material. Physical deletion and final product acceptance remain gated by [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md).
 
-1. User-selected external package.
+1. The selected skin, including SimpleTou or an imported package.
 2. Ruleset adapter / compatibility layer.
 3. Read-only, validated `oms-simple.osk` canonical fallback.
 
@@ -978,7 +978,7 @@ Not permitted after Phase 1.1 completion:
 
 - Public OMS builds whose normal no-custom-skin experience is still Argon/Triangles/Legacy/Retro-derived
 - BMS gameplay visuals that disappear or become blank when upstream default skin resources are removed
-- Theme-specific programmatic fallback visuals below `oms-simple`; canonical-package failure must enter an explicit install-repair path
+- Theme-specific programmatic fallback visuals below `oms-simple`; failure of the required fallback original must enter an explicit install-repair path
 
 ### 13.8 Implementation Rules
 
@@ -1002,12 +1002,12 @@ The skin system must ship with both non-visual and visual validation:
 - Packaging checks confirming public builds do not expose upstream built-in skins as OMS defaults.
 - Full layout matrix tests for 5K/7K four styles, 9K BMS/PMS and 14K, including lane roles/bounds, shared gauge/combo/BGA descriptor consumption and no timing drift.
 - Tri-state `Provide/Inherit/Suppress`, legacy explicit-presence, G1 authority/containment/atomic reload, event ordering and sandbox capability/budget tests.
-- `oms-simple.osk` containing mania+BMS, plus third-party public-API inputs; canonical fallback integrity/recovery and absence of a programmatic product-visual layer are release tests. Historical complex proof does not require continuing that skin.
+- `oms-simple.osk` and `oms-simpletou.osk`, each covering mania+BMS, plus third-party public-API inputs; canonical fallback integrity/recovery and absence of a programmatic product-visual layer are release tests. Historical complex proof does not require continuing that skin.
 
 ### 13.10 Phase Placement
 
 - Core OMS Skin V1 is a **Phase 1.1** priority, not a deferred Phase 2 polish item.
-- Phase 1.1 completes only when the shared external runtime, safe storage/reload, layout matrix, `oms-simple` and third-party authoring proof, Authoring Kit and `oms-simple` canonical fallback are usable for mania and BMS, with theme-specific programmatic fallback removed from the product render chain and the outstanding acceptance gates met. Additional scene nodes/events may extend in Phase 2 without changing the versioned V1 contract.
+- Phase 1.1 completes only when the shared external runtime, safe storage/reload, layout matrix, both built-ins and third-party authoring proof, Authoring Kit and `oms-simple` canonical fallback are usable for mania and BMS, with theme-specific programmatic fallback removed from the product render chain and the outstanding acceptance gates met. Additional scene nodes/events may extend in Phase 2 without changing the versioned V1 contract.
 
 ---
 
@@ -1052,7 +1052,7 @@ Offline gameplay and local scores remain fully functional. A persistent pending 
 
 ### Phase 1.1 — OMS Skin System
 
-mania/BMS 共享外部 ini/asset/scene/event/script runtime、唯一 layout、三态组件解析、安全存储/reload、唯一 canonical simple 与第三方公开作者路径、Authoring Kit、程序化主题渲染退出及 release gate。完成定义见 §13.10，当前未完成项见 P1-A PLAN。
+mania/BMS 共享外部 ini/asset/scene/event/script runtime、唯一 layout、三态组件解析、安全存储/reload、两套内置与第三方共用公开作者路径、静线唯一保底、Authoring Kit、程序化主题渲染退出及 release gate。完成定义见 §13.10，当前未完成项见 P1-A PLAN。
 
 ### Phase 2 — BMS Feature Complete
 

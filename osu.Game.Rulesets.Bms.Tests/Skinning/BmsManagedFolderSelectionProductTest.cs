@@ -1876,6 +1876,46 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             });
         }
 
+        [TestCase("blocked working copy")]
+        [TestCase("reserved record occupied")]
+        public void TestUnavailableSimpleTouLeavesDefaultPlayableAndPreservesEvidence(string fault)
+        {
+            AddStep("start with an unavailable optional skin", () =>
+            {
+                Storage storage = LocalStorage.GetStorageForDirectory($"optional skin failure {Guid.NewGuid():N}");
+                using var realm = new RealmAccess(storage, "client");
+                string target = storage.GetFullPath(Path.Combine(CanonicalSkinPackage.WORKING_DIRECTORY, CanonicalSkinPackage.SIMPLETOU_PACKAGE_FILENAME));
+                if (fault == "blocked working copy")
+                    Directory.CreateDirectory(target);
+                else
+                {
+                    SkinInfo preserved = CanonicalSkinPackage.CreateSimpleTouInfo();
+                    preserved.Name = "Pre-existing record";
+                    realm.Write(r => r.Add(preserved));
+                }
+
+                var restarted = new SkinManager(storage, realm, host, Resources, Audio, Scheduler);
+                try
+                {
+                    Assert.That(restarted.IsGameplaySkinInstallationAvailable, Is.True);
+                    Assert.That(restarted.BuiltInSimpleTouSkin, Is.Null);
+                    Assert.That(restarted.GetAllUsableSkins().Select(record => record.ID), Is.EqualTo(new[] { SkinInfo.OMS_SKIN }));
+                    restarted.SetSkinFromConfiguration(SkinInfo.OMS_SIMPLETOU_SKIN.ToString());
+                    Assert.That(CanonicalSkinPackage.IsCanonicalSkin(restarted.CurrentSkin.Value), Is.True);
+                    Assert.That(restarted.CanExport(restarted.DefaultOmsSkin.SkinInfo), Is.True);
+
+                    if (fault == "blocked working copy")
+                        Assert.That(Directory.Exists(target), Is.True);
+                    else
+                        Assert.That(realm.Run(r => r.Find<SkinInfo>(SkinInfo.OMS_SIMPLETOU_SKIN)!.Name), Is.EqualTo("Pre-existing record"));
+                }
+                finally
+                {
+                    restarted.ShutdownManagedFolderMutations();
+                }
+            });
+        }
+
         [TestCase("exact")]
         [TestCase("user-file")]
         [TestCase("changed-name")]
@@ -1951,8 +1991,8 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                         }
                     }
                     Assert.That(realm.Run(r => r.All<SkinInfo>().AsEnumerable().Select(info => info.ID).ToArray()),
-                        Is.EquivalentTo(new[] { SkinInfo.OMS_SKIN }),
-                        "Safe startup retains only the simple record; uncertain recovery creates no new protected evidence.");
+                        Is.EquivalentTo(variation == "exact" ? new[] { SkinInfo.OMS_SKIN, SkinInfo.OMS_SIMPLETOU_SKIN } : new[] { SkinInfo.OMS_SKIN }),
+                        "Only a healthy installation with completed recovery may register the second built-in.");
                 }
                 finally
                 {
@@ -5789,7 +5829,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
         [Test]
         public void TestExternalFolderWorkspaceExplicitSelectionIsFreshAndImplicitSelectorsExcludeIt()
         {
-            var allowedImplicitCandidateIds = new HashSet<Guid> { SkinInfo.OMS_SKIN };
+            var allowedImplicitCandidateIds = new HashSet<Guid> { SkinInfo.OMS_SKIN, SkinInfo.OMS_SIMPLETOU_SKIN };
             string packageRoot = string.Empty;
             Guid recordId = Guid.Empty;
             string displayLabel = string.Empty;

@@ -37,5 +37,13 @@ skin-authoring/dist/*.sha256 text eol=lf
 skin-authoring/docs/examples/**/*.json text eol=lf
 skin-authoring/docs/examples/**/*.script text eol=lf
 
+# Preserve the original SimpleTou Windows text bytes in its distributable copy.
+skin-authoring/sources/oms-simpletou/MainHUDComponents.json text eol=crlf
+skin-authoring/sources/oms-simpletou/Playfield.json text eol=crlf
+skin-authoring/sources/oms-simpletou/Results.json text eol=crlf
+skin-authoring/sources/oms-simpletou/SongSelect.json text eol=crlf
+skin-authoring/sources/oms-simpletou/skininfo.json text eol=crlf
+skin-authoring/sources/oms-simpletou/skin.ini text eol=crlf
+
 # Original unsigned acceptance inputs are preserved byte for byte.
 skin-c7-acceptance/legacy/** -text

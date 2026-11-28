@@ -251,7 +251,7 @@ namespace SkinAuthoring
                 if (line.Key == null || line.Value == null || !(line.Key.StartsWith("NoteImage", StringComparison.Ordinal)
                     || line.Key.StartsWith("KeyImage", StringComparison.Ordinal) || line.Key is "StageLeft" or "StageRight" or "StageBottom" or "StageHint"))
                     continue;
-                string resource = line.Value.Trim();
+                string resource = line.Value.Trim().Replace('\\', '/');
                 nativeImageReferences?.Add(resource);
                 if (!safeResource(resource) || !captured.ContainsKey(resource + ".png") && !captured.ContainsKey(resource + "-0.png"))
                     errors.Add($"{path}:{line.LineNumber}: 找不到兼容素材 {resource}。");

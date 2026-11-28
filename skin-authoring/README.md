@@ -36,7 +36,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Author.ps1 -Action imp
 
 | 路径 | 内容 |
 | --- | --- |
-| `sources/oms-simple/` | 唯一内置静线的完整作者源；从它复制自己的作品 |
+| `sources/oms-simple/` | 默认皮肤静线的完整作者源，可用来创建自己的作品 |
+| `sources/oms-simpletou/` | 第二套内置皮肤 SimpleTou 的 BMS 与 mania 普通作者文件，修改后使用 `check` 和 `pack` |
 | `sources/aurora-study/` | 完整改色范例；过程见[演练](docs/WORKSHOP.md) |
 | `docs/examples/` | 带操作步骤和预期效果的学习文件；按各自 README 使用 |
 | `Author.ps1` | `new / generate / check / pack / import / update` |
@@ -54,4 +55,4 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Author.ps1 -Action imp
 dotnet build tools/SkinAuthoring -c Release
 ```
 
-此开发存储入口不属于发行套件。普通作者直接使用附带工具即可。游戏正常 build/run/publish 会从静线作者源准备内置包；不需要为了制作自己的作品覆盖安装原件或运行构建脚本。开发验证状态在源码仓库 `doc_md/subline/P1-A/` 维护，不是制作套件的使用前提。
+此开发存储入口不属于发行套件。普通作者直接使用附带工具即可。游戏正常 build/run/publish 会从静线与 SimpleTou 的作者源准备两套内置包；不需要为了制作自己的作品覆盖安装原件或运行构建脚本。开发验证状态在源码仓库 `doc_md/subline/P1-A/` 维护，不是制作套件的使用前提。

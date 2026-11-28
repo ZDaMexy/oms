@@ -11,7 +11,7 @@
 
 Autoplay跳转、统计及Omni血条/默认FC的既有修复与保留人工门取[P1-A状态](../subline/P1-A/DEVELOPMENT_STATUS.md)，不把原窗口待验列为恢复Omni自动开发的队列。其它设备、长条/键音/BGA和长期门仍沿下方P1-B/P1-E/P1-J/P1-L与P1-G。[既有游玩审查](../other/GAMEPLAY_REVIEW_20261019.md)只作输入，正常窗口、隔离宿主与发行证据分开。
 
-独立Standard Model Skin Omni Until 26以[P1-A已交付状态](../subline/P1-A/DEVELOPMENT_STATUS.md)为输入，后续按实际反馈或新来源继续，未解来源和更早HDD边界取[P1-A计划](../subline/P1-A/DEVELOPMENT_PLAN.md#iidx-历代皮肤作品)。Lightning仍按10月29日要求停止，两作品不混合素材或交付；SongSelect/Results 沿 OMS 界面和通用 PageAPI。静线原创美术及后续体验由 P1-A 验收。
+独立Standard Model Skin Omni Until 26以[P1-A已交付状态](../subline/P1-A/DEVELOPMENT_STATUS.md)为输入，后续按实际反馈或新来源继续，未解来源和更早HDD边界取[P1-A计划](../subline/P1-A/DEVELOPMENT_PLAN.md#iidx-历代皮肤作品)。Lightning仍按10月29日要求停止，两作品不混合素材或交付；SongSelect/Results 沿 OMS 界面和通用 PageAPI。两套内置皮肤的玩法表现由 P1-A 验收。
 
 先按[P3-IR 原生页面接续计划](../subline/P3-IR/CLIENT_NATIVE_SERVICES_PLAN.md)在用户正常OMS窗口对标lazer，验已交付模式→所属来源、BMS来源恢复、加载中关闭与阅读体验。按已授权的独立IR与完整玩家网站范围，沿[P3-IR真人接续](../subline/P3-IR/DEVELOPMENT_PLAN.md#原版官网部署后的接续)验收原账号、保存后的新局 / 断网补交、网站公开最佳可见记录及同谱同来源 / 条件，先完成OMS＋全量历史＋ED7K的P，再完成指定宿主与玩法的C；继续维护备份、增长和同库回退，不重复未变已过门。用户通过VS Code非调试启动当前工作区，发行构建自行执行，不生成额外Windows包或安装副本；旧 osu! API endpoint 与下方Phase 1.x门不变。
 
@@ -28,7 +28,7 @@ Sayobot真实纯mania及混合小包成功入库与稳定打开仍待补验，�
 交付Windows-only、离线优先OMS。Phase 1.x完成必须同时满足：
 
 1. BMS/mania主流程与本地数据升级不阻断用户。
-2. Skin V1静线及第三方包、公开三态作者能力及canonical fallback通过P1-A全部门，程序化主题视觉退出产品链；用户包缺件/损坏仍可玩。
+2. Skin V1 静线、SimpleTou 及第三方包、公开三态作者能力及canonical fallback通过P1-A全部门，程序化主题视觉退出产品链；用户包缺件/损坏仍可玩。
 3. 输入、LN/CN/HCN、键音/BGA经真实设备与谱面验收。
 4. portable、自定义根及覆盖更新保全用户内容。
 5. Release及约定focused/full测试达到有效基线，已知失败逐项归因。
@@ -46,8 +46,8 @@ Sayobot真实纯mania及混合小包成功入库与稳定打开仍待补验，�
 当前静线质量目标、Global背景、独立转盘宽度与固定血槽合同见[机台结构记录](../other/SKIN_SIMPLE_CABINET_20260912.md)；LITONE仅作对照，后续以合格 beatmania style 的读谱、控制区与信息层级为准，不恢复complex。
 
 1. **C6已闭合**：可选脚本、真实作者入口/consumer与隔离能力、最终整包reload/G1自动门见[P1-A结果](../subline/P1-A/DEVELOPMENT_STATUS.md)。
-2. **C7 作品迭代**。静线是唯一内置、默认与保底。当前原创美术及实绘取 [P1-A 更新](../subline/P1-A/CHANGELOG.md#2026-11-27-静线原创美术更新)，剩余签收见 [P1-A 计划](../subline/P1-A/DEVELOPMENT_PLAN.md)，既有工程和安装证据按当时版本保留。
-3. 修改验证后按[集中清单](../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md)签收V-001～V-005及修改后的静线；自动结果不得代签实际画面与设备体验。未签收不得称Skin V1/release完成。
+2. **C7 作品迭代**。按两套内置皮肤分别验证。静线兼任首次默认与最终保底。当前作品、画面和待验项见 [P1-A 状态](../subline/P1-A/DEVELOPMENT_STATUS.md)。
+3. 修改验证后按[集中清单](../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md)签收 V-001～V-005 并分别观察静线与 SimpleTou；自动结果不得代签实际画面与设备体验。未签收不得称Skin V1/release完成。
 
 具体source、权限、预算、回退与journal迁移条件均以[P1-A C6/C7退出门](../subline/P1-A/DEVELOPMENT_PLAN.md)为准。P1-L继续拥有BGA内容/timeline/seek；不扩大beatmap-local作者面或移植LR2/beatoraja runtime。
 
@@ -73,7 +73,7 @@ TOTAL 的作者声明、家族缺省与新旧成绩版本合同由 [P1-C](../sub
 P1-F结合P1-G统一复核：
 
 - 当前客户端品牌、启动字标、窗口标题与应用图标；正常窗口及后续实际候选按 [P1-A 品牌计划](../subline/P1-A/DEVELOPMENT_PLAN.md#客户端品牌正常窗口验收)验收，旧候选不覆盖新增美术。
-- P1-A全部Skin V1门、最终静线与第三方包、公开选择面、canonical完整性/原子恢复及无程序化主题fallback。
+- P1-A全部Skin V1门、静线、SimpleTou 与第三方包、公开选择面、canonical完整性/原子恢复及无程序化主题fallback。
 - `portable.ini → data/`、bootstrap storage中的`storage.ini`与自定义根；保持已验证的完整包、覆盖工具与保存位置合同，补独立账户非便携及设备/长时发行体验。
 - Release build/publish、BMS full、mania/core relevant及各子线要求的测试；失败逐项稳定归因。
 - 发布说明区分code-provider/ini/scene/script能力，不宣称未通过门的G1、脚本、格式兼容或在线能力。

@@ -140,12 +140,15 @@ namespace osu.Game.Rulesets.Mania.Skinning
 
         public Texture DownTexture { get; }
 
+        public bool UsesKeyUpFallback { get; }
+
         public bool KeysUnderNotes { get; }
 
-        public ManiaGameplaySkinKeyMaterial(Texture upTexture, Texture downTexture, bool keysUnderNotes)
+        public ManiaGameplaySkinKeyMaterial(Texture upTexture, Texture? downTexture, bool keysUnderNotes)
         {
             UpTexture = upTexture ?? throw new ArgumentNullException(nameof(upTexture));
-            DownTexture = downTexture ?? throw new ArgumentNullException(nameof(downTexture));
+            UsesKeyUpFallback = downTexture == null;
+            DownTexture = downTexture ?? upTexture;
             KeysUnderNotes = keysUnderNotes;
         }
 

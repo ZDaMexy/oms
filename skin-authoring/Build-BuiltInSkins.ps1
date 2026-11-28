@@ -12,7 +12,7 @@ function Get-Hash([string]$Path) {
     try { return ([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
     finally { $algorithm.Dispose(); $stream.Dispose() }
 }
-foreach ($name in @('oms-simple')) {
+foreach ($name in @('oms-simple', 'oms-simpletou')) {
     $root = Join-Path $PSScriptRoot "sources/$name"
     $files = [Collections.Generic.SortedDictionary[string,string]]::new([StringComparer]::Ordinal)
     $pending = [Collections.Generic.Stack[string]]::new()

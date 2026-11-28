@@ -24,6 +24,98 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
 {
     public partial class TestSceneBmsAuthorSkinCapture
     {
+        private Action? gradeImageInput;
+
+        private void addGradeImageCaptureSteps()
+        {
+            BmsHitObject key = null!;
+            AddStep("prepare normal input for a perfect followed by a missed note", () =>
+            {
+                Assert.That(player, Is.TypeOf<BmsSoloPlayer>());
+                Assert.That(renderer.HasReplayLoaded.Value, Is.False);
+                Assert.That(player.GameplayState.Mods.OfType<BmsModAutoplay>(), Is.Empty);
+                var input = (BmsInputManager)renderer.GameplayInputManager!;
+                Assert.That(input.UseParentInput, Is.True);
+                captureObservedHostActivity = host.IsActive.Value;
+                captureHostActivity.BindTo((Bindable<bool>)host.IsActive);
+                captureHostActivity.Value = true;
+                int lane = renderer.Playfield.Lanes.Single(item => item.LayoutLane.Action == BmsAction.Key1).LayoutSnapshotLane!.LogicalIndex;
+                key = renderer.Beatmap.HitObjects.OfType<BmsHitObject>().First(note => note.LaneIndex == lane && note.CountsForScore);
+                gradeImageInput = () =>
+                {
+                    if (renderer.GameplaySkinEventRuntime!.AuthoritativeGameplayTime < key.StartTime - 5)
+                        return;
+                    gradeImageInput = null;
+                    Assert.That(input.TriggerOmsActionPressed(OmsAction.Key1P_1), Is.True);
+                    Assert.That(input.TriggerOmsActionReleased(OmsAction.Key1P_1), Is.True);
+                };
+            });
+
+            foreach (var (grade, phase, minimumAge, maximumAge) in new[]
+                     {
+                         (GameplaySkinJudgementGrade.Perfect, "perfect", 45, 160),
+                         (GameplaySkinJudgementGrade.Miss, "miss", 45, 160),
+                         (GameplaySkinJudgementGrade.Miss, "fading", 198, 219),
+                         (GameplaySkinJudgementGrade.Miss, "expired", 250, 400),
+                     })
+            {
+                AddUntilStep("freeze actual stage judgement " + phase, () =>
+                {
+                    double now = renderer.GameplaySkinEventRuntime!.AuthoritativeGameplayTime;
+                    if (!lightingState().CurrentJudgements.Any(current => current.Scope == GameplaySkinJudgementScope.Group
+                            && current.Judgement.Grade == grade && now - current.AppliedTime >= minimumAge && now - current.AppliedTime <= maximumAge))
+                        return false;
+                    if (gameplayClock.IsRunning)
+                        gameplayClock.Stop();
+                    return true;
+                });
+                AddWaitStep("settle the frozen stage drawable", 2);
+                AddStep("capture native judgement pixels and bounds " + phase, () =>
+                {
+                    Assert.That(score.HitEvents.Single(hit => ReferenceEquals(hit.HitObject, key)).Result, Is.EqualTo(HitResult.Perfect));
+                    var current = lightingState().CurrentJudgements.Single(item => item.Scope == GameplaySkinJudgementScope.Group && item.Judgement.Grade == grade);
+                    var sprites = lightingNodes().Where(node => node.PreparedNode.OwningSlotKey?.Slot == GameplaySkinSlotCatalog.JudgementDisplay
+                        && node.PreparedNode.OwningSlotKey.Target.GroupId == current.Judgement.GroupId && node.ContentDrawable is Sprite).ToArray();
+                    Assert.That(sprites, Is.Not.Empty);
+                    File.WriteAllText(Path.Combine(outputDirectory, $"grade-{phase}.json"), JsonSerializer.Serialize(new
+                    {
+                        grade = grade.ToString(),
+                        current.AppliedTime,
+                        time = renderer.GameplaySkinEventRuntime!.AuthoritativeGameplayTime,
+                        group = current.Judgement.GroupId!.Value,
+                        sprites = sprites.Select(node =>
+                        {
+                            var sprite = (Sprite)node.ContentDrawable;
+                            var bounds = sprite.ScreenSpaceDrawQuad.AABBFloat;
+                            return new { id = node.PreparedNode.Source.Id, bounds.X, bounds.Y, bounds.Width, bounds.Height,
+                                textureWidth = sprite.Texture?.Width, textureHeight = sprite.Texture?.Height, alpha = lightingAlpha(sprite) };
+                        }),
+                    }));
+                    capture = saveCapture($"grade-{phase}.png");
+                });
+                AddUntilStep("wait for judgement PNG", () => capture?.IsCompleted == true);
+                AddStep("resume after judgement capture", () =>
+                {
+                    capture!.GetAwaiter().GetResult();
+                    if (phase == "miss")
+                    {
+                        // This short transition can fit between two test steps. Freeze on the first rendered frame
+                        // reaching it, using only the normal judgement and the running gameplay clock.
+                        double origin = lightingState().CurrentJudgements.Single(item => item.Scope == GameplaySkinJudgementScope.Group
+                            && item.Judgement.Grade == GameplaySkinJudgementGrade.Miss).AppliedTime;
+                        gradeImageInput = () =>
+                        {
+                            if (renderer.GameplaySkinEventRuntime!.AuthoritativeGameplayTime < origin + 200)
+                                return;
+                            gradeImageInput = null;
+                            gameplayClock.Stop();
+                        };
+                    }
+                    gameplayClock.Start();
+                });
+            }
+        }
+
         private enum JudgementTimingCapturePhase
         {
             Disabled, Before, BeforeFrozen, Key, KeyIssued, KeyFrozen, Scratch, ScratchIssued, ScratchFrozen,

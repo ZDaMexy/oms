@@ -17,6 +17,7 @@ using osu.Framework.Testing;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
 using osu.Game.Rulesets.Bms.Beatmaps;
+using osu.Game.Rulesets.Bms.Difficulty;
 using osu.Game.Rulesets.Bms.Mods;
 using osu.Game.Rulesets.Bms.Objects;
 using osu.Game.Rulesets.Bms.Scoring;
@@ -29,6 +30,7 @@ using osu.Game.Skinning;
 using osu.Game.Skinning.Gameplay;
 using osu.Game.Tests;
 using osu.Game.Tests.Visual;
+using osu.Game.Tests.Visual.Skinning;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -44,7 +46,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
         [Resolved]
         private GameHost host { get; set; } = null!;
 
-        private Task<Live<SkinInfo>>? import;
+        private Live<SkinInfo> captureSkin = null!;
         private Task<(bool Applied, double Milliseconds)>? selection;
         private Task? capture;
         private string outputDirectory = null!;
@@ -54,8 +56,9 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
         private ScoreProcessor score = null!;
         private BmsPlayfieldStyle style;
         private BmsLongNoteMode longNoteMode;
-        private bool doublePlay;
-        private bool fiveKey;
+        private BmsKeymode keymode;
+        private bool doublePlay => keymode == BmsKeymode.Key14K;
+        private bool fiveKey => keymode == BmsKeymode.Key5K;
         private bool freezeHitPhase;
         private double? frozenHitPhase;
         private int sampledHitFrames;
@@ -85,23 +88,23 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             bool captureGameplayControls = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_GAMEPLAY_CONTROLS") == "1";
             bool captureJudgementTiming = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_JUDGEMENT_TIMING") == "1";
             bool captureComboStates = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_COMBO_STATES") == "1";
+            bool captureGradeImages = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_GRADE_IMAGES") == "1";
             autoAssistCaptureMode = readAutoAssistCaptureMode();
             bool captureAutoAssist = autoAssistCaptureMode != null;
-            bool normalPlayer = captureGameplayControls || captureJudgementTiming || captureAutoAssist || captureComboStates;
+            bool normalPlayer = captureGameplayControls || captureJudgementTiming || captureAutoAssist || captureComboStates || captureGradeImages;
             double completionOrigin = 0;
             double completionSeekTime = 0;
             double completionDuration = 0;
             int[] completionFrames = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_FC_FRAMES") is string frameList
                 ? [.. frameList.Split(',').Select(int.Parse)] : [32, 60, 90, 120, 145];
-            AddStep("require an isolated desktop and a local author package", () =>
+            AddStep("resolve the requested skin in an isolated desktop", () =>
             {
                 if (host is HeadlessGameHost)
                     Assert.Ignore("Pixel evidence requires the isolated desktop --exact-test runner.");
 
-                string? package = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_PACKAGE");
                 string? output = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_DIRECTORY");
-                if (string.IsNullOrEmpty(package) || string.IsNullOrEmpty(output))
-                    Assert.Ignore("Set OMS_AUTHOR_SKIN_PACKAGE and OMS_AUTHOR_SKIN_CAPTURE_DIRECTORY to run this opt-in capture.");
+                if (string.IsNullOrEmpty(output))
+                    Assert.Ignore("Set OMS_AUTHOR_SKIN_CAPTURE_DIRECTORY to run this opt-in capture.");
 
                 outputDirectory = Path.GetFullPath(output!);
                 Directory.CreateDirectory(outputDirectory);
@@ -117,8 +120,15 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                                           || Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_OPENING") == "1"
                                           || Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_LIGHTING_DETAILS") == "1"))
                     throw new InvalidOperationException("The COMBO capture has its own normal Player and sparse chart; run it separately from the other capture modes.");
-                doublePlay = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_KEYMODE") == "14K";
-                fiveKey = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_KEYMODE") == "5K";
+                keymode = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_KEYMODE")?.ToUpperInvariant() switch
+                {
+                    null or "7K" => BmsKeymode.Key7K,
+                    "5K" => BmsKeymode.Key5K,
+                    "9K" => BmsKeymode.Key9K_Bms,
+                    "9K_PMS" => BmsKeymode.Key9K_Pms,
+                    "14K" => BmsKeymode.Key14K,
+                    _ => throw new ArgumentException("Unsupported BMS capture keymode."),
+                };
                 longNoteMode = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_LONG_NOTE_MODE") switch
                 {
                     null or "cn" => BmsLongNoteMode.CN,
@@ -128,25 +138,21 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 };
                 style = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_PRESENTATION") == "p2"
                     ? BmsPlayfieldStyle.P2 : BmsPlayfieldStyle.P1;
-                if (doublePlay)
+                if (keymode is BmsKeymode.Key9K_Bms or BmsKeymode.Key9K_Pms or BmsKeymode.Key14K)
                     style = BmsPlayfieldStyle.Center;
                 var frameworkConfig = Game.Dependencies.Get<FrameworkConfigManager>();
                 frameworkConfig.SetValue(FrameworkSetting.WindowMode, WindowMode.Windowed);
                 frameworkConfig.SetValue(FrameworkSetting.WindowedSize, new System.Drawing.Size(1920, 1080));
-                import = Game.Dependencies.Get<SkinManager>().Import(new PreservingImportTask(File.OpenRead(package!), Path.GetFileName(package!)));
-                // The full local art library can exceed UntilStepButton's fixed ten-second deadline.
-                // This opt-in isolated host has its own watchdog; do not abandon its Realm writer mid-import.
-                import.GetAwaiter().GetResult();
+                captureSkin = AuthorSkinCaptureSource.Resolve(Game.Dependencies.Get<SkinManager>());
             });
-            AddUntilStep("wait for the normal package importer", () => import?.IsCompleted == true);
-            AddStep("select the imported package and a repeatable BMS chart", () =>
+            AddStep("select a repeatable BMS chart", () =>
             {
                 var ruleset = new BmsRuleset();
                 Game.Ruleset.Value = ruleset.RulesetInfo;
-                Game.Beatmap.Value = CreateWorkingBeatmap(captureComboStates
+                Game.Beatmap.Value = CreateWorkingBeatmap(captureComboStates || captureGradeImages
                     ? createComboStatesChart(ruleset, doublePlay, fiveKey)
                     : captureAutoAssist ? createAutoAssistChart(ruleset, doublePlay, fiveKey)
-                    : createChart(ruleset, doublePlay, fiveKey));
+                    : createChart(ruleset, keymode));
                 Mod autoplay = ruleset.GetAutoplayMod()!;
                 Mod[] selectedMods = longNoteMode switch
                 {
@@ -164,16 +170,16 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             AddStep("select the author package as the actual BMS mode preference", () =>
             {
                 var skins = Game.Dependencies.Get<SkinManager>();
-                Live<SkinInfo> selected = import!.GetAwaiter().GetResult();
                 var watch = Stopwatch.StartNew();
                 selection = select();
                 async Task<(bool, double)> select() =>
-                    (await skins.SelectSkinForScopeAsync(new SkinSelectionScope("bms"), selected).ConfigureAwait(false), watch.Elapsed.TotalMilliseconds);
+                    (await skins.SelectSkinForScopeAsync(new SkinSelectionScope("bms"), captureSkin).ConfigureAwait(false), watch.Elapsed.TotalMilliseconds);
             });
             // Large author packages approach the framework UntilStep's fixed ten-second limit.
             // Keep the update thread processing the real asynchronous publication before the final bounded wait.
-            AddWaitStep("allow the large author selection its separate preparation budget", 600);
-            AddUntilStep("wait for the exact imported skin selection", () =>
+            if (!AuthorSkinCaptureSource.UsesInstalledPackage)
+                AddWaitStep("allow the large author selection its separate preparation budget", 600);
+            AddUntilStep("wait for the exact skin selection", () =>
             {
                 if (selection?.IsCompleted != true)
                     return false;
@@ -183,17 +189,18 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 {
                     Assert.That(selection.GetAwaiter().GetResult().Applied, Is.True);
                     Assert.That(skins.LastSelectionRejectionReason, Is.EqualTo(SkinSelectionRejectionReason.None));
-                    Assert.That(skins.CurrentSkin.Value.SkinInfo.ID, Is.EqualTo(import!.GetAwaiter().GetResult().ID));
-                    Assert.That(skins.CurrentSkinInfo.Value.ID, Is.EqualTo(import!.GetAwaiter().GetResult().ID));
+                    Assert.That(skins.CurrentSkin.Value.SkinInfo.ID, Is.EqualTo(captureSkin.ID));
+                    Assert.That(skins.CurrentSkinInfo.Value.ID, Is.EqualTo(captureSkin.ID));
                     Assert.That(skins.CurrentSkinScope, Is.EqualTo(new SkinSelectionScope("bms")));
                     Assert.That(skins.SelectionPreferences!.GetConfiguredSkinId(new SkinSelectionScope("bms")),
-                        Is.EqualTo(import!.GetAwaiter().GetResult().ID));
+                        Is.EqualTo(captureSkin.ID));
                 });
                 File.WriteAllText(Path.Combine(outputDirectory, "skin-selection.json"), System.Text.Json.JsonSerializer.Serialize(new
                 {
                     selection.GetAwaiter().GetResult().Applied,
                     selection.GetAwaiter().GetResult().Milliseconds,
                     selectedId = skins.CurrentSkinInfo.Value.ID,
+                    source = skins.CurrentRevision.SourceKind.ToString(),
                     scope = skins.CurrentSkinScope.ToString(),
                 }));
                 return true;
@@ -201,10 +208,11 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             AddStep("enter the real player", () =>
             {
                 var preferences = Game.Dependencies.Get<SkinOptionPreferences>();
-                preferences.SetOverride(import!.GetAwaiter().GetResult().ID, "bms", "layout", style == BmsPlayfieldStyle.P2 ? "p2" : "p1");
+                if (Game.Dependencies.Get<SkinManager>().CurrentSkin.Value.PreparedGameplaySkinPackage?.Manifest?.Options.Any(option => option.Id == "layout") == true)
+                    preferences.SetOverride(captureSkin.ID, "bms", "layout", style == BmsPlayfieldStyle.P2 ? "p2" : "p1");
                 if (Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_OPTIONS") is string overrides)
                     foreach (var choice in System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, string>>(overrides)!)
-                        preferences.SetOverride(import.GetAwaiter().GetResult().ID, "bms", choice.Key, choice.Value);
+                        preferences.SetOverride(captureSkin.ID, "bms", choice.Key, choice.Value);
                 var ruleset = new BmsRuleset();
                 // ReplayPlayer has its own transport controls and does not own normal BMS Start gestures.
                 Game.ScreenStack.Push(new PlayerLoader(() => player = normalPlayer
@@ -229,12 +237,20 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                     Is.Not.Empty.And.All.EqualTo(longNoteMode), "The capture must exercise the requested native long-note mode.");
                 var skins = Game.Dependencies.Get<SkinManager>();
                 var owner = renderer.Dependencies.Get<GameplaySkinLayoutRevisionOwner>();
-                Assert.That(owner.PackageRevision.RetainsExact(skins.CurrentRevision), Is.True);
-                Assert.That(CanonicalSkinPackage.IsCanonicalSkin(skins.CurrentSkin.Value), Is.False);
+                AuthorSkinCaptureSource.VerifyPublication(skins, owner, captureSkin);
+                Assert.That(((BmsBeatmap)renderer.Beatmap).BmsInfo.Keymode, Is.EqualTo(keymode));
+                var layout = owner.CurrentPublication!.Snapshot;
+                Assert.That(layout.Context.KeymodeId, Is.EqualTo(BmsGameplayLayoutSolver.KeymodeId(keymode)));
+                File.WriteAllText(Path.Combine(outputDirectory, "layout.json"), System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    context = layout.Context.KeymodeId,
+                    presentation = layout.Context.PresentationStyleId,
+                    lanes = layout.LanesInLogicalOrder.Select(lane => new { id = lane.TopologyEntry.Identity.Id.Value, lane.Rect }),
+                }));
                 Assert.That(renderer.GameplaySkinSceneRuntime, Is.Not.Null);
                 Assert.That(renderer.GameplaySkinSceneRuntime!.RuntimeFaults, Is.Empty);
                 Assert.That(player.ChildrenOfType<GameplaySkinAuxiliaryPanel>().Count(),
-                    Is.EqualTo(skins.CurrentSkin.Value.PreparedGameplaySkinPackage!.Manifest!.AuxiliaryDisplay == null ? 0 : 1));
+                    Is.EqualTo(skins.CurrentSkin.Value.PreparedGameplaySkinPackage?.Manifest?.AuxiliaryDisplay == null ? 0 : 1));
                 if (Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_BEAM_LAYER") is string beamCheck)
                     recordBeamLayer(beamCheck == "verify");
                 File.WriteAllText(Path.Combine(outputDirectory, "materials.json"), System.Text.Json.JsonSerializer.Serialize(
@@ -303,6 +319,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                         sampleAutoAssistCaptureInput();
                     if (captureComboStates)
                         sampleComboStatesCaptureInput();
+                    gradeImageInput?.Invoke();
                 })
                 { AlwaysPresent = true });
                 Game.Notifications.Hide();
@@ -310,7 +327,9 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 freezeHitPhase = captureBurst;
             });
 
-            if (captureComboStates)
+            if (captureGradeImages)
+                addGradeImageCaptureSteps();
+            else if (captureComboStates)
                 addComboStatesCaptureSteps();
             else if (captureAutoAssist)
                 addAutoAssistCaptureSteps();
@@ -354,7 +373,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
 
             // At 3700ms the first hold is active and the following ordinary notes are already in their
             // real drawable lifetime. Earlier sampling can accidentally assert against an unbound pooled note.
-            foreach (double time in captureFeedback || captureJudgementTiming || captureAutoAssist || captureComboStates ? Array.Empty<double>() : new[] { 2600d, 3700d, 4200d, 6800d, 10100d })
+            foreach (double time in captureFeedback || captureJudgementTiming || captureAutoAssist || captureComboStates || captureGradeImages ? Array.Empty<double>() : new[] { 2600d, 3700d, 4200d, 6800d, 10100d })
             {
                 double captureTime = time;
                 AddUntilStep($"play naturally to {captureTime:0}ms", () =>
@@ -605,15 +624,19 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             }
         }
 
-        private static IBeatmap createChart(BmsRuleset ruleset, bool doublePlay, bool fiveKey)
+        private static IBeatmap createChart(BmsRuleset ruleset, BmsKeymode mode)
         {
             var text = new StringBuilder("#TITLE SPARKLE SHOWER / OMS author capture\n#ARTIST Offline reference chart\n#DIFFICULTY 3\n#PLAYLEVEL 10\n#BPM 150\n#LNTYPE 1\n#BPM01 180\n#00408:01\n#WAV01 note.wav\n");
-            if (doublePlay)
+            if (mode == BmsKeymode.Key14K)
                 text.Append("#PLAYER 3\n");
-            string[] channels = doublePlay
-                ? ["11", "12", "13", "14", "15", "18", "19", "16", "21", "22", "23", "24", "25", "28", "29", "26"]
-                : fiveKey ? ["11", "12", "13", "14", "15", "16"]
-                : ["11", "12", "13", "14", "15", "18", "19", "16"];
+            string[] channels = mode switch
+            {
+                BmsKeymode.Key5K => ["11", "12", "13", "14", "15", "16"],
+                BmsKeymode.Key7K => ["11", "12", "13", "14", "15", "18", "19", "16"],
+                BmsKeymode.Key9K_Bms or BmsKeymode.Key9K_Pms => ["11", "12", "13", "14", "15", "16", "17", "18", "19"],
+                BmsKeymode.Key14K => ["11", "12", "13", "14", "15", "18", "19", "16", "21", "22", "23", "24", "25", "28", "29", "26"],
+                _ => throw new ArgumentOutOfRangeException(nameof(mode)),
+            };
             for (int measure = 1; measure <= 8; measure++)
             {
                 for (int lane = 0; lane < channels.Length; lane++)
@@ -625,21 +648,14 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                         .Append(measure % 2 == 0 ? "01000100" : lane % 2 == 0 ? "01000001" : "00010000").Append('\n');
                 }
             }
-            var decoded = new BmsBeatmapDecoder().DecodeText(text.ToString(), fiveKey ? "author-capture.bms" : "author-capture.bme");
+            string filename = mode switch
+            {
+                BmsKeymode.Key9K_Pms => "author-capture.pms",
+                BmsKeymode.Key5K or BmsKeymode.Key9K_Bms => "author-capture.bms",
+                _ => "author-capture.bme",
+            };
+            var decoded = new BmsBeatmapDecoder().DecodeText(text.ToString(), filename);
             return new BmsDecodedBeatmap(decoded) { BeatmapInfo = { Ruleset = ruleset.RulesetInfo } };
-        }
-
-        private sealed class PreservingImportTask : ImportTask
-        {
-            public PreservingImportTask(Stream stream, string filename)
-                : base(stream, filename)
-            {
-            }
-
-            public override void DeleteFile()
-            {
-                // The reference package is the author's deliverable; importing into disposable storage retains it.
-            }
         }
     }
 }

@@ -17,7 +17,7 @@ namespace osu.Game.Rulesets.Bms.Tests
             Assert.Multiple(() =>
             {
                 Assert.That(container.Shell.Masking, Is.True);
-                Assert.That(container.Shell.CornerRadius, Is.EqualTo(6));
+                Assert.That(container.Shell.CornerRadius, Is.EqualTo(20));
             });
         }
 

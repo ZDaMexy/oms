@@ -26,8 +26,8 @@
 - [静线判定与血槽细节](SKIN_SIMPLE_STAGE_HUD_20260913.md)：图10之后的薄音符、同源舞台模板、固定血槽外框与真实读数。
 - [静线演奏信息与键区比例](SKIN_SIMPLE_INFORMATION_20260913.md)：实时判定、MIN/BPM/MAX、曲名/难度、Score/HiSpeed，通用信息区域及实际画面验证。
 - [静线黑白轨与皿轨比例](SKIN_SIMPLE_LANE_PROPORTIONS_20260913.md)：参考图测量、独立黑键轨宽、皿旁间隔及音符透明边修正。
-- [历史双内置构建与后续退役](SKIN_BUILTIN_BUILD_20260912.md)：开发启动、build/publish 的源文件同步及当时发行证据；当前仅静线参与构建。
-- [历史双内置选择验证](SKIN_BUILTIN_SELECTION_20260912.md)：当时无需导入的选择、重启保留、游玩与安装恢复；当前仅静线内置。
+- [历史双内置构建与后续退役](SKIN_BUILTIN_BUILD_20260912.md)：开发启动、build/publish 的源文件同步及当时发行证据。当前构建输入见[发行说明](RELEASE.md#发行物内容)。
+- [历史双内置选择验证](SKIN_BUILTIN_SELECTION_20260912.md)：当时无需导入的选择、重启保留、游玩与安装恢复。现行选择与故障处理见[内置合同](../subline/P1-A/TECHNICAL_CONSTRAINTS.md#内置皮肤与星轨退役)。
 - [皮肤恢复审计](SKIN_SYSTEM_RECOVERY_20260710.md)：皮肤任务必读；恢复锚点、撤回范围与重新准入。
 - [schema 56 清点](SKIN_SYSTEM_SV1_0_INVENTORY_20260713.md)：副本取证与 SV1-0 历史证据，不授权重复操作生产数据。
 - [Skin V1 架构依据](SKIN_SYSTEM_V1_ARCHITECTURE_20260710.md)：设计解释；现行合同归 P1-A。

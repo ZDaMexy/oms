@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <Compile Include="..\osu.Game.Tests\Visual\Skinning\GameplaySkinOptionPresentationCapture.cs" Link="Skinning\GameplaySkinOptionPresentationCapture.cs" />
+    <Compile Include="..\osu.Game.Tests\Visual\Skinning\AuthorSkinCaptureSource.cs" Link="Skinning\AuthorSkinCaptureSource.cs" />
     <Content Include="..\skin-authoring\docs\examples\first-scene\**\*" Exclude="..\skin-authoring\docs\examples\first-scene\README.md">
       <Link>SkinManualExamples\first-scene\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

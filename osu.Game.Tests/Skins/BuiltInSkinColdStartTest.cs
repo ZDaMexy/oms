@@ -14,13 +14,19 @@ namespace osu.Game.Tests.Skins
     [TestFixture]
     public partial class BuiltInSkinColdStartTest
     {
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task TestSimpleOrRetiredComplexConfigurationBootstrapsIntoSimple(bool retiredComplex)
+        [TestCase("simple")]
+        [TestCase("retired")]
+        [TestCase("simpletou")]
+        public async Task TestConfiguredBuiltInRestoredAtColdStart(string choice)
         {
-            Guid selected = retiredComplex ? SkinInfo.OMS_COMPLEX_SKIN : SkinInfo.OMS_SKIN;
+            Guid selected = choice switch
+            {
+                "retired" => SkinInfo.OMS_COMPLEX_SKIN,
+                "simpletou" => SkinInfo.OMS_SIMPLETOU_SKIN,
+                _ => SkinInfo.OMS_SKIN,
+            };
             using var host = new ConfiguredHost(selected);
-            using var game = new ColdStartGame();
+            using var game = new ColdStartGame(selected == SkinInfo.OMS_COMPLEX_SKIN ? SkinInfo.OMS_SKIN : selected);
             await Task.Factory.StartNew(() => host.Run(game), TaskCreationOptions.LongRunning)
                       .WaitAsync(TimeSpan.FromSeconds(60)).ConfigureAwait(false);
             Assert.That(game.SelectionRestored, Is.True);
@@ -48,9 +54,12 @@ namespace osu.Game.Tests.Skins
         {
             public bool SelectionRestored { get; private set; }
 
-            public ColdStartGame()
+            private readonly Guid expected;
+
+            public ColdStartGame(Guid expected)
                 : base(null!, new DummyAPIAccess())
             {
+                this.expected = expected;
             }
 
             protected override void LoadComplete()
@@ -59,9 +68,11 @@ namespace osu.Game.Tests.Skins
                 Schedule(() =>
                 {
                     var manager = Dependencies.Get<SkinManager>();
-                    Assert.That(manager.CurrentSkinInfo.Value.ID, Is.EqualTo(SkinInfo.OMS_SKIN));
-                    Assert.That(manager.CurrentRevision.RecordId, Is.EqualTo(SkinInfo.OMS_SKIN));
-                    Assert.That(LocalConfig.Get<string>(OsuSetting.Skin), Is.EqualTo(SkinInfo.OMS_SKIN.ToString()));
+                    Assert.That(manager.CurrentSkinInfo.Value.ID, Is.EqualTo(expected));
+                    Assert.That(manager.CurrentRevision.RecordId, Is.EqualTo(expected));
+                    Assert.That(LocalConfig.Get<string>(OsuSetting.Skin), Is.EqualTo(expected.ToString()));
+                    Assert.That(LocalConfig.Get<string>(OsuSetting.SkinBms), Is.EqualTo(expected.ToString()));
+                    Assert.That(LocalConfig.Get<string>(OsuSetting.SkinMania), Is.EqualTo(expected.ToString()));
                     SelectionRestored = true;
                     Host.Exit();
                 });

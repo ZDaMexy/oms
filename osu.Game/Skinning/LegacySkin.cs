@@ -182,7 +182,7 @@ namespace osu.Game.Skinning
                     return SkinUtils.As<TValue>(new Bindable<bool>(existing.ShowJudgementLine));
 
                 case LegacyManiaSkinConfigurationLookups.ExplosionImage:
-                    return SkinUtils.As<TValue>(getManiaImage(existing, "LightingN"));
+                    return SkinUtils.As<TValue>(getManiaImage(existing, "LightingN", "lightingN", animatable: true));
 
                 case LegacyManiaSkinConfigurationLookups.ColumnLineColour:
                     return SkinUtils.As<TValue>(getCustomColour(existing, "ColourColumnLine"));
@@ -237,7 +237,7 @@ namespace osu.Game.Skinning
                     return SkinUtils.As<TValue>(getManiaImage(existing, $"NoteImage{maniaLookup.ColumnIndex}L"));
 
                 case LegacyManiaSkinConfigurationLookups.HoldNoteLightImage:
-                    return SkinUtils.As<TValue>(getManiaImage(existing, "LightingL"));
+                    return SkinUtils.As<TValue>(getManiaImage(existing, "LightingL", "lightingL", animatable: true));
 
                 case LegacyManiaSkinConfigurationLookups.KeyImage:
                     Debug.Assert(maniaLookup.ColumnIndex != null);
@@ -248,19 +248,19 @@ namespace osu.Game.Skinning
                     return SkinUtils.As<TValue>(getManiaImage(existing, $"KeyImage{maniaLookup.ColumnIndex}D"));
 
                 case LegacyManiaSkinConfigurationLookups.LeftStageImage:
-                    return SkinUtils.As<TValue>(getManiaImage(existing, "StageLeft"));
+                    return SkinUtils.As<TValue>(getManiaImage(existing, "StageLeft", "mania-stage-left"));
 
                 case LegacyManiaSkinConfigurationLookups.RightStageImage:
-                    return SkinUtils.As<TValue>(getManiaImage(existing, "StageRight"));
+                    return SkinUtils.As<TValue>(getManiaImage(existing, "StageRight", "mania-stage-right"));
 
                 case LegacyManiaSkinConfigurationLookups.BottomStageImage:
-                    return SkinUtils.As<TValue>(getManiaImage(existing, "StageBottom"));
+                    return SkinUtils.As<TValue>(getManiaImage(existing, "StageBottom", "mania-stage-bottom", animatable: true));
 
                 case LegacyManiaSkinConfigurationLookups.LightImage:
-                    return SkinUtils.As<TValue>(getManiaImage(existing, "StageLight"));
+                    return SkinUtils.As<TValue>(getManiaImage(existing, "StageLight", "mania-stage-light", animatable: true));
 
                 case LegacyManiaSkinConfigurationLookups.HitTargetImage:
-                    return SkinUtils.As<TValue>(getManiaImage(existing, "StageHint"));
+                    return SkinUtils.As<TValue>(getManiaImage(existing, "StageHint", "mania-stage-hint"));
 
                 case LegacyManiaSkinConfigurationLookups.Hit0:
                 case LegacyManiaSkinConfigurationLookups.Hit50:
@@ -268,7 +268,7 @@ namespace osu.Game.Skinning
                 case LegacyManiaSkinConfigurationLookups.Hit200:
                 case LegacyManiaSkinConfigurationLookups.Hit300:
                 case LegacyManiaSkinConfigurationLookups.Hit300g:
-                    return SkinUtils.As<TValue>(getManiaImage(existing, maniaLookup.Lookup.ToString()));
+                    return SkinUtils.As<TValue>(getManiaImage(existing, maniaLookup.Lookup.ToString(), $"mania-{maniaLookup.Lookup.ToString().ToLowerInvariant()}", animatable: true));
 
                 case LegacyManiaSkinConfigurationLookups.KeysUnderNotes:
                     return SkinUtils.As<TValue>(new Bindable<bool>(existing.KeysUnderNotes));
@@ -339,8 +339,21 @@ namespace osu.Game.Skinning
         private IBindable<Color4>? getCustomColour(IHasCustomColours source, string lookup)
             => source.CustomColours.TryGetValue(lookup, out var col) ? new Bindable<Color4>(col) : null;
 
-        private IBindable<string>? getManiaImage(LegacyManiaSkinConfiguration source, string lookup)
-            => source.ImageLookups.TryGetValue(lookup, out string? image) ? new Bindable<string>(image) : null;
+        private IBindable<string>? getManiaImage(LegacyManiaSkinConfiguration source, string lookup, string? defaultName = null, bool animatable = false)
+        {
+            if (source.ImageLookups.TryGetValue(lookup, out string? image))
+                return new Bindable<string>(image);
+
+            if (defaultName == null || !GameplaySkinDocument.UsesLegacyGameplayVisuals)
+                return null;
+
+            // Resolve the omitted name in this package before the aggregate asks a fallback for its own mapping.
+            if (GetTexture(defaultName) != null)
+                return new Bindable<string>(defaultName);
+
+            string firstFrame = defaultName + "-0";
+            return GetTexture(firstFrame) != null ? new Bindable<string>(animatable ? defaultName : firstFrame) : null;
+        }
 
         private IBindable<TValue>? legacySettingLookup<TValue>(SkinConfiguration.LegacySetting legacySetting)
             where TValue : notnull

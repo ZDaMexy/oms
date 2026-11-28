@@ -47,9 +47,11 @@ namespace osu.Game.Skinning.Gameplay
             => GetConfiguredSkinId(scope) ?? GetConfiguredSkinId(new SkinSelectionScope(scope.RulesetId))
                 ?? (Guid.TryParse(legacy.Value, out Guid id) ? id : SkinInfo.OMS_SKIN);
 
+        private static bool canAssign(Guid id) => !SkinFilesystemStorageResolver.IsFixedSkinId(id) || id == SkinInfo.OMS_SKIN || id == SkinInfo.OMS_SIMPLETOU_SKIN;
+
         public void SetSkin(SkinSelectionScope scope, Guid skinId)
         {
-            if (SkinFilesystemStorageResolver.IsFixedSkinId(skinId) && skinId != SkinInfo.OMS_SKIN)
+            if (!canAssign(skinId))
                 throw new ArgumentException("This skin cannot be assigned to a gameplay scope.", nameof(skinId));
             if (scope.KeyCount is not int keys)
             {
@@ -127,7 +129,7 @@ namespace osu.Game.Skinning.Gameplay
                             || key.Name != count.ToString(CultureInfo.InvariantCulture)
                             || !SkinSelectionScope.GetSupportedKeyCounts(property.Name).Contains(count)
                             || key.Value.Type != JTokenType.String || !Guid.TryParse(key.Value.Value<string>(), out Guid id)
-                            || (SkinFilesystemStorageResolver.IsFixedSkinId(id) && id != SkinInfo.OMS_SKIN))
+                            || !canAssign(id))
                             throw new JsonSerializationException();
                     }
                 }

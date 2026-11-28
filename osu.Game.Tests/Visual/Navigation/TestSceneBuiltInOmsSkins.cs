@@ -1,6 +1,7 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
 using System.Linq;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Game.Configuration;
@@ -12,21 +13,37 @@ namespace osu.Game.Tests.Visual.Navigation
     public partial class TestSceneBuiltInOmsSkins : OsuGameTestScene
     {
         [Test]
-        public void TestOnlySimpleIsBuiltInAndRetiredComplexSelectionReturnsToSimple()
+        public void TestBothBuiltInsCanBeSelectedAndRetiredComplexReturnsToSimple()
         {
             SkinManager manager = null!;
-            AddStep("inspect the sole installation skin without importing anything", () =>
+            Task<SkinSettingsPreview> preview = null!;
+            AddStep("inspect both built-in skins without importing anything", () =>
             {
                 manager = Game.Dependencies.Get<SkinManager>();
-                Assert.That(manager.GetAllUsableSkins().Select(skin => skin.ID), Is.EqualTo(new[] { SkinInfo.OMS_SKIN }));
-                Assert.That(manager.CanModify(manager.DefaultOmsSkin.SkinInfo), Is.False);
-                Assert.That(manager.CanDelete(SkinInfo.OMS_SKIN), Is.False);
-                Assert.That(manager.CanExport(manager.DefaultOmsSkin.SkinInfo), Is.True);
+                var installed = manager.GetAllUsableSkins();
+                Assert.That(installed.Select(skin => skin.ID), Is.EqualTo(new[] { SkinInfo.OMS_SKIN, SkinInfo.OMS_SIMPLETOU_SKIN }));
+                foreach (var skin in installed)
+                {
+                    Assert.That(manager.CanModify(skin), Is.False);
+                    Assert.That(manager.CanDelete(skin.ID), Is.False);
+                    Assert.That(manager.CanExport(skin), Is.True);
+                }
+                preview = manager.PrepareSettingsSkinAsync(installed[1]);
                 Assert.That(CanonicalSkinPackage.IsCanonicalSkin(manager.DefaultOmsSkin), Is.True);
-                manager.SelectNextSkin();
-                manager.SelectPreviousSkin();
             });
-            AddUntilStep("cycling retains simple", () => ReferenceEquals(manager.CurrentSkin.Value, manager.DefaultOmsSkin));
+            AddUntilStep("wait for optional skin preview", () => preview.IsCompleted);
+            AddStep("close settings preview and select SimpleTou", () =>
+            {
+                using (SkinSettingsPreview prepared = preview.GetAwaiter().GetResult())
+                    Assert.That(prepared.Skin, Is.SameAs(manager.BuiltInSimpleTouSkin));
+                manager.SelectNextSkin();
+            });
+            AddUntilStep("second built-in selected", () => ReferenceEquals(manager.CurrentSkin.Value, manager.BuiltInSimpleTouSkin));
+            AddAssert("simple stays the sole fallback behind SimpleTou", () => manager.AllSources.OfType<Skin>().Select(skin => skin.SkinInfo.ID)
+                .SequenceEqual(new[] { SkinInfo.OMS_SIMPLETOU_SKIN, SkinInfo.OMS_SKIN }));
+            AddAssert("SimpleTou is an optional protected revision", () => manager.CurrentRevision.SourceKind == SkinCurrentRevisionSourceKind.ProtectedBuiltIn);
+            AddStep("cycle back to simple", () => manager.SelectPreviousSkin());
+            AddUntilStep("simple selected", () => ReferenceEquals(manager.CurrentSkin.Value, manager.DefaultOmsSkin));
             AddStep("restore a retired complex selection", () => manager.SetSkinFromConfiguration(SkinInfo.OMS_COMPLEX_SKIN.ToString()));
             AddUntilStep("retired selection resolves to simple", () => manager.CurrentSkinInfo.Value.ID == SkinInfo.OMS_SKIN);
             AddUntilStep("configuration records the replacement", () => Game.LocalConfig.Get<string>(OsuSetting.Skin) == SkinInfo.OMS_SKIN.ToString());

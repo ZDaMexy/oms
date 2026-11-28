@@ -213,6 +213,9 @@ namespace osu.Game.Rulesets.Mania.Tests
                 Assert.That(key.Source.StableId, Is.EqualTo("legacy-beatmap-compatibility"));
                 Assert.That(key.Source.ContentRevision, Is.EqualTo(legacyBeatmap.GameplaySkinDocument.Identity.ContentRevision));
                 Assert.That(key.Source.ContentRevision, Is.Not.EqualTo(alternateLegacyBeatmap.GameplaySkinDocument.Identity.ContentRevision));
+                Assert.That(materials.Diagnostics.Where(diagnostic => diagnostic.Code == "mania.legacy.key-down-fallback")
+                                     .Select(diagnostic => diagnostic.Key!.Target.GlobalLogicalIndex),
+                    Is.EquivalentTo(new[] { 1, 3 }), "Only missing pressed images should warn. Present images can share the same texture instance.");
 
                 Assert.That(materials.Diagnostics.Any(diagnostic => diagnostic.Code == "OMS-SKIN-CODEC-009"), Is.True);
                 Assert.That(materials.Diagnostics.Any(diagnostic => diagnostic.Code == "gameplay-skin.public-resource.missing"
@@ -772,7 +775,7 @@ namespace osu.Game.Rulesets.Mania.Tests
             }
 
             public override Texture? GetTexture(string componentName, WrapMode wrapModeS, WrapMode wrapModeT)
-                => componentName.StartsWith("mania-key", StringComparison.Ordinal) ? texture : null;
+                => componentName.StartsWith("mania-key", StringComparison.Ordinal) && componentName != "mania-key2D" ? texture : null;
         }
 
         private sealed class OrderedTestSkinSource : ISkinSource

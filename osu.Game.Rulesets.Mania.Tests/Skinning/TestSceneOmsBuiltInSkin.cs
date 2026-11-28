@@ -117,7 +117,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
 
             AddAssert("is OMS skin", () => CanonicalSkinPackage.IsCanonicalSkin(skin) && ReferenceEquals(skin, skinManager.DefaultOmsSkin));
             AddAssert("is protected", () => skin.SkinInfo.PerformRead(s => s.Protected));
-            AddAssert("simple is the only installation skin selectable without import", () => selectableProtectedSkinCount == 1);
+            AddAssert("both installation skins are selectable without import", () => selectableProtectedSkinCount == 2);
             AddAssert("has the actual package stage texture", () => canonicalLegacyTexture(LegacyManiaSkinConfigurationLookups.LeftStageImage, null, 4) != null);
             AddAssert("has the actual package key texture", () => canonicalLegacyTexture(LegacyManiaSkinConfigurationLookups.KeyImage, 0, 4) != null);
             AddAssert("has ordinary authored gameplay declarations", () => skin.GameplaySkinDocument.Sections.SelectMany(section => section.Entries).Any(entry =>
@@ -145,37 +145,37 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             AddStep("query usable skins", () => skins = skinManager.GetAllUsableSkins().ToArray());
 
             AddAssert("OMS stays first in usable list", () => skins.First().ID == SkinInfo.OMS_SKIN);
-            AddAssert("simple precedes user skins in name order", () => skins.Select(s => s.ID).SequenceEqual(new[] { SkinInfo.OMS_SKIN, alphaSkin.ID, zuluSkin.ID }));
+            AddAssert("both built-ins precede user skins in name order", () => skins.Select(s => s.ID).SequenceEqual(new[] { SkinInfo.OMS_SKIN, SkinInfo.OMS_SIMPLETOU_SKIN, alphaSkin.ID, zuluSkin.ID }));
             AddAssert("upstream protected triangles skin is not exposed", () => skins.All(s => s.ID != TrianglesSkin.CreateInfo().ID));
-            AddAssert("simple is the only protected skin in usable list", () => skins.Count(s => s.PerformRead(info => info.Protected)) == 1);
+            AddAssert("two protected skins in usable list", () => skins.Count(s => s.PerformRead(info => info.Protected)) == 2);
 
             AddStep("clear user skins", removeAllUserSkins);
         }
 
         [Test]
-        public void TestRandomSkinKeepsSimpleWithoutUserSkins()
+        public void TestRandomSkinAlternatesBuiltInsWithoutUserSkins()
         {
             AddStep("set current skin to OMS", () => skinManager.CurrentSkinInfo.Value = skinManager.DefaultOmsSkin.SkinInfo);
             for (int index = 0; index < 2; index++)
             {
+                Guid expected = index == 0 ? SkinInfo.OMS_SIMPLETOU_SKIN : SkinInfo.OMS_SKIN;
                 AddStep($"select random skin {index}", () => skinManager.SelectRandomSkin());
-                AddAssert($"random retains simple {index}", () => ReferenceEquals(skinManager.CurrentSkin.Value, skinManager.DefaultOmsSkin)
-                    && skinManager.CurrentSkinInfo.Value.ID == SkinInfo.OMS_SKIN
-                    && CanonicalSkinPackage.IsCanonicalSkin(skinManager.CurrentSkin.Value));
+                AddUntilStep($"random selects the other built-in {index}", () => skinManager.CurrentSkinInfo.Value.ID == expected
+                    && skinManager.CurrentSkin.Value.SkinInfo.ID == expected && CanonicalSkinPackage.IsBuiltInSkin(skinManager.CurrentSkin.Value));
             }
         }
 
         [Test]
-        public void TestRandomSkinAlternatesSimpleAndUserSkin()
+        public void TestRandomSkinExcludesCurrentBuiltInOrUserSkin()
         {
             Live<SkinInfo> userSkin = null!;
             Guid previous = Guid.Empty;
             Guid[] eligible = Array.Empty<Guid>();
 
             addImportUserSkin("Only User Skin", imported => userSkin = imported);
-            AddStep("capture selectable skins", () => eligible = new[] { SkinInfo.OMS_SKIN, userSkin.ID });
+            AddStep("capture selectable skins", () => eligible = new[] { SkinInfo.OMS_SKIN, SkinInfo.OMS_SIMPLETOU_SKIN, userSkin.ID });
 
-            for (int index = 0; index < 2; index++)
+            for (int index = 0; index < 3; index++)
             {
                 int selectionIndex = index;
                 AddStep($"select starting skin {index}", () => skinManager.SetSkinFromConfiguration(eligible[selectionIndex].ToString()));
@@ -186,7 +186,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                     skinManager.SelectRandomSkin();
                 });
                 AddUntilStep($"random selection excludes current skin {index}", () => skinManager.CurrentSkin.Value.SkinInfo.ID != previous);
-                AddAssert($"random stays within simple and user skin {index}", () => eligible.Contains(skinManager.CurrentSkin.Value.SkinInfo.ID)
+                AddAssert($"random stays within built-ins and user skin {index}", () => eligible.Contains(skinManager.CurrentSkin.Value.SkinInfo.ID)
                     && skinManager.CurrentSkinInfo.Value.ID == skinManager.CurrentSkin.Value.SkinInfo.ID);
             }
 
@@ -239,6 +239,8 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             addImportUserSkin("Zulu Skin", imported => zuluSkin = imported);
 
             AddStep("set current skin to OMS", () => skinManager.CurrentSkinInfo.Value = skinManager.DefaultOmsSkin.SkinInfo);
+            AddStep("select second built-in", () => skinManager.SelectNextSkin());
+            AddUntilStep("next selects SimpleTou", () => skinManager.CurrentSkin.Value.SkinInfo.ID == SkinInfo.OMS_SIMPLETOU_SKIN);
             AddStep("select next skin", () => skinManager.SelectNextSkin());
             AddUntilStep("next selects first user skin", () => skinManager.CurrentSkin.Value.SkinInfo.ID == alphaSkin.ID);
 
@@ -269,6 +271,8 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             AddUntilStep("previous selects first user skin", () => skinManager.CurrentSkin.Value.SkinInfo.ID == alphaSkin.ID);
 
             AddStep("select previous skin third time", () => skinManager.SelectPreviousSkin());
+            AddUntilStep("previous selects SimpleTou", () => skinManager.CurrentSkin.Value.SkinInfo.ID == SkinInfo.OMS_SIMPLETOU_SKIN);
+            AddStep("select previous built-in", () => skinManager.SelectPreviousSkin());
             AddUntilStep("previous wraps back to OMS", () => skinManager.CurrentSkinInfo.Value.ID == SkinInfo.OMS_SKIN
                 && ReferenceEquals(skinManager.CurrentSkin.Value, skinManager.DefaultOmsSkin));
 
@@ -550,6 +554,83 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
         [Test]
         public void TestLegacyUserSkinWithoutBarLineConfigUsesCanonicalMaterial()
             => addCanonicalPublicFallbackTest(GameplaySkinSlotCatalog.BarLine, false);
+
+        [Test]
+        public void TestLegacyPresentationKeepsNativeHudJudgementAndColumns()
+        {
+            Live<SkinInfo> selected = null!;
+            CanonicalFallbackManiaHost host = null!;
+            GameplaySkinSceneRuntimeHost scene = null!;
+            const string config = "[OMS]\nGameplayVisuals: Legacy\n"
+                                  + "[GameplaySkin.Common:1]\nTarget: Stage ruleset=mania keymode=any stage-mode=any group=mania.group.stage-1 group-logical=0 group-visual=0\n"
+                                  + "hud.combo: resource Suppress\n";
+            addImportUserSkin("Original legacy presentation", imported => selected = imported, config, includeKeyAssets: true, includeNoteAssets: true);
+            AddStep("select imported legacy author package", () => skinManager.CurrentSkinInfo.Value = selected);
+            AddUntilStep("original package active", () => skinManager.CurrentSkin.Value.SkinInfo.ID == selected.ID);
+            AddStep("create normal mania renderer", () => Add(host = new CanonicalFallbackManiaHost(skinManager.CurrentSkin.Value)));
+            AddUntilStep("wait for native stage and scene", () =>
+            {
+                scene = host.Drawable.ChildrenOfType<GameplaySkinSceneRuntimeHost>().SingleOrDefault()!;
+                return scene?.IsSceneReady == true && host.Drawable.ChildrenOfType<LegacyColumnBackground>().Any(background => background.IsLoaded);
+            });
+            AddStep("original components retain their visual gates", () =>
+            {
+                foreach (var slot in new[] { GameplaySkinSlotCatalog.LaneSurface, GameplaySkinSlotCatalog.LaneDivider, GameplaySkinSlotCatalog.JudgementDisplay })
+                {
+                    foreach (var entry in scene.MaterialSet.Entries.Where(entry => entry.Slot == slot))
+                    {
+                        Assert.That(entry.Source.Kind, Is.EqualTo(GameplaySkinResolvedMaterialSourceKind.ProgrammaticFallback));
+                        Assert.That(scene.TryGetVisualGate(entry.Key, out var gate), Is.True);
+                        Assert.That(gate!.AllowsProgrammaticVisual, Is.True);
+                    }
+                }
+                var plan = scene.PreparedScene.HudPlan;
+                Assert.That(plan.GetRole(GameplaySkinPreparedHudRole.Gauge).RequiresRouting, Is.False);
+                Assert.That(plan.GetRole(GameplaySkinPreparedHudRole.Text).RequiresRouting, Is.False);
+                Assert.That(plan.GetRole(GameplaySkinPreparedHudRole.Judgement).RequiresRouting, Is.False);
+                var combo = scene.MaterialSet.Entries.Single(entry => entry.Slot == GameplaySkinSlotCatalog.ComboDisplay
+                                                                     && entry.Target.Kind == GameplaySkinResolvedMaterialTargetKind.Stage);
+                Assert.That(combo.Source.IsSelectedDocumentDeclaration, Is.True);
+                Assert.That(combo.State, Is.EqualTo(GameplaySkinResolvedMaterialState.Suppress));
+                Assert.That(scene.MaterialSet.Entries.Where(entry => entry.Slot.Requirement == SkinSlotRequirement.Critical)
+                                 .All(entry => entry.State == GameplaySkinResolvedMaterialState.Provide), Is.True);
+            });
+            AddStep("detach the playfield", () => host.Expire());
+            AddUntilStep("gameplay consumers detached", () => host.Parent == null);
+        }
+
+        [Test]
+        public void TestSimpleTouStageUsesItsOwnDefaultImages()
+        {
+            CanonicalFallbackManiaHost host = null!;
+            Skin selected = null!;
+            AddStep("choose the installed legacy package", () => skinManager.SetSkinFromConfiguration(SkinInfo.OMS_SIMPLETOU_SKIN.ToString()));
+            AddUntilStep("SimpleTou selected", () => skinManager.CurrentSkin.Value.SkinInfo.ID == SkinInfo.OMS_SIMPLETOU_SKIN);
+            AddStep("create its four-key playfield", () =>
+            {
+                selected = skinManager.CurrentSkin.Value;
+                Add(host = new CanonicalFallbackManiaHost(selected, 4));
+            });
+            AddUntilStep("the real stage sprites have loaded", () => host.Drawable.ChildrenOfType<LegacyStageForeground>().Any(stage => stage.IsLoaded)
+                                                                      && host.Drawable.ChildrenOfType<LegacyHitTarget>().Any(target => target.IsLoaded));
+            AddStep("inspect the sprites used at the stage edges, bottom and judgement line", () =>
+            {
+                var background = host.Drawable.ChildrenOfType<LegacyStageBackground>().Single();
+                var foreground = host.Drawable.ChildrenOfType<LegacyStageForeground>().Single();
+                Assert.That(hasTexture(background, selected.GetTexture("mania-stage-left")!), Is.True);
+                Assert.That(hasTexture(background, selected.GetTexture("mania-stage-right")!), Is.True);
+                Assert.That(hasTexture(foreground, selected.GetTexture("mania-stage-bottom-0")!), Is.True);
+                Assert.That(hasTexture(host.Drawable.ChildrenOfType<LegacyHitTarget>().First(), selected.GetTexture("mania-stage-hint")!), Is.True);
+
+                // The original has a numbered lightingN sequence without an unnumbered sprite.
+                Assert.That(selected.GetConfig<LegacyManiaSkinConfigurationLookup, string>(
+                    new LegacyManiaSkinConfigurationLookup(4, LegacyManiaSkinConfigurationLookups.ExplosionImage, null))?.Value, Is.EqualTo("lightingN"));
+                Assert.That(selected.GetConfig<LegacyManiaSkinConfigurationLookup, string>(
+                    new LegacyManiaSkinConfigurationLookup(4, LegacyManiaSkinConfigurationLookups.Hit300g, null))?.Value, Is.EqualTo("mania-hit300g"));
+            });
+            AddStep("detach playfield", () => host.Expire());
+            AddUntilStep("consumers detached", () => host.Parent == null);
+        }
 
         [Test]
         public void TestOmsSkinUsesSharedTransformerShell()
@@ -2460,12 +2541,12 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             private readonly GameplayClockContainer gameplayClock;
             private readonly GameplayState gameplayState;
 
-            public CanonicalFallbackManiaHost(Skin selected)
+            public CanonicalFallbackManiaHost(Skin selected, int columns = 5)
                 : base(selected)
             {
                 RelativeSizeAxes = Axes.Both;
                 var ruleset = new ManiaRuleset();
-                var beatmap = new ManiaBeatmap(new StageDefinition(5))
+                var beatmap = new ManiaBeatmap(new StageDefinition(columns))
                 {
                     BeatmapInfo = { Ruleset = ruleset.RulesetInfo },
                     ControlPointInfo = new ControlPointInfo(),

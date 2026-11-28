@@ -1,13 +1,13 @@
 # P1-A 当前状态：Skin V1、产品面与 release gate
 
-> 核对：2026-11-29（静线本机候选画面比例）
+> 核对：2026-11-29（两套内置皮肤及静线本机候选画面比例）
 > 全局见[主线状态](../../mainline/DEVELOPMENT_STATUS.md)，后续门见[PLAN](DEVELOPMENT_PLAN.md)，稳定合同见[TECHNICAL_CONSTRAINTS](TECHNICAL_CONSTRAINTS.md)，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 一句话状态
 
 本地导入、外链与依赖修复已入树，旧在线保持关闭。BMS将Sudden/Hidden/Lift与Hi-Speed统一到“读谱设置”，局内调整按单一开关成组记忆。构建、回归与依赖取[最近一次验证](#最近一次验证)。
 
-静线为唯一内置、首次默认与保底；complex已退役。公开内置恢复前版，IIDX 素材适配与复拍见[本机候选](CHANGELOG.md#2026-11-29-静线本机候选的转盘与音符比例)。BMS/mania各有模式默认和键数覆盖，旧全局配置首次迁移；游玩按最终键数应用。原V-001～V-005、设备和长期体验未签收，Skin V1/release未完成。C1～C7证据不重计，OmsSkin物理删除仍待原实机门。
+静线与 SimpleTou 可按玩法、键数选择。静线为首次默认与保底。SimpleTou 原件比对与实绘见[原包适配记录](CHANGELOG.md#2026-11-29-simpletou-原包适配与第二套内置)。IIDX 素材静线见[本机候选](CHANGELOG.md#2026-11-29-静线本机候选的转盘与音符比例)。V-001～V-005、设备、长时体验及正式发行仍待验收。
 
 ## IIDX 作品与平台维护状态
 
@@ -34,15 +34,16 @@
 | 导入、选择与管理 | 普通.osk、固定chartskin目录；单一卡片按BMS/mania→模式默认或键数设置，未指定键数继承默认；可用的重命名、导出、删除与编辑直接显示并指向卡片皮肤 | 浏览不切模式/谱面/current；失效键数指定依次取模式默认/静线，原ID保留。旧external只读；手动刷新发现目录，编辑需兼容当前谱面 |
 | 皮肤配置项 | 作者下拉/开关/数值按皮肤、模式和键数保存并逐层继承；预览整行/箭头可浏览、搜索分页，点图才保存。美术预览按包提供，无预览保留文字 | 下次游玩/重开预览冻结同一选项/INI/布局/美术publication，无进行中换包。图卡可见才解码，每页最多12款，换页/收起释放旧卡；普通包原几何保持 |
 | 更新与失败保护 | 设置“刷新皮肤”重新发现固定目录并重载当前整包，失败保留此前外观；开局布局未准备完成时提示重试并回原页，回收未挂资源 | 游玩/预览期间不可 reload；无 watcher 或游玩中替换，不将半载规则集当作成功 |
-| 唯一内置与恢复 | 正常开发启动、build/publish 从作者源自动同步 simple；安装原件验证后恢复工作副本，旧内置 complex 选择迁回 simple | canonical 原件故障须提示修复安装并阻止游玩/预览，不恢复程序化主题；不按同名清除用户包 |
-| 静线游玩外观 | BMS 青蓝控制台、分段血槽与透明 BGA 外框，mania 紫色控制台和顶部血量。两玩法的音符、键帽和判定牌都使用原创绘制 | 原创资源和实绘取最近记录。完整歌曲、设备与长时体验仍待验收 |
+| 内置选择与恢复 | 分别校验两套原件并准备工作副本。旧内置星轨选择迁回静线，用户包保留 | 静线原件故障需修复安装。仅 SimpleTou 原件故障时其余皮肤仍可用 |
+| 静线游玩外观 | BMS 青蓝控制台、分段血槽与透明 BGA 框。mania 紫色控制台和顶部血量。音符、键帽与判定牌原创绘制 | 完整歌曲仍待验收 |
+| SimpleTou 游玩外观 | 直接使用 [Lazer 原作](../../../SKIN/SimpleTou-Lazer/skin.ini)的图像与音色。OMS 配置适配 BMS 皿轨、双舞台、PMS 和 mania 各键数 | [可编辑作者源](../../../skin-authoring/sources/oms-simpletou/) |
 | 实时演奏信息 | 实时判定与断连统计、EX SCORE/HiSpeed、MIN/当前/MAX BPM；曲名、作者标级与独立的表名/表内等级 | 读取规则真实状态；表归类不替代作者难度，皮肤不改变判定/计分、时间或难度表导入 |
 | 皮肤布局与公共页面 | 作者声明stage/lane位置、留空槽和键区，不创建输入；BMS最多16个`BgaViewports`，逐窗fit/fill/stretch或none。通用选曲/Results接口共用真实数据及原操作，默认原界面 | 显式field不被旧BGA自适应挪动；冲突整组零窗并诊断，9K/PMS不套黑白比。BGA归[P1-L](../P1-L/DEVELOPMENT_STATUS.md)；Omni当前两页方案取消、保留OMS原界面 |
 | 作者制作与可选演出 | [完整套件](../../../skin-authoring/README.md)含制作、元素文件/尺寸/动画、INI/scene/script字段与预算、刷新打包；示例区分完整包与练习片段，手册/图片随套件发行 | 示例工具检查/打包和真实挂载已验证；历史实机图与素材示意分开。原编辑器可改既有组件并存独立副本，无完整scene/script可视化编辑器；不据手册代签视觉或旧三包演练 |
 | Lightning 与 BPL 第三方作品 | 默认33，27～33与八支BPL共15框体；1271款美术/539图，13模块/32项配置。BMS5/7/14、mania5/6/7/8/14/16与两侧/DP保持；当前行为和交付身份取上方作品记录 | 原机数学/变速谱、实体手感、转盘/Graph/外框时序、FAST/SLOW、PG、lane345、CUSTOM、默认/滤镜及DP末端仍有未验项，HCN不由教学代签。26属独立Standard，Until34不在范围；继续独立私下分享 |
 | 安装与发行 | [11 月 26 日候选](../P1-F/CHANGELOG.md#2026-11-26-windows-候选及六月升级)覆盖资源管理器解压、四轮启动、六月公开包升级及作者套件实际演练 | 独立账户非便携、真实设备与长期体验仍待，公开发行待签收 |
 
-装载与脚本合同见[技术约束](TECHNICAL_CONSTRAINTS.md)。
+装载和脚本见[技术约束](TECHNICAL_CONSTRAINTS.md)。
 
 ## 最近一次验证
 
@@ -68,7 +69,7 @@ Lightning的10月29日候选、产品回归和Release保持[原记录](CHANGELOG
 
 - 两站没有已确认的独立音乐试听服务；第一版试听沿入库后的本地选歌。远端含 bmson、24K/48K 或不被当前 classic 解码器支持的谱面，不因下载成功伪报可玩；部分包内谱面被原 importer 拒绝时保留成功入库事实。真实大包、网络慢/代理、常用窗口与完整歌曲听感仍需观察，整表/续传/跨重启任务不在当前能力内。
 
-- V-001～V-004未逐项签收、V-005未签收；用户对局部改进的认可不补填未观察矩阵。V-005 原三源操作中的外部注册及工作区行级入口已退出当前设置，不能把旧步骤当作新用户可执行流程；现行可达范围与未执行边界见[集中清单 V-005](../../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md#v-005c6-可选脚本与双规则集-momentum-候选)。
+- V-005 的外部注册及工作区行级入口已退出设置，当前可操作项见[集中清单 V-005](../../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md#v-005c6-可选脚本与双规则集-momentum-候选)。
 - OmsSkin只保留历史证据与人工对照，源码物理移除仍待原实机门；安装故障不得重新启用它。
 - G1 held-root/journal不是filesystem transaction，foreign addition/replacement可导致冻结；未知旧记录及无完整恢复证据的intent不猜测迁移。旧保存根事故只有事后保全，不追溯宣称无损。
 - BmsBeatmapDecoderOptions.KeymodeOverride只是host/importer seam，普通loader无用户纠正UI；证据不足的sparse .bms/.bml仍拒绝，该缺口归P1-K。

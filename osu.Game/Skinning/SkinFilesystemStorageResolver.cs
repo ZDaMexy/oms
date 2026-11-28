@@ -126,6 +126,7 @@ namespace osu.Game.Skinning
         {
             SkinInfo.OMS_SKIN,
             SkinInfo.OMS_COMPLEX_SKIN,
+            SkinInfo.OMS_SIMPLETOU_SKIN,
             SkinInfo.TRIANGLES_SKIN,
             SkinInfo.ARGON_SKIN,
             SkinInfo.ARGON_PRO_SKIN,

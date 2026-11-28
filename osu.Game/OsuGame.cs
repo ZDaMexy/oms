@@ -664,12 +664,7 @@ namespace osu.Game
 
         private Guid resolveConfiguredSkinId(string configured)
         {
-            if (!Guid.TryParse(configured, out Guid id) || id == SkinInfo.OMS_SKIN)
-                return SkinInfo.OMS_SKIN;
-
-            return SkinManager.Query(skin => skin.ID == id && !skin.Protected && !skin.DeletePending) != null
-                ? id
-                : SkinInfo.OMS_SKIN;
+            return Guid.TryParse(configured, out Guid id) ? SkinManager.FindSelectableSkin(id)?.ID ?? SkinInfo.OMS_SKIN : SkinInfo.OMS_SKIN;
         }
 
         private void initialiseSkinConfiguration(Bindable<string> modeConfiguration)

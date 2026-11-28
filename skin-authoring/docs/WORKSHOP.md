@@ -1,6 +1,6 @@
 # 实际制作演练：Aurora Study
 
-当前入口仍为下方复制模板、修改、检查与打包流程。静线是唯一内置，星轨只留仓库历史参考。以下 2026-09-11 的独立、无 SDK 演练与安装验证保留当时工具和作品身份；不证明当前工具已重新完成同一离线演练。当前 [authoring-tool-verification.json](authoring-tool-verification.json) 记录的是 2026-09-13T06:51:34.8670132Z 的静线/Aurora 检查与重复制作，共 19 项，已包含轨宽及 14K 第二侧键序调整；记录不包含星轨，也不等于用户视觉签收。
+当前入口仍为下方复制模板、修改、检查与打包流程。内置皮肤有静线与 SimpleTou，本演练沿用静线模板。星轨只留仓库历史参考。以下 2026-09-11 的独立、无 SDK 演练与安装验证保留当时工具和作品身份；不证明当前工具已重新完成同一离线演练。当前 [authoring-tool-verification.json](authoring-tool-verification.json) 记录的是 2026-09-13T06:51:34.8670132Z 的静线/Aurora 检查与重复制作，共 19 项，已包含轨宽及 14K 第二侧键序调整；记录不包含星轨，也不等于用户视觉签收。
 
 2026-09-11 已用随默认皮肤提示修复版提供的制作工具 `bin/SkinAuthoring.exe`，在独立复制的套件目录里重新制作 Aurora Study。入口是 Windows PowerShell 5 下的 `Author.ps1`；演练期间 PATH 中没有 Git 或 .NET SDK，使用随包工具即可完成。完整作者文件保留在 `sources/aurora-study/`，成品为 `dist/aurora-study.osk`。
 

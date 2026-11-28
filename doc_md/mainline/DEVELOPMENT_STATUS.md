@@ -1,11 +1,11 @@
 # OMS 当前开发状态
 
-> 最后核对：2026-11-28（静线纠正经典素材来源）
+> 最后核对：2026-11-29（内置皮肤选择）
 > 本页只保留全局状态与风险。执行顺序见[当前计划](DEVELOPMENT_PLAN.md)，专项事实从[子线路由](../subline/README.md)进入，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 一句话状态
 
-OMS 处于 Phase 1.x 后段。静线是 BMS/mania 唯一内置、默认与保底，支持按模式与键数选择。星轨已退役。静线恢复到整屏铜纹方案之前的版本，外观待调整。真实设备、长期体验、Skin V1 与正式发行待签收。下载与 BGA 作者能力见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md)，性能与听感见 [P1-J](../subline/P1-J/DEVELOPMENT_STATUS.md)。
+OMS 处于 Phase 1.x 后段。BMS 与 osu!mania 均可直接选择内置的静线和 SimpleTou，并按键数保存。静线是首次默认与唯一保底。星轨已退役。静线恢复到整屏铜纹方案之前的版本，外观待调整。真实设备、长期体验、Skin V1 与正式发行待签收。下载与 BGA 作者能力见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md)，性能与听感见 [P1-J](../subline/P1-J/DEVELOPMENT_STATUS.md)。
 
 Autoplay连续跳转、详细窗统计及独立Omni血条/33默认FC已修，具名证据取[P1-A修复记录](../subline/P1-A/CHANGELOG.md#2026-10-22autoplay跳转与omni反馈修复)；正常窗口剩余门由其STATUS维护，先前重进或开场测试不代签。
 

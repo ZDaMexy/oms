@@ -22,6 +22,15 @@ namespace osu.Game.Skinning
         private ScopedSelection? pendingSkinScopeSelection;
         private bool admittingSkinScopeSelection;
 
+        internal Live<SkinInfo>? FindSelectableSkin(Guid id)
+        {
+            if (id == SkinInfo.OMS_SKIN)
+                return DefaultOmsSkin.SkinInfo;
+            if (id == SkinInfo.OMS_SIMPLETOU_SKIN && Realm.Run(findInstalledSimpleTou) is { } simpleTou)
+                return simpleTou;
+            return Query(info => info.ID == id && !info.Protected && !info.DeletePending);
+        }
+
         /// <summary>Resolves deleted/unavailable key overrides through the mode default, then the protected fallback.</summary>
         public Live<SkinInfo> GetConfiguredSkin(SkinSelectionScope scope)
         {
@@ -34,16 +43,13 @@ namespace osu.Game.Skinning
                 && SelectionPreferences.GetConfiguredSkinId(new SkinSelectionScope(scope.RulesetId)) == null)
                 return CurrentSkinInfo.Value;
 
-            Live<SkinInfo>? resolve(Guid id) => id == SkinInfo.OMS_SKIN ? DefaultOmsSkin.SkinInfo
-                : Query(info => info.ID == id && !info.Protected && !info.DeletePending);
-
-            Live<SkinInfo>? result = resolve(SelectionPreferences.GetEffectiveSkinId(scope));
+            Live<SkinInfo>? result = FindSelectableSkin(SelectionPreferences.GetEffectiveSkinId(scope));
             if (result != null)
                 return result;
 
             if (scope.KeyCount != null)
             {
-                result = resolve(SelectionPreferences.GetEffectiveSkinId(new SkinSelectionScope(scope.RulesetId)));
+                result = FindSelectableSkin(SelectionPreferences.GetEffectiveSkinId(new SkinSelectionScope(scope.RulesetId)));
                 if (result != null)
                     return result;
             }
@@ -95,15 +101,16 @@ namespace osu.Game.Skinning
                 }
 
                 Skin prepared = target.PerformRead(info => getSkin(info, cancellationToken));
+                bool ownsSkin = !ReferenceEquals(prepared, DefaultOmsSkin) && !ReferenceEquals(prepared, BuiltInSimpleTouSkin);
                 try
                 {
                     prepared.PrepareGameplaySkinPackage(cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
-                    return new SkinSettingsPreview(prepared, ownsSkin: !ReferenceEquals(prepared, DefaultOmsSkin));
+                    return new SkinSettingsPreview(prepared, ownsSkin: ownsSkin);
                 }
                 catch
                 {
-                    if (!ReferenceEquals(prepared, DefaultOmsSkin))
+                    if (ownsSkin)
                         prepared.Dispose();
                     throw;
                 }
