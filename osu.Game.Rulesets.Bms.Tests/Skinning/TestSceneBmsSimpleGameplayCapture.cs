@@ -16,6 +16,7 @@ using osu.Framework.Platform;
 using osu.Framework.Testing;
 using osu.Framework.Timing;
 using osu.Game.Beatmaps;
+using osu.Game.Database;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.DifficultyTable;
 using osu.Game.Rulesets.Mania;
@@ -28,13 +29,14 @@ using osu.Game.Skinning;
 using osu.Game.Skinning.Gameplay;
 using osu.Game.Tests;
 using osu.Game.Tests.Visual;
+using osu.Game.Tests.Visual.Skinning;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
 namespace osu.Game.Rulesets.Bms.Tests.Skinning
 {
     /// <summary>
-    /// Saves pixels from a desktop host running the actual PlayerLoader, canonical package and BMS renderer.
+    /// Saves pixels from a desktop host running the actual PlayerLoader and selected skin package.
     /// The synthetic offline chart supplies repeatable notes; it is not a capture of a user's song or BGA.
     /// </summary>
     [TestFixture]
@@ -60,15 +62,18 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             Player player = null!;
             string mode = Environment.GetEnvironmentVariable("OMS_SIMPLE_CAPTURE_MODE") ?? "bms7";
             string presentation = Environment.GetEnvironmentVariable("OMS_SIMPLE_CAPTURE_SIDE") ?? "p1";
+            bool importAuthorSkin = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_PACKAGE"));
             bool isBms = mode.StartsWith("bms", StringComparison.Ordinal);
             bool includeBga = isBms && Environment.GetEnvironmentVariable("OMS_SIMPLE_CAPTURE_BGA") == "1";
             var ruleset = isBms ? (Rulesets.Ruleset)new BmsRuleset() : new ManiaRuleset();
+            Live<SkinInfo>? importedSkin = null;
+            Task<bool>? selection = null;
             AddStep("require a real desktop renderer", () =>
             {
                 if (host is HeadlessGameHost)
                     Assert.Ignore("Pixel evidence requires the isolated desktop --exact-test runner.");
             });
-            AddStep("select installed simple and a repeatable chart", () =>
+            AddStep("select a skin and a repeatable chart", () =>
             {
                 var framework = Game.Dependencies.Get<FrameworkConfigManager>();
                 framework.SetValue(FrameworkSetting.WindowMode, WindowMode.Windowed);
@@ -77,16 +82,34 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                     : new System.Drawing.Size(1920, 1080);
                 framework.SetValue(FrameworkSetting.WindowedSize, resolution);
                 var skins = Game.Dependencies.Get<SkinManager>();
-                Assert.That(CanonicalSkinPackage.IsCanonicalSkin(skins.DefaultOmsSkin), Is.True);
-                skins.CurrentSkinInfo.Value = skins.DefaultOmsSkin.SkinInfo;
-                GameplaySkinOptionDefinition layout = skins.DefaultOmsSkin.GameplayOptions.Single(option => option.Effect == GameplaySkinOptionEffect.Presentation);
-                if (isBms)
-                    Game.Dependencies.Get<SkinOptionPreferences>().SetOverride(skins.DefaultOmsSkin.SkinInfo.ID, "bms", layout.Id, presentation);
                 Game.Ruleset.Value = ruleset.RulesetInfo;
+                if (importAuthorSkin)
+                {
+                    importedSkin = AuthorSkinCaptureSource.Resolve(skins);
+                    selection = skins.SelectSkinForScopeAsync(new SkinSelectionScope(isBms ? "bms" : "mania"), importedSkin);
+                }
+                else
+                {
+                    Assert.That(CanonicalSkinPackage.IsCanonicalSkin(skins.DefaultOmsSkin), Is.True);
+                    skins.CurrentSkinInfo.Value = skins.DefaultOmsSkin.SkinInfo;
+                }
+
                 IBeatmap beatmap = isBms ? createBmsChart((BmsRuleset)ruleset, mode, includeBga) : createManiaChart((ManiaRuleset)ruleset, mode);
                 Game.Beatmap.Value = includeBga ? new BgaCaptureBeatmap(beatmap, Clock, Audio) : CreateWorkingBeatmap(beatmap);
                 Game.SelectedMods.Value = new[] { ruleset.GetAutoplayMod()! };
                 DismissAnyNotifications();
+            });
+            AddUntilStep("wait for the selected package", () => !importAuthorSkin || selection?.IsCompleted == true);
+            AddStep("apply the requested BMS presentation", () =>
+            {
+                if (importAuthorSkin)
+                    Assert.That(selection!.GetAwaiter().GetResult(), Is.True);
+                if (!isBms)
+                    return;
+
+                var skin = Game.Dependencies.Get<SkinManager>().CurrentSkin.Value;
+                GameplaySkinOptionDefinition layout = skin.GameplayOptions.Single(option => option.Effect == GameplaySkinOptionEffect.Presentation);
+                Game.Dependencies.Get<SkinOptionPreferences>().SetOverride(skin.SkinInfo.ID, "bms", layout.Id, presentation);
             });
             AddStep("enter real autoplay player", () => Game.ScreenStack.Push(new PlayerLoader(() =>
                 player = new ReplayPlayer(ruleset.GetAutoplayMod()!.CreateScoreFromReplayData))));
@@ -97,14 +120,19 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                                       && player.IsLoaded && player.LoadedBeatmapSuccessfully
                                       && player.ChildrenOfType<DrawableRuleset>().SingleOrDefault() is IGameplaySkinSceneRuntimeSource { GameplaySkinSceneRuntime.IsSceneReady: true };
             });
-            AddStep("verify renderer owns the installed package", () =>
+            AddStep("verify renderer owns the selected package", () =>
             {
                 var skins = Game.Dependencies.Get<SkinManager>();
                 DrawableRuleset renderer = player.ChildrenOfType<DrawableRuleset>().Single();
                 var owner = renderer.Dependencies.Get<GameplaySkinLayoutRevisionOwner>();
                 Assert.That(owner.CurrentPublication, Is.Not.Null);
-                Assert.That(owner.PackageRevision.RetainsExact(skins.CurrentRevision), Is.True);
-                Assert.That(CanonicalSkinPackage.IsCanonicalSkin(skins.CurrentSkin.Value), Is.True);
+                if (importedSkin != null)
+                    AuthorSkinCaptureSource.VerifyPublication(skins, owner, importedSkin);
+                else
+                {
+                    Assert.That(owner.PackageRevision.RetainsExact(skins.CurrentRevision), Is.True);
+                    Assert.That(CanonicalSkinPackage.IsCanonicalSkin(skins.CurrentSkin.Value), Is.True);
+                }
                 if (isBms)
                 {
                     bool receivedInformation = false;
@@ -144,6 +172,23 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 Game.Notifications.Hide();
             });
             AddUntilStep("display chords and sustained notes", () => player.ChildrenOfType<GameplayClockContainer>().Single().CurrentTime >= 4050);
+            if (includeBga)
+            {
+                AddStep("verify every native BGA viewport is displaying the fixture", () =>
+                {
+                    DrawableRuleset renderer = player.ChildrenOfType<DrawableRuleset>().Single();
+                    using var observer = renderer.Dependencies.Get<GameplaySkinEventRuntimeHost>().EventStream.Subscribe();
+                    GameplaySkinBgaStateSnapshot[] viewports = [];
+                    observer.DrainFrame(envelope =>
+                    {
+                        if (envelope.Payload is GameplaySkinStateEventPayload state)
+                            viewports = state.State.BgaViewports.ToArray();
+                    });
+                    Assert.That(viewports, Has.Length.EqualTo(mode == "bms14" ? 4 : 1));
+                    Assert.That(viewports.Select(viewport => viewport.ContentState),
+                        Is.All.EqualTo(GameplaySkinBgaContentState.Playing));
+                });
+            }
             AddStep("capture real desktop framebuffer", () => capture = saveCapture());
             AddUntilStep("wait for PNG write", () => capture?.IsCompleted == true);
             AddStep("propagate capture failures", () => capture!.GetAwaiter().GetResult());
