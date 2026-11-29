@@ -253,6 +253,30 @@
   ],
   "variants": [
     {
+      "id": "still.bga-frame.visibility",
+      "target": "still.bga-frame",
+      "property": "visible",
+      "source": "bga.content-state",
+      "default": false,
+      "cases": [
+        {
+          "id": "still.bga-frame.ready",
+          "key": "ready",
+          "value": true
+        },
+        {
+          "id": "still.bga-frame.playing",
+          "key": "playing",
+          "value": true
+        },
+        {
+          "id": "still.bga-frame.paused",
+          "key": "paused",
+          "value": true
+        }
+      ]
+    },
+    {
       "id": "still.judgement.badge.tone",
       "target": "still.judgement.badge",
       "property": "resource",
@@ -302,6 +326,23 @@
     }
   ],
   "templates": [
+    {
+      "id": "still.bga-frame-style",
+      "root": {
+        "id": "still.bga-frame",
+        "type": "sprite",
+        "target": {
+          "kind": "global"
+        },
+        "blend": "alpha",
+        "properties": {
+          "visible": false
+        },
+        "effects": [],
+        "children": [],
+        "slot": "bga.frame"
+      }
+    },
     {
       "id": "still.judgement-style",
       "root": {
@@ -1766,6 +1807,14 @@
     }
   ],
   "instances": [
+    {
+      "id": "still.bga-frame-view",
+      "template": "still.bga-frame-style",
+      "material": {
+        "slot": "bga.frame",
+        "resource": "bms/bga-frame"
+      }
+    },
     {
       "id": "still.judgement-stage",
       "template": "still.judgement-style",

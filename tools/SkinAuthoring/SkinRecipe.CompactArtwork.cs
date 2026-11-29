@@ -12,6 +12,7 @@ namespace SkinAuthoring
         private static readonly Rgba32 porcelain = new(239, 250, 255);
         private static readonly Rgba32 copper = new(240, 167, 106);
         private static readonly Rgba32 scratch = new(250, 106, 131);
+        private static readonly Rgba32 blue = new(88, 158, 251);
 
         private static void drawCompactStage(string root, AuthorProfile profile)
         {
@@ -71,11 +72,15 @@ namespace SkinAuthoring
 
         private static Rgba32 compactPart(int x, int y, int width, int height, string part, string role, Rgba32 accent, bool bms)
         {
-            Rgba32 signal = role switch { "white" => porcelain, "special" => copper, "scratch" => scratch, _ => accent };
             if (part is "key" or "pressed")
+            {
+                Rgba32 keyColour = role switch { "white" => porcelain, "special" => copper, "scratch" => scratch, _ => accent };
                 return role == "scratch" && bms
-                    ? platter(x, y, width, signal, part == "pressed")
-                    : keyCap(x, y, width, height, signal, role, bms, part == "pressed");
+                    ? platter(x, y, width, keyColour, part == "pressed")
+                    : keyCap(x, y, width, height, keyColour, role, bms, part == "pressed");
+            }
+
+            Rgba32 signal = role switch { "white" => porcelain, "special" => copper, "scratch" => scratch, _ => mix(accent, blue, 0.65) };
 
             if (part == "body")
             {
@@ -88,7 +93,7 @@ namespace SkinAuthoring
             }
 
             int inset = role == "scratch" ? 2 : role == "accent" ? 4 : 3;
-            int firstRow = bms ? 12 : part == "tail" ? 11 : 2;
+            int firstRow = bms ? (part == "note" ? 10 : 8) : 4;
             const int last_row = 21;
             int edge = Math.Min(x - inset, width - 1 - inset - x);
             if (y < firstRow || y > last_row || edge < (y == firstRow ? 2 : 0))
@@ -99,10 +104,8 @@ namespace SkinAuthoring
                 return mix(carbon, signal, 0.63);
             if (edge < 2)
                 return mix(carbon, signal, 0.43);
-            if (part == "head" && edge is >= 7 and < 13 && depth > 0.5)
-                return porcelain;
-            if (part == "tail" && depth > 0.56 && edge < 12)
-                return mix(carbon, signal, 0.40);
+            if (part is "head" or "tail" && edge is >= 7 and < 15 && depth > 0.56)
+                return part == "head" ? mix(signal, porcelain, 0.82) : mix(carbon, signal, 0.50);
             if (depth is >= 0.16 and < 0.36)
                 return mix(signal, porcelain, 0.58);
             return mix(carbon, signal, (0.96 - depth * 0.30) * (0.90 + 0.10 * Math.Sin(Math.PI * x / width)));

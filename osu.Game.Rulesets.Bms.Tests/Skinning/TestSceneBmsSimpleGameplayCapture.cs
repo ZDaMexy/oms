@@ -8,11 +8,13 @@ using System.Text;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using osu.Framework.Allocation;
+using osu.Framework.Audio;
 using osu.Framework.Configuration;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Platform;
 using osu.Framework.Testing;
+using osu.Framework.Timing;
 using osu.Game.Beatmaps;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.DifficultyTable;
@@ -59,6 +61,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             string mode = Environment.GetEnvironmentVariable("OMS_SIMPLE_CAPTURE_MODE") ?? "bms7";
             string presentation = Environment.GetEnvironmentVariable("OMS_SIMPLE_CAPTURE_SIDE") ?? "p1";
             bool isBms = mode.StartsWith("bms", StringComparison.Ordinal);
+            bool includeBga = isBms && Environment.GetEnvironmentVariable("OMS_SIMPLE_CAPTURE_BGA") == "1";
             var ruleset = isBms ? (Rulesets.Ruleset)new BmsRuleset() : new ManiaRuleset();
             AddStep("require a real desktop renderer", () =>
             {
@@ -80,7 +83,8 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 if (isBms)
                     Game.Dependencies.Get<SkinOptionPreferences>().SetOverride(skins.DefaultOmsSkin.SkinInfo.ID, "bms", layout.Id, presentation);
                 Game.Ruleset.Value = ruleset.RulesetInfo;
-                Game.Beatmap.Value = CreateWorkingBeatmap(isBms ? createBmsChart((BmsRuleset)ruleset, mode) : createManiaChart((ManiaRuleset)ruleset, mode));
+                IBeatmap beatmap = isBms ? createBmsChart((BmsRuleset)ruleset, mode, includeBga) : createManiaChart((ManiaRuleset)ruleset, mode);
+                Game.Beatmap.Value = includeBga ? new BgaCaptureBeatmap(beatmap, Clock, Audio) : CreateWorkingBeatmap(beatmap);
                 Game.SelectedMods.Value = new[] { ruleset.GetAutoplayMod()! };
                 DismissAnyNotifications();
             });
@@ -156,9 +160,11 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             await pixels.SaveAsPngAsync(path).ConfigureAwait(false);
         }
 
-        private static IBeatmap createBmsChart(BmsRuleset ruleset, string mode)
+        private static IBeatmap createBmsChart(BmsRuleset ruleset, string mode, bool includeBga)
         {
             var text = new StringBuilder("#TITLE Glass Current / 静線\n#ARTIST OMS Offline Studio\n#DIFFICULTY 4\n#PLAYLEVEL 12\n#BPM 138\n#BPM01 172\n#00808:01\n#01603:78\n#WAV01 note.wav\n");
+            if (includeBga)
+                text.Append("#BMP01 base.png\n#00004:01\n");
             string[] channels = mode switch
             {
                 "bms5" => new[] { "11", "12", "13", "14", "15", "16" },
@@ -191,6 +197,26 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 },
             });
             return beatmap;
+        }
+
+        private sealed class BgaCaptureBeatmap : ClockBackedTestWorkingBeatmap
+        {
+            public BgaCaptureBeatmap(IBeatmap beatmap, IFrameBasedClock clock, AudioManager audio)
+                : base(beatmap, null!, clock, audio)
+            {
+            }
+
+            public override Stream? GetStream(string storagePath)
+            {
+                if (storagePath != "base.png")
+                    return base.GetStream(storagePath);
+
+                using var image = new Image<Rgba32>(160, 120, new Rgba32(26, 148, 158));
+                var stream = new MemoryStream();
+                image.SaveAsPng(stream);
+                stream.Position = 0;
+                return stream;
+            }
         }
 
         private static ManiaBeatmap createManiaChart(ManiaRuleset ruleset, string mode)

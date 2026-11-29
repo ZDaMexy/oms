@@ -281,7 +281,7 @@ namespace SkinAuthoring
                 if (profile.CompactLayout && keys != 9)
                     ini.AppendLine("BlackLaneWidth: 0.7777778");
                 if (profile.CompactLayout)
-                    ini.AppendLine("KeyAreaHeight: 0.12").AppendLine("ScratchKeyWidth: 2").AppendLine("GaugeHeight: 0.07").AppendLine("BgaWidth: 0.60").AppendLine("BgaHeight: 0.76").AppendLine("BgaVerticalPosition: 0.45").AppendLine("BgaInformationHeight: 0.18");
+                    ini.AppendLine("KeyAreaHeight: 0.12").AppendLine("ScratchKeyWidth: 1").AppendLine("GaugeHeight: 0.07").AppendLine("BgaWidth: 0.60").AppendLine("BgaHeight: 0.76").AppendLine("BgaVerticalPosition: 0.45").AppendLine("BgaInformationHeight: 0.18");
                 IEnumerable<string> lanes = keys == 14 ? new[] { "S" }.Concat(Enumerable.Range(1, 14).Select(n => n.ToString())).Append("S2")
                     : keys == 9 ? Enumerable.Range(0, 9).Select(n => n.ToString()) : new[] { "S" }.Concat(Enumerable.Range(1, keys).Select(n => n.ToString()));
                 foreach (string lane in lanes)
@@ -567,6 +567,21 @@ namespace SkinAuthoring
             if (!profile.Complex && profile.CompactLayout)
             {
                 children.Add(stageTemplateNode("still.cabinet", "sprite", new(), slot: "stage.background"));
+                templates.Add(new
+                {
+                    id = "still.bga-frame-style",
+                    root = stageTemplateNode("still.bga-frame", "sprite", new() { ["visible"] = false }, slot: "bga.frame"),
+                });
+                instances.Add(new { id = "still.bga-frame-view", template = "still.bga-frame-style", material = new { slot = "bga.frame", resource = "bms/bga-frame" } });
+                variants.Add(new
+                {
+                    id = "still.bga-frame.visibility",
+                    target = "still.bga-frame",
+                    property = "visible",
+                    source = "bga.content-state",
+                    @default = false,
+                    cases = new[] { "ready", "playing", "paused" }.Select(state => new { id = "still.bga-frame." + state, key = state, value = true }).ToArray(),
+                });
                 templates.Add(new
                 {
                     id = "still.judgement-style",
