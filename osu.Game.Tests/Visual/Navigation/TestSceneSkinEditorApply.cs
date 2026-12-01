@@ -11,8 +11,14 @@ using osu.Framework.Testing;
 using osu.Game.Beatmaps;
 using osu.Game.Configuration;
 using osu.Game.Database;
+using osu.Game.Graphics.Sprites;
+using osu.Game.Localisation;
 using osu.Game.Overlays.SkinEditor;
+using osu.Game.Rulesets;
+using osu.Game.Rulesets.Bms;
+using osu.Game.Scoring;
 using osu.Game.Screens.Play;
+using osu.Game.Screens.Select;
 using osu.Game.Skinning;
 using osu.Game.Skinning.Gameplay;
 using osu.Game.Tests.Resources;
@@ -25,6 +31,39 @@ namespace osu.Game.Tests.Visual.Navigation
         private SkinManager skins => Game.Dependencies.Get<SkinManager>();
         private SkinEditorOverlay overlay => Game.Dependencies.Get<SkinEditorOverlay>();
         private SkinEditor editor => overlay.ChildrenOfType<SkinEditor>().Single();
+
+        [Test]
+        public void TestBmsLayoutEditorRejectsChartFromPreviousMode()
+        {
+            AddStep("retain a 7K chart after switching to BMS 5K", () =>
+            {
+                var chartSet = TestResources.CreateTestBeatmapSetInfo(1, new[] { new BmsRuleset().RulesetInfo });
+                chartSet.Beatmaps.Single().Difficulty.CircleSize = 7;
+                var imported = Game.BeatmapManager.Import(chartSet)!.Value.Beatmaps.Single();
+                Game.PlayModes.Select(OmsPlayMode.Bms7K);
+                Game.Beatmap.Value = Game.BeatmapManager.GetWorkingBeatmap(imported);
+                Game.Dependencies.Get<ScoreManager>().Import(TestResources.CreateTestScoreInfo(imported));
+                Game.PlayModes.Select(OmsPlayMode.Bms5K);
+            });
+            AddUntilStep("layout editor is available", () => overlay.IsLoaded && !skins.CurrentSkin.Disabled);
+            AddStep("cannot open 7K layout while the 5K mode is active", () =>
+            {
+                Assert.That(Game.Beatmap.Value.BeatmapInfo.GetNativeMode(), Is.EqualTo(OmsPlayMode.Bms7K));
+                var opening = overlay.OpenForScopeAsync(new SkinSelectionScope("bms", 7));
+                Assert.That(opening.IsCompletedSuccessfully, Is.True);
+                Assert.That(opening.GetAwaiter().GetResult(), Is.EqualTo(SkinEditorOpenResult.DifferentKeyCount));
+            });
+            PushAndConfirm(() => new SoloSongSelect());
+            AddStep("open the layout editor's general view", () => overlay.Show());
+            AddStep("request a gameplay preview in empty BMS 5K", () => overlay.PresentGameplay());
+            AddUntilStep("gameplay preview asks for a compatible chart", () =>
+                Game.ChildrenOfType<OsuSpriteText>().Any(text => text.Text == SkinEditorStrings.GameplayPreviewRequiresChart));
+            AddStep("request a results preview with only a BMS 7K score", () => overlay.PresentResults());
+            AddUntilStep("results preview asks for a compatible score", () =>
+                Game.ChildrenOfType<OsuSpriteText>().Any(text => text.Text == SkinEditorStrings.ResultsPreviewUnavailable));
+            AddAssert("neither preview switched away from BMS 5K song select", () =>
+                Game.ScreenStack.CurrentScreen is SoloSongSelect && Game.PlayModes.Current.Value == OmsPlayMode.Bms5K);
+        }
 
         [TestCase(false)]
         [TestCase(true)]

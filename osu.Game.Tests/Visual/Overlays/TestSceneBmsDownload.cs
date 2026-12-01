@@ -176,32 +176,46 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("616 failure never presents Ginger cards", () => header.Source.Value == BmsDownloadSource.Konmai && overlay.Cards.Count == 0);
         }
 
-        [TestCase(OmsPlayMode.Bms5K, "BEAT_5K", 5)]
-        [TestCase(OmsPlayMode.Bms14K, "BEAT_14K", 14)]
-        [TestCase(OmsPlayMode.Pms9K, "POPN_9K", 9)]
-        public void TestModeFilteringPreservesPaginationAndExactMd5(OmsPlayMode mode, string sourceMode, int keys)
+        [TestCase(OmsPlayMode.Bms5K, "BEAT_5K", ".bms", 5)]
+        [TestCase(OmsPlayMode.Bms14K, "BEAT_14K", ".bme", 14)]
+        [TestCase(OmsPlayMode.Pms9K, "POPN_9K", ".pms", 9)]
+        [TestCase(OmsPlayMode.Pms9K, "POPN_5K", ".PMS", 5)]
+        public void TestModeFilteringPreservesPaginationAndExactMd5(OmsPlayMode mode, string sourceMode, string extension, int reportedKeys)
         {
             AddUntilStep("browser loaded", () => overlay.IsLoaded);
             AddStep("provide the other mode on the first source page and 7K on the next", () => metadata.Response = async (request, token) =>
             {
                 string path = request.RequestUri!.AbsolutePath;
                 if (path.Contains("files/package/", StringComparison.Ordinal))
-                    return gingerResolvedPackage(mode: sourceMode);
+                    return gingerResolvedPackage(extension, sourceMode);
                 if (!path.EndsWith("selectList", StringComparison.Ordinal))
                     return await defaultMetadata(request, token).ConfigureAwait(false);
                 using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token).ConfigureAwait(false));
-                return gingerResponse(body.RootElement.GetProperty("pageRequest").GetProperty("page").GetInt32(), mode: sourceMode);
+                return gingerResponse(body.RootElement.GetProperty("pageRequest").GetProperty("page").GetInt32(), extension, sourceMode);
             });
             AddStep("open in the default 7K mode", () => overlay.Show());
             AddUntilStep("the first page contains no matching keys", () => overlay.Cards.Count == 0 && hasVisibleFallbackText("No matching charts on this page"));
             AddStep("load the next source page", () => overlay.ChildrenOfType<ShowMoreButton>().Single().Action!());
             AddUntilStep("only the 7K chart appears", () => overlay.Cards.SingleOrDefault()?.Package.Charts.SingleOrDefault()?.Md5 == another_md5);
             AddStep("switch to the other mode from the mode selector", () => click(header.ChildrenOfType<FilterTabItem<OmsPlayMode>>().Single(tab => tab.Value == mode)));
-            AddUntilStep("the same source now displays the matching chart", () => overlay.CurrentOmsRoute.BrowserKeys == keys
+            AddUntilStep("the same source now displays the matching chart", () => overlay.CurrentOmsRoute.BrowserKeys == mode.GetKeyCount()
                 && header.Source.Value == BmsDownloadSource.Ginger && overlay.Cards.SingleOrDefault()?.Package.Charts.SingleOrDefault()?.Md5 == normal_md5);
+            AddAssert("source key count is still available on the chart", () => overlay.Cards.Single().Package.Charts.Single().KeyCount == reportedKeys);
+            if (reportedKeys != mode.GetKeyCount())
+            {
+                AddAssert("PMS layout is shown alongside the advertised keys", () =>
+                    BmsDownloadCard.GetChartDetails(overlay.Cards.Single().Package.Charts.Single()).ToString().Contains("5K · PMS (9K)", StringComparison.Ordinal));
+            }
             AddStep("search for the exact 7K MD5 from the other mode", () => overlay.ShowWithSearch(another_md5));
             AddUntilStep("exact original difficulty remains reachable", () => overlay.Cards.SingleOrDefault()?.SelectedMd5 == another_md5);
-            AddAssert("exact search retains the active browsing mode", () => overlay.CurrentOmsRoute.BrowserKeys == keys);
+            AddAssert("exact search retains the active browsing mode", () => overlay.CurrentOmsRoute.BrowserKeys == mode.GetKeyCount());
+
+            if (reportedKeys != mode.GetKeyCount())
+            {
+                AddStep("open BMS 5K for the same source", () => click(header.ChildrenOfType<FilterTabItem<OmsPlayMode>>().Single(tab => tab.Value == OmsPlayMode.Bms5K)));
+                AddUntilStep("the five-active-key PMS chart is absent from BMS 5K", () =>
+                    overlay.CurrentOmsRoute.BrowserKeys == 5 && overlay.Cards.Count == 0 && hasVisibleFallbackText("No matching charts on this page"));
+            }
         }
 
         [TestCase(BmsDownloadSource.Ginger)]
@@ -542,13 +556,18 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("7K chart is selected in its own mode", () =>
                 Game.PlayModes.Current.Value == OmsPlayMode.Bms7K && Game.Beatmap.Value.BeatmapInfo.ID == target
                 && Game.ScreenStack.CurrentScreen is SoloSongSelect select && select.CarouselItemsPresented && !select.IsFiltering);
+            AddStep("expand only that 7K set", () =>
+                ((SoloSongSelect)Game.ScreenStack.CurrentScreen).ScopeToBeatmapSet(Game.Beatmap.Value.BeatmapInfo.BeatmapSet!));
+            AddUntilStep("the 7K set is scoped", () => Game.ScreenStack.CurrentScreen is SoloSongSelect select
+                                                     && select.ScopedBeatmapSet.Value != null && !select.IsFiltering);
             AddStep("switch to empty 5K and press Enter before the old selection is replaced", () =>
             {
                 Game.PlayModes.Select(OmsPlayMode.Bms5K);
                 InputManager.Key(Key.Enter);
             });
             AddWaitStep("allow any pending launch to run", 5);
-            AddAssert("stale 7K selection did not launch", () => Game.ScreenStack.CurrentScreen is SoloSongSelect);
+            AddAssert("stale 7K selection did not launch or keep its scope", () =>
+                Game.ScreenStack.CurrentScreen is SoloSongSelect select && select.ScopedBeatmapSet.Value == null);
         }
 
         [TestCase(true, false)]

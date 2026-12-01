@@ -140,6 +140,8 @@ namespace osu.Game.Overlays
             if (chart.DifficultyName.Length > 0 && chart.DifficultyName != chart.Title)
                 parts.Add(chart.DifficultyName);
             parts.Add(chart.KeyCount.HasValue ? $"{chart.KeyCount}K" : BmsDownloadStrings.UnknownKeys);
+            if (chart.BrowseKeyCount != chart.KeyCount)
+                parts.Add(OmsPlayMode.Pms9K.DisplayName());
             if (!string.IsNullOrEmpty(chart.Level))
                 parts.Add(BmsDownloadStrings.AuthorLevel(chart.Level));
             return LocalisableString.Interpolate(FormattableStringFactory.Create(string.Join(" · ", parts.Select((_, i) => $"{{{i}}}")), parts.ToArray()));

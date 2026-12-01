@@ -28,7 +28,7 @@ OMS 从 [osu!lazer](https://github.com/ppy/osu) 出发，移除了 osu!、Taiko�
 
 ## 特性
 
-- **两种模式** —— osu!mania 与 BMS，覆盖 5 / 7 / 9 / 14K。
+- **五种模式** —— osu!mania、BMS (5K)、BMS (7K)、BMS (14K)、PMS (9K)。旧 BMS 9K 谱仍可从 PMS (9K) 入口进入，成绩按各自原有键型保存。
 - **判定与计分** —— 四套判定体系，EX / DJ 计分与背光（灯）反馈。
 - **多种 Gauge** —— ASSIST EASY / EASY / NORMAL / HARD / EX-HARD / HAZARD / GAS，并可在 OMS LEGACY、beatoraja、LR2、IIDX 等规则族之间切换，让 clear 手感贴近你熟悉的平台。
 - **BGA 背景演出** —— 静态背景、图片与视频 BGA、POOR 层，窗口尺寸和位置可由皮肤设置；老式视频格式配 ffmpeg 也能播（见[使用](#bga-背景演出)）。
@@ -60,7 +60,7 @@ OMS 的核心玩法、谱库与用户数据链默认离线运行，旧 osu! API 
 
 原版官网已部署待验收，提供谱面目录、个人公开最佳记录、玩家榜、新闻与下载 / 帮助，并支持已批准的两 BMS 源 / Sayobot 查询与原包外链获取。网站公开最佳与端内本人逐局历史分开；真实账号、手动游玩、断网重启、下载入库及各播放器接入仍待验收。当前范围见 [P3-IR 状态](doc_md/subline/P3-IR/DEVELOPMENT_STATUS.md)。
 
-游戏内统一「谱面列表」先选择 BMS 或 osu!mania 模式，再选择该模式的来源。BMS 仅支持 [Ginger Rush](https://gingerrush.com/) 和 [616 / Alvorna](https://616.sb/bms/download)：依次选择来源、难度表和表内等级，可结合关键词查找，切回 BMS 会恢复上次 BMS 来源。可切换普通 / 大歌曲卡片，展开并选择谱面，点击下载图标获取资源包，入库后直接在选歌中打开；图标悬停显示操作提示。难度表暂不可用时会保留提示，点击搜索图标或回车可重试并恢复表和等级选择。关闭页面后下载继续，失败可手动重试；音乐试听使用已入库谱面的本地选歌试听。各来源保留搜索、筛选和阅读位置，只在首次进入该来源或主动读取时联网，不要求 OMS 账号；来源没有资源包、包损坏或目标不受当前解码器支持时不会显示下载成功。详见 [下载合同](doc_md/subline/P1-A/TECHNICAL_CONSTRAINTS.md#第三方-bms-浏览下载)。
+游戏内统一「谱面列表」先选五种模式之一，再选择该模式可用的来源。四个 BMS 系模式使用 Ginger Rush 与 616 / Alvorna，osu!mania 使用 Sayobot。BMS 来源可按难度表、表内等级和关键词查找。切回 BMS 系模式时恢复上次来源，搜索、筛选和阅读位置按模式与来源分别保存。展开歌曲卡片可选择难度，下载并入库后可直接定位到对应选歌模式。关闭页面后下载继续，失败可手动重试。难度表暂不可用时，可点击搜索图标或按回车重试。浏览和下载无需 OMS 账号，入库后可在本地选歌试听。 [五模式说明](doc_md/other/OMS_PLAY_MODES_20261201.md) · [下载合同](doc_md/subline/P1-A/TECHNICAL_CONSTRAINTS.md#第三方-bms-浏览下载)
 
 在同一谱面列表选择 osu!mania 模式，来源仅为 [Sayobot 镜像](https://osu.sayobot.cn/)。可按曲名、作者或原谱面集编号查找，并选择键数、星级范围和收录状态。展开卡片选择具体难度，下载无视频原包后自动加入 `chartmania`，完成图标或通知可准确打开所选难度；混合包只加入 mania。切换模式 / 来源或关闭页面后下载继续，首次进入 osu!mania 模式前不访问镜像，无需官网账号。星级来自镜像资料，试听沿本地选歌；不含官网下载、独立在线试听或续传。详见 [mania 下载合同](doc_md/subline/P1-A/TECHNICAL_CONSTRAINTS.md#sayobot-mania-浏览下载)。
 

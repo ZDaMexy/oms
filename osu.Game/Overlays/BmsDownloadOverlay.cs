@@ -310,7 +310,7 @@ namespace osu.Game.Overlays
                     bool hasMatchingPackage = false;
                     foreach (var result in response.Packages)
                     {
-                        var charts = result.Charts.Where(chart => chart.Md5 == requestedMd5 || chart.KeyCount == null || chart.KeyCount == keys).ToArray();
+                        var charts = result.Charts.Where(chart => chart.Md5 == requestedMd5 || chart.BrowseKeyCount is not int chartKeys || chartKeys == keys).ToArray();
                         if (charts.Length == 0)
                             continue;
 

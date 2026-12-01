@@ -22,17 +22,6 @@ namespace osu.Game.Rulesets.Bms
         private FilterCriteria.OptionalRange<float> longNotePercentage;
         private FilterCriteria.OptionalRange<float> scratchNotePercentage;
 
-        public void ApplyVisualFilters(IEnumerable<int> keyCounts, FilterCriteria.OptionalRange<float> regularNotePercentage, FilterCriteria.OptionalRange<float> longNotePercentage,
-                                       FilterCriteria.OptionalRange<float> scratchNotePercentage)
-        {
-            includedKeyCounts.Clear();
-            includedKeyCounts.UnionWith(keyCounts.Intersect(supported_key_counts));
-
-            this.regularNotePercentage = regularNotePercentage;
-            this.longNotePercentage = longNotePercentage;
-            this.scratchNotePercentage = scratchNotePercentage;
-        }
-
         public bool Matches(BeatmapInfo beatmapInfo, FilterCriteria criteria)
         {
             bool keyCountMatch = !hasKeyCountFilter() || BmsRuleset.TryGetKeyCount(beatmapInfo, out int keyCount) && includedKeyCounts.Contains(keyCount);

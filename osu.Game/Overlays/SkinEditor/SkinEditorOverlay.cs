@@ -111,6 +111,8 @@ namespace osu.Game.Overlays.SkinEditor
         [Resolved]
         private IBindable<WorkingBeatmap> beatmap { get; set; } = null!;
 
+        private OmsPlayMode? activeBmsMode => ruleset.Value.ShortName == "bms" ? game.PlayModes.Current.Value : null;
+
         [Resolved]
         private RealmAccess realmAccess { get; set; } = null!;
 
@@ -159,15 +161,9 @@ namespace osu.Game.Overlays.SkinEditor
         {
             if (State.Value == Visibility.Visible || finishingEditing)
                 return SkinEditorOpenResult.AlreadyOpen;
-            if (ruleset.Value.ShortName != scope.RulesetId)
-                return SkinEditorOpenResult.DifferentGameplayMode;
-            if (scope.KeyCount != null)
-            {
-                if (beatmap.Value is DummyWorkingBeatmap || beatmap.Value.BeatmapInfo.Ruleset.ShortName != scope.RulesetId)
-                    return SkinEditorOpenResult.CompatibleChartRequired;
-                if (ruleset.Value.CreateInstance().GetGameplaySkinKeyCount(beatmap.Value.BeatmapInfo, mods.Value) != scope.KeyCount)
-                    return SkinEditorOpenResult.DifferentKeyCount;
-            }
+            if (validateEditorScope(scope) is SkinEditorOpenResult invalidScope)
+                return invalidScope;
+
             if (skinManager.CaptureRevisionParticipantSnapshot(out _) == null)
                 return SkinEditorOpenResult.GameplayActive;
 
@@ -180,15 +176,14 @@ namespace osu.Game.Overlays.SkinEditor
             {
                 if (completion.Task.IsCompleted)
                     return;
-                if (IsDisposed || skinManager.CurrentSkinScope != scope || ruleset.Value.ShortName != scope.RulesetId)
+                if (IsDisposed || skinManager.CurrentSkinScope != scope)
                 {
                     completion.TrySetResult(SkinEditorOpenResult.PreparationFailed);
                     return;
                 }
-                if (scope.KeyCount != null && (beatmap.Value is DummyWorkingBeatmap
-                    || ruleset.Value.CreateInstance().GetGameplaySkinKeyCount(beatmap.Value.BeatmapInfo, mods.Value) != scope.KeyCount))
+                if (validateEditorScope(scope) is SkinEditorOpenResult changedScope)
                 {
-                    completion.TrySetResult(SkinEditorOpenResult.DifferentKeyCount);
+                    completion.TrySetResult(changedScope);
                     return;
                 }
                 requestedScope = scope;
@@ -196,6 +191,21 @@ namespace osu.Game.Overlays.SkinEditor
                 completion.TrySetResult(SkinEditorOpenResult.Opened);
             });
             return await completion.Task.ConfigureAwait(false);
+        }
+
+        private SkinEditorOpenResult? validateEditorScope(SkinSelectionScope scope)
+        {
+            if (ruleset.Value.ShortName != scope.RulesetId)
+                return SkinEditorOpenResult.DifferentGameplayMode;
+            if (scope.KeyCount is not int keys)
+                return null;
+            if (activeBmsMode?.GetKeyCount() is int activeKeys && activeKeys != keys)
+                return SkinEditorOpenResult.DifferentKeyCount;
+            if (beatmap.Value is DummyWorkingBeatmap || beatmap.Value.BeatmapInfo.Ruleset.ShortName != scope.RulesetId)
+                return SkinEditorOpenResult.CompatibleChartRequired;
+            if (ruleset.Value.CreateInstance().GetGameplaySkinKeyCount(beatmap.Value.BeatmapInfo, mods.Value) != keys)
+                return SkinEditorOpenResult.DifferentKeyCount;
+            return null;
         }
 
         public bool OnPressed(KeyBindingPressEvent<GlobalAction> e)
@@ -324,7 +334,8 @@ namespace osu.Game.Overlays.SkinEditor
                 return;
 
             // A later player choice wins over a deferred application from an earlier editing session.
-            if (skinManager.CurrentRevision.Generation != pendingSourceRevision || ruleset.Value.ShortName != pendingRuleset)
+            if (skinManager.CurrentRevision.Generation != pendingSourceRevision || ruleset.Value.ShortName != pendingRuleset
+                || (pendingScope?.KeyCount is int keys && activeBmsMode?.GetKeyCount() is int activeKeys && activeKeys != keys))
             {
                 pendingDraft = null;
                 return;
@@ -411,7 +422,8 @@ namespace osu.Game.Overlays.SkinEditor
 
                 // Editing retains the mode and package selected when it opened. Pick a compatible chart in song
                 // select before opening gameplay preview rather than silently editing the other mode's skin.
-                if (beatmap.Value.BeatmapInfo.Ruleset.ShortName != ruleset.Value.ShortName)
+                if (beatmap.Value.BeatmapInfo.Ruleset.ShortName != ruleset.Value.ShortName
+                    || (activeBmsMode is OmsPlayMode mode && beatmap.Value.BeatmapInfo.GetNativeMode() != mode))
                 {
                     onScreenDisplay?.Display(new GameplayPreviewUnavailableToast(SkinEditorStrings.GameplayPreviewRequiresChart));
                     return;
@@ -436,6 +448,7 @@ namespace osu.Game.Overlays.SkinEditor
             var currentRuleset = ruleset.Value;
             string? scoreDisplayBucket = currentRuleset.CreateInstance().GetScoreDisplayBucket(mods.Value);
             var currentBeatmapInfo = beatmap.Value is DummyWorkingBeatmap ? null : beatmap.Value.BeatmapInfo;
+            OmsPlayMode? bmsMode = activeBmsMode;
 
             return queryPreviewScore(currentBeatmapInfo, scoreDisplayBucket, localUserOnly: true)
                    ?? queryPreviewScore(currentBeatmapInfo, null, localUserOnly: true)
@@ -455,6 +468,8 @@ namespace osu.Game.Overlays.SkinEditor
                         : realm.All<ScoreInfo>().AsEnumerable().Where(score => !score.DeletePending && score.BeatmapInfo != null);
 
                     scores = scores.Where(score => score.Ruleset?.ShortName == currentRuleset.ShortName);
+                    if (bmsMode is OmsPlayMode mode)
+                        scores = scores.Where(score => score.BeatmapInfo?.GetNativeMode() == mode);
 
                     if (targetBeatmap != null)
                         scores = scores.Where(score => score.BeatmapInfo?.ID == targetBeatmap.ID);

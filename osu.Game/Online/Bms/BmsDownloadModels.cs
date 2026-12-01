@@ -12,7 +12,11 @@ namespace osu.Game.Online.Bms
         Konmai
     }
 
-    public record BmsDownloadChart(string Md5, string Title, string Artist, string DifficultyName = "", int? KeyCount = null, string? Level = null, Uri? PreviewUrl = null, string? FileName = null);
+    public record BmsDownloadChart(string Md5, string Title, string Artist, string DifficultyName = "", int? KeyCount = null, string? Level = null, Uri? PreviewUrl = null, string? FileName = null)
+    {
+        // Sources may report five active keys in a PMS file. The native layout still has nine.
+        internal int? BrowseKeyCount => KeyCount == 5 && FileName?.EndsWith(".pms", StringComparison.OrdinalIgnoreCase) == true ? 9 : KeyCount;
+    }
 
     public record BmsDownloadPackage(BmsDownloadSource Source, string Id, string Name, Uri? DownloadUrl, IReadOnlyList<BmsDownloadChart> Charts, long? Size = null, Uri? CoverUrl = null)
     {
