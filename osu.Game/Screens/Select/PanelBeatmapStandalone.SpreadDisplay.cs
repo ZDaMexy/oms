@@ -157,9 +157,11 @@ namespace osu.Game.Screens.Select
                 preceding.Clear();
                 succeeding.Clear();
 
+                var mode = (songSelect as SongSelect)?.BmsPlayMode;
                 var otherStarDifficulties = Beatmap.Value.BeatmapSet!.Beatmaps
                                                    .Except([Beatmap.Value])
                                                    .Where(b => b.AllowGameplayWithRuleset(ruleset.Value, allowConvertedBeatmaps))
+                                                   .Where(b => BeatmapCarouselFilterMatching.MatchesBmsPlayMode(b, mode))
                                                    .Select(b => getResolvedStarRating(b))
                                                    .OrderBy(starRating => starRating)
                                                    .ToList();

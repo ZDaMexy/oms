@@ -25,6 +25,7 @@ namespace osu.Game.Overlays.Profile
         public readonly Bindable<OmsPageRoute?> PublicRoute = new Bindable<OmsPageRoute?>();
         private IBindable<RulesetInfo> ruleset = null!;
         private IBindable<WorkingBeatmap> beatmap = null!;
+        private IBindable<OmsPlayMode>? playMode;
 
         private OsuSpriteText username = null!;
         private OsuSpriteText identity = null!;
@@ -93,17 +94,19 @@ namespace osu.Game.Overlays.Profile
         protected override OverlayTitle CreateTitle() => new OmsProfileTitle();
 
         [BackgroundDependencyLoader]
-        private void load(OverlayColourProvider colours, IBindable<RulesetInfo> currentRuleset, IBindable<WorkingBeatmap> currentBeatmap)
+        private void load(OverlayColourProvider colours, IBindable<RulesetInfo> currentRuleset, IBindable<WorkingBeatmap> currentBeatmap, OmsPlayModeSelection? playModeSelection)
         {
             accountBackground.Colour = colours.Background3;
             ruleset = currentRuleset.GetBoundCopy();
             beatmap = currentBeatmap.GetBoundCopy();
+            playMode = playModeSelection?.Current.GetBoundCopy();
             Account.BindValueChanged(_ => updateAccount(), true);
             PublicPlayer.BindValueChanged(_ => updateAccount());
             PublicRoute.BindValueChanged(_ => updateAccount());
             ServiceAddress.BindValueChanged(_ => updateAccount());
             ruleset.BindValueChanged(_ => updateAccount());
             beatmap.BindValueChanged(_ => updateAccount());
+            playMode?.BindValueChanged(_ => updateAccount());
         }
 
         private void updateAccount()
@@ -121,7 +124,7 @@ namespace osu.Game.Overlays.Profile
             }
             else if (account != null && ServiceAddress.Value.Length != 0)
             {
-                var scope = OmsWebsite.CurrentScope(beatmap.Value.BeatmapInfo, ruleset.Value);
+                var scope = OmsWebsite.CurrentScope(beatmap.Value.BeatmapInfo, ruleset.Value, playMode?.Value);
                 externalLink.Link = OmsWebsite.Profile(ServiceAddress.Value, account.Id, scope.Ruleset, scope.Keymode);
                 externalLink.InternalAction = () => game?.ShowOmsPublicProfile(account.Id, scope.Ruleset, scope.Keymode);
             }

@@ -59,7 +59,6 @@ namespace osu.Game.Screens.Select
         // The sole conversion target in OMS (BMS → mania). "Converts only" is only meaningful here.
         private const string mania_ruleset_short_name = "mania";
         private static readonly LocalisableString bms_composition_label = "谱面构成";
-        private static readonly LocalisableString bms_key_count_label = "键数";
 
         public IBindable<BeatmapSetInfo?> ScopedBeatmapSet { get; } = new Bindable<BeatmapSetInfo?>();
 
@@ -71,10 +70,8 @@ namespace osu.Game.Screens.Select
         private Drawable standardFilters = null!;
         private Drawable bmsFilters = null!;
         private ConvertedBeatmapsDisplayButton standardShowConvertedBeatmapsButton = null!;
-        private ShearedToggleButton bmsShowConvertedBeatmapsButton = null!;
         private DifficultyRangeSlider difficultyRangeSlider = null!;
         private BmsCompositionFilterControl bmsCompositionFilter = null!;
-        private readonly List<BmsKeyCountToggleButton> bmsKeyCountButtons = new List<BmsKeyCountToggleButton>();
         private ShearedDropdown<SortMode> sortDropdown = null!;
         private ShearedDropdown<GroupMode> groupDropdown = null!;
         private readonly Bindable<string> collectionFilter = new Bindable<string>();
@@ -110,6 +107,14 @@ namespace osu.Game.Screens.Select
 
         [Resolved]
         private IBindable<RulesetInfo> ruleset { get; set; } = null!;
+
+        [Resolved]
+        private OmsPlayModeSelection? playModeSelection { get; set; }
+
+        private IBindable<OmsPlayMode>? playMode;
+
+        internal OmsPlayMode? BmsPlayMode
+            => usingBmsSpecificFilters() && playModeSelection?.Current.Value is OmsPlayMode mode && mode != OmsPlayMode.Mania ? mode : null;
 
         [Resolved]
         private IBindable<IReadOnlyList<Mod>> mods { get; set; } = null!;
@@ -273,19 +278,6 @@ namespace osu.Game.Screens.Select
             // The standard (mania) layout exposes the full tri-state (Hidden / Shown / ConvertedOnly).
             standardShowConvertedBeatmapsButton.Current.BindTo(convertedBeatmapsDisplay);
 
-            // The BMS layout keeps a plain two-state toggle: BMS has no converts, so "converts only" is meaningless there.
-            // Mirror the shared setting onto it (active whenever converts aren't hidden) and let toggling it set Shown/Hidden,
-            // guarding against the echo so the two stay in sync without feedback.
-            convertedBeatmapsDisplay.BindValueChanged(e => bmsShowConvertedBeatmapsButton.Active.Value = e.NewValue != ConvertedBeatmapsDisplay.Hidden, true);
-            bmsShowConvertedBeatmapsButton.Active.BindValueChanged(e =>
-            {
-                bool convertsAllowed = convertedBeatmapsDisplay.Value != ConvertedBeatmapsDisplay.Hidden;
-                if (e.NewValue == convertsAllowed)
-                    return;
-
-                convertedBeatmapsDisplay.Value = e.NewValue ? ConvertedBeatmapsDisplay.Shown : ConvertedBeatmapsDisplay.Hidden;
-            });
-
             updateRulesetSpecificFilters();
 
             updateAvailableSortingModes();
@@ -301,6 +293,12 @@ namespace osu.Game.Screens.Select
                 updateDisplayLevelDropdownState();
 
                 if (!sortSelectionChanged && !groupSelectionChanged)
+                    updateCriteria();
+            });
+            playMode = playModeSelection?.Current.GetBoundCopy();
+            playMode?.BindValueChanged(_ =>
+            {
+                if (usingBmsSpecificFilters())
                     updateCriteria();
             });
             mods.BindValueChanged(m =>
@@ -333,9 +331,6 @@ namespace osu.Game.Screens.Select
                 row.Enabled.BindValueChanged(_ => updateCriteria());
                 row.UpperBound.BindValueChanged(_ => queueSliderFilter());
             }
-
-            foreach (var button in bmsKeyCountButtons)
-                button.Active.BindValueChanged(_ => updateCriteria());
 
             sortDropdown.Current.BindValueChanged(_ =>
             {
@@ -404,7 +399,8 @@ namespace osu.Game.Screens.Select
             bool isValidUser = localUser.Value.Id > 1;
             bool hasCollectionFilter = Guid.TryParse(collectionFilter.Value, out Guid collectionId);
 
-            var convertedDisplay = convertedBeatmapsDisplay.Value;
+            bool isBmsRuleset = usingBmsSpecificFilters();
+            var convertedDisplay = isBmsRuleset ? ConvertedBeatmapsDisplay.Hidden : convertedBeatmapsDisplay.Value;
 
             // "Converts only" is meaningful only for a ruleset that can actually have converts (mania, the BMS→mania
             // target). For any other ruleset it would hide every native chart and empty the list, so degrade it to "shown".
@@ -418,6 +414,7 @@ namespace osu.Game.Screens.Select
                 Group = groupDropdown.Current.Value,
                 ConvertedBeatmaps = convertedDisplay,
                 Ruleset = ruleset.Value,
+                BmsPlayMode = BmsPlayMode,
                 Mods = mods.Value,
                 SelectedCollectionMembership = hasCollectionFilter
                     ? new Lazy<IReadOnlySet<string>?>(() => realm.Run(r => r.Find<BeatmapCollection>(collectionId)?.BeatmapMD5Hashes.ToImmutableHashSet()))
@@ -426,7 +423,6 @@ namespace osu.Game.Screens.Select
                 LocalUserUsername = isValidUser ? localUser.Value.Username : null,
             };
 
-            bool isBmsRuleset = usingBmsSpecificFilters();
             string effectiveQuery = query;
 
             // Display level is BMS-only; other rulesets defer to the default grouping heuristic.
@@ -535,76 +531,27 @@ namespace osu.Game.Screens.Select
 
         private Drawable createBmsFilters()
         {
-            return new FillFlowContainer<Drawable>
+            return new GridContainer
             {
                 RelativeSizeAxes = Axes.X,
                 AutoSizeAxes = Axes.Y,
-                Direction = FillDirection.Vertical,
-                Spacing = new Vector2(0f, 5f),
-                Children = new Drawable[]
+                Shear = -OsuGame.SHEAR,
+                RowDimensions = new[] { new Dimension(GridSizeMode.AutoSize) },
+                ColumnDimensions = new[]
                 {
-                    new GridContainer
+                    new Dimension(GridSizeMode.AutoSize),
+                    new Dimension(GridSizeMode.Absolute, 5),
+                    new Dimension(),
+                },
+                Content = new[]
+                {
+                    new[]
                     {
-                        RelativeSizeAxes = Axes.X,
-                        AutoSizeAxes = Axes.Y,
-                        Shear = -OsuGame.SHEAR,
-                        RowDimensions = new[] { new Dimension(GridSizeMode.AutoSize) },
-                        ColumnDimensions = new[]
+                        createRulesetFilterLabel(bms_composition_label),
+                        Empty(),
+                        bmsCompositionFilter = new BmsCompositionFilterControl
                         {
-                            new Dimension(GridSizeMode.AutoSize),
-                            new Dimension(GridSizeMode.Absolute, 5),
-                            new Dimension(),
-                            new Dimension(GridSizeMode.Absolute, 5),
-                            new Dimension(GridSizeMode.AutoSize),
-                        },
-                        Content = new[]
-                        {
-                            new[]
-                            {
-                                createRulesetFilterLabel(bms_composition_label),
-                                Empty(),
-                                bmsCompositionFilter = new BmsCompositionFilterControl
-                                {
-                                    RelativeSizeAxes = Axes.X,
-                                },
-                                Empty(),
-                                bmsShowConvertedBeatmapsButton = createShowConvertedBeatmapsButton(),
-                            },
-                        }
-                    },
-                    new GridContainer
-                    {
-                        RelativeSizeAxes = Axes.X,
-                        AutoSizeAxes = Axes.Y,
-                        Shear = -OsuGame.SHEAR,
-                        RowDimensions = new[] { new Dimension(GridSizeMode.AutoSize) },
-                        ColumnDimensions = new[]
-                        {
-                            new Dimension(GridSizeMode.AutoSize),
-                            new Dimension(GridSizeMode.Absolute, 5),
-                            new Dimension(),
-                        },
-                        Content = new[]
-                        {
-                            new[]
-                            {
-                                createRulesetFilterLabel(bms_key_count_label),
-                                Empty(),
-                                new FillFlowContainer<Drawable>
-                                {
-                                    RelativeSizeAxes = Axes.X,
-                                    AutoSizeAxes = Axes.Y,
-                                    Direction = FillDirection.Horizontal,
-                                    Spacing = new Vector2(5f, 0f),
-                                    Children = new Drawable[]
-                                    {
-                                        createBmsKeyCountButton(5),
-                                        createBmsKeyCountButton(7),
-                                        createBmsKeyCountButton(9),
-                                        createBmsKeyCountButton(14),
-                                    }
-                                },
-                            },
+                            RelativeSizeAxes = Axes.X,
                         }
                     },
                 }
@@ -656,14 +603,6 @@ namespace osu.Game.Screens.Select
             }
         }
 
-        private ShearedToggleButton createShowConvertedBeatmapsButton() => new ShearedToggleButton
-        {
-            Anchor = Anchor.Centre,
-            Origin = Anchor.Centre,
-            Text = UserInterfaceStrings.ShowConverts,
-            Height = 30f,
-        };
-
         private static Container createRulesetSpecificFiltersContainer(Drawable child) => new Container
         {
             RelativeSizeAxes = Axes.X,
@@ -671,21 +610,6 @@ namespace osu.Game.Screens.Select
             Masking = true,
             Child = child,
         };
-
-        private BmsKeyCountToggleButton createBmsKeyCountButton(int keyCount)
-        {
-            var button = new BmsKeyCountToggleButton(keyCount)
-            {
-                Active =
-                {
-                    Value = true,
-                    Default = true,
-                }
-            };
-
-            bmsKeyCountButtons.Add(button);
-            return button;
-        }
 
         private void updateRulesetSpecificFilters()
         {
@@ -716,15 +640,9 @@ namespace osu.Game.Screens.Select
 
         private bool usingBmsSpecificFilters() => ruleset.Value.ShortName == bms_ruleset_short_name;
 
-        private IEnumerable<int> getSelectedBmsKeyCounts() => bmsKeyCountButtons.Where(button => button.Active.Value).Select(button => button.KeyCount);
-
         private string createBmsVisualFilterQuery()
         {
             var queryParts = new List<string>();
-            var selectedKeyCounts = getSelectedBmsKeyCounts().ToArray();
-
-            if (selectedKeyCounts.Length != bmsKeyCountButtons.Count)
-                queryParts.Add($"keys={(selectedKeyCounts.Length == 0 ? "0" : string.Join(',', selectedKeyCounts))}");
 
             appendRangeQuery(queryParts, bmsCompositionFilter.RegularRow);
             appendRangeQuery(queryParts, bmsCompositionFilter.LongNoteRow);
@@ -1291,33 +1209,5 @@ namespace osu.Game.Screens.Select
             }
         }
 
-        public partial class BmsKeyCountToggleButton : ShearedToggleButton
-        {
-            public int KeyCount { get; }
-
-            public BmsKeyCountToggleButton(int keyCount)
-                : base(width: 58)
-            {
-                KeyCount = keyCount;
-                Height = 30f;
-                Text = $"{keyCount}K";
-            }
-
-            protected override void UpdateActiveState()
-            {
-                if (Active.Value)
-                {
-                    // Active: default ShearedToggleButton highlight colours.
-                    base.UpdateActiveState();
-                }
-                else
-                {
-                    // Inactive: match Background3 so hover Lighten(0.2f) produces a visible change.
-                    DarkerColour = ColourProvider.Background3;
-                    LighterColour = ColourProvider.Background1;
-                    TextColour = ColourProvider.Content2;
-                }
-            }
-        }
     }
 }

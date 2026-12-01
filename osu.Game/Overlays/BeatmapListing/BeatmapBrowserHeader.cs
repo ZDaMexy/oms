@@ -35,7 +35,7 @@ namespace osu.Game.Overlays.BeatmapListing
         protected virtual LocalisableString SearchPlaceholder => "搜索曲名、艺术家或谱面…";
 
         protected abstract IEnumerable<Drawable> CreateBrowserFilters();
-        protected abstract BeatmapBrowserMode BrowserMode { get; }
+        protected abstract bool IsManiaBrowser { get; }
 
         protected virtual void CommitSearch() => Retry?.Invoke();
 
@@ -52,7 +52,7 @@ namespace osu.Game.Overlays.BeatmapListing
                 Spacing = new Vector2(0, 5),
             };
             filters.Add(new BeatmapBrowserModeSelector());
-            filters.Add(new BeatmapBrowserSourceSelector(BrowserMode));
+            filters.Add(new BeatmapBrowserSourceSelector(IsManiaBrowser));
             filters.AddRange(CreateBrowserFilters());
 
             return new FillFlowContainer
@@ -195,7 +195,7 @@ namespace osu.Game.Overlays.BeatmapListing
             public BrowserTitle()
             {
                 Title = "谱面列表";
-                Description = "查找、下载和查看 BMS / osu!mania 谱面";
+                Description = "查找、下载和查看 osu!mania、BMS 与 PMS 谱面";
                 Icon = OsuIcon.Beatmap;
             }
         }

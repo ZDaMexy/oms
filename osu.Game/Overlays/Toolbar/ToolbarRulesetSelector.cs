@@ -3,6 +3,7 @@
 
 #nullable disable
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using osu.Framework.Allocation;
@@ -22,18 +23,25 @@ using osuTK.Input;
 
 namespace osu.Game.Overlays.Toolbar
 {
-    public partial class ToolbarRulesetSelector : RulesetSelector
+    public partial class ToolbarRulesetSelector : TabControl<ToolbarPlayMode>
     {
         protected Drawable ModeButtonLine { get; private set; }
 
         [Resolved]
         private MusicController musicController { get; set; }
 
+        [Resolved]
+        private OmsPlayModeSelection playModes { get; set; }
+
+        [Resolved]
+        private Bindable<RulesetInfo> ruleset { get; set; }
+
         private readonly Dictionary<RulesetInfo, Sample> rulesetSelectionSample = new Dictionary<RulesetInfo, Sample>();
         private readonly Dictionary<RulesetInfo, SampleChannel> rulesetSelectionChannel = new Dictionary<RulesetInfo, SampleChannel>();
         private Sample defaultSelectSample;
 
         private ISampleStore samples;
+        private bool synchronising;
 
         public ToolbarRulesetSelector()
         {
@@ -42,7 +50,7 @@ namespace osu.Game.Overlays.Toolbar
         }
 
         [BackgroundDependencyLoader]
-        private void load(AudioManager audio, OsuGameBase game)
+        private void load(AudioManager audio, OsuGameBase game, RulesetStore rulesets)
         {
             AddRangeInternal(new[]
             {
@@ -72,33 +80,89 @@ namespace osu.Game.Overlays.Toolbar
             var store = new ResourceStore<byte[]>(game.Resources);
             samples = audio.GetSampleStore(new NamespacedResourceStore<byte[]>(store, "Samples"), audio.SampleMixer);
 
-            foreach (var r in Rulesets.AvailableRulesets)
+            foreach (var mode in Enum.GetValues<OmsPlayMode>())
             {
-                store.AddStore(r.CreateInstance().CreateResourceStore());
+                var engine = rulesets.GetRuleset(mode.RulesetShortName());
+                if (engine != null)
+                    AddItem(new ToolbarPlayMode(engine, mode));
+            }
 
-                rulesetSelectionSample[r] = samples.Get($@"UI/ruleset-select-{r.ShortName}");
+            foreach (var engine in rulesets.AvailableRulesets)
+            {
+                try
+                {
+                    store.AddStore(engine.CreateInstance().CreateResourceStore());
+                    rulesetSelectionSample[engine] = samples.Get($@"UI/ruleset-select-{engine.ShortName}");
+                    if (engine.ShortName is not ("mania" or "bms"))
+                        AddItem(new ToolbarPlayMode(engine, null));
+                }
+                catch (Exception e)
+                {
+                    RulesetStore.LogRulesetFailure(engine, e);
+                }
             }
 
             defaultSelectSample = audio.Samples.Get(@"UI/default-select");
-
-            Current.ValueChanged += playRulesetSelectionSample;
         }
 
         protected override void LoadComplete()
         {
             base.LoadComplete();
 
-            Current.BindDisabledChanged(_ => Scheduler.AddOnce(currentDisabledChanged));
+            ruleset.BindDisabledChanged(_ => Scheduler.AddOnce(currentDisabledChanged));
             currentDisabledChanged();
 
-            Current.BindValueChanged(_ => moveLineToCurrent());
+            Current.BindValueChanged(change =>
+            {
+                if (!synchronising && !ruleset.Disabled)
+                {
+                    if (change.NewValue.Mode is OmsPlayMode mode)
+                        playModes.Select(mode);
+                    else if (change.NewValue.Ruleset != null)
+                        ruleset.Value = change.NewValue.Ruleset;
+                }
+
+                playRulesetSelectionSample(change);
+                moveLineToCurrent();
+            });
+
+            ruleset.BindValueChanged(_ => Scheduler.AddOnce(syncSelection));
+            playModes.Current.BindValueChanged(_ => Scheduler.AddOnce(syncSelection));
+            syncSelection();
             // Scheduled to allow the button flow layout to be computed before the line position is updated
             ScheduleAfterChildren(moveLineToCurrent);
         }
 
         private void currentDisabledChanged()
         {
+            Current.Disabled = ruleset.Disabled;
             this.FadeColour(Current.Disabled ? Color4.Gray : Color4.White, 300);
+            if (!Current.Disabled)
+                syncSelection();
+        }
+
+        private void syncSelection()
+        {
+            if (Current.Disabled || ruleset.Value == null)
+                return;
+
+            foreach (var tab in Items)
+            {
+                if (!tab.Ruleset.Equals(ruleset.Value) || (tab.Mode != null && tab.Mode != playModes.Current.Value))
+                    continue;
+
+                synchronising = true;
+                try
+                {
+                    SelectItem(tab);
+                }
+                finally
+                {
+                    synchronising = false;
+                }
+
+                break;
+            }
         }
 
         private bool hasInitialPosition;
@@ -107,18 +171,19 @@ namespace osu.Game.Overlays.Toolbar
         {
             if (SelectedTab != null)
             {
-                ModeButtonLine.MoveToX(SelectedTab.DrawPosition.X, !hasInitialPosition ? 0 : 500, Easing.OutElasticQuarter);
+                float x = SelectedTab.DrawPosition.X + (SelectedTab.DrawWidth - ModeButtonLine.DrawWidth) / 2;
+                ModeButtonLine.MoveToX(x, !hasInitialPosition ? 0 : 500, Easing.OutElasticQuarter);
                 hasInitialPosition = true;
             }
         }
 
-        private void playRulesetSelectionSample(ValueChangedEvent<RulesetInfo> r)
+        private void playRulesetSelectionSample(ValueChangedEvent<ToolbarPlayMode> r)
         {
-            // Don't play sample on first setting of value
-            if (r.OldValue == null)
+            if (!hasInitialPosition || r.NewValue.Ruleset == null)
                 return;
 
-            var channel = rulesetSelectionSample[r.NewValue]?.GetChannel();
+            var rulesetInfo = r.NewValue.Ruleset;
+            var channel = r.OldValue.Ruleset?.Equals(rulesetInfo) == true ? null : rulesetSelectionSample.GetValueOrDefault(rulesetInfo)?.GetChannel();
 
             // Skip sample choking and ducking for the default/fallback sample
             if (channel == null)
@@ -130,11 +195,11 @@ namespace osu.Game.Overlays.Toolbar
             foreach (var pair in rulesetSelectionChannel)
                 pair.Value?.Stop();
 
-            rulesetSelectionChannel[r.NewValue] = channel;
+            rulesetSelectionChannel[rulesetInfo] = channel;
             channel.Play();
 
             // Longer unduck delay for Mania sample
-            int unduckDelay = r.NewValue.OnlineID == 3 ? 750 : 500;
+            int unduckDelay = rulesetInfo.OnlineID == 3 ? 750 : 500;
             musicController?.DuckMomentarily(unduckDelay, new DuckParameters { DuckDuration = 0 });
         }
 
@@ -144,7 +209,9 @@ namespace osu.Game.Overlays.Toolbar
 
         public override bool PropagatePositionalInputSubTree => !Current.Disabled && base.PropagatePositionalInputSubTree;
 
-        protected override TabItem<RulesetInfo> CreateTabItem(RulesetInfo value) => new ToolbarRulesetTabButton(value);
+        protected override Dropdown<ToolbarPlayMode> CreateDropdown() => null;
+
+        protected override TabItem<ToolbarPlayMode> CreateTabItem(ToolbarPlayMode value) => new ToolbarRulesetTabButton(value);
 
         protected override TabFillFlowContainer CreateTabFlow() => new TabFillFlowContainer
         {
@@ -161,10 +228,11 @@ namespace osu.Game.Overlays.Toolbar
             {
                 int requested = e.Key - Key.Number1;
 
-                RulesetInfo found = Rulesets.AvailableRulesets.ElementAtOrDefault(requested);
-                if (found != null)
-                    SelectItem(found);
-                return true;
+                if (requested < Items.Count)
+                {
+                    SelectItem(Items.ElementAt(requested));
+                    return true;
+                }
             }
 
             return false;
@@ -177,4 +245,6 @@ namespace osu.Game.Overlays.Toolbar
             base.Dispose(isDisposing);
         }
     }
+
+    public readonly record struct ToolbarPlayMode(RulesetInfo Ruleset, OmsPlayMode? Mode);
 }

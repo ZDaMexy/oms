@@ -5,6 +5,7 @@ using System.Linq;
 using osu.Framework.Graphics.Containers;
 using osu.Game.Online.Bms;
 using osu.Game.Online.IR;
+using osu.Game.Rulesets;
 
 namespace osu.Game.Overlays
 {
@@ -13,6 +14,7 @@ namespace osu.Game.Overlays
         private OmsPageRoute? browserResultsRoute;
         private OmsPageRoute? pendingBrowserFilters;
         private float browserRestoreScroll;
+        private int browserKeys = 7;
 
         public OmsPageRoute CurrentOmsRoute => pendingBrowserFilters ?? new OmsPageRoute
         {
@@ -20,6 +22,7 @@ namespace osu.Game.Overlays
             Ruleset = "bms",
             Sources = Header.Source.Value == BmsDownloadSource.Konmai ? "alvorna" : "ginger",
             Query = Header.Query.Value,
+            BrowserKeys = browserKeys,
             BrowserTable = Header.Table.Value.Length == 0 ? null : Header.Table.Value,
             BrowserLevel = Header.Level.Value.Value,
         };
@@ -37,7 +40,13 @@ namespace osu.Game.Overlays
         {
             if (route.Kind != OmsPageKind.Library || route.Ruleset != "bms")
                 throw new ArgumentException("The BMS browser requires a BMS library route.", nameof(route));
-            route = route with { Sources = route.Sources == "alvorna" ? "alvorna" : "ginger" };
+            route = route with
+            {
+                Sources = route.Sources == "alvorna" ? "alvorna" : "ginger",
+                BrowserKeys = OmsPlayModeExtensions.FromBmsKeyCount(route.BrowserKeys) == null
+                    ? game.BeatmapBrowserMode.Value.GetKeyCount() ?? browserKeys
+                    : route.BrowserKeys,
+            };
             browserRestoreScroll = scroll;
             if (restore && route == browserResultsRoute && route == CurrentOmsRoute && cards.Count > 0)
             {
@@ -57,11 +66,15 @@ namespace osu.Game.Overlays
             status.Text = string.Empty;
             openingSearch = true;
             pendingBrowserFilters = route.BrowserTable != null ? route : null;
+            browserKeys = route.BrowserKeys;
             Header.Source.Value = route.Sources == "alvorna" ? BmsDownloadSource.Konmai : BmsDownloadSource.Ginger;
             Header.Query.Value = route.Query;
             Header.Table.Value = string.Empty;
             Header.ClearLevels();
+            bool alreadyVisible = State.Value == Visibility.Visible;
             Show();
+            if (alreadyVisible)
+                game.NotifyBeatmapBrowserShown(CurrentOmsRoute);
             openingSearch = false;
             if (pendingBrowserFilters == null) search(true);
             // The source's table catalogue is loaded by Show; its levels must exist before restoring a level.

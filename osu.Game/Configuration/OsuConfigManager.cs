@@ -18,6 +18,7 @@ using osu.Game.Online.Leaderboards;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Dashboard.Friends;
 using osu.Game.Overlays.Mods.Input;
+using osu.Game.Rulesets;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Screens.Edit.Compose.Components;
 using osu.Game.Screens.OnlinePlay.Lounge.Components;
@@ -50,6 +51,7 @@ namespace osu.Game.Configuration
         {
             // UI/selection defaults
             SetDefault(OsuSetting.Ruleset, string.Empty);
+            SetDefault(OsuSetting.BmsPlayMode, OmsPlayMode.Bms7K);
             SetDefault(OsuSetting.Skin, SkinInfo.OMS_SKIN.ToString());
             // Empty values are initialised from the legacy global skin during startup. Keeping these keys empty in
             // the default config lets existing installations migrate without changing the meaning of Skin.
@@ -426,6 +428,7 @@ namespace osu.Game.Configuration
     public enum OsuSetting
     {
         Ruleset,
+        BmsPlayMode,
         Token,
         MenuCursorSize,
         GameplayCursorSize,

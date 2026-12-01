@@ -11,6 +11,7 @@ using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Game.Beatmaps;
 using osu.Game.Online.IR;
+using osu.Game.Rulesets;
 
 namespace osu.Game.Overlays.BeatmapSet
 {
@@ -55,7 +56,8 @@ namespace osu.Game.Overlays.BeatmapSet
                 string title = OmsChartInfo.TitleFor(actual, local?.BeatmapInfo);
                 rows.Add(new OmsChartInfo(actual, hasPublicChart, local,
                     () => Navigate(requested with { Kind = OmsPageKind.Board, Title = title }),
-                    () => game?.ShowOmsChartDownload(actual.Ruleset == "bms" ? actual.Md5 : title, actual.Ruleset == "bms")));
+                    () => game?.ShowOmsChartDownload(actual.Ruleset == "bms" ? actual.Md5 : title, actual.Ruleset == "bms",
+                        local?.BeatmapInfo.GetNativeMode()?.GetKeyCount())));
             };
         }
 

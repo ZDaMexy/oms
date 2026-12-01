@@ -7,6 +7,7 @@ using System.Threading;
 using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Audio;
+using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Cursor;
@@ -470,6 +471,7 @@ namespace osu.Game.Rulesets.Bms.Tests
         protected RealmRulesetStore Rulesets { get; private set; } = null!;
         protected OsuConfigManager Config { get; private set; } = null!;
         protected ScoreManager ScoreManager { get; private set; } = null!;
+        internal OmsPlayModeSelection PlayModes { get; private set; } = null!;
 
         protected osu.Game.Screens.Select.SongSelect SongSelectScreen { get; private set; } = null!;
         protected BeatmapCarousel Carousel => SongSelectScreen.ChildrenOfType<BeatmapCarousel>().Single();
@@ -526,6 +528,7 @@ namespace osu.Game.Rulesets.Bms.Tests
             dependencies.Cache(Config = new OsuConfigManager(LocalStorage));
             dependencies.Cache(ScoreManager = new ScoreManager(Rulesets, () => Beatmaps, LocalStorage, Realm, API, Config));
             dependencies.CacheAs<BeatmapStore>(beatmapStore = new RealmDetachedBeatmapStore());
+            dependencies.Cache(PlayModes = new OmsPlayModeSelection(Ruleset, Rulesets, new Bindable<OmsPlayMode>(OmsPlayMode.Bms5K)));
 
             return dependencies;
         }
@@ -542,6 +545,8 @@ namespace osu.Game.Rulesets.Bms.Tests
 
             AddStep("reset defaults", () =>
             {
+                // The imported BMS fixtures in these scenes use a base key count of 5.
+                PlayModes.Select(OmsPlayMode.Bms5K);
                 Ruleset.Value = Rulesets.AvailableRulesets.First();
 
                 Beatmap.SetDefault();

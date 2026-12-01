@@ -306,8 +306,16 @@ namespace osu.Game.Overlays
                         ScrollFlow.ScrollToStart();
                     }
 
-                    foreach (var package in response.Packages)
+                    int keys = requestedBrowserRoute.BrowserKeys;
+                    bool hasMatchingPackage = false;
+                    foreach (var result in response.Packages)
                     {
+                        var charts = result.Charts.Where(chart => chart.Md5 == requestedMd5 || chart.KeyCount == null || chart.KeyCount == keys).ToArray();
+                        if (charts.Length == 0)
+                            continue;
+
+                        hasMatchingPackage = true;
+                        var package = result with { Charts = charts };
                         if (cards.TryGetValue(package.Key, out var existing))
                         {
                             existing.Merge(package);
@@ -326,9 +334,10 @@ namespace osu.Game.Overlays
                     browserResultsRoute = requestedBrowserRoute;
                     totalPages = response.TotalPages;
                     searching = false;
-                    paginationPaused = false;
+                    paginationPaused = !hasMatchingPackage;
                     Loading.Hide();
-                    status.Text = cards.Count == 0 ? BmsDownloadStrings.NoResults : string.Empty;
+                    status.Text = cards.Count > 0 ? string.Empty
+                        : page < totalPages ? BmsDownloadStrings.NoResultsOnPage : BmsDownloadStrings.NoResults;
                     more.Alpha = page < totalPages ? 1 : 0;
                     more.Text = BmsDownloadStrings.BrowseMore;
                     more.IsLoading = false;

@@ -61,6 +61,12 @@ namespace osu.Game.Screens.Select
         public IReadOnlyList<Mod>? Mods;
 
         /// <summary>
+        /// The required native product mode in song select when an OMS BMS or PMS mode is active.
+        /// Applies even within a scoped beatmap set.
+        /// </summary>
+        public OmsPlayMode? BmsPlayMode { get; set; }
+
+        /// <summary>
         /// How beatmaps playable only via conversion are displayed: hidden, shown alongside natives, or shown exclusively.
         /// </summary>
         public ConvertedBeatmapsDisplay ConvertedBeatmaps;

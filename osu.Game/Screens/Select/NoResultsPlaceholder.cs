@@ -208,7 +208,7 @@ namespace osu.Game.Screens.Select
                 // TODO: Add realm queries to hint at which ruleset results are available in (and allow clicking to switch).
                 // TODO: Make this message more certain by ensuring the osu! beatmaps exist before suggesting.
                 // (Skipped when the mania difficulty-table guidance above already prompts enabling converts.)
-                if (!maniaDifficultyTableGrouping && filter?.Ruleset?.OnlineID != 0 && filter?.AllowConvertedBeatmaps == false)
+                if (!maniaDifficultyTableGrouping && filter is { Ruleset: { ShortName: not "bms", OnlineID: not 0 }, AllowConvertedBeatmaps: false })
                 {
                     addBulletPoint();
                     textFlow.AddText("Try ");

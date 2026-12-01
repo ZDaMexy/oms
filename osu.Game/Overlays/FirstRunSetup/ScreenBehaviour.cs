@@ -367,7 +367,6 @@ namespace osu.Game.Overlays.FirstRunSetup
             new("Stella推定Normal", "http://zris.work/bmstable/stella_normal/Stella-NORMAL-header.json"),
             new("Stella推定Hard", "http://zris.work/bmstable/stella_hard/Stella-HARD-header.json"),
             new("Stella推定FC", "http://zris.work/bmstable/stella_fullcombo/Stella-FULLCOMBO-header.json"),
-            new("10K", "http://zris.work/bmstable/10k/head.json"),
         };
 
         private static readonly DifficultyTablePreset[] dp14kPresets =

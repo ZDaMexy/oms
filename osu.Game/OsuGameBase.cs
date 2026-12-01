@@ -229,6 +229,8 @@ namespace osu.Game
         [Cached(typeof(IBindable<RulesetInfo>))]
         protected internal readonly Bindable<RulesetInfo> Ruleset = new Bindable<RulesetInfo>();
 
+        internal OmsPlayModeSelection PlayModes { get; private set; }
+
         /// <summary>
         /// The current mod selection for the local user.
         /// </summary>
@@ -334,6 +336,7 @@ namespace osu.Game
 
             dependencies.CacheAs<RulesetStore>(RulesetStore = new RealmRulesetStore(ClientRealm, Storage));
             dependencies.CacheAs<IRulesetStore>(RulesetStore);
+            dependencies.Cache(PlayModes = new OmsPlayModeSelection(Ruleset, RulesetStore, LocalConfig.GetBindable<OmsPlayMode>(OsuSetting.BmsPlayMode)));
 
             Decoder.RegisterDependencies(RulesetStore);
 

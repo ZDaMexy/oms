@@ -16,7 +16,6 @@ using osu.Framework.Input.Events;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
 using osu.Game.Input.Bindings;
-using osu.Game.Rulesets;
 using osuTK;
 
 namespace osu.Game.Overlays.Toolbar
@@ -35,7 +34,6 @@ namespace osu.Game.Overlays.Toolbar
         public Action OnHome;
 
         private ToolbarUserButton userButton;
-        private ToolbarRulesetSelector rulesetSelector;
 
         private const double transition_time = 500;
 
@@ -58,9 +56,6 @@ namespace osu.Game.Overlays.Toolbar
             // this only needed to be set for the initial LoadComplete/Update, so layout completes and gets buttons in a state they can correctly handle keyboard input for hotkeys.
             AlwaysPresent = false;
         }
-
-        [Resolved]
-        private Bindable<RulesetInfo> ruleset { get; set; }
 
         [BackgroundDependencyLoader(true)]
         private void load(OsuGame osuGame)
@@ -128,7 +123,7 @@ namespace osu.Game.Overlays.Toolbar
                                         Masking = false,
                                         Children = new Drawable[]
                                         {
-                                            rulesetSelector = new ToolbarRulesetSelector()
+                                            new ToolbarRulesetSelector()
                                         }
                                     },
                                     new Box
@@ -215,7 +210,6 @@ namespace osu.Game.Overlays.Toolbar
         {
             base.LoadComplete();
 
-            rulesetSelector.Current.BindTo(ruleset);
         }
 
         public partial class ToolbarBackground : Container

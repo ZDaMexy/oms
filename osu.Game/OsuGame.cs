@@ -86,7 +86,6 @@ using osu.Game.Utils;
 using osuTK;
 using osuTK.Graphics;
 using Sentry;
-using BrowserMode = osu.Game.Overlays.BeatmapListing.BeatmapBrowserMode;
 using BrowserSource = osu.Game.Overlays.BeatmapListing.BeatmapBrowserSource;
 using IntroScreen = osu.Game.Screens.Menu.IntroScreen;
 using MatchType = osu.Game.Online.Rooms.MatchType;
@@ -144,9 +143,12 @@ namespace osu.Game
         public OmsPageNavigator OmsPages { get; private set; }
         public LoginOverlay Account { get; private set; }
         public readonly Bindable<BrowserSource> BeatmapBrowserSource = new Bindable<BrowserSource>();
+        public readonly Bindable<OmsPlayMode> BeatmapBrowserMode = new Bindable<OmsPlayMode>(OmsPlayMode.Bms7K);
         public readonly Bindable<BeatmapCardSize> BeatmapBrowserCardSize = new Bindable<BeatmapCardSize>(BeatmapCardSize.Normal);
-        private readonly Dictionary<BrowserSource, (OmsPageRoute Route, float Scroll)> browserReadingStates = new Dictionary<BrowserSource, (OmsPageRoute, float)>();
+        private readonly Dictionary<(OmsPlayMode Mode, BrowserSource Source), (OmsPageRoute Route, float Scroll)> browserReadingStates =
+            new Dictionary<(OmsPlayMode, BrowserSource), (OmsPageRoute, float)>();
         private bool selectingBrowserSource;
+        private OmsPlayMode lastBmsBrowserMode = OmsPlayMode.Bms7K;
         private BrowserSource lastBmsBrowserSource = BrowserSource.Ginger;
         private Func<bool> waitingForBeatmapBrowser;
 
@@ -467,19 +469,11 @@ namespace osu.Game
             if (ManiaDownloadsEnabled)
                 dependencies.Cache(maniaDownloadManager = CreateManiaDownloadManager());
 
-            BeatmapBrowserSource.Value = BmsDownloadsEnabled ? BrowserSource.Ginger : BrowserSource.Sayobot;
             LocalConfig.BindWith(OsuSetting.BeatmapListingCardSize, BeatmapBrowserCardSize);
             BeatmapBrowserSource.BindValueChanged(change =>
             {
-                if (change.NewValue != BrowserSource.Sayobot) lastBmsBrowserSource = change.NewValue;
-                if (selectingBrowserSource) return;
-                OverlayContainer previous = visibleBeatmapBrowser();
-                if (previous is IOmsPageOverlay page && page.CurrentOmsRoute is { } route)
-                    browserReadingStates[browserSourceFor(route)] = (route, page.OmsScroll);
-                if (previous == null && waitingForBeatmapBrowser?.Invoke() != true) return;
-                var state = browserReadingStates.TryGetValue(change.NewValue, out var saved)
-                    ? saved : (newBrowserRoute(change.NewValue), 0f);
-                OmsPages.ReplaceBrowserSource(state.Item1, state.Item2);
+                if (!selectingBrowserSource)
+                    switchBeatmapBrowser(change.NewValue == BrowserSource.Sayobot ? OmsPlayMode.Mania : lastBmsBrowserMode, change.NewValue);
             });
 
             sentryLogger.AttachUser(API.LocalUser);
@@ -505,6 +499,10 @@ namespace osu.Game
                 Logger.Error(e, $@"Failed to switch to preferred ruleset {preferredRuleset}.");
                 Ruleset.Value = RulesetStore.AvailableRulesets.First();
             }
+
+            lastBmsBrowserMode = PlayModes.BmsMode;
+            var initialBrowserMode = BmsDownloadsEnabled ? lastBmsBrowserMode : OmsPlayMode.Mania;
+            selectBrowser(initialBrowserMode, initialBrowserMode == OmsPlayMode.Mania ? BrowserSource.Sayobot : lastBmsBrowserSource);
 
             configUserActivity = SessionStatics.GetBindable<UserActivity>(Static.UserOnlineActivity);
 
@@ -898,7 +896,7 @@ namespace osu.Game
 
         public OmsPageRoute CurrentOmsRoute(OmsPageKind kind)
         {
-            var scope = OmsWebsite.CurrentScope(Beatmap.Value.BeatmapInfo, Ruleset.Value);
+            var scope = OmsWebsite.CurrentScope(Beatmap.Value.BeatmapInfo, Ruleset.Value, PlayModes.Current.Value);
             return new OmsPageRoute { Kind = kind, Ruleset = scope.Ruleset, Keymode = scope.Keymode, Sources = "oms" };
         }
 
@@ -933,6 +931,9 @@ namespace osu.Game
 
         internal void DisplayOmsPage(OmsPageRoute route, bool restore, float scroll, Func<bool> isCurrent, Action<IOmsPageOverlay> displayed)
         {
+            if (route.Kind == OmsPageKind.Library && route.Ruleset == "bms" && !OmsPlayModeExtensions.FromBmsKeyCount(route.BrowserKeys).HasValue)
+                route = route with { BrowserKeys = lastBmsBrowserMode.GetKeyCount().GetValueOrDefault() };
+
             switch (route.Kind)
             {
                 case OmsPageKind.Rankings:
@@ -989,7 +990,7 @@ namespace osu.Game
                 if (route.Kind == OmsPageKind.Library)
                 {
                     waitingForBeatmapBrowser = null;
-                    selectBrowserSource(browserSourceFor(route));
+                    NotifyBeatmapBrowserShown(route);
                 }
                 overlay.ReturnAction = OmsPages.Back;
                 overlay.Header.SetPageActions(OmsPages.Back,
@@ -1022,13 +1023,14 @@ namespace osu.Game
             }
         }
 
-        public void ShowOmsChartDownload(string query, bool bms)
+        public void ShowOmsChartDownload(string query, bool bms, int? bmsKeyCount = null)
         {
             OpenRelatedOmsPage(new OmsPageRoute
             {
                 Kind = OmsPageKind.Library,
                 Query = query,
                 Ruleset = bms ? "bms" : "mania",
+                BrowserKeys = bms ? bmsKeyCount.GetValueOrDefault() : 0,
                 Sources = bms && BmsDownloads?.Header.Source.Value == BmsDownloadSource.Konmai ? "alvorna" : null,
             });
         }
@@ -1235,7 +1237,12 @@ namespace osu.Game
                     beatmaps = detachedSet.Beatmaps.ToList();
 
                 // Prefer recommended beatmap if recommendations are available, else fallback to a sane selection.
-                var selection = difficultyRecommender.GetRecommendedBeatmap(beatmaps)
+                var currentModeBeatmaps = Ruleset.Value.ShortName == "bms"
+                    ? beatmaps.Where(b => b.GetNativeMode() == PlayModes.Current.Value).ToList()
+                    : new List<BeatmapInfo>();
+                var selection = difficultyRecommender.GetRecommendedBeatmap(currentModeBeatmaps)
+                                ?? currentModeBeatmaps.FirstOrDefault()
+                                ?? difficultyRecommender.GetRecommendedBeatmap(beatmaps)
                                 ?? beatmaps.FirstOrDefault(b => b.Ruleset.Equals(Ruleset.Value))
                                 ?? beatmaps.First();
 
@@ -1249,9 +1256,9 @@ namespace osu.Game
                     // Eventually we probably want to check whether conversion is actually possible for the current ruleset.
                     bool requiresRulesetSwitch = selection.RequiresRulesetSwitch(Ruleset.Value, LocalConfig.Get<ConvertedBeatmapsDisplay>(OsuSetting.ConvertedBeatmapsDisplay) != ConvertedBeatmapsDisplay.Hidden);
 
-                    if (requiresRulesetSwitch)
+                    if (requiresRulesetSwitch || Ruleset.Value.ShortName == "bms" && selection.Ruleset.ShortName == "bms")
                     {
-                        Ruleset.Value = selection.Ruleset;
+                        selectNativeBeatmapMode(selection);
                         Beatmap.Value = BeatmapManager.GetWorkingBeatmap(selection);
 
                         Logger.Log($"Completing {nameof(PresentBeatmap)} with beatmap {beatmap} ruleset {selection.Ruleset}");
@@ -1279,39 +1286,78 @@ namespace osu.Game
                 HideOmsPages();
                 return;
             }
-            if (browserReadingStates.TryGetValue(BeatmapBrowserSource.Value, out var saved))
+            if (browserReadingStates.TryGetValue((BeatmapBrowserMode.Value, BeatmapBrowserSource.Value), out var saved))
             {
                 OmsPages.OpenBrowser(saved.Route, saved.Scroll);
             }
-            else OpenOmsPage(newBrowserRoute(BeatmapBrowserSource.Value));
+            else OpenOmsPage(newBrowserRoute(BeatmapBrowserMode.Value, BeatmapBrowserSource.Value));
         }
 
         private OverlayContainer visibleBeatmapBrowser()
             => new OverlayContainer[] { BmsDownloads, ManiaDownloads }.FirstOrDefault(view => view?.State.Value == Visibility.Visible);
 
-        private static OmsPageRoute newBrowserRoute(BrowserSource source)
+        private static OmsPageRoute newBrowserRoute(OmsPlayMode mode, BrowserSource source)
             => new OmsPageRoute
             {
                 Kind = OmsPageKind.Library,
-                Ruleset = source == BrowserSource.Sayobot ? "mania" : "bms",
+                Ruleset = mode.RulesetShortName(),
+                BrowserKeys = mode.GetKeyCount().GetValueOrDefault(),
                 Sources = source == BrowserSource.Alvorna ? "alvorna" : source == BrowserSource.Ginger ? "ginger" : null,
             };
 
-        private void selectBrowserSource(BrowserSource source)
+        private void selectBrowser(OmsPlayMode mode, BrowserSource source)
         {
+            if (mode != OmsPlayMode.Mania)
+            {
+                lastBmsBrowserMode = mode;
+                lastBmsBrowserSource = source;
+            }
+
             selectingBrowserSource = true;
-            BeatmapBrowserSource.Value = source;
-            selectingBrowserSource = false;
+            try
+            {
+                BeatmapBrowserMode.Value = mode;
+                BeatmapBrowserSource.Value = source;
+            }
+            finally
+            {
+                selectingBrowserSource = false;
+            }
         }
 
-        internal void SelectBeatmapBrowserMode(BrowserMode mode)
+        private void saveBrowserReadingState(OverlayContainer visible)
         {
-            if ((BeatmapBrowserSource.Value == BrowserSource.Sayobot) == (mode == BrowserMode.Mania)) return;
-            BeatmapBrowserSource.Value = mode == BrowserMode.Mania ? BrowserSource.Sayobot : lastBmsBrowserSource;
+            if (visible is IOmsPageOverlay page && page.CurrentOmsRoute is { } route)
+                browserReadingStates[(browserModeFor(route), browserSourceFor(route))] = (route, page.OmsScroll);
+        }
+
+        private void switchBeatmapBrowser(OmsPlayMode mode, BrowserSource source)
+        {
+            OverlayContainer previous = visibleBeatmapBrowser();
+            saveBrowserReadingState(previous);
+            selectBrowser(mode, source);
+
+            if (previous == null && waitingForBeatmapBrowser?.Invoke() != true)
+                return;
+
+            var state = browserReadingStates.TryGetValue((mode, source), out var saved)
+                ? saved : (newBrowserRoute(mode, source), 0f);
+            OmsPages.ReplaceBrowserSource(state.Item1, state.Item2);
+        }
+
+        internal void SelectBeatmapBrowserMode(OmsPlayMode mode)
+        {
+            if (selectingBrowserSource || mode == BeatmapBrowserMode.Value)
+                return;
+
+            switchBeatmapBrowser(mode, mode == OmsPlayMode.Mania ? BrowserSource.Sayobot : lastBmsBrowserSource);
         }
 
         internal void NotifyBeatmapBrowserShown(OmsPageRoute route)
-            => selectBrowserSource(browserSourceFor(route));
+            => selectBrowser(browserModeFor(route), browserSourceFor(route));
+
+        private OmsPlayMode browserModeFor(OmsPageRoute route)
+            => route.Ruleset == "mania" ? OmsPlayMode.Mania : OmsPlayModeExtensions.FromBmsKeyCount(route.BrowserKeys) ?? lastBmsBrowserMode;
 
         private static BrowserSource browserSourceFor(OmsPageRoute route)
             => route.Ruleset == "mania" ? BrowserSource.Sayobot
@@ -1345,16 +1391,21 @@ namespace osu.Game
 
                 var selection = available;
                 var working = BeatmapManager.GetWorkingBeatmap(selection);
-                Ruleset.Value = selection.Ruleset;
+                selectNativeBeatmapMode(selection);
                 if (screen is IHandlePresentBeatmap presentable)
                     presentable.PresentBeatmap(working, selection.Ruleset);
                 else
-                {
-                    Ruleset.Value = selection.Ruleset;
                     Beatmap.Value = working;
-                }
             }, new[] { typeof(SongSelect), typeof(IHandlePresentBeatmap) });
             return true;
+        }
+
+        private void selectNativeBeatmapMode(BeatmapInfo beatmap)
+        {
+            if (beatmap.GetNativeMode() is OmsPlayMode mode)
+                PlayModes.Select(mode);
+            else
+                Ruleset.Value = beatmap.Ruleset;
         }
 
         private void onBmsDownloadChanged(BmsDownloadTask task) => Schedule(() =>
@@ -1573,7 +1624,9 @@ namespace osu.Game
                 // while simultaneously having mismatched ruleset/beatmap.
                 // therefore this is just a safety against touching the possibly-disabled bindables if we don't actually have to touch them.
                 // if it ever fails, then this probably *should* crash anyhow (so that we can fix it).
-                if (!Ruleset.Value.Equals(databasedScore.ScoreInfo.Ruleset))
+                if (databasedScore.ScoreInfo.Ruleset.ShortName == "bms" && databasedBeatmap.GetNativeMode() is OmsPlayMode mode)
+                    PlayModes.Select(mode);
+                else if (!Ruleset.Value.Equals(databasedScore.ScoreInfo.Ruleset))
                     Ruleset.Value = databasedScore.ScoreInfo.Ruleset;
 
                 if (!Beatmap.Value.BeatmapInfo.Equals(databasedBeatmap))
@@ -1998,9 +2051,8 @@ namespace osu.Game
             foreach (var browser in new OverlayContainer[] { BmsDownloads, ManiaDownloads }.Where(view => view != null))
                 browser.State.BindValueChanged(change =>
                 {
-                    if (change.OldValue == Visibility.Visible && change.NewValue == Visibility.Hidden
-                        && browser is IOmsPageOverlay page && page.CurrentOmsRoute is { } route)
-                        browserReadingStates[browserSourceFor(route)] = (route, page.OmsScroll);
+                    if (change.OldValue == Visibility.Visible && change.NewValue == Visibility.Hidden)
+                        saveBrowserReadingState(browser);
                 });
 
             loadComponentSingleFile(Ir = new OmsIrOverlay(), overlayContent.Add, true);

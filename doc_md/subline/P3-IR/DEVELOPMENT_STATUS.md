@@ -2,7 +2,7 @@
 
 ## 原生在线服务
 
-2026-10-12 现行「谱面列表」先选 BMS / osu!mania 模式，再显示所属来源：BMS 仅 Ginger Rush / 616，osu!mania 仅 Sayobot；切回 BMS 恢复上次来源，各来源条件 / 阅读位置保持。等待模式首次挂载时立即撤下旧模式，关闭 / 改选阻止旧页弹出。原生实际筛选、普通 / 大卡、固定字体与原MD5详情 / 榜沿原实现，OMS不作目录来源；没有启动预抓、轮询或下载链改动。正常OMS窗口对标lazer待签收；当前软件与受控内容宽度证据取[模式分层快照](../../../../oms-server/oms_client_bridge_md/doc_md/other/oms-beatmap-browser-mode-snapshot-20261012.md)，真人体验取[接续计划](CLIENT_NATIVE_SERVICES_PLAN.md)。
+2026-12-01 谱面列表分为 osu!mania、BMS (5K)、BMS (7K)、BMS (14K)、PMS (9K)，筛选和阅读位置按模式与来源恢复。四个原生 BMS 系模式共享 Ginger Rush / 616，osu!mania 使用 Sayobot。切换时等待首次挂载仍可关闭或改选；精确 MD5 仍能定位原谱及下载来源。五模式决定和软件验收取[客户端记录](../../other/OMS_PLAY_MODES_20261201.md)，2026-10-12 [受控内容宽度证据](../../../../oms-server/oms_client_bridge_md/doc_md/other/oms-beatmap-browser-mode-snapshot-20261012.md)保留原范围。正常窗口体验取[接续计划](CLIENT_NATIVE_SERVICES_PLAN.md)。
 
 新闻、帮助、排行、玩家、真实 MD5 详情与账号沿原生页面；社区继续已有列表 / 正文 / 回复与作者操作。旧统一服务面板已被用户否定并删除，聊天、好友和在线状态后续。Web / Backend 复用已部署接口，客户端页面纠正未改变服务代码或重新部署。
 

@@ -127,8 +127,10 @@ namespace osu.Game.Screens.Select
 
                 const int max_difficulties_before_collapsing = 12;
 
+                var mode = (songSelect as SongSelect)?.BmsPlayMode;
                 var beatmaps = BeatmapSet.Value.Beatmaps
                                          .Where(b => b.AllowGameplayWithRuleset(ruleset.Value, allowConvertedBeatmaps))
+                                         .Where(b => BeatmapCarouselFilterMatching.MatchesBmsPlayMode(b, mode))
                                          .ToList();
                 this.FadeTo(beatmaps.Count > 0 ? 1 : 0, transition_duration, Easing.OutQuint);
 

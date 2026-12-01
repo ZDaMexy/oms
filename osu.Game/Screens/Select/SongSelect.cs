@@ -126,6 +126,8 @@ namespace osu.Game.Screens.Select
 
         protected FilterControl FilterControl { get; private set; } = null!;
 
+        internal OmsPlayMode? BmsPlayMode => FilterControl.BmsPlayMode;
+
         private BeatmapTitleWedge titleWedge = null!;
         private BeatmapDetailsArea detailsArea = null!;
         private FillFlowContainer wedgesContainer = null!;
@@ -161,6 +163,9 @@ namespace osu.Game.Screens.Select
 
         [Resolved]
         private DifficultyRecommender? difficultyRecommender { get; set; }
+
+        [Resolved]
+        private OmsPlayModeSelection? playModeSelection { get; set; }
 
         [Resolved]
         private IDialogOverlay? dialogOverlay { get; set; }
@@ -613,8 +618,11 @@ namespace osu.Game.Screens.Select
             cancelDebounceSelection();
 
             // Forced refetch is important here to guarantee correct invalidation across all difficulties (editor specific).
-            Beatmap.Value = beatmaps.GetWorkingBeatmap(beatmap, true);
+            var workingBeatmap = beatmaps.GetWorkingBeatmap(beatmap, true);
+            if (!checkBeatmapValidForSelection(workingBeatmap.BeatmapInfo))
+                return;
 
+            Beatmap.Value = workingBeatmap;
             if (Beatmap.IsDefault)
                 return;
 
@@ -633,7 +641,7 @@ namespace osu.Game.Screens.Select
         /// <param name="groupedBeatmap">The beatmap to be selected.</param>
         private void queueBeatmapSelection(GroupedBeatmap groupedBeatmap)
         {
-            if (!this.IsCurrentScreen())
+            if (!this.IsCurrentScreen() || !BeatmapCarouselFilterMatching.MatchesBmsPlayMode(groupedBeatmap.Beatmap, BmsPlayMode))
                 return;
 
             carousel.CurrentGroupedBeatmap = groupedBeatmap;
@@ -733,6 +741,9 @@ namespace osu.Game.Screens.Select
 
         private bool checkBeatmapValidForSelection(BeatmapInfo beatmap)
         {
+            if (!BeatmapCarouselFilterMatching.MatchesBmsPlayMode(beatmap, BmsPlayMode))
+                return false;
+
             if (!beatmap.AllowGameplayWithRuleset(Ruleset.Value, convertedBeatmapsDisplay.Value != ConvertedBeatmapsDisplay.Hidden))
                 return false;
 
@@ -926,18 +937,12 @@ namespace osu.Game.Screens.Select
             if (!CarouselItemsPresented && !checkBeatmapValidForSelection(Beatmap.Value.BeatmapInfo))
                 return;
 
-            if (carousel.VisuallyFocusSelected)
-            {
-                titleWedge.Hide();
-                detailsArea.Hide();
-                FilterControl.Hide();
-            }
-            else
-            {
-                titleWedge.Show();
-                detailsArea.Show();
-                FilterControl.Show();
-            }
+            bool showFilters = !carousel.VisuallyFocusSelected;
+            bool showDetails = showFilters && BeatmapCarouselFilterMatching.MatchesBmsPlayMode(Beatmap.Value.BeatmapInfo, BmsPlayMode);
+
+            titleWedge.State.Value = showDetails ? Visibility.Visible : Visibility.Hidden;
+            detailsArea.State.Value = showDetails ? Visibility.Visible : Visibility.Hidden;
+            FilterControl.State.Value = showFilters ? Visibility.Visible : Visibility.Hidden;
         }
 
         private void updateBackgroundDim() => ApplyToBackground(backgroundModeBeatmap =>
@@ -975,16 +980,19 @@ namespace osu.Game.Screens.Select
         private ScheduledDelegate? filterDebounce;
 
         private GroupMode currentGroupMode;
+        private OmsPlayMode? currentBmsPlayMode;
 
         private bool pendingRootGroupFocus;
 
         private void criteriaChanged(FilterCriteria criteria)
         {
             // The filter control may select the ruleset's initial grouping after an explicit beatmap has been presented.
-            bool resetToRootLevel = currentGroupMode != criteria.Group
+            bool modeChanged = currentBmsPlayMode != criteria.BmsPlayMode;
+            bool resetToRootLevel = (currentGroupMode != criteria.Group || modeChanged)
                                     && (CarouselItemsPresented || !hasPresentedBeatmap)
                                     && Ruleset.Value.CreateInstance().ShouldResetSongSelectGroupToRoot(criteria.Group);
             currentGroupMode = criteria.Group;
+            currentBmsPlayMode = criteria.BmsPlayMode;
 
             if (resetToRootLevel)
             {
@@ -1001,6 +1009,9 @@ namespace osu.Game.Screens.Select
             bool isSelectionValid = checkBeatmapValidForSelection(Beatmap.Value.BeatmapInfo);
 
             filterDebounce = Scheduler.AddDelayed(() => carousel.Filter(criteria, !isSelectionValid), isFirstFilter || !isSelectionValid ? 0 : filter_delay);
+
+            if (modeChanged && this.IsCurrentScreen())
+                updateWedgeVisibility();
         }
 
         private void newItemsPresented(IEnumerable<CarouselItem> carouselItems)
@@ -1282,6 +1293,9 @@ namespace osu.Game.Screens.Select
 
         void ISongSelect.PresentScore(ScoreInfo score)
         {
+            if (!BeatmapCarouselFilterMatching.MatchesBmsPlayMode(Beatmap.Value.BeatmapInfo, BmsPlayMode))
+                return;
+
             Debug.Assert(Beatmap.Value.BeatmapInfo.Equals(score.BeatmapInfo));
             Debug.Assert(Ruleset.Value.Equals(score.Ruleset));
 
@@ -1303,6 +1317,10 @@ namespace osu.Game.Screens.Select
             // Don't change the local ruleset if the user is on another ruleset and is showing converted beatmaps.
             // Eventually we probably want to check whether conversion is actually possible for the current ruleset.
             bool requiresRulesetSwitch = beatmapInfo.RequiresRulesetSwitch(Ruleset.Value, convertedBeatmapsDisplay.Value != ConvertedBeatmapsDisplay.Hidden);
+
+            if ((requiresRulesetSwitch || BmsPlayMode != null)
+                && beatmapInfo.GetNativeMode() is OmsPlayMode mode && mode != OmsPlayMode.Mania)
+                playModeSelection?.Select(mode);
 
             if (requiresRulesetSwitch)
             {
@@ -1393,6 +1411,9 @@ namespace osu.Game.Screens.Select
 
         public void ScopeToBeatmapSet(BeatmapSetInfo beatmapSet)
         {
+            if (BmsPlayMode is OmsPlayMode mode && !beatmapSet.Beatmaps.Any(beatmap => beatmap.GetNativeMode() == mode))
+                return;
+
             beforeScopedSelection = carousel.CurrentGroupedBeatmap;
 
             scopedBeatmapSet.Value = beatmapSet;

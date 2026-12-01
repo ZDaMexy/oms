@@ -125,7 +125,7 @@ namespace osu.Game.Tests.Visual.SongSelect
         }
 
         [Test]
-        public void TestIncompatiblePlayingManiaSourceUsesBmsModeDefaultAtRoot()
+        public void TestActiveBmsModeOwnsSkinScopeWithAnIncompatiblePlayingChart()
         {
             SoloSongSelect screen = null!;
             WorkingBeatmap playing = null!;
@@ -167,8 +167,8 @@ namespace osu.Game.Tests.Visual.SongSelect
                     screen.ChildrenOfType<SkinSongSelectPageHost>().Single().Scope, screen.SongSelectPageSkin?.SkinInfo.ID, screen.IsFiltering),
                 () => Is.EqualTo(("mania", playing.BeatmapInfo.ID, (Guid?)playing.BeatmapInfo.ID,
                     (SkinSelectionScope?)new SkinSelectionScope("mania", 7), (Guid?)keyed.ID, false)));
-            AddStep("switch the actual selection mode to BMS", () => Game.Ruleset.Value = new BmsRuleset().RulesetInfo);
-            AddUntilStep("the real BMS root resolves its mode default instead of the incompatible seven-key override", () =>
+            AddStep("switch the actual selection mode to BMS 7K", () => Game.PlayModes.Select(OmsPlayMode.Bms7K));
+            AddUntilStep("the BMS root uses its actively selected seven-key skin scope", () =>
             {
                 var carousel = screen.ChildrenOfType<BeatmapCarousel>().Single();
                 var host = screen.ChildrenOfType<SkinSongSelectPageHost>().Single();
@@ -176,7 +176,7 @@ namespace osu.Game.Tests.Visual.SongSelect
                     screen.ChildrenOfType<FilterControl>().Single().CreateCriteria().Group, carousel.Criteria?.Group,
                     screen.IsFiltering, carousel.MatchedBeatmapsCount, host.Scope, host.Available, host.PageSkin?.SkinInfo.ID);
             }, () => Is.EqualTo(("bms", GroupMode.DifficultyTable, GroupMode.DifficultyTable, (GroupMode?)GroupMode.DifficultyTable,
-                false, 2, (SkinSelectionScope?)new SkinSelectionScope("bms"), true, (Guid?)unrelated.ID)));
+                false, 2, (SkinSelectionScope?)new SkinSelectionScope("bms", 7), true, (Guid?)keyed.ID)));
             AddAssert("both actual BMS sources remain matched", () => screen.ChildrenOfType<BeatmapCarousel>().Single().GetCarouselItems()!
                     .Select(item => item.Model).OfType<GroupedBeatmap>()
                     .Select(grouped => (grouped.Beatmap.ID, grouped.Beatmap.Ruleset.ShortName)).Distinct().ToArray(),
@@ -195,6 +195,11 @@ namespace osu.Game.Tests.Visual.SongSelect
                 () => Is.EqualTo((playing.BeatmapInfo.ID, "mania", playing.BeatmapInfo.ID, "mania", false)));
             AddAssert("the page did not apply a global skin or replace the playing working beatmap", () =>
                 ReferenceEquals(Game.Beatmap.Value, playing) && ReferenceEquals(skins.CurrentSkin.Value, globalOwner));
+            AddStep("switch to the empty BMS 5K mode", () => Game.PlayModes.Select(OmsPlayMode.Bms5K));
+            AddUntilStep("the unassigned empty mode falls back to the configured BMS skin", () =>
+                !screen.IsFiltering && screen.ChildrenOfType<BeatmapCarousel>().Single().MatchedBeatmapsCount == 0
+                && screen.ChildrenOfType<SkinSongSelectPageHost>().Single().Scope == new SkinSelectionScope("bms", 5)
+                && screen.SongSelectPageSkin?.SkinInfo.ID == unrelated.ID);
         }
 
         [Test]

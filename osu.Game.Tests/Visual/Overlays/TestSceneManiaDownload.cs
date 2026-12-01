@@ -34,6 +34,7 @@ using osu.Game.Overlays;
 using osu.Game.Overlays.BeatmapListing;
 using osu.Game.Overlays.Notifications;
 using osu.Game.Overlays.Toolbar;
+using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Mania.Beatmaps;
 using osu.Game.Screens.Menu;
@@ -86,20 +87,20 @@ namespace osu.Game.Tests.Visual.Overlays
             AddStep("open the unified toolbar entry", () => Game.Toolbar.ChildrenOfType<ToolbarBeatmapListingButton>().Single().Action!());
             AddUntilStep("first selected source alone finishes", () => Game.BmsDownloads.State.Value == Visibility.Visible
                 && !Game.BmsDownloads.ChildrenOfType<LoadingLayer>().Single().IsPresent);
-            AddAssert("mode precedes sources and BMS exposes only its two providers", () => Game.BmsDownloads.Header.ChildrenOfType<FilterTabItem<BeatmapBrowserMode>>()
-                .Select(tab => tab.Value).ToHashSet().SetEquals(new[] { BeatmapBrowserMode.Bms, BeatmapBrowserMode.Mania })
+            AddAssert("mode precedes sources and BMS exposes only its two providers", () => Game.BmsDownloads.Header.ChildrenOfType<FilterTabItem<OmsPlayMode>>()
+                .Select(tab => tab.Value).ToHashSet().SetEquals(Enum.GetValues<OmsPlayMode>())
                 && Game.BmsDownloads.Header.ChildrenOfType<FilterTabItem<BeatmapBrowserSource>>()
                 .Select(tab => tab.Value).ToHashSet().SetEquals(new[] { BeatmapBrowserSource.Ginger, BeatmapBrowserSource.Alvorna })
-                && Game.BmsDownloads.Header.ChildrenOfType<BeatmapBrowserModeSelector>().Single().Current.Value == BeatmapBrowserMode.Bms
+                && Game.BmsDownloads.Header.ChildrenOfType<BeatmapBrowserModeSelector>().Single().Current.Value == OmsPlayMode.Bms7K
                 && Game.BmsDownloads.Header.ChildrenOfType<BeatmapBrowserModeSelector>().Single().ScreenSpaceDrawQuad.TopLeft.Y
                     < Game.BmsDownloads.Header.ChildrenOfType<BeatmapBrowserSourceSelector>().Single().ScreenSpaceDrawQuad.TopLeft.Y
                 && Game.Toolbar.ChildrenOfType<ToolbarBeatmapListingButton>().Single().StateContainer == Game.BmsDownloads && omsRequests.IsEmpty);
-            AddStep("choose osu!mania through its mode filter", () => click(modeTab(Game.BmsDownloads.Header, BeatmapBrowserMode.Mania)));
+            AddStep("choose osu!mania through its mode filter", () => click(modeTab(Game.BmsDownloads.Header, OmsPlayMode.Mania)));
             AddUntilStep("same entry shows mania cards", () => overlay.State.Value == Visibility.Visible && overlay.Cards.Count == 1);
             AddAssert("mania exposes only Sayobot with the correct selected mode", () => header.ChildrenOfType<FilterTabItem<BeatmapBrowserSource>>()
                 .Select(tab => tab.Value).SequenceEqual(new[] { BeatmapBrowserSource.Sayobot })
                 && header.ChildrenOfType<BeatmapBrowserSourceSelector>().Single().Current.Value == BeatmapBrowserSource.Sayobot
-                && header.ChildrenOfType<BeatmapBrowserModeSelector>().Single().Current.Value == BeatmapBrowserMode.Mania);
+                && header.ChildrenOfType<BeatmapBrowserModeSelector>().Single().Current.Value == OmsPlayMode.Mania);
             AddStep("set real mania search", () => header.Query.Value = "合并列表");
             AddStep("choose keys using compact options", () => click(header.ChildrenOfType<FilterTabItem<int>>().Single(tab => tab.Value == 4)));
             AddUntilStep("real key option selected", () => header.Keys.Value == 4);
@@ -120,22 +121,22 @@ namespace osu.Game.Tests.Visual.Overlays
             AddStep("return to normal display", () => Game.BeatmapBrowserCardSize.Value = BeatmapCardSize.Normal);
             AddUntilStep("normal body restored", () => overlay.Cards.Single().Height == BeatmapCardNormal.HEIGHT);
             AddAssert("display changes retain filters and do not read another source", () => metadata.SearchRequests == maniaSearches && omsRequests.All(path => path != "/api/ir/v2/charts"));
-            AddStep("return to BMS through its mode filter", () => click(modeTab(header, BeatmapBrowserMode.Bms)));
+            AddStep("return to BMS through its mode filter", () => click(modeTab(header, OmsPlayMode.Bms7K)));
             AddUntilStep("BMS alone is visible again", () => Game.BmsDownloads.State.Value == Visibility.Visible && overlay.State.Value == Visibility.Hidden);
             AddStep("choose 616 inside BMS", () => click(sourceTab(Game.BmsDownloads.Header, BeatmapBrowserSource.Alvorna)));
             AddUntilStep("616 is selected", () => Game.BmsDownloads.State.Value == Visibility.Visible && Game.BmsDownloads.Header.Source.Value == BmsDownloadSource.Konmai
                 && !Game.BmsDownloads.ChildrenOfType<LoadingLayer>().Single().IsPresent);
             AddAssert("source changes do not add page history", () => Game.OmsPages.HistoryDepth == 0 && metadata.SearchRequests == maniaSearches);
-            AddStep("return to cached mania through its mode filter", () => click(modeTab(Game.BmsDownloads.Header, BeatmapBrowserMode.Mania)));
+            AddStep("return to cached mania through its mode filter", () => click(modeTab(Game.BmsDownloads.Header, OmsPlayMode.Mania)));
             AddUntilStep("same criteria and selected original restored", () => overlay.State.Value == Visibility.Visible && header.Query.Value == "合并列表"
                 && header.Keys.Value == 4 && header.Stars.Value == ManiaDownloadHeader.StarRange.TwoToThree && header.Category.Value == SayobotCategory.Ranked
                 && overlay.Cards.SingleOrDefault()?.Set.Beatmaps.SingleOrDefault()?.Id == another_bid);
             AddAssert("restoring read source performs no catalogue read", () => metadata.SearchRequests, () => Is.EqualTo(maniaSearches));
-            AddStep("return to remembered BMS provider", () => click(modeTab(header, BeatmapBrowserMode.Bms)));
+            AddStep("return to remembered BMS provider", () => click(modeTab(header, OmsPlayMode.Bms7K)));
             AddUntilStep("BMS mode retains its previous 616 selection", () => Game.BmsDownloads.State.Value == Visibility.Visible
                 && Game.BmsDownloads.Header.Source.Value == BmsDownloadSource.Konmai
                 && Game.BmsDownloads.Header.ChildrenOfType<BeatmapBrowserSourceSelector>().Single().Current.Value == BeatmapBrowserSource.Alvorna);
-            AddStep("select mania for reopening check", () => click(modeTab(Game.BmsDownloads.Header, BeatmapBrowserMode.Mania)));
+            AddStep("select mania for reopening check", () => click(modeTab(Game.BmsDownloads.Header, OmsPlayMode.Mania)));
             AddUntilStep("mania retains its exact previous criteria", () => overlay.State.Value == Visibility.Visible
                 && header.Keys.Value == 4 && overlay.Cards.SingleOrDefault()?.Set.Beatmaps.SingleOrDefault()?.Id == another_bid);
             AddStep("close and reopen from the same entrance", () => { Game.OmsPages.Back(); Game.Toolbar.ChildrenOfType<ToolbarBeatmapListingButton>().Single().Action!(); });
@@ -195,7 +196,7 @@ namespace osu.Game.Tests.Visual.Overlays
                 && Game.OmsPages.IsLoaded && Game.BmsDownloads.IsLoaded && !overlay.IsLoaded);
             AddStep("open BMS from the shared entrance", () => Game.Toolbar.ChildrenOfType<ToolbarBeatmapListingButton>().Single().Action!());
             AddUntilStep("BMS source is visible", () => Game.BmsDownloads.State.Value == Visibility.Visible);
-            AddStep("choose actual mania mode while loading", () => click(modeTab(Game.BmsDownloads.Header, BeatmapBrowserMode.Mania)));
+            AddStep("choose actual mania mode while loading", () => click(modeTab(Game.BmsDownloads.Header, OmsPlayMode.Mania)));
             AddWaitStep("keep waiting for the chosen mode", 2);
             AddAssert("previous mode sources are absent while mania waits", () => Game.BmsDownloads.State.Value == Visibility.Hidden
                 && !Game.BmsDownloads.IsPresent && !overlay.IsLoaded && metadata.Requests == 0
@@ -213,7 +214,7 @@ namespace osu.Game.Tests.Visual.Overlays
             else
                 AddUntilStep("chosen mode exposes only its own source", () => overlay.State.Value == Visibility.Visible && overlay.Cards.Count == 1
                     && header.ChildrenOfType<FilterTabItem<BeatmapBrowserSource>>().Select(tab => tab.Value).SequenceEqual(new[] { BeatmapBrowserSource.Sayobot })
-                    && header.ChildrenOfType<BeatmapBrowserModeSelector>().Single().Current.Value == BeatmapBrowserMode.Mania);
+                    && header.ChildrenOfType<BeatmapBrowserModeSelector>().Single().Current.Value == OmsPlayMode.Mania);
         }
 
         [Test]
@@ -269,7 +270,7 @@ namespace osu.Game.Tests.Visual.Overlays
                 && (bms ? Game.BmsDownloads.State.Value : overlay.State.Value) == Visibility.Visible
                 && (bms ? Game.BmsDownloads.Header.Query.Value : header.Query.Value) == route.Query);
             AddStep("switch through the actual browser mode", () => click(modeTab(bms ? Game.BmsDownloads.Header : header,
-                bms ? BeatmapBrowserMode.Mania : BeatmapBrowserMode.Bms)));
+                bms ? OmsPlayMode.Mania : OmsPlayMode.Bms7K)));
             AddUntilStep("other real browser retains the library back action", () => (bms ? overlay.State.Value : Game.BmsDownloads.State.Value) == Visibility.Visible
                 && (bms ? overlay.ReturnAction : Game.BmsDownloads.ReturnAction) != null);
             AddStep("close the new browser", () => { if (bms) overlay.Hide(); else Game.BmsDownloads.Hide(); });
@@ -307,7 +308,7 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("requested real browser suspends its source page", () => (bms ? Game.BmsDownloads.State.Value : overlay.State.Value) == Visibility.Visible
                 && nativeDetails.State.Value == Visibility.Hidden && (bms ? Game.BmsDownloads.Header.Query.Value : header.Query.Value) == (bms ? route.Md5 : native_chart_title));
             AddStep("switch through the real browser mode tab", () => click(modeTab(bms ? Game.BmsDownloads.Header : header,
-                bms ? BeatmapBrowserMode.Mania : BeatmapBrowserMode.Bms)));
+                bms ? OmsPlayMode.Mania : OmsPlayMode.Bms7K)));
             AddUntilStep("switched browser keeps the source return action", () => (bms ? overlay.State.Value : Game.BmsDownloads.State.Value) == Visibility.Visible
                 && (bms ? overlay.ReturnAction : Game.BmsDownloads.ReturnAction) != null && nativeDetails.State.Value == Visibility.Hidden);
             AddStep("close the switched browser", () => { if (bms) overlay.Hide(); else Game.BmsDownloads.Hide(); });
@@ -523,13 +524,13 @@ namespace osu.Game.Tests.Visual.Overlays
             AddStep("record BMS requests and click mania tab", () =>
             {
                 bmsRequests = bmsMetadata.Requests;
-                click(modeTab(Game.BmsDownloads.Header, BeatmapBrowserMode.Mania));
+                click(modeTab(Game.BmsDownloads.Header, OmsPlayMode.Mania));
             });
             AddUntilStep("mania catalogue loaded", () => overlay.State.Value == Visibility.Visible && overlay.Cards.Count == 1);
             AddAssert("mode switch hides BMS browser", () => Game.BmsDownloads.State.Value, () => Is.EqualTo(Visibility.Hidden));
             AddAssert("mania uses Sayobot on demand", () => metadata.SearchRequests, () => Is.EqualTo(1));
             AddAssert("mode switch does not query BMS again", () => bmsMetadata.Requests, () => Is.EqualTo(bmsRequests));
-            AddStep("click BMS tab", () => click(modeTab(header, BeatmapBrowserMode.Bms)));
+            AddStep("click BMS tab", () => click(modeTab(header, OmsPlayMode.Bms7K)));
             AddUntilStep("BMS browser returns", () => Game.BmsDownloads.State.Value == Visibility.Visible && overlay.State.Value == Visibility.Hidden);
             AddAssert("switching back issues no mania request", () => metadata.SearchRequests, () => Is.EqualTo(1));
         }
@@ -571,12 +572,12 @@ namespace osu.Game.Tests.Visual.Overlays
                 request.Method == HttpMethod.Post && metadata.SearchRequests == 1 ? late.Task : catalogue(request, token));
             AddStep("open mania", showMania);
             AddUntilStep("mania search started", () => metadata.SearchRequests == 1);
-            AddStep("click BMS while mania is loading", () => click(modeTab(header, BeatmapBrowserMode.Bms)));
+            AddStep("click BMS while mania is loading", () => click(modeTab(header, OmsPlayMode.Bms7K)));
             AddUntilStep("BMS takes over", () => Game.BmsDownloads.State.Value == Visibility.Visible && overlay.State.Value == Visibility.Hidden);
             AddStep("release old mania results", () => late.SetResult(list(0, set_id)));
             AddWaitStep("allow late response callback", 3);
             AddAssert("late results cannot repopulate hidden browser", () => overlay.Cards.Count, () => Is.Zero);
-            AddStep("reopen mania through tab", () => click(modeTab(Game.BmsDownloads.Header, BeatmapBrowserMode.Mania)));
+            AddStep("reopen mania through tab", () => click(modeTab(Game.BmsDownloads.Header, OmsPlayMode.Mania)));
             AddUntilStep("fresh mania results loaded", () => overlay.Cards.SingleOrDefault()?.Set.Id == set_id && overlay.State.Value == Visibility.Visible);
         }
 
@@ -963,8 +964,8 @@ namespace osu.Game.Tests.Visual.Overlays
         private static FilterTabItem<BeatmapBrowserSource> sourceTab(Drawable parent, BeatmapBrowserSource source) =>
             parent.ChildrenOfType<FilterTabItem<BeatmapBrowserSource>>().Single(tab => tab.Value == source);
 
-        private static FilterTabItem<BeatmapBrowserMode> modeTab(Drawable parent, BeatmapBrowserMode mode) =>
-            parent.ChildrenOfType<FilterTabItem<BeatmapBrowserMode>>().Single(tab => tab.Value == mode);
+        private static FilterTabItem<OmsPlayMode> modeTab(Drawable parent, OmsPlayMode mode) =>
+            parent.ChildrenOfType<FilterTabItem<OmsPlayMode>>().Single(tab => tab.Value == mode);
 
         private static BeatmapDownloadCardButton cardButton(ManiaDownloadCard card, string tooltip) =>
             card.ChildrenOfType<BeatmapDownloadCardButton>().Single(button => button.TooltipText.ToString() == tooltip);

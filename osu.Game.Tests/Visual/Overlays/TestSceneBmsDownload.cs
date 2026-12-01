@@ -33,6 +33,7 @@ using osu.Game.Overlays;
 using osu.Game.Overlays.BeatmapListing;
 using osu.Game.Overlays.Notifications;
 using osu.Game.Overlays.Toolbar;
+using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Screens.Menu;
 using osu.Game.Screens.Play;
@@ -173,6 +174,34 @@ namespace osu.Game.Tests.Visual.Overlays
             });
             AddUntilStep("616 failure offers retry", () => overlay.ChildrenOfType<ShowMoreButton>().Single().Text.ToString() == "Retry");
             AddAssert("616 failure never presents Ginger cards", () => header.Source.Value == BmsDownloadSource.Konmai && overlay.Cards.Count == 0);
+        }
+
+        [TestCase(OmsPlayMode.Bms5K, "BEAT_5K", 5)]
+        [TestCase(OmsPlayMode.Bms14K, "BEAT_14K", 14)]
+        [TestCase(OmsPlayMode.Pms9K, "POPN_9K", 9)]
+        public void TestModeFilteringPreservesPaginationAndExactMd5(OmsPlayMode mode, string sourceMode, int keys)
+        {
+            AddUntilStep("browser loaded", () => overlay.IsLoaded);
+            AddStep("provide the other mode on the first source page and 7K on the next", () => metadata.Response = async (request, token) =>
+            {
+                string path = request.RequestUri!.AbsolutePath;
+                if (path.Contains("files/package/", StringComparison.Ordinal))
+                    return gingerResolvedPackage(mode: sourceMode);
+                if (!path.EndsWith("selectList", StringComparison.Ordinal))
+                    return await defaultMetadata(request, token).ConfigureAwait(false);
+                using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token).ConfigureAwait(false));
+                return gingerResponse(body.RootElement.GetProperty("pageRequest").GetProperty("page").GetInt32(), mode: sourceMode);
+            });
+            AddStep("open in the default 7K mode", () => overlay.Show());
+            AddUntilStep("the first page contains no matching keys", () => overlay.Cards.Count == 0 && hasVisibleFallbackText("No matching charts on this page"));
+            AddStep("load the next source page", () => overlay.ChildrenOfType<ShowMoreButton>().Single().Action!());
+            AddUntilStep("only the 7K chart appears", () => overlay.Cards.SingleOrDefault()?.Package.Charts.SingleOrDefault()?.Md5 == another_md5);
+            AddStep("switch to the other mode from the mode selector", () => click(header.ChildrenOfType<FilterTabItem<OmsPlayMode>>().Single(tab => tab.Value == mode)));
+            AddUntilStep("the same source now displays the matching chart", () => overlay.CurrentOmsRoute.BrowserKeys == keys
+                && header.Source.Value == BmsDownloadSource.Ginger && overlay.Cards.SingleOrDefault()?.Package.Charts.SingleOrDefault()?.Md5 == normal_md5);
+            AddStep("search for the exact 7K MD5 from the other mode", () => overlay.ShowWithSearch(another_md5));
+            AddUntilStep("exact original difficulty remains reachable", () => overlay.Cards.SingleOrDefault()?.SelectedMd5 == another_md5);
+            AddAssert("exact search retains the active browsing mode", () => overlay.CurrentOmsRoute.BrowserKeys == keys);
         }
 
         [TestCase(BmsDownloadSource.Ginger)]
@@ -491,6 +520,37 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("original chart lives in chartbms", () => Game.Beatmap.Value.BeatmapInfo.BeatmapSet!.FilesystemStoragePath!.StartsWith("chartbms", StringComparison.Ordinal));
         }
 
+        [Test]
+        public void TestOpenDownloadedChartSwitchesWithinBms()
+        {
+            BmsDownloadTask? task = null;
+            Guid target = Guid.Empty;
+            AddUntilStep("browser loaded", () => overlay.IsLoaded);
+            AddStep("open browser", () => overlay.Show());
+            AddUntilStep("7K package loaded", () => overlay.Cards.SingleOrDefault()?.Package.Charts.Count == 2);
+            AddStep("download the 7K difficulty", () => task = manager.Download(overlay.Cards.Single().Package, another_md5));
+            AddUntilStep("package imported", () => task!.Completion.IsCompleted);
+            AddStep("start in BMS 5K", () =>
+            {
+                target = task!.Progress.Imported!.Single(b => b.Md5 == another_md5).BeatmapId;
+                Game.PlayModes.Select(OmsPlayMode.Bms5K);
+                overlay.Hide();
+                DismissAnyNotifications();
+            });
+            PushAndConfirm(() => new SoloSongSelect());
+            AddStep("open the exact 7K download", () => Game.PresentDownloadedBmsBeatmap(target));
+            AddUntilStep("7K chart is selected in its own mode", () =>
+                Game.PlayModes.Current.Value == OmsPlayMode.Bms7K && Game.Beatmap.Value.BeatmapInfo.ID == target
+                && Game.ScreenStack.CurrentScreen is SoloSongSelect select && select.CarouselItemsPresented && !select.IsFiltering);
+            AddStep("switch to empty 5K and press Enter before the old selection is replaced", () =>
+            {
+                Game.PlayModes.Select(OmsPlayMode.Bms5K);
+                InputManager.Key(Key.Enter);
+            });
+            AddWaitStep("allow any pending launch to run", 5);
+            AddAssert("stale 7K selection did not launch", () => Game.ScreenStack.CurrentScreen is SoloSongSelect);
+        }
+
         [TestCase(true, false)]
         [TestCase(false, false)]
         [TestCase(false, true)]
@@ -570,6 +630,7 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("missing package stays visible and unavailable", () => !overlay.Cards.Single().Package.CanDownload);
             AddAssert("missing package has no download action", () => !cardButton(overlay.Cards.Single(), "Download").Enabled.Value);
             AddUntilStep("missing-package card accepts input", () => !overlay.ChildrenOfType<LoadingLayer>().Single().IsPresent);
+            AddAssert("the source's unreported key count is explicit", () => hasVisibleFallbackText("Key count unknown"));
             AddStep("click unavailable download icon", () => click(cardButton(overlay.Cards.Single(), "Download")));
             AddAssert("unavailable action fetched no package", () => packages.Requests, () => Is.Zero);
         }
@@ -1222,19 +1283,16 @@ namespace osu.Game.Tests.Visual.Overlays
         }
 
         [TestCase(".bmson", "BEAT_7K")]
+        [TestCase(".bme", "BEAT_10K")]
         [TestCase(".bme", "KEYBOARD_24K")]
         [TestCase(".bme", "KEYBOARD_24K_DOUBLE")]
         public void TestKnownUnsupportedChartExplainsAvailability(string extension, string mode)
         {
             AddUntilStep("browser loaded", () => overlay.IsLoaded);
-            AddStep("provide unsupported first difficulty", () => metadata.Response = async (request, token) =>
-            {
-                if (!request.RequestUri!.AbsolutePath.EndsWith("selectList", StringComparison.Ordinal))
-                    return await defaultMetadata(request, token).ConfigureAwait(false);
-                using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token).ConfigureAwait(false));
-                return gingerResponse(body.RootElement.GetProperty("pageRequest").GetProperty("page").GetInt32(), extension, mode);
-            });
-            AddStep("open browser", () => overlay.Show());
+            AddStep("make the unsupported difficulty available through exact MD5 lookup", () => metadata.Response = (request, token) =>
+                request.RequestUri!.AbsolutePath.Contains("files/package/", StringComparison.Ordinal)
+                    ? Task.FromResult(gingerResolvedPackage(extension, mode)) : defaultMetadata(request, token));
+            AddStep("find the unsupported difficulty by its MD5", () => overlay.ShowWithSearch(normal_md5));
             AddUntilStep("package loaded", () => overlay.Cards.SingleOrDefault()?.Package.Charts.Count == 2);
             AddAssert("unsupported difficulty cannot download", () => !cardButton(overlay.Cards.Single(), "Download").Enabled.Value);
             AddAssert("unsupported reason is visible", () => overlay.Cards.Single().ChildrenOfType<OsuSpriteText>().Any(t => t.Text.ToString().Contains("not supported", StringComparison.OrdinalIgnoreCase)));
@@ -1343,7 +1401,7 @@ namespace osu.Game.Tests.Visual.Overlays
             return await defaultMetadata(request, token).ConfigureAwait(false);
         }
 
-        private static HttpResponseMessage gingerResolvedPackage() => json(JsonSerializer.Serialize(new
+        private static HttpResponseMessage gingerResolvedPackage(string extension = ".bme", string mode = "BEAT_7K") => json(JsonSerializer.Serialize(new
         {
             id = 17,
             fileName = "OMS Download Test.7z",
@@ -1351,7 +1409,7 @@ namespace osu.Game.Tests.Visual.Overlays
             fileSize = createPackage().Length,
             songs = new[]
             {
-                new { md5 = normal_md5, fileName = "normal.bme", title = "OMS Download Test", artist = "OMS", subTitle = "[NORMAL]", mode = "BEAT_7K", playLevel = "3" },
+                new { md5 = normal_md5, fileName = "normal" + extension, title = "OMS Download Test", artist = "OMS", subTitle = "[NORMAL]", mode, playLevel = "3" },
                 new { md5 = another_md5, fileName = "another.bme", title = "OMS Download Test", artist = "OMS", subTitle = "[ANOTHER]", mode = "BEAT_7K", playLevel = "7" },
             },
         }));

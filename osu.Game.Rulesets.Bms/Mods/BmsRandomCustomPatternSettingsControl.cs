@@ -20,8 +20,7 @@ namespace osu.Game.Rulesets.Bms.Mods
     /// Settings control for <see cref="BmsModRandom.CustomPattern"/>. A plain text box plus:
     /// <list type="bullet">
     /// <item>keystroke filtering to the recognised pattern character set (digits + separators + scratch marker);</item>
-    /// <item>a live validation/preview line under the box, evaluated against the currently selected chart's key count
-    /// (falling back to the typed digit count when no BMS chart is available);</item>
+    /// <item>a live validation/preview line under the box, evaluated against the selected BMS mode or chart;</item>
     /// <item>a placeholder reminding that a pattern overrides the Random type and seed.</item>
     /// </list>
     /// Mutual exclusion is shown via placeholder / preview / tooltip, NOT by disabling the sibling settings —
@@ -50,6 +49,11 @@ namespace osu.Game.Rulesets.Bms.Mods
 
             [Resolved(CanBeNull = true)]
             private IBindable<WorkingBeatmap>? beatmap { get; set; }
+
+            [Resolved(CanBeNull = true)]
+            private OmsPlayModeSelection? playModes { get; set; }
+
+            private IBindable<OmsPlayMode>? playMode;
 
             public PatternControl()
             {
@@ -86,6 +90,9 @@ namespace osu.Game.Rulesets.Bms.Mods
                 if (beatmap != null)
                     beatmap.BindValueChanged(_ => updatePreview());
 
+                playMode = playModes?.Current.GetBoundCopy();
+                playMode?.BindValueChanged(_ => updatePreview());
+
                 updatePreview();
             }
 
@@ -117,8 +124,10 @@ namespace osu.Game.Rulesets.Bms.Mods
 
             private int resolveKeyCount(string pattern)
             {
-                // Validate against the selected chart's real key count when available.
-                if (beatmap?.Value?.BeatmapInfo != null && BmsRuleset.TryGetKeyCount(beatmap.Value.BeatmapInfo, out int keyCount))
+                if (playMode?.Value.GetKeyCount() is int activeKeyCount)
+                    return activeKeyCount;
+
+                if (beatmap?.Value?.BeatmapInfo.GetNativeMode()?.GetKeyCount() is int keyCount)
                     return keyCount;
 
                 // Otherwise infer the intended keymode from how many digits were typed (TryNormalise rejects bad counts).

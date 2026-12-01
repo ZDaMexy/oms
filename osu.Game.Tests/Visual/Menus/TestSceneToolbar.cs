@@ -3,6 +3,7 @@
 
 #nullable disable
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
@@ -30,9 +31,6 @@ namespace osu.Game.Tests.Visual.Menus
     public partial class TestSceneToolbar : OsuManualInputManagerTestScene
     {
         private TestToolbar toolbar;
-
-        [Resolved]
-        private IRulesetStore rulesets { get; set; }
 
         [Cached]
         private readonly NowPlayingOverlay nowPlayingOverlay = new NowPlayingOverlay
@@ -99,20 +97,32 @@ namespace osu.Game.Tests.Visual.Menus
 
             AddStep("retrieve ruleset selector", () => rulesetSelector = toolbar.ChildrenOfType<ToolbarRulesetSelector>().Single());
 
-            for (int i = 0; i < 4; i++)
+            var modes = Enum.GetValues<OmsPlayMode>();
+            for (int i = 0; i < modes.Length; i++)
             {
-                var expected = rulesets.AvailableRulesets.ElementAt(i);
+                var expected = modes[i];
                 var numberKey = Key.Number1 + i;
 
-                AddStep($"switch to ruleset {i} via shortcut", () =>
+                AddStep($"switch to {expected.DisplayName()} via shortcut", () =>
                 {
                     InputManager.PressKey(Key.ControlLeft);
                     InputManager.Key(numberKey);
                     InputManager.ReleaseKey(Key.ControlLeft);
                 });
 
-                AddUntilStep("ruleset switched", () => rulesetSelector.Current.Value.Equals(expected));
+                AddUntilStep("play mode and engine switched", () => rulesetSelector.Current.Value.Mode == expected
+                                                                   && Ruleset.Value.ShortName == expected.RulesetShortName());
             }
+
+            RulesetInfo bms = null;
+            AddStep("leave BMS, then restore its engine ruleset", () =>
+            {
+                bms = Ruleset.Value;
+                Ruleset.Value = rulesetSelector.Items.Single(mode => mode.Mode == OmsPlayMode.Mania).Ruleset;
+            });
+            AddUntilStep("Mania selected", () => rulesetSelector.Current.Value.Mode == OmsPlayMode.Mania);
+            AddStep("restore the BMS engine", () => Ruleset.Value = bms);
+            AddUntilStep("last BMS mode restored", () => rulesetSelector.Current.Value.Mode == OmsPlayMode.Pms9K);
         }
 
         [TestCase(OverlayActivation.All)]

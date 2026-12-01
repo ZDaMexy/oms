@@ -4,6 +4,7 @@ using System;
 using NUnit.Framework;
 using osu.Game.Beatmaps;
 using osu.Game.Online.IR;
+using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms;
 using osu.Game.Rulesets.Mania;
 
@@ -68,6 +69,30 @@ namespace osu.Game.Tests.Online.IR
             Assert.That(new BmsRuleset().GetOmsWebsiteKeymode(chart), Is.EqualTo(expected));
         }
 
+        [TestCase(OmsPlayMode.Bms5K, "bms_5k")]
+        [TestCase(OmsPlayMode.Bms7K, "bms_7k")]
+        [TestCase(OmsPlayMode.Bms14K, "bms_14k")]
+        [TestCase(OmsPlayMode.Pms9K, "pms_9k")]
+        public void ScopeDefaultsToSelectedBmsModeWithoutChart(OmsPlayMode playMode, string expected)
+        {
+            var chart = chartInfo("bms");
+            chart.MD5Hash = string.Empty;
+            Assert.That(OmsWebsite.CurrentScope(chart, new BmsRuleset().RulesetInfo, playMode), Is.EqualTo(("bms", expected)));
+        }
+
+        [TestCase("bms", 7, "chart.bms", OmsPlayMode.Bms14K, "bms_14k")]
+        [TestCase("mania", 5, "chart.osu", OmsPlayMode.Pms9K, "pms_9k")]
+        [TestCase("bms", 9, "chart.bms", OmsPlayMode.Pms9K, "bms_9k")]
+        [TestCase("bms", 9, "chart.pms", OmsPlayMode.Pms9K, "pms_9k")]
+        [TestCase("bms", 9, null, OmsPlayMode.Pms9K, null)]
+        [TestCase("bms", 4, null, OmsPlayMode.Bms5K, null)]
+        public void ScopeUsesChartKeymodeOnlyForCurrentBmsMode(string ruleset, int keys, string? path, OmsPlayMode playMode, string? expected)
+        {
+            var chart = chartInfo(ruleset, keys);
+            chart.LocalFilePath = path;
+            Assert.That(OmsWebsite.CurrentScope(chart, new BmsRuleset().RulesetInfo, playMode), Is.EqualTo(("bms", expected)));
+        }
+
         [TestCase(4)]
         [TestCase(7)]
         [TestCase(10)]
@@ -80,7 +105,7 @@ namespace osu.Game.Tests.Online.IR
             Assert.That(scope, Is.EqualTo(("mania", "mania_" + columns + "k")));
         }
 
-        private static BeatmapInfo chartInfo(string ruleset, int keys = 7) => new BeatmapInfo(new osu.Game.Rulesets.RulesetInfo { ShortName = ruleset })
+        private static BeatmapInfo chartInfo(string ruleset, int keys = 7) => new BeatmapInfo(new RulesetInfo { ShortName = ruleset })
         {
             MD5Hash = md5.ToUpperInvariant(),
             Difficulty = new BeatmapDifficulty { CircleSize = keys },

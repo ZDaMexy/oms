@@ -38,9 +38,25 @@ namespace osu.Game.Online.IR
 
         public static string? Rankings(string origin, string ruleset, string? keymode = null) => link(origin, "rankings", scope(ruleset, keymode));
 
-        /// <summary>Read persisted selection metadata without decoding a chart just to construct a link.</summary>
-        public static (string Ruleset, string? Keymode) CurrentScope(IBeatmapInfo beatmap, RulesetInfo ruleset)
-            => (ruleset.ShortName, HasChart(beatmap) ? ruleset.CreateInstance()?.GetOmsWebsiteKeymode(beatmap) : null);
+        /// <summary>Use the chart's keymode when it belongs to the current selection, otherwise use the selected BMS play mode.</summary>
+        public static (string Ruleset, string? Keymode) CurrentScope(IBeatmapInfo beatmap, RulesetInfo ruleset, OmsPlayMode? playMode = null)
+        {
+            string? selectedKeymode = ruleset.ShortName == "bms" ? playMode switch
+            {
+                OmsPlayMode.Bms5K => "bms_5k",
+                OmsPlayMode.Bms7K => "bms_7k",
+                OmsPlayMode.Bms14K => "bms_14k",
+                OmsPlayMode.Pms9K => "pms_9k",
+                _ => null,
+            } : null;
+
+            if (HasChart(beatmap) && (selectedKeymode == null
+                                     || OmsPlayModeExtensions.GetNativeMode(beatmap) is not OmsPlayMode chartMode
+                                     || chartMode == playMode))
+                return (ruleset.ShortName, ruleset.CreateInstance()?.GetOmsWebsiteKeymode(beatmap));
+
+            return (ruleset.ShortName, selectedKeymode);
+        }
 
         private static IEnumerable<(string, string)> scope(string ruleset, string? keymode)
         {

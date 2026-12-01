@@ -8,17 +8,12 @@ using osu.Game.Overlays.Toolbar;
 using osu.Framework.Graphics;
 using System.Linq;
 using NUnit.Framework;
-using osu.Framework.Allocation;
 using osu.Framework.Utils;
-using osu.Game.Rulesets;
 
 namespace osu.Game.Tests.Visual.UserInterface
 {
     public partial class TestSceneToolbarRulesetSelector : OsuTestScene
     {
-        [Resolved]
-        private RulesetStore rulesets { get; set; }
-
         [Test]
         public void TestDisplay()
         {
@@ -59,7 +54,7 @@ namespace osu.Game.Tests.Visual.UserInterface
                     Child = selector = new TestSelector()
                 };
 
-                selector.Current.Value = rulesets.GetRuleset(2);
+                selector.Current.Value = selector.Items.Last();
             });
 
             AddAssert("mode line has moved", () => selector.ModeButtonLine.DrawPosition.X > 0);

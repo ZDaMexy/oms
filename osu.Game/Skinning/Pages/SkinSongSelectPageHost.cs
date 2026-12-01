@@ -46,6 +46,9 @@ namespace osu.Game.Skinning.Pages
         [Resolved]
         private GameHost gameHost { get; set; } = null!;
 
+        [Resolved(canBeNull: true)]
+        private OmsPlayModeSelection? playModes { get; set; }
+
         internal event Action? AvailabilityChanged;
         internal bool Available => preview?.Skin.PreparedPages?.Document.SongSelect != null;
         internal bool ShowingSkinPage => theme != null;
@@ -68,6 +71,7 @@ namespace osu.Game.Skinning.Pages
             base.LoadComplete();
             working.BindValueChanged(_ => reconsider());
             ruleset.BindValueChanged(_ => reconsider());
+            playModes?.Current.BindValueChanged(_ => reconsider());
             mods.BindValueChanged(change =>
             {
                 settingsTracker?.Dispose();
@@ -88,10 +92,12 @@ namespace osu.Game.Skinning.Pages
             if (stopping || suspended)
                 return;
             string mode = ruleset.Value.ShortName;
+            int? keyCount = mode == "bms" ? playModes?.Current.Value.GetKeyCount() : null;
+            if (keyCount == null && !working.IsDefault && working.Value.BeatmapInfo.AllowGameplayWithRuleset(ruleset.Value, allowConversion: true))
+                keyCount = ruleset.Value.CreateInstance().GetGameplaySkinKeyCount(working.Value.BeatmapInfo, mods.Value);
+
             SkinSelectionScope? scope = mode is "bms" or "mania"
-                ? new SkinSelectionScope(mode, !working.IsDefault && working.Value.BeatmapInfo.AllowGameplayWithRuleset(ruleset.Value, allowConversion: true)
-                    ? ruleset.Value.CreateInstance().GetGameplaySkinKeyCount(working.Value.BeatmapInfo, mods.Value)
-                    : null)
+                ? new SkinSelectionScope(mode, keyCount)
                 : null;
             Live<SkinInfo>? target = scope is SkinSelectionScope actual ? manager.GetConfiguredSkin(actual) : null;
             if (!force && scope == Scope && target?.ID == targetId && (preview != null || cancellation != null))

@@ -18,6 +18,7 @@ using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
 using osu.Game.Online;
 using osu.Game.Online.Bms;
+using osu.Game.Rulesets;
 using osuTK;
 
 namespace osu.Game.Overlays
@@ -119,7 +120,7 @@ namespace osu.Game.Overlays
                 return;
             }
 
-            bool unsupported = selected.KeyCount.HasValue && selected.KeyCount.Value is not (5 or 7 or 9 or 10 or 14)
+            bool unsupported = selected.KeyCount.HasValue && OmsPlayModeExtensions.FromBmsKeyCount(selected.KeyCount.Value) == null
                                || string.Equals(Path.GetExtension(selected.FileName), ".bmson", StringComparison.OrdinalIgnoreCase);
             StatusText.Text = unsupported ? BmsDownloadStrings.UnsupportedChart : !Package.CanDownload ? BmsDownloadStrings.NoPackage : task?.Progress.State switch
             {
@@ -138,8 +139,7 @@ namespace osu.Game.Overlays
             var parts = new List<object>();
             if (chart.DifficultyName.Length > 0 && chart.DifficultyName != chart.Title)
                 parts.Add(chart.DifficultyName);
-            if (chart.KeyCount.HasValue)
-                parts.Add($"{chart.KeyCount}K");
+            parts.Add(chart.KeyCount.HasValue ? $"{chart.KeyCount}K" : BmsDownloadStrings.UnknownKeys);
             if (!string.IsNullOrEmpty(chart.Level))
                 parts.Add(BmsDownloadStrings.AuthorLevel(chart.Level));
             return LocalisableString.Interpolate(FormattableStringFactory.Create(string.Join(" · ", parts.Select((_, i) => $"{{{i}}}")), parts.ToArray()));

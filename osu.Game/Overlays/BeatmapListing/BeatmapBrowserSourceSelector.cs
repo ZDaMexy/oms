@@ -11,14 +11,14 @@ namespace osu.Game.Overlays.BeatmapListing
 
     public partial class BeatmapBrowserSourceSelector : BeatmapSearchFilterRow<BeatmapBrowserSource>
     {
-        private readonly BeatmapBrowserMode mode;
+        private readonly bool maniaBrowser;
         private SourceFilter filter = null!;
 
-        public BeatmapBrowserSourceSelector(BeatmapBrowserMode mode) : base("来源")
+        public BeatmapBrowserSourceSelector(bool maniaBrowser) : base("来源")
         {
-            this.mode = mode;
+            this.maniaBrowser = maniaBrowser;
             filter.Clear();
-            if (mode == BeatmapBrowserMode.Bms)
+            if (!maniaBrowser)
             {
                 filter.AddItem(BeatmapBrowserSource.Ginger);
                 filter.AddItem(BeatmapBrowserSource.Alvorna);
@@ -37,12 +37,12 @@ namespace osu.Game.Overlays.BeatmapListing
             if (game == null) return;
             game.BeatmapBrowserSource.BindValueChanged(change =>
             {
-                if ((change.NewValue == BeatmapBrowserSource.Sayobot) == (mode == BeatmapBrowserMode.Mania))
+                if ((change.NewValue == BeatmapBrowserSource.Sayobot) == maniaBrowser)
                     Current.Value = change.NewValue;
             }, true);
             Current.BindValueChanged(change =>
             {
-                if ((game.BeatmapBrowserSource.Value == BeatmapBrowserSource.Sayobot) == (mode == BeatmapBrowserMode.Mania))
+                if ((game.BeatmapBrowserSource.Value == BeatmapBrowserSource.Sayobot) == maniaBrowser)
                     game.BeatmapBrowserSource.Value = change.NewValue;
             });
         }

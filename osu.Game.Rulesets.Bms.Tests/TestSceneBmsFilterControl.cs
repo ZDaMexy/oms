@@ -99,7 +99,6 @@ namespace osu.Game.Rulesets.Bms.Tests
             AddStep("set hidden star filter", () => Config.SetValue(OsuSetting.DisplayStarsMinimum, 10.0));
 
             AddAssert("BMS composition control visible", () => filter.ChildrenOfType<FilterControl.BmsCompositionFilterControl>().Count(control => control.IsPresent), () => Is.EqualTo(1));
-            AddAssert("BMS key buttons visible", () => filter.ChildrenOfType<FilterControl.BmsKeyCountToggleButton>().Count(button => button.IsPresent), () => Is.EqualTo(4));
             AddAssert("composition rows disabled by default", () => filter.ChildrenOfType<FilterControl.BmsCompositionFilterControl>().Single().Rows.All(row => !row.Enabled.Value));
 
             FilterCriteria criteria = null!;
@@ -118,12 +117,7 @@ namespace osu.Game.Rulesets.Bms.Tests
             FilterControl.BmsCompositionFilterControl compositionControl = null!;
             AddStep("get composition control", () => compositionControl = filter.ChildrenOfType<FilterControl.BmsCompositionFilterControl>().Single());
 
-            AddStep("limit to 5K", () =>
-            {
-                foreach (var button in filter.ChildrenOfType<FilterControl.BmsKeyCountToggleButton>())
-                    button.Active.Value = button.KeyCount == 5;
-            });
-
+            AddStep("search for 5K", () => filter.Search("keys=5"));
             AddStep("enable RC filter", () => compositionControl.RegularRow.Enabled.Value = true);
             AddStep("set RC maximum", () => { compositionControl.LongNoteRow.UpperBound.Value = 0; compositionControl.RegularRow.UpperBound.Value = 50; });
 
@@ -297,6 +291,28 @@ namespace osu.Game.Rulesets.Bms.Tests
             });
 
             return new BeatmapInfo(new BmsRuleset().RulesetInfo.Clone(), new BeatmapDifficulty { CircleSize = keyCount }, metadata);
+        }
+    }
+
+    [HeadlessTest]
+    [TestFixture]
+    public partial class TestSceneBmsPlayModeFiltering : BmsSongSelectTestScene
+    {
+        [Test]
+        public void TestSameBmsEngineChangesActiveScope()
+        {
+            SelectBmsRuleset();
+            LoadSongSelect();
+
+            RulesetInfo engineRuleset = null!;
+            AddUntilStep("initial BMS 5K criteria reach carousel", () => Carousel.Criteria?.BmsPlayMode, () => Is.EqualTo(OmsPlayMode.Bms5K));
+            AddStep("switch to PMS 9K", () =>
+            {
+                engineRuleset = Ruleset.Value;
+                PlayModes.Select(OmsPlayMode.Pms9K);
+            });
+            AddUntilStep("PMS 9K criteria reach carousel", () => Carousel.Criteria?.BmsPlayMode, () => Is.EqualTo(OmsPlayMode.Pms9K));
+            AddAssert("BMS engine ruleset retained", () => Ruleset.Value, () => Is.EqualTo(engineRuleset));
         }
     }
 }

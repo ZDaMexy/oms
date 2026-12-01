@@ -53,7 +53,7 @@ namespace osu.Game.Screens.Select
         IEnumerable<OsuMenuItem> GetForwardActions(BeatmapInfo beatmap);
 
         /// <summary>
-        /// Temporarily bypasses filters and shows all difficulties of the given beatmapset.
+        /// Temporarily bypasses filters and shows the given beatmap set's difficulties compatible with the current mode.
         /// </summary>
         /// <param name="beatmapSet">The beatmapset.</param>
         void ScopeToBeatmapSet(BeatmapSetInfo beatmapSet);

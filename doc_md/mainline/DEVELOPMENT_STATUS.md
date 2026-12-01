@@ -7,6 +7,8 @@
 
 OMS 处于 Phase 1.x 后段。BMS 与 osu!mania 均可直接选择内置的静线和 SimpleTou，并按键数保存。静线是首次默认与唯一保底。星轨已退役。两套皮肤的外观与验收、下载及 BGA 作者能力见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md)。真实设备、长期体验、Skin V1 与正式发行待签收。性能与听感见 [P1-J](../subline/P1-J/DEVELOPMENT_STATUS.md)。
 
+本地选曲和谱面列表已拆为[五个模式](../other/OMS_PLAY_MODES_20261201.md)，沿用原有成绩、回放与服务身份。
+
 Autoplay连续跳转、详细窗统计及独立Omni血条/33默认FC已修，具名证据取[P1-A修复记录](../subline/P1-A/CHANGELOG.md#2026-10-22autoplay跳转与omni反馈修复)；正常窗口剩余门由其STATUS维护，先前重进或开场测试不代签。
 
 ## 产品与仓库基线
@@ -17,7 +19,7 @@ Autoplay连续跳转、详细窗统计及独立Omni血条/33默认FC已修，具
 
 Standard20的OMS `v26111000`已交付，beatoraja `v26111500`已安装、保全并交付；本代在当前皮肤范围闭环，范围取[P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。新OMS皮肤须用含`b40ee0ce`或更新源码的客户端重编重启；Lightning的OMS停止边界、设备与发行门不变。
 
-玩家直接登录固定OMSIR，保存后新局上传；新闻 / 帮助 / 排行 / 玩家沿原生页面。谱面列表先选模式：BMS 仅 Ginger Rush / 616，osu!mania 仅 Sayobot，恢复上次 BMS 来源；紧凑筛选、原生卡片和各来源阅读状态保持。正常OMS窗口的lazer体验仍待签收，隔离内容宽度检查不代签；源码 / 软件及剩余门取[P3-IR状态](../subline/P3-IR/DEVELOPMENT_STATUS.md)。社交后续，旧ppy关闭；Phase1.x原门保持。
+玩家直接登录固定OMSIR，保存后新局上传。新闻、帮助、排行、玩家沿原生页面。谱面列表先选五个模式之一，再选可用来源。四个 BMS 系模式使用 Ginger Rush / 616，osu!mania 使用 Sayobot，筛选和阅读位置按模式与来源保存。正常窗口体验与剩余门见 [P3-IR 状态](../subline/P3-IR/DEVELOPMENT_STATUS.md)。
 
 - Windows-only，保留osu!mania与第一类BMS，Osu/Taiko/Catch已删除；离线优先，旧 osu! API endpoint 为空。固定 OMSIR 的直接登录与按需公开查榜沿 P3-IR，不扩大旧全套在线产品面。公共BMS难度表URL、用户指定Ginger Rush / 616 BMS与Sayobot原生mania镜像下载为窄例外，合同见 P1-A [BMS](../subline/P1-A/TECHNICAL_CONSTRAINTS.md#第三方-bms-浏览下载) / [mania](../subline/P1-A/TECHNICAL_CONSTRAINTS.md#sayobot-mania-浏览下载)。
 - BMS直读`chartbms/`，mania直读`chartmania/`；支持portable `data/`与自定义数据根。主要工程为`osu.Desktop.slnf`、`osu.Game.Rulesets.Bms`及`oms.Input`。

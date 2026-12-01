@@ -131,6 +131,49 @@ namespace osu.Game.Tests.NonVisual.Filtering
             Metadata = new BeatmapMetadata(),
         };
 
+        [TestCase(OmsPlayMode.Bms5K, 5)]
+        [TestCase(OmsPlayMode.Bms7K, 7)]
+        [TestCase(OmsPlayMode.Bms14K, 14)]
+        [TestCase(OmsPlayMode.Pms9K, 9)]
+        public void TestBmsPlayModeFiltersMixedSetDifficulties(OmsPlayMode mode, int expectedKeys)
+        {
+            var set = new BeatmapSetInfo();
+            var charts = new[]
+            {
+                makeChart(5, "five.bms"),
+                makeChart(7, "seven.bme"),
+                makeChart(14, "fourteen.bms"),
+                makeChart(9, "legacy-nine.bms"),
+                makeChart(9, "popn.pms"),
+                nativeManiaBeatmap(),
+            };
+
+            foreach (var chart in charts)
+                chart.BeatmapSet = set;
+
+            var criteria = new FilterCriteria
+            {
+                Ruleset = charts[0].Ruleset,
+                BmsPlayMode = mode,
+                ConvertedBeatmaps = ConvertedBeatmapsDisplay.Shown,
+            };
+
+            var expected = charts.Where(chart => chart.Ruleset.ShortName == "bms" && chart.Difficulty.CircleSize == expectedKeys).ToArray();
+            Assert.That(charts.Where(chart => BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria)), Is.EquivalentTo(expected));
+
+            criteria.SelectedBeatmapSet = set;
+            criteria.SearchText = "a search that would otherwise exclude all of the charts";
+            Assert.That(charts.Where(chart => BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria)), Is.EquivalentTo(expected));
+
+            static BeatmapInfo makeChart(int keys, string fileName)
+            {
+                var chart = bmsConvertBeatmap();
+                chart.Difficulty = new BeatmapDifficulty { CircleSize = keys };
+                chart.LocalFilePath = fileName;
+                return chart;
+            }
+        }
+
         [Test]
         public void TestConvertedBeatmapsHiddenShowsOnlyNative()
         {

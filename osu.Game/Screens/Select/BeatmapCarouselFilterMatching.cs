@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using osu.Game.Beatmaps;
 using osu.Game.Configuration;
 using osu.Game.Graphics.Carousel;
+using osu.Game.Rulesets;
 using osu.Game.Utils;
 
 namespace osu.Game.Screens.Select
@@ -68,17 +69,13 @@ namespace osu.Game.Screens.Select
 
         public static bool CheckCriteriaMatch(BeatmapInfo beatmap, FilterCriteria criteria, IReadOnlyDictionary<Guid, double>? starRatings = null)
         {
-            bool match = matchesConvertedBeatmapsDisplay(beatmap, criteria);
-            double resolvedStarRating = beatmap.GetResolvedStarRating(starRatings);
+            if (!MatchesBmsPlayMode(beatmap, criteria.BmsPlayMode) || !matchesConvertedBeatmapsDisplay(beatmap, criteria))
+                return false;
 
             if (criteria.SelectedBeatmapSet != null)
-            {
-                // only check ruleset equality or convertability for selected beatmap
-                return beatmap.BeatmapSet?.Equals(criteria.SelectedBeatmapSet) == true && match;
-            }
+                return beatmap.BeatmapSet?.Equals(criteria.SelectedBeatmapSet) == true;
 
-            if (!match) return false;
-
+            bool match = true;
             if (criteria.SearchTerms.Length > 0)
             {
                 match = beatmap.Match(criteria.SearchTerms);
@@ -93,6 +90,8 @@ namespace osu.Game.Screens.Select
             }
 
             if (!match) return false;
+
+            double resolvedStarRating = beatmap.GetResolvedStarRating(starRatings);
 
             match &= !criteria.StarDifficulty.HasFilter || criteria.StarDifficulty.IsInRange(resolvedStarRating.FloorToDecimalDigits(2));
             match &= !criteria.ApproachRate.HasFilter || criteria.ApproachRate.IsInRange(beatmap.Difficulty.ApproachRate);
@@ -178,6 +177,9 @@ namespace osu.Game.Screens.Select
 
         private static bool requiresStarRatingLookup(FilterCriteria criteria)
             => criteria.Ruleset != null && criteria.AllowConvertedBeatmaps && (criteria.StarDifficulty.HasFilter || criteria.UserStarDifficulty.HasFilter);
+
+        internal static bool MatchesBmsPlayMode(IBeatmapInfo beatmap, OmsPlayMode? mode)
+            => mode == null || beatmap.GetNativeMode() == mode;
 
         /// <summary>
         /// Whether the beatmap passes the ruleset + converted-beatmaps display selection:

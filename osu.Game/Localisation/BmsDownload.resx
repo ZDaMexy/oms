@@ -31,7 +31,9 @@
   <data name="failed"><value>Download or import failed. Please retry.</value></data>
   <data name="no_package"><value>No package available from this source</value></data>
   <data name="unsupported_chart"><value>This chart format or key count is not supported yet</value></data>
+  <data name="unknown_keys"><value>Key count unknown</value></data>
   <data name="no_results"><value>No matching charts found.</value></data>
+  <data name="no_results_on_page"><value>No matching charts on this page. Load more to continue.</value></data>
   <data name="search_failed"><value>Could not load this source. Please retry.</value></data>
   <data name="table_failed"><value>Tables unavailable. Click Search to retry.</value></data>
   <data name="browse_more"><value>Load more</value></data>
