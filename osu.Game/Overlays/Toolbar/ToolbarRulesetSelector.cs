@@ -114,13 +114,8 @@ namespace osu.Game.Overlays.Toolbar
 
             Current.BindValueChanged(change =>
             {
-                if (!synchronising && !ruleset.Disabled)
-                {
-                    if (change.NewValue.Mode is OmsPlayMode mode)
-                        playModes.Select(mode);
-                    else if (change.NewValue.Ruleset != null)
-                        ruleset.Value = change.NewValue.Ruleset;
-                }
+                if (!synchronising)
+                    applyMode(change.NewValue);
 
                 playRulesetSelectionSample(change);
                 moveLineToCurrent();
@@ -139,6 +134,17 @@ namespace osu.Game.Overlays.Toolbar
             this.FadeColour(Current.Disabled ? Color4.Gray : Color4.White, 300);
             if (!Current.Disabled)
                 syncSelection();
+        }
+
+        private void applyMode(ToolbarPlayMode selection)
+        {
+            if (ruleset.Disabled)
+                return;
+
+            if (selection.Mode is OmsPlayMode mode)
+                playModes.Select(mode);
+            else if (selection.Ruleset != null)
+                ruleset.Value = selection.Ruleset;
         }
 
         private void syncSelection()
@@ -230,7 +236,8 @@ namespace osu.Game.Overlays.Toolbar
 
                 if (requested < Items.Count)
                 {
-                    SelectItem(Items.ElementAt(requested));
+                    applyMode(Items.ElementAt(requested));
+                    syncSelection();
                     return true;
                 }
             }

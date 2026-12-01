@@ -115,13 +115,27 @@ namespace osu.Game.Tests.Visual.Menus
             }
 
             RulesetInfo bms = null;
-            AddStep("leave BMS, then restore its engine ruleset", () =>
+            RulesetInfo mania = null;
+            AddStep("switch to the mania engine from outside the toolbar", () =>
             {
                 bms = Ruleset.Value;
-                Ruleset.Value = rulesetSelector.Items.Single(mode => mode.Mode == OmsPlayMode.Mania).Ruleset;
+                Ruleset.Value = mania = rulesetSelector.Items.Single(mode => mode.Mode == OmsPlayMode.Mania).Ruleset;
             });
-            AddUntilStep("Mania selected", () => rulesetSelector.Current.Value.Mode == OmsPlayMode.Mania);
-            AddStep("restore the BMS engine", () => Ruleset.Value = bms);
+
+            AddStep("use the PMS shortcut after the engine change", () =>
+            {
+                InputManager.PressKey(Key.ControlLeft);
+                InputManager.Key(Key.Number5);
+                InputManager.ReleaseKey(Key.ControlLeft);
+            });
+            AddUntilStep("PMS shortcut targets BMS even if the toolbar was hidden", () => Ruleset.Value.Equals(bms));
+
+            AddStep("leave the BMS engine and return through the engine selection", () =>
+            {
+                Ruleset.Value = mania;
+                Ruleset.Value = bms;
+                toolbar.Show();
+            });
             AddUntilStep("last BMS mode restored", () => rulesetSelector.Current.Value.Mode == OmsPlayMode.Pms9K);
         }
 
