@@ -13,14 +13,14 @@
           "x": 1.0,
           "y": 1.0
         },
-        "Width": 0.125,
+        "Width": 1.0,
         "Height": null,
         "Anchor": 12,
         "Origin": 12,
         "UsesFixedAnchor": true,
         "Settings": {
-          "show_graph": true,
-          "show_time": true,
+          "show_graph": false,
+          "show_time": false,
           "use_relative_size": true,
           "accent_colour": "#FFFFFF"
         },
@@ -30,12 +30,12 @@
         "Type": "osu.Game.Screens.Play.HUD.ArgonScoreCounter, osu.Game, Version=2026.401.0.0, Culture=neutral, PublicKeyToken=null",
         "Position": {
           "x": 0.0,
-          "y": 0.0
+          "y": 26.0
         },
         "Rotation": 0.0,
         "Scale": {
-          "x": 1.7309839,
-          "y": 1.7309839
+          "x": 0.75,
+          "y": 0.75
         },
         "Width": null,
         "Height": null,

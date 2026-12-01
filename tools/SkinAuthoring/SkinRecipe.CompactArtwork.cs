@@ -52,7 +52,9 @@ namespace SkinAuthoring
                 ? mix(steel, accent, x is < 24 || x >= w - 24 ? 0.40 : 0.08, 105)
                 : default);
             draw(Path.Combine(assets, "frame.png"), 256, 256, (x, y, w, h) => deckRail(x, y, w, h, accent));
-            draw(Path.Combine(assets, "plate.png"), 256, 96, (x, y, w, h) => deckBase(x, y, w, h, accent));
+            draw(Path.Combine(assets, "plate.png"), 256, 96, (x, y, _, h) => bms
+                ? mix(carbon, bezel, 0.38 + 0.37 * (1 - y / (double)h))
+                : deckBase(x, y, h, accent));
             if (!bms)
             {
                 // The legacy stage gauge projects across each lane group. Keep it as a fine lower-edge
@@ -229,7 +231,7 @@ namespace SkinAuthoring
             return mix(carbon, bezel, 0.68, (byte)(220 - 30 * (side - 4)));
         }
 
-        private static Rgba32 deckBase(int x, int y, int w, int h, Rgba32 accent)
+        private static Rgba32 deckBase(int x, int y, int h, Rgba32 accent)
         {
             if (y < 3 || y >= h - 3)
                 return carbon;

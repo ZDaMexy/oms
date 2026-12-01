@@ -442,6 +442,8 @@ BMS原生挡板的覆盖范围、上下位置和透明度继续由原生owner控
 
 ## playfield 与 BGA 布局约束
 
+`[OMS] ManiaPlayfieldHudAnchor: StageTop` 将 `Playfield.json` 的定位矩形扩展至舞台顶边。缺省沿用原布局。此声明只定位皮肤信息层，判定位置和音符起始位置仍由原游玩几何决定。
+
 BMS选定包`BlackLaneWidth`是与NormalLaneWidth同单位的0.25..4横向权重，缺失/非法回到已解析普通宽度，不继承canonical的新黑键权重。5K/7K/14K按每deck规范键序2/4/6识别黑键，不以palette颜色或当前显示位置识别；9K/PMS不应用。该参数不能改变场高、TimeRange、GN、判定或输入身份。静线参考比例与实际验证见[轨道记录](../../other/SKIN_SIMPLE_LANE_PROPORTIONS_20260913.md)。
 
 选定包可额外声明 `PlayfieldSideInset`（0..0.5、缺省0.05，仅5K/7K侧置）、`LaneSidePadding`（0..0.25、缺省0，每deck外框的左右内边距）和 `DualStageGap`（0..0.5，仅14K整体外框的中间空隙比例）。缺省/非法保留既有间距，显式0才取消双deck空隙；先分deck再收进内边距。全部由唯一solver写入同一neutral快照，保留外框、BGA避让及真实lane身份，不由renderer重新求几何或继承canonical的新声明。

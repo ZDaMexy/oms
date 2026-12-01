@@ -54,7 +54,7 @@
         "Type": "osu.Game.Screens.Play.HUD.ArgonComboCounter, osu.Game, Version=2026.401.0.0, Culture=neutral, PublicKeyToken=null",
         "Position": {
           "x": -0.6460571,
-          "y": 21.214386
+          "y": 0.0
         },
         "Rotation": 0.0,
         "Scale": {
@@ -75,8 +75,8 @@
       {
         "Type": "osu.Game.Screens.Play.HUD.ArgonPerformancePointsCounter, osu.Game, Version=2026.401.0.0, Culture=neutral, PublicKeyToken=null",
         "Position": {
-          "x": -1.2921143,
-          "y": 21.965912
+          "x": -12.0,
+          "y": 0.0
         },
         "Rotation": 0.0,
         "Scale": {
@@ -86,7 +86,7 @@
         "Width": null,
         "Height": null,
         "Anchor": 9,
-        "Origin": 9,
+        "Origin": 33,
         "UsesFixedAnchor": true,
         "Settings": {
           "wireframe_opacity": 0.0,
@@ -97,8 +97,8 @@
       {
         "Type": "osu.Game.Screens.Play.HUD.ClicksPerSecond.ClicksPerSecondCounter, osu.Game, Version=2026.401.0.0, Culture=neutral, PublicKeyToken=null",
         "Position": {
-          "x": -1.9382324,
-          "y": 21.31987
+          "x": 12.0,
+          "y": 0.0
         },
         "Rotation": 0.0,
         "Scale": {
@@ -108,7 +108,7 @@
         "Width": null,
         "Height": null,
         "Anchor": 33,
-        "Origin": 33,
+        "Origin": 9,
         "UsesFixedAnchor": true,
         "Settings": {},
         "Children": []

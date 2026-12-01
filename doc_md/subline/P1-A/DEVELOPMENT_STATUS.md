@@ -1,6 +1,6 @@
 # P1-A 当前状态：Skin V1、产品面与 release gate
 
-> 核对：2026-12-02（按玩法设置内置皮肤默认）
+> 核对：2026-12-02（内置皮肤默认与游玩画面）
 > 全局见[主线状态](../../mainline/DEVELOPMENT_STATUS.md)，后续门见[PLAN](DEVELOPMENT_PLAN.md)，稳定合同见[TECHNICAL_CONSTRAINTS](TECHNICAL_CONSTRAINTS.md)，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 一句话状态
@@ -35,8 +35,8 @@ osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键�
 | 皮肤配置项 | 作者下拉/开关/数值按皮肤、模式和键数保存并逐层继承；预览整行/箭头可浏览、搜索分页，点图才保存。美术预览按包提供，无预览保留文字 | 下次游玩/重开预览冻结同一选项/INI/布局/美术publication，无进行中换包。图卡可见才解码，每页最多12款，换页/收起释放旧卡；普通包原几何保持 |
 | 更新与失败保护 | 设置“刷新皮肤”重新发现固定目录并重载当前整包，失败保留此前外观；开局布局未准备完成时提示重试并回原页，回收未挂资源 | 游玩/预览期间不可 reload；无 watcher 或游玩中替换，不将半载规则集当作成功 |
 | 内置选择与恢复 | 分别校验两套原件并准备工作副本。旧内置星轨选择迁回静线，用户包保留 | 静线原件故障需修复安装。仅 SimpleTou 原件故障时其余皮肤仍可用 |
-| 静线游玩外观 | BMS 转盘对准皿轨，BGA 边框随内容显示。两玩法的音符和长条使用原创绘制，[画面与复验](CHANGELOG.md#2026-11-29-静线内置版的皿轨与-bga-留白) | 完整歌曲仍待验收 |
-| SimpleTou 游玩外观 | mania 1～16K、BMS 5K/7K 四种站位、9K BMS/PMS 与 14K 双皿均已适配。mania 有[按键光柱开关](CHANGELOG.md#2026-11-29-simpletou-的-mania-按键光柱开关)，默认开启 | [作者源](../../../skin-authoring/sources/oms-simpletou/) |
+| 静线游玩外观 | 转盘对准皿轨，BGA 边框随内容显隐，[BMS 底板已消除虚影](CHANGELOG.md#2026-12-02-simpletou-吸顶与静线底板修正) | 完整歌曲仍待验收 |
+| SimpleTou 游玩外观 | 支持 mania 1～16K、BMS 5K/7K 四站位、9K BMS/PMS 与 14K 双皿。mania 信息贴顶，进度条贴底横贯全屏，[按键光柱](CHANGELOG.md#2026-11-29-simpletou-的-mania-按键光柱开关)默认开启 | [作者源](../../../skin-authoring/sources/oms-simpletou/) |
 | 实时演奏信息 | 实时判定与断连统计、EX SCORE/HiSpeed、MIN/当前/MAX BPM；曲名、作者标级与独立的表名/表内等级 | 读取规则真实状态；表归类不替代作者难度，皮肤不改变判定/计分、时间或难度表导入 |
 | 皮肤布局与公共页面 | 作者声明stage/lane位置、留空槽和键区，不创建输入；BMS最多16个`BgaViewports`，逐窗fit/fill/stretch或none。通用选曲/Results接口共用真实数据及原操作，默认原界面 | 显式field不被旧BGA自适应挪动；冲突整组零窗并诊断，9K/PMS不套黑白比。BGA归[P1-L](../P1-L/DEVELOPMENT_STATUS.md)；Omni当前两页方案取消、保留OMS原界面 |
 | 作者制作与可选演出 | [完整套件](../../../skin-authoring/README.md)含制作、元素文件/尺寸/动画、INI/scene/script字段与预算、刷新打包；示例区分完整包与练习片段，手册/图片随套件发行 | 示例工具检查/打包和真实挂载已验证；历史实机图与素材示意分开。原编辑器可改既有组件并存独立副本，无完整scene/script可视化编辑器；不据手册代签视觉或旧三包演练 |

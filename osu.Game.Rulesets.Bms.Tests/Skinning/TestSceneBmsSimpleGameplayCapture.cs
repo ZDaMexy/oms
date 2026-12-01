@@ -169,6 +169,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                     chrome.AlwaysPresent = true;
                 }
                 content.Add(Game);
+                Game.GlobalCursorDisplay.ShowCursor = false;
                 Game.Notifications.Hide();
             });
             AddUntilStep("display chords and sustained notes", () => player.ChildrenOfType<GameplayClockContainer>().Single().CurrentTime >= 4050);

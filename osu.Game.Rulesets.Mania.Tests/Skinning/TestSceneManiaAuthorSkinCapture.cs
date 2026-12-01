@@ -35,6 +35,8 @@ using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Rulesets.UI.Scrolling;
 using osu.Game.Screens.Play;
+using osu.Game.Screens.Play.HUD;
+using osu.Game.Screens.Play.HUD.ClicksPerSecond;
 using osu.Game.Skinning;
 using osu.Game.Skinning.Gameplay;
 using osu.Game.Tests;
@@ -419,6 +421,8 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 content.Add(Game);
                 if (captureStartOptions)
                     content.Add(new LiveHitExplosionProbe(recordLiveHitExplosionRgb) { AlwaysPresent = true });
+                if (AuthorSkinCaptureSource.UsesInstalledPackage)
+                    Game.GlobalCursorDisplay.ShowCursor = false;
                 Game.Notifications.Hide();
             });
             if (Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_OPENING") == "1")
@@ -436,6 +440,8 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 AddStep("verify scene and capture framebuffer", () =>
                 {
                     Assert.That(renderer.GameplaySkinSceneRuntime!.RuntimeFaults, Is.Empty);
+                    if (AuthorSkinCaptureSource.UsesInstalledPackage)
+                        verifySimpleTouHudEdges();
                     if (verifyNotes)
                         recordNoteGeometry();
                     if (verifyKeyFlash && sample == 14030)
@@ -497,6 +503,34 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             });
             if (Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_START_OPTIONS") == "1")
                 AddStep("verify requested brightness reached every live material", assertRgbEvidenceCoverage);
+        }
+
+        private void verifySimpleTouHudEdges()
+        {
+            var hud = player.ChildrenOfType<HUDOverlay>().Single();
+            var screen = hud.ScreenSpaceDrawQuad.AABBFloat;
+            var field = renderer.Playfield.SkinnableComponentScreenSpaceDrawQuad.AABBFloat;
+            var fieldLayer = (SkinnableContainer)hud.PlayfieldSkinLayer;
+            var progress = hud.ChildrenOfType<DefaultSongProgressBar>().Single().ScreenSpaceDrawQuad.AABBFloat;
+            var points = fieldLayer.Components.OfType<ArgonPerformancePointsCounter>().Single().ScreenSpaceDrawQuad.AABBFloat;
+            var combo = fieldLayer.Components.OfType<ArgonComboCounter>().Single().ScreenSpaceDrawQuad.AABBFloat;
+            var clicks = fieldLayer.Components.OfType<ClicksPerSecondCounter>().Single().ScreenSpaceDrawQuad.AABBFloat;
+            var totalScore = hud.ChildrenOfType<ArgonScoreCounter>().Single().ScreenSpaceDrawQuad.AABBFloat;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(field.Top, Is.EqualTo(screen.Top).Within(1));
+                Assert.That(points.Top, Is.EqualTo(field.Top).Within(1));
+                Assert.That(combo.Top, Is.EqualTo(field.Top).Within(1));
+                Assert.That(clicks.Top, Is.EqualTo(field.Top).Within(1));
+                Assert.That(points.Right, Is.LessThan(combo.Left));
+                Assert.That(combo.Right, Is.LessThan(clicks.Left));
+                Assert.That(clicks.Right, Is.LessThanOrEqualTo(screen.Right));
+                Assert.That(clicks.Bottom, Is.LessThan(totalScore.Top));
+                Assert.That(progress.Left, Is.EqualTo(screen.Left).Within(1));
+                Assert.That(progress.Right, Is.EqualTo(screen.Right).Within(1));
+                Assert.That(progress.Bottom, Is.EqualTo(screen.Bottom).Within(1));
+            });
         }
 
         private void recordNoteGeometry()

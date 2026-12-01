@@ -529,7 +529,7 @@ namespace osu.Game.Rulesets.Mania.Skinning
             float currentX = environment.SafeBounds.Left + (environment.SafeBounds.Width - combinedWidth) / 2;
 
             float hudHeight = environment.SafeBounds.Height * 0.08f;
-            // The legacy HUD overlays the lanes. Its top row still defines HUD geometry and receptor spacing.
+            // Legacy lanes extend behind the HUD. The original reference height still determines receptor spacing.
             float fieldTopInset = contentSelection?.MaterialDocument.UsesLegacyGameplayVisuals == true ? 0 : hudHeight;
             float verticalUnit = (environment.SafeBounds.Height - hudHeight) / reference_height;
             float fieldTop = environment.SafeBounds.Top + fieldTopInset + paddingTop * verticalUnit;
@@ -578,12 +578,13 @@ namespace osu.Game.Rulesets.Mania.Skinning
             }
 
             GameplaySkinLayoutRect playfieldRect = GameplaySkinLayoutRect.Union(groups.Select(group => group.Rect));
-            float playfieldHudTop = fieldTop + (hudHeight - fieldTopInset);
+            float receptorReferenceTop = fieldTop + (hudHeight - fieldTopInset);
+            float playfieldHudTop = contentSelection?.MaterialDocument.AnchorsManiaHudToStageTop == true ? fieldTop : receptorReferenceTop;
             float lineHeight = Math.Max(environment.SafeBounds.Height / 768, 0.001f);
             float barlineSurfaceHeight = barlineHeight * verticalUnit;
             float hitY = direction == GameplaySkinScrollDirection.Down
                 ? fieldBottom - hitPosition * verticalUnit
-                : playfieldHudTop + hitPosition * verticalUnit;
+                : receptorReferenceTop + hitPosition * verticalUnit;
             hitY = Math.Clamp(hitY, fieldTop, fieldBottom - lineHeight);
             var hitTargetRect = GameplaySkinLayoutRect.Create(playfieldRect.Left, hitY, playfieldRect.Width, lineHeight);
             float judgementHeight = Math.Min(fieldHeight * 0.18f, environment.SafeBounds.Height * 0.16f);
