@@ -42,6 +42,7 @@ namespace osu.Game.Overlays
         private ScheduledDelegate? debounce;
         private int revision;
         private int nextOffset;
+        private int loadedPages;
         private bool hasMore;
         private bool searching;
         private bool paginationPaused;
@@ -51,6 +52,9 @@ namespace osu.Game.Overlays
 
         public void ShowWithSearch(string query)
         {
+            browserRestoreScroll = 0;
+            browserRestorePage = 0;
+            loadedPages = 0;
             openingSearch = true;
             Header.Query.Value = query;
             Show();
@@ -145,11 +149,13 @@ namespace osu.Game.Overlays
                 return;
 
             browserRestoreScroll = 0;
+            browserRestorePage = 0;
             queryCancellation?.Cancel();
             revision++;
             debounce?.Cancel();
             searching = true;
             nextOffset = 0;
+            loadedPages = 0;
             hasMore = false;
             results.Clear();
             cards.Clear();
@@ -162,6 +168,7 @@ namespace osu.Game.Overlays
             if (State.Value != Visibility.Visible || (!reset && (searching || !hasMore)))
                 return;
 
+            awaitingUserScrollAfterRestore = false;
             debounce?.Cancel();
             queryCancellation?.Cancel();
             queryCancellation?.Dispose();
@@ -169,7 +176,7 @@ namespace osu.Game.Overlays
             var cancellation = queryCancellation;
             int requestRevision = ++revision;
             int requestedOffset = reset ? 0 : nextOffset;
-            var requestedBrowserRoute = CurrentOmsRoute;
+            var requestedBrowserRoute = searchRoute;
             searching = true;
             more.IsLoading = true;
             if (reset)
@@ -202,6 +209,7 @@ namespace osu.Game.Overlays
                     }
 
                     nextOffset = response.NextOffset;
+                    loadedPages = reset ? 1 : loadedPages + 1;
                     browserResultsRoute = requestedBrowserRoute;
                     hasMore = response.HasMore;
                     searching = false;
@@ -212,7 +220,8 @@ namespace osu.Game.Overlays
                     more.IsLoading = false;
                     more.Text = BmsDownloadStrings.BrowseMore;
                     more.Action = () => search(false);
-                    if (reset) restoreBrowserScroll();
+                    if (browserRestorePending)
+                        restoreBrowserReadingPosition();
                 });
             }
             catch (OperationCanceledException)
@@ -255,7 +264,10 @@ namespace osu.Game.Overlays
         protected override void Update()
         {
             base.Update();
-            if (State.Value == Visibility.Visible && !searching && !paginationPaused && hasMore
+            if (awaitingUserScrollAfterRestore && ScrollFlow.UserScrolling)
+                awaitingUserScrollAfterRestore = false;
+
+            if (State.Value == Visibility.Visible && !searching && !paginationPaused && !browserRestorePending && !awaitingUserScrollAfterRestore && hasMore
                 && ScrollFlow.ScrollableExtent - ScrollFlow.Current < 200)
                 search(false);
         }

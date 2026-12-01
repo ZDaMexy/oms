@@ -139,7 +139,11 @@ namespace osu.Game.Overlays
             var parts = new List<object>();
             if (chart.DifficultyName.Length > 0 && chart.DifficultyName != chart.Title)
                 parts.Add(chart.DifficultyName);
-            parts.Add(chart.KeyCount.HasValue ? $"{chart.KeyCount}K" : BmsDownloadStrings.UnknownKeys);
+            if (chart.KeyCount is int reportedKeys)
+                parts.Add($"{reportedKeys}K");
+            else if (chart.BrowseKeyCount == null)
+                parts.Add(BmsDownloadStrings.UnknownKeys);
+
             if (chart.BrowseKeyCount != chart.KeyCount)
                 parts.Add(OmsPlayMode.Pms9K.DisplayName());
             if (!string.IsNullOrEmpty(chart.Level))

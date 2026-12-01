@@ -81,6 +81,10 @@ namespace osu.Game.Overlays.SkinEditor
         private SkinSelectionScope? requestedScope;
         private SkinSelectionScope? editorScope;
         private SkinSelectionScope? pendingScope;
+        private Guid? editorSkinAssignment;
+        private Guid? pendingSkinAssignment;
+        private int openScopeRevision;
+        private bool openingScope;
 
         [Resolved]
         private IPerformFromScreenRunner? performer { get; set; }
@@ -157,43 +161,114 @@ namespace osu.Game.Overlays.SkinEditor
         /// Opens the exact settings object. Choosing a settings tab never changes the game's mode or chart; scoped
         /// editing requires an already compatible selection and reports that requirement before entering the editor.
         /// </summary>
-        public async Task<SkinEditorOpenResult> OpenForScopeAsync(SkinSelectionScope scope, CancellationToken cancellationToken = default)
+        public Task<SkinEditorOpenResult> OpenForScopeAsync(SkinSelectionScope scope, CancellationToken cancellationToken = default)
+            => openForScopeAsync(scope, requireChart: true, cancellationToken);
+
+        public override void Show()
+        {
+            if (IsLoaded && State.Value != Visibility.Visible && activeBmsMode?.GetKeyCount() is int keys)
+            {
+                var scope = new SkinSelectionScope("bms", keys);
+                if (skinManager.CurrentSkinScope != scope
+                    || (lastTargetScreen is not Player && skinManager.CurrentSkinInfo.Value.ID != skinManager.GetConfiguredSkin(scope).ID))
+                {
+                    var opening = openForScopeAsync(scope, requireChart: false, CancellationToken.None);
+                    _ = reportOpenFailureAsync(opening, scope, openScopeRevision);
+                    return;
+                }
+            }
+
+            invalidateOpenScope();
+            base.Show();
+        }
+
+        public override void Hide()
+        {
+            invalidateOpenScope();
+            base.Hide();
+        }
+
+        private void invalidateOpenScope()
+        {
+            openScopeRevision++;
+            openingScope = false;
+        }
+
+        private async Task reportOpenFailureAsync(Task<SkinEditorOpenResult> opening, SkinSelectionScope scope, int revision)
+        {
+            SkinEditorOpenResult result = await opening.ConfigureAwait(false);
+            if (result is not (SkinEditorOpenResult.PreparationFailed or SkinEditorOpenResult.GameplayActive))
+                return;
+
+            Schedule(() =>
+            {
+                if (revision == openScopeRevision && State.Value != Visibility.Visible && validateEditorScope(scope, requireChart: false) == null)
+                {
+                    onScreenDisplay?.Display(new GameplayPreviewUnavailableToast(result == SkinEditorOpenResult.GameplayActive
+                        ? "请结束当前游玩后再打开布局编辑器。"
+                        : "未能打开此皮肤的布局编辑器，请刷新后重试。"));
+                }
+            });
+        }
+
+        private async Task<SkinEditorOpenResult> openForScopeAsync(SkinSelectionScope scope, bool requireChart, CancellationToken cancellationToken)
         {
             if (State.Value == Visibility.Visible || finishingEditing)
                 return SkinEditorOpenResult.AlreadyOpen;
-            if (validateEditorScope(scope) is SkinEditorOpenResult invalidScope)
+            if (validateEditorScope(scope, requireChart) is SkinEditorOpenResult invalidScope)
                 return invalidScope;
 
             if (skinManager.CaptureRevisionParticipantSnapshot(out _) == null)
                 return SkinEditorOpenResult.GameplayActive;
 
-            if (!await skinManager.ApplySkinScopeAsync(scope, cancellationToken).ConfigureAwait(false))
-                return SkinEditorOpenResult.PreparationFailed;
-
-            var completion = new TaskCompletionSource<SkinEditorOpenResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-            using CancellationTokenRegistration registration = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
-            Schedule(() =>
+            int revision = ++openScopeRevision;
+            openingScope = true;
+            Guid? assignment = getSkinAssignment(scope);
+            try
             {
-                if (completion.Task.IsCompleted)
-                    return;
-                if (IsDisposed || skinManager.CurrentSkinScope != scope)
+                if (!await skinManager.ApplySkinScopeAsync(scope, () => isCurrentRequest() && validateEditorScope(scope, requireChart) == null,
+                        cancellationToken).ConfigureAwait(false))
+                    return SkinEditorOpenResult.PreparationFailed;
+
+                var completion = new TaskCompletionSource<SkinEditorOpenResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+                using CancellationTokenRegistration registration = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
+                Schedule(() =>
                 {
-                    completion.TrySetResult(SkinEditorOpenResult.PreparationFailed);
-                    return;
-                }
-                if (validateEditorScope(scope) is SkinEditorOpenResult changedScope)
+                    if (completion.Task.IsCompleted)
+                        return;
+                    if (!isCurrentRequest() || skinManager.CurrentSkinScope != scope)
+                    {
+                        completion.TrySetResult(SkinEditorOpenResult.PreparationFailed);
+                        return;
+                    }
+                    if (validateEditorScope(scope, requireChart) is SkinEditorOpenResult changedScope)
+                    {
+                        completion.TrySetResult(changedScope);
+                        return;
+                    }
+
+                    requestedScope = scope;
+                    base.Show();
+                    completion.TrySetResult(SkinEditorOpenResult.Opened);
+                });
+                return await completion.Task.ConfigureAwait(false);
+            }
+            finally
+            {
+                Schedule(() =>
                 {
-                    completion.TrySetResult(changedScope);
-                    return;
-                }
-                requestedScope = scope;
-                Show();
-                completion.TrySetResult(SkinEditorOpenResult.Opened);
-            });
-            return await completion.Task.ConfigureAwait(false);
+                    if (revision == openScopeRevision)
+                        openingScope = false;
+                });
+            }
+
+            bool isCurrentRequest() => revision == openScopeRevision && !IsDisposed && getSkinAssignment(scope) == assignment;
         }
 
-        private SkinEditorOpenResult? validateEditorScope(SkinSelectionScope scope)
+        private Guid? getSkinAssignment(SkinSelectionScope scope)
+            => scope.RulesetId is "bms" or "mania" ? skinManager.SelectionPreferences?.GetEffectiveSkinId(scope) : null;
+
+        private SkinEditorOpenResult? validateEditorScope(SkinSelectionScope scope, bool requireChart)
         {
             if (ruleset.Value.ShortName != scope.RulesetId)
                 return SkinEditorOpenResult.DifferentGameplayMode;
@@ -201,6 +276,8 @@ namespace osu.Game.Overlays.SkinEditor
                 return null;
             if (activeBmsMode?.GetKeyCount() is int activeKeys && activeKeys != keys)
                 return SkinEditorOpenResult.DifferentKeyCount;
+            if (!requireChart)
+                return null;
             if (beatmap.Value is DummyWorkingBeatmap || beatmap.Value.BeatmapInfo.Ruleset.ShortName != scope.RulesetId)
                 return SkinEditorOpenResult.CompatibleChartRequired;
             if (ruleset.Value.CreateInstance().GetGameplaySkinKeyCount(beatmap.Value.BeatmapInfo, mods.Value) != keys)
@@ -255,6 +332,7 @@ namespace osu.Game.Overlays.SkinEditor
             editorSourceRevision = skinManager.CurrentRevision.Generation;
             editorRuleset = ruleset.Value.ShortName;
             editorScope = requestedScope ?? skinManager.CurrentSkinScope ?? new SkinSelectionScope(editorRuleset);
+            editorSkinAssignment = getSkinAssignment(editorScope.Value);
             requestedScope = null;
             var editor = new SkinEditor();
 
@@ -311,6 +389,7 @@ namespace osu.Game.Overlays.SkinEditor
                 pendingSourceRevision = editorSourceRevision;
                 pendingRuleset = editorRuleset;
                 pendingScope = editorScope;
+                pendingSkinAssignment = editorSkinAssignment;
                 skinEditor.EndPreview();
             }
 
@@ -351,14 +430,15 @@ namespace osu.Game.Overlays.SkinEditor
             var saved = pendingDraft;
             pendingDraft = null;
             if (pendingScope is SkinSelectionScope scope)
-                _ = applyScopedDraftAsync(scope, saved);
+                _ = applyScopedDraftAsync(scope, saved, pendingSkinAssignment);
             else
                 skinManager.CurrentSkinInfo.Value = saved;
         }
 
-        private async Task applyScopedDraftAsync(SkinSelectionScope scope, Live<SkinInfo> saved)
+        private async Task applyScopedDraftAsync(SkinSelectionScope scope, Live<SkinInfo> saved, Guid? assignment)
         {
-            bool applied = await skinManager.SelectSkinForScopeAsync(scope, saved).ConfigureAwait(false);
+            bool applied = await skinManager.SelectSkinForScopeAsync(scope, saved,
+                () => getSkinAssignment(scope) == assignment && validateEditorScope(scope, requireChart: false) == null).ConfigureAwait(false);
             if (!applied)
                 Schedule(() => onScreenDisplay?.Display(new GameplayPreviewUnavailableToast("编辑副本已保存；当前无法切换皮肤，请在皮肤设置重新选择。")));
         }
@@ -401,7 +481,7 @@ namespace osu.Game.Overlays.SkinEditor
 
                 if (beatmap.Value is DummyWorkingBeatmap)
                 {
-                    // presume we don't have anything good to play and just bail.
+                    onScreenDisplay?.Display(new GameplayPreviewUnavailableToast(SkinEditorStrings.GameplayPreviewRequiresChart));
                     return;
                 }
 
@@ -413,6 +493,8 @@ namespace osu.Game.Overlays.SkinEditor
                         music.NextTrack();
                         Schedule(() => presentGameplay(true));
                     }
+                    else
+                        onScreenDisplay?.Display(new GameplayPreviewUnavailableToast(SkinEditorStrings.GameplayPreviewRequiresChart));
 
                     return;
                 }
@@ -652,7 +734,10 @@ namespace osu.Game.Overlays.SkinEditor
             if (skinEditor?.ExternalEditInProgress == true)
                 return;
 
-            base.ToggleVisibility();
+            if (openingScope || State.Value == Visibility.Visible)
+                Hide();
+            else
+                Show();
         }
 
         protected override void Dispose(bool isDisposing)

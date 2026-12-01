@@ -163,7 +163,7 @@ Omni的Key beam是逐轨动态背景，使用现有`playfield.lane-surface`及Un
 
 页面定义与全部纹理经同一source capsule、revision和公开CLI提前校验，参与现有lease/detach与reload拒绝门；绘制不回读磁盘，不新增publication或脚本能力。加载失败保留原页并给明确提示；取消/销毁回收迟到owner，先detach显示再释放lease。页面和gameplay各守自己的资源预算，共用文件不能借另一用途豁免原预算。
 
-SongSelect只提供背景、列表边栏、普通/真实选中行与可选brand的非输入美术槽，保留原控件几何、原背景、BMS clear lamp、文字、实际谱库及所有操作。scope跟随实际玩法/WorkingBeatmap/Mods及皮肤分配，不另存谱面或在浏览时ApplySkinScope；空库只取模式默认。相同scope/target不重复读包；切换/挂起先同步清全部可见及池化行引用再释放owner，活动外观明确阻止没有staged receipt的C2。该窄页不扩展任意菜单布局或动作DSL。
+SongSelect只提供背景、列表边栏、普通/真实选中行与可选brand的非输入美术槽，保留原控件几何、原背景、BMS clear lamp、文字、实际谱库及所有操作。BMS 选曲外观跟随活动模式的键数，mania 跟随实际可玩谱与 Mods。缺少对应配置时沿用引擎的默认皮肤。不另存谱面或在浏览时ApplySkinScope。相同scope/target不重复读包。离开页面时释放模式订阅和皮肤所有者，切换/挂起先同步清全部可见及池化行引用再释放owner，活动外观明确阻止没有staged receipt的C2。该窄页不扩展任意菜单布局或动作DSL。
 
 `score.passed`保留真实完成/失败语义，`score.cleared`由`Ruleset.GetResultsClearState()`提供；BMS只读已存ClearLamp，普通Gauge完曲未Clear仍为false，缺值/未知为null。页面不得按Passed、框体或图片猜Clear，不改原计分/保存/传分。
 

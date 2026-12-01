@@ -64,7 +64,7 @@ OMS 的核心玩法、谱库与用户数据链默认离线运行，旧 osu! API 
 
 在同一谱面列表选择 osu!mania 模式，来源仅为 [Sayobot 镜像](https://osu.sayobot.cn/)。可按曲名、作者或原谱面集编号查找，并选择键数、星级范围和收录状态。展开卡片选择具体难度，下载无视频原包后自动加入 `chartmania`，完成图标或通知可准确打开所选难度；混合包只加入 mania。切换模式 / 来源或关闭页面后下载继续，首次进入 osu!mania 模式前不访问镜像，无需官网账号。星级来自镜像资料，试听沿本地选歌；不含官网下载、独立在线试听或续传。详见 [mania 下载合同](doc_md/subline/P1-A/TECHNICAL_CONSTRAINTS.md#sayobot-mania-浏览下载)。
 
-最近一次留存的实站验收（2026-10-01）在包下载的安全连接处失败，实网包成功入库仍待补验；软件与素材窗口已有通过记录。这是当时的网络结果，不代表节点持续故障。当前进度见 [P1-A 状态](doc_md/subline/P1-A/DEVELOPMENT_STATUS.md)，当时证据见 [验证记录](doc_md/other/MANIA_SAYOBOT_DOWNLOAD_20261001.md)。
+2026-11-26 的 Windows 候选完成了 Sayobot 纯 mania 与混合小包的真实下载和入库验证。更大谱包、不同网络条件及当前版本的窗口体验单独验收。 [Windows 候选验证](doc_md/subline/P1-F/CHANGELOG.md#2026-11-26-windows-候选及六月升级) · [P1-A 状态](doc_md/subline/P1-A/DEVELOPMENT_STATUS.md)
 
 此外，**BMS 难度表**支持本地路径与公共 URL 的导入 / 刷新，同样不依赖任何 OMS 私有服务器。
 

@@ -14,9 +14,15 @@ namespace osu.Game.Overlays
         private OmsPageRoute? browserResultsRoute;
         private OmsPageRoute? pendingBrowserFilters;
         private float browserRestoreScroll;
+        private int browserRestorePage;
+        private bool awaitingUserScrollAfterRestore;
         private int browserKeys = 7;
 
-        public OmsPageRoute CurrentOmsRoute => pendingBrowserFilters ?? new OmsPageRoute
+        private bool browserRestorePending => browserRestorePage > 0 || browserRestoreScroll != 0;
+
+        public OmsPageRoute CurrentOmsRoute => searchRoute with { BrowserPage = Math.Max(browserRestorePage, page) };
+
+        private OmsPageRoute searchRoute => pendingBrowserFilters ?? new OmsPageRoute
         {
             Kind = OmsPageKind.Library,
             Ruleset = "bms",
@@ -29,7 +35,7 @@ namespace osu.Game.Overlays
 
         public float OmsScroll
         {
-            get => browserRestoreScroll != 0 ? browserRestoreScroll : (float)ScrollFlow.Current;
+            get => browserRestorePending ? browserRestoreScroll : (float)ScrollFlow.Current;
             set => ScrollFlow.ScrollTo(value, false);
         }
 
@@ -40,18 +46,20 @@ namespace osu.Game.Overlays
         {
             if (route.Kind != OmsPageKind.Library || route.Ruleset != "bms")
                 throw new ArgumentException("The BMS browser requires a BMS library route.", nameof(route));
+            browserRestorePage = restore ? route.BrowserPage : 0;
             route = route with
             {
+                BrowserPage = 0,
                 Sources = route.Sources == "alvorna" ? "alvorna" : "ginger",
                 BrowserKeys = OmsPlayModeExtensions.FromBmsKeyCount(route.BrowserKeys) == null
                     ? game.BeatmapBrowserMode.Value.GetKeyCount() ?? browserKeys
                     : route.BrowserKeys,
             };
             browserRestoreScroll = scroll;
-            if (restore && route == browserResultsRoute && route == CurrentOmsRoute && cards.Count > 0)
+            if (restore && route == browserResultsRoute && route == searchRoute && page >= browserRestorePage && cards.Count > 0)
             {
                 Show();
-                restoreBrowserScroll();
+                restoreBrowserReadingPosition();
                 return;
             }
 
@@ -61,6 +69,7 @@ namespace osu.Game.Overlays
             results.Clear();
             cards.Clear();
             browserResultsRoute = null;
+            page = 0;
             searching = true;
             more.Alpha = 0;
             status.Text = string.Empty;
@@ -115,14 +124,25 @@ namespace osu.Game.Overlays
             search(true);
         }
 
-        private void restoreBrowserScroll()
+        private void restoreBrowserReadingPosition()
         {
-            float scroll = browserRestoreScroll;
-            OmsPageRoute route = CurrentOmsRoute;
-            browserRestoreScroll = 0;
-            Schedule(() =>
+            if (page < browserRestorePage && page < totalPages)
             {
-                if (State.Value == Visibility.Visible && CurrentOmsRoute == route) ScrollFlow.ScrollTo(scroll, false);
+                search(reset: false);
+                return;
+            }
+
+            int requestRevision = revision;
+            ScheduleAfterChildren(() =>
+            {
+                if (State.Value != Visibility.Visible || revision != requestRevision)
+                    return;
+
+                // A programmatic scroll to the restored position must not load another source page.
+                awaitingUserScrollAfterRestore = browserRestorePending;
+                ScrollFlow.ScrollTo(browserRestoreScroll, false);
+                browserRestoreScroll = 0;
+                browserRestorePage = 0;
             });
         }
     }

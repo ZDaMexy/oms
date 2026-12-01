@@ -79,6 +79,7 @@ using osu.Game.Screens.Ranking;
 using osu.Game.Screens.Select;
 using osu.Game.Seasonal;
 using osu.Game.Skinning;
+using osu.Game.Skinning.Gameplay;
 using osu.Game.Skinning.Windows;
 using osu.Game.Updater;
 using osu.Game.Users;
@@ -896,7 +897,8 @@ namespace osu.Game
 
         public OmsPageRoute CurrentOmsRoute(OmsPageKind kind)
         {
-            var scope = OmsWebsite.CurrentScope(Beatmap.Value.BeatmapInfo, Ruleset.Value, PlayModes.Current.Value);
+            var scope = OmsWebsite.CurrentScope(Beatmap.Value.BeatmapInfo, Ruleset.Value, PlayModes.Current.Value,
+                LocalConfig.Get<ConvertedBeatmapsDisplay>(OsuSetting.ConvertedBeatmapsDisplay));
             return new OmsPageRoute { Kind = kind, Ruleset = scope.Ruleset, Keymode = scope.Keymode, Sources = "oms" };
         }
 
@@ -2539,25 +2541,48 @@ namespace osu.Game
                     if (skinEditor.State.Value == Visibility.Visible)
                         return false;
 
-                    SkinManager.SelectRandomSkin();
+                    chooseSkinFromShortcut();
                     return true;
 
                 case GlobalAction.NextSkin:
                     if (skinEditor.State.Value == Visibility.Visible)
                         return false;
 
-                    SkinManager.SelectNextSkin();
+                    chooseSkinFromShortcut(1);
                     return true;
 
                 case GlobalAction.PreviousSkin:
                     if (skinEditor.State.Value == Visibility.Visible)
                         return false;
 
-                    SkinManager.SelectPreviousSkin();
+                    chooseSkinFromShortcut(-1);
                     return true;
             }
 
             return false;
+        }
+
+        private void chooseSkinFromShortcut(int? direction = null)
+        {
+            var mode = PlayModes.Current.Value;
+            SkinSelectionScope? scope = mode.GetKeyCount() is int keys ? new SkinSelectionScope("bms", keys) : null;
+            Guid currentSkin = scope is SkinSelectionScope scoped ? SkinManager.GetConfiguredSkin(scoped).ID : SkinManager.CurrentSkinInfo.Value.ID;
+            Guid? expectedAssignment = scope is SkinSelectionScope assigned ? SkinManager.SelectionPreferences?.GetEffectiveSkinId(assigned) : null;
+            if (direction is int step)
+                SkinManager.CycleSkins(step, currentSkin, select);
+            else
+                SkinManager.SelectRandomSkin(currentSkin, select);
+
+            void select(Live<SkinInfo> skin)
+            {
+                if (scope is SkinSelectionScope selection)
+                {
+                    _ = SkinManager.SelectSkinForScopeAsync(selection, skin,
+                        () => PlayModes.Current.Value == mode && SkinManager.SelectionPreferences?.GetEffectiveSkinId(selection) == expectedAssignment);
+                }
+                else
+                    SkinManager.CurrentSkinInfo.Value = skin;
+            }
         }
 
         public override bool OnPressed(KeyBindingPressEvent<PlatformAction> e)

@@ -180,7 +180,9 @@ namespace osu.Game.Tests.Visual.Overlays
         [TestCase(OmsPlayMode.Bms14K, "BEAT_14K", ".bme", 14)]
         [TestCase(OmsPlayMode.Pms9K, "POPN_9K", ".pms", 9)]
         [TestCase(OmsPlayMode.Pms9K, "POPN_5K", ".PMS", 5)]
-        public void TestModeFilteringPreservesPaginationAndExactMd5(OmsPlayMode mode, string sourceMode, string extension, int reportedKeys)
+        [TestCase(OmsPlayMode.Pms9K, "BEAT_7K", ".pms", 7)]
+        [TestCase(OmsPlayMode.Pms9K, "", ".pms", null)]
+        public void TestModeFilteringPreservesPaginationAndExactMd5(OmsPlayMode mode, string sourceMode, string extension, int? reportedKeys)
         {
             AddUntilStep("browser loaded", () => overlay.IsLoaded);
             AddStep("provide the other mode on the first source page and 7K on the next", () => metadata.Response = async (request, token) =>
@@ -203,14 +205,15 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("source key count is still available on the chart", () => overlay.Cards.Single().Package.Charts.Single().KeyCount == reportedKeys);
             if (reportedKeys != mode.GetKeyCount())
             {
+                string details = reportedKeys is int reported ? $"{reported}K · PMS (9K)" : "PMS (9K)";
                 AddAssert("PMS layout is shown alongside the advertised keys", () =>
-                    BmsDownloadCard.GetChartDetails(overlay.Cards.Single().Package.Charts.Single()).ToString().Contains("5K · PMS (9K)", StringComparison.Ordinal));
+                    BmsDownloadCard.GetChartDetails(overlay.Cards.Single().Package.Charts.Single()).ToString().Contains(details, StringComparison.Ordinal));
             }
             AddStep("search for the exact 7K MD5 from the other mode", () => overlay.ShowWithSearch(another_md5));
             AddUntilStep("exact original difficulty remains reachable", () => overlay.Cards.SingleOrDefault()?.SelectedMd5 == another_md5);
             AddAssert("exact search retains the active browsing mode", () => overlay.CurrentOmsRoute.BrowserKeys == mode.GetKeyCount());
 
-            if (reportedKeys != mode.GetKeyCount())
+            if (mode == OmsPlayMode.Pms9K && reportedKeys == 5)
             {
                 AddStep("open BMS 5K for the same source", () => click(header.ChildrenOfType<FilterTabItem<OmsPlayMode>>().Single(tab => tab.Value == OmsPlayMode.Bms5K)));
                 AddUntilStep("the five-active-key PMS chart is absent from BMS 5K", () =>
@@ -1041,6 +1044,95 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("visible chart is in the library", () => task!.Progress.State, () => Is.EqualTo(BmsDownloadState.Completed));
             AddStep("release next page", () => nextPage.SetResult(gingerResponse(2)));
             AddUntilStep("next page still merges its additional difficulty", () => overlay.Cards.SingleOrDefault()?.Package.Charts.Count == 2);
+        }
+
+        [Test]
+        public void TestModeRoundTripRestoresOnlyReadPagesAcrossEmptyResults()
+        {
+            const string query = "saved 7K query";
+            var requestedPages = new ConcurrentQueue<int>();
+            var holdRestoredPage = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            bool holdSecondPage = false;
+            float firstPageExtent = 0;
+            float readingPosition = 0;
+            OverlayScrollContainer scroll() => overlay.ChildrenOfType<OverlayScrollContainer>().Single();
+            BeatmapBrowserModeSelector selector() => header.ChildrenOfType<BeatmapBrowserModeSelector>().Single();
+
+            AddUntilStep("browser loaded", () => overlay.IsLoaded);
+            AddStep("provide three readable source pages followed by an unread page", () => metadata.Response = async (request, token) =>
+            {
+                if (!request.RequestUri!.AbsolutePath.EndsWith("selectList", StringComparison.Ordinal))
+                    return await defaultMetadata(request, token).ConfigureAwait(false);
+
+                using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token).ConfigureAwait(false));
+                int page = body.RootElement.GetProperty("pageRequest").GetProperty("page").GetInt32();
+                if (body.RootElement.TryGetProperty("fuzzyKeyword", out var keyword) && keyword.GetString() == query)
+                {
+                    requestedPages.Enqueue(page);
+                    if (page == 2 && Volatile.Read(ref holdSecondPage))
+                        await holdRestoredPage.Task.WaitAsync(token).ConfigureAwait(false);
+                }
+
+                return json(JsonSerializer.Serialize(new
+                {
+                    page, pageSize = 20, pageCount = 4, total = 80,
+                    data = Enumerable.Range(page * 20, 20).Select(index => new
+                    {
+                        id = index, fileName = $"Package {index}.zip", downloadURL = $"https://gingerrush.com/packages/{index}.zip",
+                        songs = new[] { new { md5 = index.ToString("x32"), title = $"Song {index}", fileName = $"{index}.bme", mode = page == 2 ? "BEAT_14K" : "BEAT_7K" } },
+                    }),
+                }));
+            });
+            AddStep("open a 7K search", () => overlay.ShowWithSearch(query));
+            AddUntilStep("first page has scrollable results", () => overlay.Cards.Count == 20 && scroll().ScrollableExtent > 400);
+            AddStep("remember first page and load page two", () =>
+            {
+                firstPageExtent = (float)scroll().ScrollableExtent;
+                if (!requestedPages.Contains(2))
+                    overlay.ChildrenOfType<ShowMoreButton>().Single().Action!();
+            });
+            AddUntilStep("page two is empty after key filtering", () => requestedPages.SequenceEqual(new[] { 1, 2 })
+                && overlay.CurrentOmsRoute.BrowserPage == 2 && overlay.Cards.Count == 20);
+            AddStep("load page three", () => overlay.ChildrenOfType<ShowMoreButton>().Single().Action!());
+            AddUntilStep("page three extends the 7K list", () => overlay.Cards.Count == 40 && scroll().ScrollableExtent > firstPageExtent + 500);
+            AddStep("read results beyond page one", () =>
+            {
+                readingPosition = firstPageExtent + 250;
+                scroll().ScrollTo(readingPosition, false);
+            });
+            AddUntilStep("record actual reading position", () => Math.Abs(scroll().Current - readingPosition) < 1);
+            AddStep("switch away from 7K", () => selector().Current.Value = OmsPlayMode.Bms14K);
+            AddUntilStep("14K replaces the previous results", () => overlay.CurrentOmsRoute.BrowserKeys == 14 && overlay.Cards.Count == 0);
+            AddStep("start restoring 7K, holding the empty intermediate page", () =>
+            {
+                while (requestedPages.TryDequeue(out _)) { }
+                Volatile.Write(ref holdSecondPage, true);
+                selector().Current.Value = OmsPlayMode.Bms7K;
+            });
+            AddUntilStep("resume needs page two", () => requestedPages.SequenceEqual(new[] { 1, 2 }));
+            AddAssert("pending restoration still reports the original target", () => overlay.CurrentOmsRoute.BrowserPage == 3 && Math.Abs(overlay.OmsScroll - readingPosition) < 1);
+            AddStep("switch away before the restore completes", () => selector().Current.Value = OmsPlayMode.Bms14K);
+            AddUntilStep("14K is current again", () => overlay.CurrentOmsRoute.BrowserKeys == 14);
+            AddStep("return to 7K and allow all saved pages", () =>
+            {
+                while (requestedPages.TryDequeue(out _)) { }
+                Volatile.Write(ref holdSecondPage, false);
+                holdRestoredPage.SetResult();
+                selector().Current.Value = OmsPlayMode.Bms7K;
+            });
+            AddUntilStep("exact restored scroll passes the first page extent", () => overlay.Cards.Count == 40 && Math.Abs(scroll().Current - readingPosition) < 1);
+            AddAssert("resume replays only pages read before switching", () => requestedPages.SequenceEqual(new[] { 1, 2, 3 })
+                && overlay.CurrentOmsRoute.BrowserPage == 3 && header.Query.Value == query);
+            AddStep("move programmatically near the end of the restored list", () => scroll().ScrollTo(scroll().ScrollableExtent - 25, false));
+            AddWaitStep("allow automatic pagination without user input", 3);
+            AddAssert("programmatic scroll does not load an unread page", () => requestedPages.SequenceEqual(new[] { 1, 2, 3 }));
+            AddStep("use the mouse wheel to continue reading", () =>
+            {
+                InputManager.MoveMouseTo(scroll().ScreenSpaceDrawQuad.Centre);
+                InputManager.ScrollVerticalBy(-2);
+            });
+            AddUntilStep("user scrolling automatically loads page four", () => requestedPages.SequenceEqual(new[] { 1, 2, 3, 4 })
+                && overlay.CurrentOmsRoute.BrowserPage == 4 && overlay.Cards.Count == 60);
         }
 
         [Test]

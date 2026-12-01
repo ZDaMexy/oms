@@ -125,6 +125,38 @@ namespace osu.Game.Tests.Visual.SongSelect
         }
 
         [Test]
+        public void TestDisposedPageHostDoesNotRemainSubscribedToPlayMode()
+        {
+            DependencyProvidingContainer parent = null!;
+            SkinSongSelectPageHost? host = null;
+            WeakReference<SkinSongSelectPageHost> disposedHost = null!;
+
+            AddStep("mount the page host with the game's mode selection", () =>
+            {
+                Add(parent = new DependencyProvidingContainer
+                {
+                    CachedDependencies = [(typeof(SkinManager), skins), (typeof(OmsPlayModeSelection), Game.PlayModes)],
+                });
+
+                host = new SkinSongSelectPageHost(Game.Beatmap, Game.Ruleset, Game.SelectedMods, new SkinSongSelectPageThemeSource());
+                host.Suspend();
+                parent.Add(host);
+            });
+            AddUntilStep("the page host has loaded", () => host?.IsLoaded == true);
+            AddStep("dispose the page host while retaining the game", () =>
+            {
+                disposedHost = new WeakReference<SkinSongSelectPageHost>(host!);
+                parent.Remove(host!, true);
+                host = null;
+            });
+            AddUntilStep("the game no longer retains the disposed host", () =>
+            {
+                GC.Collect();
+                return !disposedHost.TryGetTarget(out _);
+            });
+        }
+
+        [Test]
         public void TestActiveBmsModeOwnsSkinScopeWithAnIncompatiblePlayingChart()
         {
             SoloSongSelect screen = null!;

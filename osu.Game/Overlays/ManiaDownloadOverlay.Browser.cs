@@ -10,8 +10,14 @@ namespace osu.Game.Overlays
     {
         private OmsPageRoute? browserResultsRoute;
         private float browserRestoreScroll;
+        private int browserRestorePage;
+        private bool awaitingUserScrollAfterRestore;
 
-        public OmsPageRoute CurrentOmsRoute => new OmsPageRoute
+        private bool browserRestorePending => browserRestorePage > 0 || browserRestoreScroll != 0;
+
+        public OmsPageRoute CurrentOmsRoute => searchRoute with { BrowserPage = Math.Max(browserRestorePage, loadedPages) };
+
+        private OmsPageRoute searchRoute => new OmsPageRoute
         {
             Kind = OmsPageKind.Library,
             Ruleset = "mania",
@@ -23,7 +29,7 @@ namespace osu.Game.Overlays
 
         public float OmsScroll
         {
-            get => browserRestoreScroll != 0 ? browserRestoreScroll : (float)ScrollFlow.Current;
+            get => browserRestorePending ? browserRestoreScroll : (float)ScrollFlow.Current;
             set => ScrollFlow.ScrollTo(value, false);
         }
 
@@ -34,11 +40,13 @@ namespace osu.Game.Overlays
         {
             if (route.Kind != OmsPageKind.Library || route.Ruleset != "mania")
                 throw new ArgumentException("The mania browser requires a mania library route.", nameof(route));
+            browserRestorePage = restore ? route.BrowserPage : 0;
+            route = route with { BrowserPage = 0 };
             browserRestoreScroll = scroll;
-            if (restore && route == browserResultsRoute && route == CurrentOmsRoute && cards.Count > 0)
+            if (restore && route == browserResultsRoute && route == searchRoute && loadedPages >= browserRestorePage && cards.Count > 0)
             {
                 Show();
-                restoreBrowserScroll();
+                restoreBrowserReadingPosition();
                 return;
             }
             debounce?.Cancel();
@@ -47,6 +55,7 @@ namespace osu.Game.Overlays
             results.Clear();
             cards.Clear();
             browserResultsRoute = null;
+            loadedPages = 0;
             searching = true;
             more.Alpha = 0;
             status.Text = string.Empty;
@@ -60,14 +69,24 @@ namespace osu.Game.Overlays
             search(true);
         }
 
-        private void restoreBrowserScroll()
+        private void restoreBrowserReadingPosition()
         {
-            float scroll = browserRestoreScroll;
-            OmsPageRoute route = CurrentOmsRoute;
-            browserRestoreScroll = 0;
-            Schedule(() =>
+            if (loadedPages < browserRestorePage && hasMore)
             {
-                if (State.Value == Visibility.Visible && CurrentOmsRoute == route) ScrollFlow.ScrollTo(scroll, false);
+                search(reset: false);
+                return;
+            }
+
+            int requestRevision = revision;
+            ScheduleAfterChildren(() =>
+            {
+                if (State.Value != Visibility.Visible || revision != requestRevision)
+                    return;
+
+                awaitingUserScrollAfterRestore = browserRestorePending;
+                ScrollFlow.ScrollTo(browserRestoreScroll, false);
+                browserRestoreScroll = 0;
+                browserRestorePage = 0;
             });
         }
     }

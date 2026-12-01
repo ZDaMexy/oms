@@ -28,6 +28,7 @@ namespace osu.Game.Skinning.Pages
         private readonly IBindable<RulesetInfo> ruleset;
         private readonly IBindable<IReadOnlyList<Mod>> mods;
         private readonly SkinSongSelectPageThemeSource source;
+        private IBindable<OmsPlayMode>? playMode;
         private readonly object preparationGate = new object();
         private CancellationTokenSource? cancellation;
         private SkinSettingsPreview? pending;
@@ -71,7 +72,8 @@ namespace osu.Game.Skinning.Pages
             base.LoadComplete();
             working.BindValueChanged(_ => reconsider());
             ruleset.BindValueChanged(_ => reconsider());
-            playModes?.Current.BindValueChanged(_ => reconsider());
+            playMode = playModes?.Current.GetBoundCopy();
+            playMode?.BindValueChanged(_ => reconsider());
             mods.BindValueChanged(change =>
             {
                 settingsTracker?.Dispose();
@@ -92,7 +94,7 @@ namespace osu.Game.Skinning.Pages
             if (stopping || suspended)
                 return;
             string mode = ruleset.Value.ShortName;
-            int? keyCount = mode == "bms" ? playModes?.Current.Value.GetKeyCount() : null;
+            int? keyCount = mode == "bms" ? playMode?.Value.GetKeyCount() : null;
             if (keyCount == null && !working.IsDefault && working.Value.BeatmapInfo.AllowGameplayWithRuleset(ruleset.Value, allowConversion: true))
                 keyCount = ruleset.Value.CreateInstance().GetGameplaySkinKeyCount(working.Value.BeatmapInfo, mods.Value);
 
@@ -247,6 +249,7 @@ namespace osu.Game.Skinning.Pages
             working.UnbindAll();
             ruleset.UnbindAll();
             mods.UnbindAll();
+            playMode?.UnbindAll();
             base.Dispose(isDisposing);
         }
     }

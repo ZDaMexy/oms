@@ -44,9 +44,10 @@ namespace osu.Game.Overlays
         public void OpenRelated(OmsPageRoute requested)
         {
             if (requested.Kind == OmsPageKind.Home) requested = requested with { Kind = OmsPageKind.News };
-            if (Route != requested)
+            OmsPageRoute previous = Route;
+            if (previous with { BrowserPage = 0 } != requested with { BrowserPage = 0 })
             {
-                history.Add((Route, activeView?.OmsScroll ?? Route.BoardScroll));
+                history.Add((previous, activeView?.OmsScroll ?? previous.BoardScroll));
                 if (history.Count > 16) history.RemoveAt(0);
             }
             show(requested, false, 0);

@@ -14,8 +14,9 @@ namespace osu.Game.Online.Bms
 
     public record BmsDownloadChart(string Md5, string Title, string Artist, string DifficultyName = "", int? KeyCount = null, string? Level = null, Uri? PreviewUrl = null, string? FileName = null)
     {
-        // Sources may report five active keys in a PMS file. The native layout still has nine.
-        internal int? BrowseKeyCount => KeyCount == 5 && FileName?.EndsWith(".pms", StringComparison.OrdinalIgnoreCase) == true ? 9 : KeyCount;
+        // A PMS file with a single-side layout uses nine playable lanes even when the source reports fewer
+        // occupied keys or omits the count. Leave other reported modes for the normal eligibility checks.
+        internal int? BrowseKeyCount => KeyCount is null or 5 or 7 && FileName?.EndsWith(".pms", StringComparison.OrdinalIgnoreCase) == true ? 9 : KeyCount;
     }
 
     public record BmsDownloadPackage(BmsDownloadSource Source, string Id, string Name, Uri? DownloadUrl, IReadOnlyList<BmsDownloadChart> Charts, long? Size = null, Uri? CoverUrl = null)

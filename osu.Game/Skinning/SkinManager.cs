@@ -4650,16 +4650,21 @@ namespace osu.Game.Skinning
         public Task<IList<Live<SkinInfo>>> GetAllUsableSkinsAsync(CancellationToken cancellationToken = default)
             => Task.Run(() => GetAllUsableSkins(), cancellationToken);
 
-        public void SelectRandomSkin()
+        public void SelectRandomSkin() => SelectRandomSkin(CurrentSkinInfo.Value.ID, selectImplicitSkin);
+
+        internal void SelectRandomSkin(Guid currentSkinId, Action<Live<SkinInfo>> select)
         {
             if (CurrentSkinInfo.Disabled)
                 return;
 
-            var choices = getImplicitlySelectableSkins().Where(skin => skin.ID != CurrentSkinInfo.Value.ID).ToArray();
+            var choices = getImplicitlySelectableSkins().Where(skin => skin.ID != currentSkinId).ToArray();
             if (choices.Length > 0)
-                CurrentSkinInfo.Value = choices[RNG.Next(0, choices.Length)];
+                select(choices[RNG.Next(0, choices.Length)]);
         }
-        private void cycleSkins(int direction)
+
+        private void cycleSkins(int direction) => CycleSkins(direction, CurrentSkinInfo.Value.ID, selectImplicitSkin);
+
+        internal void CycleSkins(int direction, Guid currentSkinId, Action<Live<SkinInfo>> select)
         {
             Debug.Assert(direction != 0);
 
@@ -4669,7 +4674,8 @@ namespace osu.Game.Skinning
 
             var skins = getImplicitlySelectableSkins();
 
-            int i = skins.IndexOf(CurrentSkinInfo.Value);
+            Live<SkinInfo> current = skins.FirstOrDefault(skin => skin.ID == currentSkinId);
+            int i = current == null ? -1 : skins.IndexOf(current);
 
             // If the current skin isn't selectable anymore, start from the top.
             if (i < 0 && direction < 0)
@@ -4680,8 +4686,10 @@ namespace osu.Game.Skinning
                 i = (i + direction + skins.Count) % skins.Count;
             } while (skins[i].ID == SkinInfo.RANDOM_SKIN);
 
-            CurrentSkinInfo.Value = skins[i];
+            select(skins[i]);
         }
+
+        private void selectImplicitSkin(Live<SkinInfo> skin) => CurrentSkinInfo.Value = skin;
 
         private IList<Live<SkinInfo>> getImplicitlySelectableSkins()
         {

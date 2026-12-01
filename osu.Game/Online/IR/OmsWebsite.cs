@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using osu.Game.Beatmaps;
+using osu.Game.Configuration;
 using osu.Game.Rulesets;
 
 namespace osu.Game.Online.IR
@@ -39,7 +40,8 @@ namespace osu.Game.Online.IR
         public static string? Rankings(string origin, string ruleset, string? keymode = null) => link(origin, "rankings", scope(ruleset, keymode));
 
         /// <summary>Use the chart's keymode when it belongs to the current selection, otherwise use the selected BMS play mode.</summary>
-        public static (string Ruleset, string? Keymode) CurrentScope(IBeatmapInfo beatmap, RulesetInfo ruleset, OmsPlayMode? playMode = null)
+        public static (string Ruleset, string? Keymode) CurrentScope(IBeatmapInfo beatmap, RulesetInfo ruleset, OmsPlayMode? playMode = null,
+                                                                    ConvertedBeatmapsDisplay convertedBeatmapsDisplay = ConvertedBeatmapsDisplay.Shown)
         {
             string? selectedKeymode = ruleset.ShortName == "bms" ? playMode switch
             {
@@ -50,12 +52,17 @@ namespace osu.Game.Online.IR
                 _ => null,
             } : null;
 
-            if (HasChart(beatmap) && (selectedKeymode == null
-                                     || OmsPlayModeExtensions.GetNativeMode(beatmap) is not OmsPlayMode chartMode
-                                     || chartMode == playMode))
-                return (ruleset.ShortName, ruleset.CreateInstance()?.GetOmsWebsiteKeymode(beatmap));
+            if (!HasChart(beatmap) || (selectedKeymode != null && beatmap.GetNativeMode() is OmsPlayMode chartMode && chartMode != playMode))
+                return (ruleset.ShortName, selectedKeymode);
 
-            return (ruleset.ShortName, selectedKeymode);
+            if (ruleset.ShortName == "mania")
+            {
+                bool native = beatmap.Ruleset.ShortName == "mania";
+                if (native ? convertedBeatmapsDisplay == ConvertedBeatmapsDisplay.ConvertedOnly : convertedBeatmapsDisplay == ConvertedBeatmapsDisplay.Hidden)
+                    return (ruleset.ShortName, null);
+            }
+
+            return (ruleset.ShortName, ruleset.CreateInstance()?.GetOmsWebsiteKeymode(beatmap));
         }
 
         private static IEnumerable<(string, string)> scope(string ruleset, string? keymode)

@@ -34,7 +34,8 @@ namespace osu.Game.Online.IR
         public string? Category { get; init; }
         public string Query { get; init; } = string.Empty;
 
-        // Reading state of the native browser. These source-specific filters are not website query parameters.
+        // Reading state of the native browser. These fields are not website query parameters.
+        public int BrowserPage { get; init; }
         public string? BrowserTable { get; init; }
         public string? BrowserLevel { get; init; }
         public int BrowserKeys { get; init; }

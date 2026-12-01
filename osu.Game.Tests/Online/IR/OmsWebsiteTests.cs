@@ -3,6 +3,7 @@
 using System;
 using NUnit.Framework;
 using osu.Game.Beatmaps;
+using osu.Game.Configuration;
 using osu.Game.Online.IR;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms;
@@ -103,6 +104,19 @@ namespace osu.Game.Tests.Online.IR
             var chart = chartInfo("mania", columns);
             var scope = OmsWebsite.CurrentScope(chart, new ManiaRuleset().RulesetInfo);
             Assert.That(scope, Is.EqualTo(("mania", "mania_" + columns + "k")));
+        }
+
+        [TestCase("bms", 14, ConvertedBeatmapsDisplay.Hidden, null)]
+        [TestCase("bms", 14, ConvertedBeatmapsDisplay.Shown, "mania_14k")]
+        [TestCase("bms", 14, ConvertedBeatmapsDisplay.ConvertedOnly, "mania_14k")]
+        [TestCase("mania", 9, ConvertedBeatmapsDisplay.Hidden, "mania_9k")]
+        [TestCase("mania", 9, ConvertedBeatmapsDisplay.Shown, "mania_9k")]
+        [TestCase("mania", 9, ConvertedBeatmapsDisplay.ConvertedOnly, null)]
+        public void ManiaScopeUsesOnlyChartsIncludedByConversionFilter(string sourceRuleset, int keys, ConvertedBeatmapsDisplay display, string? expected)
+        {
+            var chart = chartInfo(sourceRuleset, keys);
+            var scope = OmsWebsite.CurrentScope(chart, new ManiaRuleset().RulesetInfo, OmsPlayMode.Mania, display);
+            Assert.That(scope, Is.EqualTo(("mania", expected)));
         }
 
         private static BeatmapInfo chartInfo(string ruleset, int keys = 7) => new BeatmapInfo(new RulesetInfo { ShortName = ruleset })

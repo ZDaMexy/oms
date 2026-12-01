@@ -124,13 +124,20 @@ namespace osu.Game.Skinning
         public Task<bool> ApplySkinScopeAsync(SkinSelectionScope scope, CancellationToken cancellationToken = default)
             => applySkinScopeAsync(scope, null, false, cancellationToken);
 
+        internal Task<bool> ApplySkinScopeAsync(SkinSelectionScope scope, Func<bool> isCurrent, CancellationToken cancellationToken)
+            => applySkinScopeAsync(scope, null, false, cancellationToken, isCurrent);
+
         /// <summary>Used by explicit scoped editor application; persists only after the exact pair commits.</summary>
         public Task<bool> SelectSkinForScopeAsync(SkinSelectionScope scope, Live<SkinInfo> target, CancellationToken cancellationToken = default)
             => applySkinScopeAsync(scope, target, true, cancellationToken);
 
-        private async Task<bool> applySkinScopeAsync(SkinSelectionScope scope, Live<SkinInfo>? explicitTarget, bool saveSelection, CancellationToken cancellationToken)
+        internal Task<bool> SelectSkinForScopeAsync(SkinSelectionScope scope, Live<SkinInfo> target, Func<bool> isCurrent)
+            => applySkinScopeAsync(scope, target, true, CancellationToken.None, isCurrent);
+
+        private async Task<bool> applySkinScopeAsync(SkinSelectionScope scope, Live<SkinInfo>? explicitTarget, bool saveSelection, CancellationToken cancellationToken,
+                                                    Func<bool>? isCurrent = null)
         {
-            var operation = new ScopedSelection(scope, saveSelection);
+            var operation = new ScopedSelection(scope, saveSelection, isCurrent);
             using CancellationTokenRegistration registration = cancellationToken.Register(() =>
             {
                 if (!operation.TryCancel(cancellationToken))
@@ -147,7 +154,7 @@ namespace osu.Game.Skinning
 
             void begin()
             {
-                if (operation.Completion.Task.IsCompleted || Volatile.Read(ref managedFolderSelectionShutdown) != 0)
+                if (operation.Completion.Task.IsCompleted || Volatile.Read(ref managedFolderSelectionShutdown) != 0 || isCurrent?.Invoke() == false)
                 {
                     operation.Completion.TrySetResult(false);
                     return;
@@ -239,6 +246,7 @@ namespace osu.Game.Skinning
             private const int cancelled = 1;
             private const int commit_claimed = 2;
             private int admission;
+            private readonly Func<bool>? isCurrent;
 
             public SkinSelectionScope Scope { get; }
             public bool SaveSelection { get; }
@@ -246,13 +254,23 @@ namespace osu.Game.Skinning
             public TaskCompletionSource<bool> Completion { get; } = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             public bool IsCommitClaimed => Volatile.Read(ref admission) == commit_claimed;
 
-            public ScopedSelection(SkinSelectionScope scope, bool saveSelection)
+            public ScopedSelection(SkinSelectionScope scope, bool saveSelection, Func<bool>? isCurrent)
             {
                 Scope = scope;
                 SaveSelection = saveSelection;
+                this.isCurrent = isCurrent;
             }
 
-            public bool TryClaimCommit() => Interlocked.CompareExchange(ref admission, commit_claimed, pending) == pending;
+            public bool TryClaimCommit()
+            {
+                if (isCurrent?.Invoke() == false)
+                {
+                    Completion.TrySetResult(false);
+                    return false;
+                }
+
+                return Interlocked.CompareExchange(ref admission, commit_claimed, pending) == pending;
+            }
 
             public bool TryCancel(CancellationToken cancellationToken)
             {

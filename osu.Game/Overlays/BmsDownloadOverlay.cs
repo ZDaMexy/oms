@@ -58,6 +58,9 @@ namespace osu.Game.Overlays
 
         public void ShowWithSearch(string query)
         {
+            browserRestoreScroll = 0;
+            browserRestorePage = 0;
+            page = 0;
             openingSearch = true;
             Header.Table.Value = string.Empty;
             Header.ClearLevels();
@@ -200,6 +203,7 @@ namespace osu.Game.Overlays
 
             pendingBrowserFilters = null;
             browserRestoreScroll = 0;
+            browserRestorePage = 0;
             queryCancellation?.Cancel();
             revision++;
             debounce?.Cancel();
@@ -256,6 +260,7 @@ namespace osu.Game.Overlays
             if (State.Value != Visibility.Visible || (!reset && (searching || page >= totalPages)))
                 return;
 
+            awaitingUserScrollAfterRestore = false;
             debounce?.Cancel();
             queryCancellation?.Cancel();
             queryCancellation?.Dispose();
@@ -271,7 +276,7 @@ namespace osu.Game.Overlays
             string? requestedMd5 = table.Length == 0 && level == null && normalisedQuery.Length == 32 && normalisedQuery.All(Uri.IsHexDigit)
                 ? normalisedQuery.ToLowerInvariant() : null;
             var currentTableData = tableData;
-            var requestedBrowserRoute = CurrentOmsRoute;
+            var requestedBrowserRoute = searchRoute;
             if (level != null && currentTableData == null)
                 return;
             searching = true;
@@ -342,7 +347,8 @@ namespace osu.Game.Overlays
                     more.Text = BmsDownloadStrings.BrowseMore;
                     more.IsLoading = false;
                     more.Action = () => search(reset: false);
-                    if (reset) restoreBrowserScroll();
+                    if (browserRestorePending)
+                        restoreBrowserReadingPosition();
                 });
             }
             catch (OperationCanceledException)
@@ -439,7 +445,11 @@ namespace osu.Game.Overlays
         protected override void Update()
         {
             base.Update();
-            if (State.Value == Visibility.Visible && !searching && !paginationPaused && page > 0 && page < totalPages
+            if (awaitingUserScrollAfterRestore && ScrollFlow.UserScrolling)
+                awaitingUserScrollAfterRestore = false;
+
+            if (State.Value == Visibility.Visible && !searching && !paginationPaused && !browserRestorePending && !awaitingUserScrollAfterRestore
+                && page > 0 && page < totalPages
                 && ScrollFlow.ScrollableExtent - ScrollFlow.Current < 200)
                 search(reset: false);
         }
