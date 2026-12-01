@@ -52,9 +52,9 @@ namespace osu.Game.Configuration
             // UI/selection defaults
             SetDefault(OsuSetting.Ruleset, string.Empty);
             SetDefault(OsuSetting.BmsPlayMode, OmsPlayMode.Bms7K);
-            SetDefault(OsuSetting.Skin, SkinInfo.OMS_SKIN.ToString());
-            // Empty values are initialised from the legacy global skin during startup. Keeping these keys empty in
-            // the default config lets existing installations migrate without changing the meaning of Skin.
+            // Leave unset values distinguishable from selections saved by older installations. The game fills
+            // missing mode values from the saved global choice or the corresponding built-in at startup.
+            SetDefault(OsuSetting.Skin, string.Empty);
             SetDefault(OsuSetting.SkinBms, string.Empty);
             SetDefault(OsuSetting.SkinMania, string.Empty);
             SetDefault(OsuSetting.SkinOptions, "{}");
@@ -575,12 +575,12 @@ namespace osu.Game.Configuration
         DashboardDisplayStyle,
 
         /// <summary>
-        /// Optional skin override for the BMS ruleset. An empty value follows the legacy global skin during startup.
+        /// Skin default for the BMS ruleset. At startup an empty value migrates the saved global choice or uses Still.
         /// </summary>
         SkinBms,
 
         /// <summary>
-        /// Optional skin override for the osu!mania ruleset. An empty value follows the legacy global skin during startup.
+        /// Skin default for the osu!mania ruleset. At startup an empty value migrates the saved global choice or uses SimpleTou.
         /// </summary>
         SkinMania,
 

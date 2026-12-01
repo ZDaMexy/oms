@@ -5,7 +5,7 @@
 
 ## 一句话状态
 
-OMS 处于 Phase 1.x 后段。BMS 与 osu!mania 均可直接选择内置的静线和 SimpleTou，并按键数保存。静线是首次默认与唯一保底。星轨已退役。两套皮肤的外观与验收、下载及 BGA 作者能力见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md)。真实设备、长期体验、Skin V1 与正式发行待签收。性能与听感见 [P1-J](../subline/P1-J/DEVELOPMENT_STATUS.md)。
+OMS 处于 Phase 1.x 后段。osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线，两套均可按键数选择。静线负责必要部件保底。外观、下载及 BGA 作者能力见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md)。真实设备、长期体验、Skin V1 与正式发行待签收。性能与听感见 [P1-J](../subline/P1-J/DEVELOPMENT_STATUS.md)。
 
 本地选曲和谱面列表已拆为[五个模式](../other/OMS_PLAY_MODES_20261201.md)，沿用原有成绩、回放与服务身份。
 

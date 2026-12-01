@@ -135,6 +135,15 @@ namespace osu.Game.Skinning.Pages
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
             }
+            catch (SkinSettingsTargetUnavailableException)
+            {
+                // An indexed skin may be deleted while this read waits. Resolve the current assignment again.
+                gameHost.UpdateThread.Scheduler.Add(() =>
+                {
+                    if (!stopping && !suspended && !token.IsCancellationRequested && sequence == generation)
+                        reconsider();
+                });
+            }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
                                               or InvalidOperationException or GameplaySkinScenePreparationException or GameplaySkinScriptException)
             {

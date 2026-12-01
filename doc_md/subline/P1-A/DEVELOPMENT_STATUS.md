@@ -1,13 +1,13 @@
 # P1-A 当前状态：Skin V1、产品面与 release gate
 
-> 核对：2026-11-29（两套内置皮肤及静线本机候选的键座对齐）
+> 核对：2026-12-02（按玩法设置内置皮肤默认）
 > 全局见[主线状态](../../mainline/DEVELOPMENT_STATUS.md)，后续门见[PLAN](DEVELOPMENT_PLAN.md)，稳定合同见[TECHNICAL_CONSTRAINTS](TECHNICAL_CONSTRAINTS.md)，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 一句话状态
 
 本地导入、外链与依赖修复已入树，旧在线保持关闭。BMS将Sudden/Hidden/Lift与Hi-Speed统一到“读谱设置”，局内调整按单一开关成组记忆。构建、回归与依赖取[最近一次验证](#最近一次验证)。
 
-静线与 SimpleTou 可按玩法、键数选择，首次默认与保底为静线。IIDX 素材静线见[本机候选](CHANGELOG.md#2026-11-29-静线本机候选的原键座与同心盘贴)。V-001～V-005、设备、长时体验及正式发行仍待验收。
+osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键数选择，静线也负责保底。外观见[静线 IIDX 本机候选](CHANGELOG.md#2026-11-29-静线本机候选的原键座与同心盘贴)。V-001～V-005、设备、长时体验及正式发行待验。
 
 ## IIDX 作品与平台维护状态
 

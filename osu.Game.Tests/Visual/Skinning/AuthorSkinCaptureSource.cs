@@ -22,10 +22,9 @@ namespace osu.Game.Tests.Visual.Skinning
                 if (builtIn != "simpletou" || !string.IsNullOrEmpty(package))
                     throw new ArgumentException("Use OMS_AUTHOR_SKIN_BUILTIN=simpletou or OMS_AUTHOR_SKIN_PACKAGE=<path>.");
 
-                Assert.That(skins.CurrentSkinInfo.Value.ID, Is.EqualTo(SkinInfo.OMS_SKIN), "A fresh installation should start with Still.");
-                Assert.That(CanonicalSkinPackage.IsCanonicalSkin(skins.CurrentSkin.Value), Is.True);
+                Assert.That(CanonicalSkinPackage.IsCanonicalSkin(skins.DefaultOmsSkin), Is.True);
                 Assert.That(skins.SelectionPreferences!.GetEffectiveSkinId(new SkinSelectionScope("bms")), Is.EqualTo(SkinInfo.OMS_SKIN));
-                Assert.That(skins.SelectionPreferences.GetEffectiveSkinId(new SkinSelectionScope("mania")), Is.EqualTo(SkinInfo.OMS_SKIN));
+                Assert.That(skins.SelectionPreferences.GetEffectiveSkinId(new SkinSelectionScope("mania")), Is.EqualTo(SkinInfo.OMS_SIMPLETOU_SKIN));
                 return skins.GetAllUsableSkins().Single(skin => skin.ID == SkinInfo.OMS_SIMPLETOU_SKIN);
             }
 

@@ -1,6 +1,6 @@
 # P1-A 路由
 
-P1-A 负责 Skin V1、共享皮肤产品面与 release gate。静线与 SimpleTou 都内置，静线承担首次默认与最终保底。星轨已退役。原七阶段工程证据保留，人工签收及 Skin V1/release 仍未完成。完整能力、停止边界与剩余门只在[STATUS](DEVELOPMENT_STATUS.md)维护。
+P1-A 负责 Skin V1、共享皮肤产品面与 release gate。静线与 SimpleTou 都内置，首次默认按玩法设置，由静线承担必要部件保底。星轨已退役。原七阶段工程证据保留，人工签收及 Skin V1/release 仍未完成。完整能力、停止边界与剩余门只在[STATUS](DEVELOPMENT_STATUS.md)维护。
 
 - 开工先读 [当前状态](DEVELOPMENT_STATUS.md)。
 - 准备实施时再读 [当前计划](DEVELOPMENT_PLAN.md) 与任务相关的 [技术约束](TECHNICAL_CONSTRAINTS.md)。

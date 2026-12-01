@@ -45,7 +45,9 @@ namespace osu.Game.Skinning.Gameplay
 
         public Guid GetEffectiveSkinId(SkinSelectionScope scope)
             => GetConfiguredSkinId(scope) ?? GetConfiguredSkinId(new SkinSelectionScope(scope.RulesetId))
-                ?? (Guid.TryParse(legacy.Value, out Guid id) ? id : SkinInfo.OMS_SKIN);
+                ?? (Guid.TryParse(legacy.Value, out Guid id) ? id : GetDefaultSkinId(scope.RulesetId));
+
+        internal static Guid GetDefaultSkinId(string rulesetId) => rulesetId == "mania" ? SkinInfo.OMS_SIMPLETOU_SKIN : SkinInfo.OMS_SKIN;
 
         private static bool canAssign(Guid id) => !SkinFilesystemStorageResolver.IsFixedSkinId(id) || id == SkinInfo.OMS_SKIN || id == SkinInfo.OMS_SIMPLETOU_SKIN;
 
@@ -66,12 +68,12 @@ namespace osu.Game.Skinning.Gameplay
             keyOverrides.Value = profiles.ToString(Formatting.None);
         }
 
-        /// <summary>Clears only this key-count assignment. A mode-default reset selects the built-in fallback.</summary>
+        /// <summary>Clears only this key-count assignment. A mode-default reset restores the mode's factory choice.</summary>
         public void Reset(SkinSelectionScope scope)
         {
             if (scope.KeyCount is not int keys)
             {
-                mode(scope.RulesetId).Value = SkinInfo.OMS_SKIN.ToString();
+                mode(scope.RulesetId).Value = GetDefaultSkinId(scope.RulesetId).ToString();
                 return;
             }
 

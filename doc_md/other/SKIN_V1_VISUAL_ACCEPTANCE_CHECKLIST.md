@@ -24,7 +24,7 @@
 
 ## C7 集中体验
 
-静线与 SimpleTou 都可直接在设置中选择，首次默认与必要部件保底由静线承担。complex 已退役，旧源与 C6 固定输入只保留历史身份。两套内置皮肤、普通第三方/Aurora 对照、原 V-001/V-005 输入、支持键数观察谱及制作套件，由[集中验收入口](../../skin-c7-acceptance/README.md)提供；逐项记录使用[同一份观察表](../../skin-c7-acceptance/CHECKLIST.csv)。既有体验目录保留生成时快照，当前产品状态以 [P1-A STATUS](../subline/P1-A/DEVELOPMENT_STATUS.md)为准。
+静线与 SimpleTou 都可直接在设置中选择。空配置启动时核对 osu!mania 使用 SimpleTou，BMS/PMS 使用静线；必要部件继续由静线保底。complex 已退役，旧源与 C6 固定输入只保留历史身份。两套内置皮肤、普通第三方/Aurora 对照、原 V-001/V-005 输入、支持键数观察谱及制作套件，由[集中验收入口](../../skin-c7-acceptance/README.md)提供；逐项记录使用[同一份观察表](../../skin-c7-acceptance/CHECKLIST.csv)。既有体验目录保留生成时快照，当前产品状态以 [P1-A STATUS](../subline/P1-A/DEVELOPMENT_STATUS.md)为准。
 
 2026-09-12 用户对星轨动画、美术安排及精细度的总体否定作为历史反馈保留，随后已明确放弃星轨。当前不再要求修复或签收 complex，也不清除普通用户导入的同名作品。原 V-005 的 `oms-complex-c6.osk` 是固定脚本验收输入，不恢复星轨产品要求。
 

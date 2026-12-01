@@ -657,7 +657,7 @@ namespace osu.Game
         {
             string configured = getSkinConfiguration(rulesetShortName)?.Value;
             return string.IsNullOrWhiteSpace(configured)
-                ? (string.IsNullOrWhiteSpace(configSkin?.Value) ? SkinInfo.OMS_SKIN.ToString() : configSkin.Value)
+                ? (string.IsNullOrWhiteSpace(configSkin?.Value) ? SkinSelectionPreferences.GetDefaultSkinId(rulesetShortName).ToString() : configSkin.Value)
                 : configured;
         }
 
@@ -666,14 +666,12 @@ namespace osu.Game
             return Guid.TryParse(configured, out Guid id) ? SkinManager.FindSelectableSkin(id)?.ID ?? SkinInfo.OMS_SKIN : SkinInfo.OMS_SKIN;
         }
 
-        private void initialiseSkinConfiguration(Bindable<string> modeConfiguration)
+        private void initialiseSkinConfiguration(string rulesetShortName, Bindable<string> modeConfiguration)
         {
-            if (modeConfiguration == null || !string.IsNullOrWhiteSpace(modeConfiguration.Value))
-                return;
+            if (string.IsNullOrWhiteSpace(modeConfiguration.Value))
+                modeConfiguration.Value = getSkinConfigurationValue(rulesetShortName);
 
-            modeConfiguration.Value = string.IsNullOrWhiteSpace(configSkin?.Value)
-                ? SkinInfo.OMS_SKIN.ToString()
-                : configSkin.Value;
+            normaliseSkinConfiguration(modeConfiguration);
         }
 
         private static void migrateSkinConfiguration(Bindable<string> configuration)
@@ -1828,13 +1826,11 @@ namespace osu.Game
             migrateSkinConfiguration(configBmsSkin);
             migrateSkinConfiguration(configManiaSkin);
             normaliseSkinConfiguration(configSkin);
-            normaliseSkinConfiguration(configBmsSkin);
-            normaliseSkinConfiguration(configManiaSkin);
 
-            // New installations and existing users with only the legacy global key start with the same skin in both
-            // modes. Once either row is changed, the mode key becomes authoritative for that mode.
-            initialiseSkinConfiguration(configBmsSkin);
-            initialiseSkinConfiguration(configManiaSkin);
+            initialiseSkinConfiguration("bms", configBmsSkin);
+            initialiseSkinConfiguration("mania", configManiaSkin);
+            if (string.IsNullOrWhiteSpace(configSkin.Value))
+                configSkin.Value = SkinInfo.OMS_SKIN.ToString();
 
             applyConfiguredSkin(Ruleset.Value?.ShortName);
             skinConfigurationReady = true;

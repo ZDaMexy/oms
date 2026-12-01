@@ -12,6 +12,7 @@ using osu.Game.Database;
 using osu.Game.Input.Bindings;
 using osu.Game.Localisation;
 using osu.Game.Overlays.SkinEditor;
+using osu.Game.Rulesets;
 using osu.Game.Screens.Menu;
 using osu.Game.Skinning;
 
@@ -67,6 +68,7 @@ namespace osu.Game.Tests.Visual.Navigation
             string realmA = string.Empty;
             Task<Task> beginExternalEdit = null!;
 
+            AddStep("inspect the protected fallback as the current BMS skin", () => Game.PlayModes.Select(OmsPlayMode.Bms7K));
             AddUntilStep("wait for real main-menu authoring graph", () =>
             {
                 externalEditOverlay = Game.ChildrenOfType<ExternalEditOverlay>().SingleOrDefault()!;

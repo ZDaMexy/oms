@@ -53,7 +53,7 @@ namespace osu.Game.Tests.NonVisual.Skinning
             {
                 Assert.That(restored.GetEffectiveSkinId(new SkinSelectionScope("bms", 5)), Is.EqualTo(modeDefault));
                 Assert.That(restored.GetEffectiveSkinId(new SkinSelectionScope("bms", 7)), Is.EqualTo(explicitSeven));
-                Assert.That(restored.GetUsages(explicitSeven), Is.EqualTo(new[] { new SkinSelectionScope("bms", 7) }));
+                Assert.That(restored.GetUsages(explicitSeven), Is.EqualTo(new[] { new SkinSelectionScope("bms", 7), new SkinSelectionScope("mania") }));
             });
             restored.Reset(new SkinSelectionScope("bms", 7));
             Assert.Multiple(() =>
@@ -80,6 +80,24 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 Assert.That(preferences.GetEffectiveSkinId(new SkinSelectionScope("mania", 4)), Is.EqualTo(next));
                 Assert.That(preferences.GetEffectiveSkinId(new SkinSelectionScope("mania", 7)), Is.EqualTo(first));
             });
+        }
+
+        [TestCase("bms")]
+        [TestCase("mania")]
+        public void TestResetRestoresTheModeDefaultAndKeepsKeyAssignments(string rulesetId)
+        {
+            using var storage = new TemporaryNativeStorage("skin-scope-reset");
+            using var config = new OsuConfigManager(storage);
+            var preferences = new SkinSelectionPreferences(config);
+            var mode = new SkinSelectionScope(rulesetId);
+            var seven = new SkinSelectionScope(rulesetId, 7);
+            Guid keySkin = Guid.NewGuid();
+            preferences.SetSkin(mode, Guid.NewGuid());
+            preferences.SetSkin(seven, keySkin);
+            preferences.Reset(mode);
+
+            Assert.That(preferences.GetConfiguredSkinId(mode), Is.EqualTo(rulesetId == "mania" ? SkinInfo.OMS_SIMPLETOU_SKIN : SkinInfo.OMS_SKIN));
+            Assert.That(preferences.GetConfiguredSkinId(seven), Is.EqualTo(keySkin));
         }
 
         [TestCase("not-json")]
