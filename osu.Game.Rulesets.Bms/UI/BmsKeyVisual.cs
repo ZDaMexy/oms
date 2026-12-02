@@ -8,7 +8,10 @@ using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Sprites;
+using osu.Game.Rulesets.Bms.Input;
 using osu.Game.Rulesets.Bms.Skinning;
+using osu.Game.Rulesets.UI;
+using osu.Game.Screens.Play;
 using osu.Game.Skinning.Gameplay;
 using osuTK;
 
@@ -20,6 +23,9 @@ namespace osu.Game.Rulesets.Bms.UI
     /// </summary>
     public partial class BmsKeyVisual : Container, IGameplaySkinSpecialisedSceneConsumer
     {
+        private const double degrees_per_revolution = 360;
+        private const double digital_degrees_per_millisecond = degrees_per_revolution / 1000;
+
         private readonly BmsGameplayLayoutSnapshot layout;
         private readonly BmsGameplayLayoutLane lane;
         private readonly BindableBool isPressed = new BindableBool();
@@ -28,6 +34,17 @@ namespace osu.Game.Rulesets.Bms.UI
         private Sprite? textureVisual;
         private GameplaySkinResolvedMaterialKey? materialKey;
         private GameplaySkinSceneHostedSlot? visualGate;
+        private bool rotatesScratch;
+        private double digitalRotation;
+
+        [Resolved(CanBeNull = true)]
+        private BmsInputManager? inputManager { get; set; }
+
+        [Resolved(CanBeNull = true)]
+        private IFrameStableClock? gameplayClock { get; set; }
+
+        [Resolved(CanBeNull = true)]
+        private GameplayClockContainer? gameplayClockContainer { get; set; }
 
         public GameplaySkinResolvedMaterialSet ResolvedMaterialSet
             => sceneRuntime?.MaterialSet
@@ -93,6 +110,9 @@ namespace osu.Game.Rulesets.Bms.UI
                 {
                     textureVisual.FillMode = FillMode.Fit;
                     textureVisual.Anchor = textureVisual.Origin = Anchor.Centre;
+                    var document = layout.Context.ContentSelection?.MaterialDocument;
+                    rotatesScratch = gate.PreparedRoute.Entry.Source.IsSelectedDocumentDeclaration
+                                     && document?.RotatesBmsScratchKeys == true;
                 }
             }
             sceneVisual.OnApply();
@@ -106,10 +126,54 @@ namespace osu.Game.Rulesets.Bms.UI
                 textureVisual.Alpha = isPressed.Value ? 1 : 0.65f;
         }
 
+        protected override void LoadComplete()
+        {
+            base.LoadComplete();
+
+            if (rotatesScratch && gameplayClockContainer != null)
+                gameplayClockContainer.OnSeek += resetRotation;
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+
+            if (!rotatesScratch || gameplayClock?.IsRunning != true || inputManager == null)
+                return;
+
+            bool hasMotion = inputManager.ScratchPresentationMotionAvailable;
+            // A physical report can also raise a digital attack pulse. Use its signed axis value only once.
+            if (isPressed.Value && (!hasMotion || !inputManager.IsScratchMotionHeld(lane.Action)))
+            {
+                double elapsed = Math.Max(0, gameplayClock.ElapsedFrameTime);
+                digitalRotation = (digitalRotation + elapsed * digital_degrees_per_millisecond) % degrees_per_revolution;
+            }
+
+            double angle = digitalRotation;
+            if (hasMotion)
+            {
+                var motion = inputManager.GetScratchPresentationMotion();
+                double counts = lane.GroupLogicalIndex == 0 ? motion.Counts1 : motion.Counts2;
+                double revolutions = lane.GroupLogicalIndex == 0 ? motion.Revolutions1 : motion.Revolutions2;
+                // Relative bindings use 360 counts per visual turn. Calibrated axes already provide revolutions.
+                angle += counts % degrees_per_revolution + (revolutions % 1) * degrees_per_revolution;
+            }
+
+            textureVisual!.Rotation = (float)(angle % degrees_per_revolution);
+        }
+
+        private void resetRotation()
+        {
+            digitalRotation = 0;
+            textureVisual!.Rotation = 0;
+        }
+
         protected override void Dispose(bool isDisposing)
         {
             if (isDisposing)
             {
+                if (rotatesScratch && gameplayClockContainer != null)
+                    gameplayClockContainer.OnSeek -= resetRotation;
                 sceneVisual?.OnFree();
                 isPressed.UnbindAll();
             }

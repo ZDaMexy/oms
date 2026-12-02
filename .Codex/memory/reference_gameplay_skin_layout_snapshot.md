@@ -18,6 +18,8 @@ metadata:
 
 BMS 的每轨 HitTarget 与每舞台 JudgementLine 是两个槽。判定线位置和材质都正确但截图无像素时，检查同一底层中的轨道底色是否遮住舞台线，并用键区交界的取样核对线宽与颜色。
 
+BMS 物理皿输入可能同时产生方向位移、持续 held 状态和攻击脉冲。验证旋转要检查左右实际精灵的角度，避免同一轴报告既计真实位移又计数字按住反馈。单人右皿按逻辑组 1 取位移，14K 右盘才使用组 2。
+
 ## 判断是否同一结果
 
 - 显式作者stage/lanes是同一solver的输入，不是新拓扑；按真实group-local logical顺序映射，空槽不进lane集合。BMS不得重建field时丢authorTop，旧BGA退让也不能重新移动作者field；键区/默认血槽越safe应整profile诊断回退，不留半套几何。

@@ -662,6 +662,8 @@ namespace osu.Game.Skinning.Gameplay
 
         internal bool AnchorsManiaHudToStageTop { get; }
 
+        internal bool RotatesBmsScratchKeys { get; }
+
         public IReadOnlyList<GameplaySkinCodecDiagnostic> Diagnostics { get; }
 
         public bool HasFatalDiagnostics => Diagnostics.Any(diagnostic => diagnostic.Severity == GameplaySkinCodecDiagnosticSeverity.DocumentFatal);
@@ -690,6 +692,7 @@ namespace osu.Game.Skinning.Gameplay
                                           .Where(line => line.Kind == GameplaySkinLegacyLineKind.Field);
             UsesLegacyGameplayVisuals = string.Equals(getOmsField("GameplayVisuals"), "Legacy", StringComparison.OrdinalIgnoreCase);
             AnchorsManiaHudToStageTop = string.Equals(getOmsField("ManiaPlayfieldHudAnchor"), "StageTop", StringComparison.OrdinalIgnoreCase);
+            RotatesBmsScratchKeys = string.Equals(getOmsField("BmsScratchKeyRotation"), "Input", StringComparison.OrdinalIgnoreCase);
             Diagnostics = diagnostics;
             NormalizedSourceLines = normalizedSourceLines;
             this.boundPublicationSnapshot = boundPublicationSnapshot;

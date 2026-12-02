@@ -4,20 +4,109 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using oms.Input;
 using NUnit.Framework;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Testing;
 using osu.Game.Database;
+using osu.Game.Rulesets.Bms.Input;
 using osu.Game.Rulesets.Bms.UI;
 using osu.Game.Rulesets.Mania.Skinning.Legacy;
 using osu.Game.Skinning;
 using osu.Game.Skinning.Gameplay;
+using osu.Game.Tests.Visual;
 
 namespace osu.Game.Rulesets.Bms.Tests.Skinning
 {
     public partial class BmsManagedFolderSelectionProductTest
     {
+        [Test]
+        public void TestBuiltInScratchPlatesFollowIndependentAxisAndDigitalInput()
+        {
+            ExactLayoutJourneyHost renderer = null!;
+            C6GameplayTestClock clock = null!;
+            Sprite left = null!;
+            Sprite right = null!;
+            BmsInputManager input = null!;
+            float settledRight = 0;
+
+            addSelectCanonicalProduct("canonical");
+            AddStep("mount the installed skin in the dual-deck player", () =>
+            {
+                renderer = new ExactLayoutJourneyHost(manager, useFourteenKeyBeatmap: true);
+                OmsBmsBindingSettingsStorage.SaveSupplementalBindings(Realm, renderer.BmsDrawable.Variant, new[]
+                {
+                    new OmsBinding(OmsAction.Key1P_Scratch, OmsBindingTrigger.MouseAxis(OmsMouseAxis.X, OmsAxisDirection.Positive)),
+                    new OmsBinding(OmsAction.Key2P_Scratch, OmsBindingTrigger.MouseAxis(OmsMouseAxis.Y, OmsAxisDirection.Negative)),
+                });
+                clock = renderer.AttachC6GameplayClock(1_000, includeMania: false);
+                Add(new DependencyProvidingContainer
+                {
+                    CachedDependencies = new[] { (typeof(RealmAccess), (object)Realm) },
+                    Child = renderer,
+                });
+            });
+            AddUntilStep("the real dual-deck skin is ready", () => renderer.BmsReady && renderer.BmsDrawable.GameplaySkinSceneRuntime!.IsSceneReady);
+            AddStep("identify the real circular sprites and start gameplay", () =>
+            {
+                input = renderer.BmsDrawable.GameplayInputManager!;
+                Sprite[] plates = renderer.BmsDrawable.ChildrenOfType<BmsKeyVisual>()
+                                          .Where(key => key.ResolvedMaterialKey.Target.LaneId?.Value.StartsWith("bms.lane.scratch-", StringComparison.Ordinal) == true)
+                                          .OrderBy(key => key.ResolvedMaterialKey.Target.LaneId!.Value)
+                                          .Select(key => key.ChildrenOfType<Sprite>().Single()).ToArray();
+                Assert.That(plates, Has.Length.EqualTo(2));
+                left = plates[0];
+                right = plates[1];
+                Assert.That(plates.All(plate => plate.Anchor == Anchor.Centre && plate.Origin == Anchor.Centre), Is.True);
+                clock.Stop();
+                clock.Start();
+                clock.Sample(1_000);
+                clock.Sample(1_000);
+                Assert.That(renderer.BmsDrawable.FrameStableClock.IsRunning, Is.True);
+            });
+            AddStep("left-axis motion rotates only its plate clockwise", () =>
+            {
+                Assert.That(input.TriggerMouseAxisDelta(OmsMouseAxis.X, 24), Is.True);
+                clock.Sample(1_016);
+                Assert.That(left.Rotation, Is.EqualTo(24).Within(0.001));
+                Assert.That(right.Rotation, Is.Zero);
+            });
+            AddStep("the right-axis sign and deck are independent", () =>
+            {
+                Assert.That(input.TriggerMouseAxisDelta(OmsMouseAxis.Y, -12), Is.True);
+                clock.Sample(1_032);
+                Assert.That(left.Rotation, Is.EqualTo(24).Within(0.001));
+                Assert.That(right.Rotation, Is.EqualTo(-12).Within(0.001));
+            });
+            AddStep("a digital scratch uses the same plate even after axis input", () =>
+            {
+                clock.Sample(1_300);
+                input.KeyBindingContainer.TriggerPressed(BmsAction.Scratch2);
+                clock.Sample(1_316);
+                clock.Sample(1_332);
+                Assert.That(left.Rotation, Is.EqualTo(24).Within(0.001));
+                Assert.That(right.Rotation, Is.GreaterThan(-12));
+                input.KeyBindingContainer.TriggerReleased(BmsAction.Scratch2);
+                settledRight = right.Rotation;
+            });
+            AddStep("released plates keep their angle while the song advances", () =>
+            {
+                clock.Sample(1_600);
+                Assert.That(left.Rotation, Is.EqualTo(24).Within(0.001));
+                Assert.That(right.Rotation, Is.EqualTo(settledRight).Within(0.001));
+            });
+            AddStep("a seek discards the previous shown angles", () =>
+            {
+                clock.Stop();
+                clock.Seek(1_000);
+                Assert.That(left.Rotation, Is.Zero);
+                Assert.That(right.Rotation, Is.Zero);
+                renderer.Expire();
+            });
+            AddUntilStep("detach the two scratch plates", () => renderer.Parent == null);
+        }
+
         [TestCase("oms-simple")]
         [TestCase("oms-complex")]
         [TestCase("aurora-study")]
@@ -60,10 +149,11 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                     {
                         Assert.That(host.Width, Is.EqualTo(lane.KeyVisualRect.Width));
                         Assert.That(host.X, Is.EqualTo(lane.KeyVisualRect.X));
-                        Assert.That(lane.KeyVisualRect.Width, Is.GreaterThan(lane.NeutralLane.Rect.Width));
+                        Assert.That(lane.KeyVisualRect.Width, Is.EqualTo(lane.NeutralLane.Rect.Width).Within(0.00001f));
                         var drawn = platter.ScreenSpaceDrawQuad.AABBFloat;
+                        var available = host.ScreenSpaceDrawQuad.AABBFloat;
                         Assert.That(drawn.Width, Is.EqualTo(drawn.Height).Within(0.1f), "The circular platter must stay circular.");
-                        Assert.That(drawn.Height, Is.GreaterThanOrEqualTo(host.ScreenSpaceDrawQuad.AABBFloat.Height * 0.9f), "The scratch lane must no longer halve the controller diameter.");
+                        Assert.That(drawn.Height, Is.EqualTo(Math.Min(available.Width, available.Height)).Within(0.1f));
                         Assert.That(layout.Context.SafeBounds.Contains(lane.KeyVisualRect), Is.True);
                     }
                     else

@@ -12,6 +12,7 @@ using osu.Framework.Audio;
 using osu.Framework.Configuration;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Graphics.Sprites;
 using osu.Framework.Platform;
 using osu.Framework.Testing;
 using osu.Framework.Timing;
@@ -176,6 +177,17 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             AddUntilStep("display chords and sustained notes", () => player.ChildrenOfType<GameplayClockContainer>().Single().CurrentTime >= 4050);
             if (isBms && !importAuthorSkin)
             {
+                if (mode is "bms5" or "bms7" or "bms14")
+                {
+                    AddUntilStep("autoplay rotates each displayed scratch plate", () =>
+                    {
+                        var ruleset = player.ChildrenOfType<DrawableBmsRuleset>().Single();
+                        var plates = ruleset.ChildrenOfType<BmsKeyVisual>()
+                                            .Where(key => key.ResolvedMaterialKey.Target.LaneId?.Value.StartsWith("bms.lane.scratch-", StringComparison.Ordinal) == true)
+                                            .Select(key => key.ChildrenOfType<Sprite>().Single()).ToArray();
+                        return plates.Length == (mode == "bms14" ? 2 : 1) && plates.All(plate => Math.Abs(plate.Rotation) > 1);
+                    });
+                }
                 AddUntilStep("the skin's BGA frames are visible with or without media", () =>
                 {
                     var panel = player.ChildrenOfType<BmsBgaPanel>().Single();

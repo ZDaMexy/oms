@@ -10,7 +10,7 @@ BMS 的 BGA 最大宽高和竖直位置由 `[Bms]` 中的 `BgaWidth`、`BgaHeigh
 
 转盘、底板、音符、键帽、仪表和命中光由离线绘图配方从颜色与几何生成，没有引用私发包的像素或 HDD 原素材。`Author.ps1 generate` 会更新配方管理的文件。修改过美术的作者应先保留副本。游戏以等比显示方形转盘纹理，正常构建只打包作者源中的现有文件。
 
-BMS 的按键光和命中光以短、窄的普通纹理表现，独立键区绘制转盘。mania 的按下态沿 `KeyImageD`，普通按下与松开有不同键帽图片。遮挡装饰、转盘装饰、激光和自由装饰继续由包显式关闭。
+BMS 的独立键区使用 `BmsScratchKeyRotation: Input`，盘面绕圆心按各自皿轴的方向和位移转动。键盘打皿和没有方向数据的回放在按住期间使用固定转速，松开后停在当前角度。按键光和命中光以短、窄的普通纹理表现。mania 的按下态沿 `KeyImageD`。
 
 BMS 的底板 `bms/plate.png` 铺满读谱区。判定线使用 `bms/judgement-line.png` 的不透明红色，由 `HitTargetLineHeight` 控制厚度并贴齐判定端。每轨的 `bms/target.png` 保持透明，按键光和命中光各自显示。
 

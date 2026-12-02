@@ -269,6 +269,9 @@ namespace SkinAuthoring
         {
             var ini = new StringBuilder().AppendLine("// Generated from author.json by SkinAuthoring. Ordinary editable skin files; no private provider.")
                 .AppendLine("[General]").AppendLine($"Name: {profile.Name}").AppendLine($"Author: {profile.Author}").AppendLine("Version: 2.7").AppendLine();
+            if (profile.CompactLayout)
+                ini.AppendLine("[OMS]").AppendLine("BmsScratchKeyRotation: Input").AppendLine();
+
             foreach ((string mode, int keys) in new[] { ("5K", 5), ("7K", 7), ("9K", 9), ("9K_PMS", 9), ("14K", 14) })
             {
                 ini.AppendLine("[Bms]").AppendLine($"Keymode: {mode}")
