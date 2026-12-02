@@ -27,6 +27,7 @@ namespace osu.Game.Rulesets.Bms.Skinning
                     [nameof(BmsSkinConfigurationLookups.BgaHeight)] = BmsSkinConfigurationLookups.BgaHeight,
                     [nameof(BmsSkinConfigurationLookups.BgaVerticalPosition)] = BmsSkinConfigurationLookups.BgaVerticalPosition,
                     [nameof(BmsSkinConfigurationLookups.BgaInformationHeight)] = BmsSkinConfigurationLookups.BgaInformationHeight,
+                    [nameof(BmsSkinConfigurationLookups.BgaSidePanel)] = BmsSkinConfigurationLookups.BgaSidePanel,
                     [nameof(BmsSkinConfigurationLookups.KeyAreaHeight)] = BmsSkinConfigurationLookups.KeyAreaHeight,
                     [nameof(BmsSkinConfigurationLookups.GaugeHeight)] = BmsSkinConfigurationLookups.GaugeHeight,
                     [nameof(BmsSkinConfigurationLookups.ScratchKeyWidth)] = BmsSkinConfigurationLookups.ScratchKeyWidth,
@@ -54,6 +55,7 @@ namespace osu.Game.Rulesets.Bms.Skinning
             BmsSkinConfigurationLookups.BgaHeight,
             BmsSkinConfigurationLookups.BgaVerticalPosition,
             BmsSkinConfigurationLookups.BgaInformationHeight,
+            BmsSkinConfigurationLookups.BgaSidePanel,
             BmsSkinConfigurationLookups.KeyAreaHeight,
             BmsSkinConfigurationLookups.GaugeHeight,
             BmsSkinConfigurationLookups.ScratchKeyWidth,
@@ -80,6 +82,7 @@ namespace osu.Game.Rulesets.Bms.Skinning
                 or BmsSkinConfigurationLookups.BgaHeight
                 or BmsSkinConfigurationLookups.BgaVerticalPosition
                 or BmsSkinConfigurationLookups.BgaInformationHeight
+                or BmsSkinConfigurationLookups.BgaSidePanel
                 or BmsSkinConfigurationLookups.KeyAreaHeight
                 or BmsSkinConfigurationLookups.GaugeHeight
                 or BmsSkinConfigurationLookups.ScratchKeyWidth

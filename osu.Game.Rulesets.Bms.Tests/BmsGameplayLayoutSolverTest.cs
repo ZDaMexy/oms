@@ -405,6 +405,45 @@ namespace osu.Game.Rulesets.Bms.Tests
             Assert.That(actual.Neutral.Surfaces.Any(surface => surface.Id.StartsWith("information.", StringComparison.Ordinal)), Is.False);
         }
 
+        [TestCase(BmsKeymode.Key5K, BmsPlayfieldStyle.P1, 4f / 3f, false)]
+        [TestCase(BmsKeymode.Key7K, BmsPlayfieldStyle.P1, 16f / 9f, false)]
+        [TestCase(BmsKeymode.Key7K, BmsPlayfieldStyle.P2, 16f / 9f, true)]
+        [TestCase(BmsKeymode.Key7K, BmsPlayfieldStyle.CenterRightScratch, 4f / 3f, true)]
+        [TestCase(BmsKeymode.Key9K_Pms, BmsPlayfieldStyle.Center, 4f / 3f, false)]
+        public void TestSidePanelJoinsBgaAndInformationBesideTheDeck(BmsKeymode keymode, BmsPlayfieldStyle style, float aspect, bool left)
+        {
+            var provider = new BmsGameplayLayoutProvider(createBeatmap(keymode));
+            var environment = new BmsGameplayLayoutEnvironment(
+                GameplaySkinLayoutRect.Create(0, 0, 1, 1), GameplaySkinLayoutRect.Create(0.02f, 0.03f, 0.96f, 0.94f), aspect, 1.25f);
+            var layout = provider.PublishForTesting(style, new BmsGameplayLayoutConfiguration
+            {
+                PlayfieldWidth = 0.25f,
+                BgaSidePanel = true,
+                BgaWidth = 1,
+                BgaHeight = 0.76f,
+                BgaInformationHeight = 0.18f,
+            }, environment);
+
+            var viewport = layout.BgaViewports.Single();
+            var song = layout.Neutral.GetSurface("information.song").Rect;
+            var footer = GameplaySkinLayoutRect.Union(new[] { layout.Neutral.GetSurface("information.judgements").Rect, layout.Neutral.GetSurface("information.tempo").Rect });
+            float innerGap = left ? layout.PlayfieldRect.Left - viewport.Right : viewport.Left - layout.PlayfieldRect.Right;
+            float outerGap = left ? viewport.Left - environment.SafeBounds.Left : environment.SafeBounds.Right - viewport.Right;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(innerGap, Is.GreaterThan(0).And.LessThan(0.01f));
+                Assert.That(outerGap, Is.EqualTo(innerGap).Within(0.00001f));
+                Assert.That(song.Left, Is.EqualTo(viewport.Left).Within(0.00001f));
+                Assert.That(song.Right, Is.EqualTo(viewport.Right).Within(0.00001f));
+                Assert.That(song.Bottom, Is.EqualTo(viewport.Top).Within(0.00001f));
+                Assert.That(footer.Left, Is.EqualTo(viewport.Left).Within(0.00001f));
+                Assert.That(footer.Right, Is.EqualTo(viewport.Right).Within(0.00001f));
+                Assert.That(footer.Top, Is.EqualTo(viewport.Bottom).Within(0.00001f));
+                Assert.That(layout.BgaViewportScaleModes.Single(), Is.EqualTo(GameplaySkinBgaScaleMode.Fit));
+            });
+        }
+
         [TestCase(null)]
         [TestCase(0f)]
         [TestCase(5f)]

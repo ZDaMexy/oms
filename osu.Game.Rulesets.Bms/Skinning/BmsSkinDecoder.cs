@@ -53,6 +53,7 @@ namespace osu.Game.Rulesets.Bms.Skinning
             BmsSkinConfigurationLookups.BgaHeight,
             BmsSkinConfigurationLookups.BgaVerticalPosition,
             BmsSkinConfigurationLookups.BgaInformationHeight,
+            BmsSkinConfigurationLookups.BgaSidePanel,
             BmsSkinConfigurationLookups.KeyAreaHeight,
             BmsSkinConfigurationLookups.GaugeHeight,
             BmsSkinConfigurationLookups.ScratchKeyWidth,

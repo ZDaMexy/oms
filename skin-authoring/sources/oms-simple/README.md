@@ -6,7 +6,7 @@
 
 `author.json` 使用 `compactLayout: true` 保留这版生成配方。该选项仅供作者工具生成普通文件，游戏不读取它；未声明的旧作品继续使用原配方。
 
-BMS 的 BGA 最大宽高和竖直位置由 `[Bms]` 中的 `BgaWidth`、`BgaHeight`、`BgaVerticalPosition` 控制，独立键区高度由 `KeyAreaHeight` 控制。BGA 外框内侧透明，谱面继续提供视频内容。各自的轨道底色、分隔线、音符和长条分文件绘制，轨宽、下落位置和输入由原布局决定。
+BMS 的 BGA 最大宽高和竖直位置由 `[Bms]` 中的 `BgaWidth`、`BgaHeight`、`BgaVerticalPosition` 控制。单舞台设置 `BgaSidePanel: 1`，曲名、BGA 和统计沿同一列贴近读谱区。无素材时也画外框。独立键区高度由 `KeyAreaHeight` 控制。轨道底色、分隔线、音符和长条分文件绘制。
 
 转盘、底板、音符、键帽、仪表和命中光由离线绘图配方从颜色与几何生成，没有引用私发包的像素或 HDD 原素材。`Author.ps1 generate` 会更新配方管理的文件。修改过美术的作者应先保留副本。游戏以等比显示方形转盘纹理，正常构建只打包作者源中的现有文件。
 

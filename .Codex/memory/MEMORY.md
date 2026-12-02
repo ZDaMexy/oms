@@ -50,7 +50,7 @@
 ## BMS 解析、音频与游玩参考
 
 - [键盘线程与来源](reference_bms_keyboard_threading.md) — BMS/mania原生所有权与SDL配平、卡顿事件时刻/epoch、时钟舍入停表、真实父入口/鼠标限幅、长皿释放及HID后台发现诊断。
-- [BGA 链](reference_bms_bga_chain.md) — 游戏会话、首view晚注册的首帧崩溃、真实文件探针loader、作者窗口、共享画布与转码缓存。
+- [BGA 链](reference_bms_bga_chain.md) — 游戏会话、首帧崩溃、真实文件探针、窗框可见性与信息区留白、共享画布与转码缓存。
 - [bgm1 按键触发故障](reference_bms_bgm1_pause_keytrigger_bug.md)
 - [游玩音轨静音合同](reference_bms_gameplay_track_mute.md)
 - [键音链](reference_bms_keysound_chain.md) — BMS/转谱发声责任、暂停保位、池化与样本准备、长条/空击性能，以及音频线程分配漏计与系统低内存GC定因。

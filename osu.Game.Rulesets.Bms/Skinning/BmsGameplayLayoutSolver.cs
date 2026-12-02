@@ -105,6 +105,7 @@ namespace osu.Game.Rulesets.Bms.Skinning
         public float? BgaHeight { get; init; }
         public float? BgaVerticalPosition { get; init; }
         public float? BgaInformationHeight { get; init; }
+        public bool BgaSidePanel { get; init; }
         public GameplaySkinBgaLayout? BgaLayout { get; init; }
         public string? BgaLayoutDiagnostic { get; init; }
         public GameplaySkinBgaLayout? BgaLayoutP1 { get; init; }
@@ -157,6 +158,7 @@ namespace osu.Game.Rulesets.Bms.Skinning
                 BgaHeight = selectedLayoutValue(BmsSkinConfigurationLookups.BgaHeight),
                 BgaVerticalPosition = selectedLayoutValue(BmsSkinConfigurationLookups.BgaVerticalPosition),
                 BgaInformationHeight = selectedLayoutValue(BmsSkinConfigurationLookups.BgaInformationHeight),
+                BgaSidePanel = selectedLayoutValue(BmsSkinConfigurationLookups.BgaSidePanel) == 1,
                 BgaLayout = hasSelectedDocument ? selectedConfiguration?.BgaLayout : (selectedLayoutSkin as BmsLegacySkin)?.GetAcceptedBgaLayout(keymode),
                 BgaLayoutDiagnostic = hasSelectedDocument ? selectedConfiguration?.BgaLayoutDiagnostic : (selectedLayoutSkin as BmsLegacySkin)?.GetBgaLayoutDiagnostic(keymode),
                 BgaLayoutP1 = hasSelectedDocument ? selectedConfiguration?.BgaLayoutP1 : (selectedLayoutSkin as BmsLegacySkin)?.GetAcceptedBgaLayout(keymode, BmsPlayfieldStyle.P1),
@@ -663,6 +665,19 @@ namespace osu.Game.Rulesets.Bms.Skinning
             // Preserve the legacy viewport proportions unless the package supplies a valid maximum box.
             bool authoredSize = configuration.BgaWidth is >= 0.01f and <= 1f || configuration.BgaHeight is >= 0.01f and <= 1f;
             float usableSideWidth = Math.Max(leftSpace, rightSpace);
+
+            if (configuration.BgaSidePanel && keymode != BmsKeymode.Key14K && usableSideWidth >= safe.Width * 0.075f)
+            {
+                bool placeLeft = Math.Abs(leftSpace - rightSpace) < 0.00001f
+                    ? style.UsesScratchVisualRight()
+                    : leftSpace > rightSpace;
+                float width = Math.Min(preferredWidth, (placeLeft ? leftSpace : rightSpace) - horizontalGap);
+                float verticalGap = surface_gap * safe.Height;
+                float height = Math.Min(availableHeight - 2 * verticalGap, Math.Min(preferredHeight, width * aspectRatio / (4f / 3f)));
+                float x = placeLeft ? playfield.Left - horizontalGap - width : playfield.Right + horizontalGap;
+                float y = availableTop + verticalGap + (availableHeight - 2 * verticalGap - height) * verticalPosition;
+                return [GameplaySkinLayoutRect.Create(x, y, width, height)];
+            }
 
             if (keymode == BmsKeymode.Key14K)
                 usableSideWidth = Math.Min(leftSpace, rightSpace);

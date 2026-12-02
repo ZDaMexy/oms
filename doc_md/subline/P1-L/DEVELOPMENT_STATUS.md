@@ -16,7 +16,7 @@
 - BGA相对引用在转换边界校验，坏的可选引用不拒绝可玩谱面；`.m1v/.m2v`进入现有视频链。真实seek/reset清旧POOR与各层未来重试时刻，不再重播旧Miss或阻塞pending视频；普通暂停、共享会话与静态回退保持。
 - C3 的 immutable layout/viewports 与 C5 的 BGA material/scene、只读状态事件已接入真实宿主。
 - `DrawableBmsRuleset`持有独立`BmsBgaPlaybackSession`，有时间线时由唯一player负责加载、播放与合成；无时间线时会话提供静态背景。所有窗口，包括单窗，都使用只读view。皮肤显示/布局重建不更换player或视频，不重置POOR；退出游玩根才释放会话。关闭显示或零窗停止合成重绘，时钟与内容状态继续推进。
-- 选中皮肤可以通过`BgaViewports`声明最多16个窗口的数量、位置、比例与fit/fill/stretch，none关闭窗口；无声明保留`BgaWidth/BgaHeight/BgaVerticalPosition`和14K旧默认布局。`BgaInformationHeight`独立保留信息区。唯一solver在safe bounds内校验；实际冲突整组0窗并写runtime.log，公开布局与完整作者手册归[P1-A](../P1-A/DEVELOPMENT_STATUS.md)。
+- 选中皮肤可以通过`BgaViewports`声明最多16个窗口的位置和fit/fill/stretch，none关闭窗口。自动布局读取`BgaWidth/BgaHeight/BgaVerticalPosition`，可用`BgaSidePanel`将单舞台窗口贴近轨道。`BgaInformationHeight`独立保留信息区。显式布局冲突时整组0窗并写runtime.log，公开布局与作者手册归[P1-A](../P1-A/DEVELOPMENT_STATUS.md)。
 - 未闭合：逐谱视觉、设备与尺寸验收、反向/负向滚动、极端谱性能与部分保真细节继续保留。
 
 ## 当前有效合同

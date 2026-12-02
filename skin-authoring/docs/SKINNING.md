@@ -139,6 +139,7 @@ hud.text: resource Provide "scene/white"
 | `ScratchKeyWidth` | 1～4；独立控制区的皿图宽度倍率，不改变皿音轨 |
 | `GaugeHeight` | 0.02～0.12，默认0.036；血槽区域高度 |
 | `BgaInformationHeight` | 0～0.30，默认0；大于0才提供曲名、判定、速度及玩家信息区域 |
+| `BgaSidePanel` | `1` 在非 14K 自动布局中将等比 BGA 窗和信息带贴近读谱区。缺省沿用原自动布局，显式 `BgaViewports` 优先 |
 | `LongNoteBodyWidth` | 大于0且不超过1，长条身相对车道宽 |
 | `HitTargetHeight / HitTargetBarHeight / HitTargetLineHeight` | 区域1～128，条/线0.5～区域高度；是布局尺寸，不能更改实际判定偏移 |
 | `HitTargetGlowRadius / BarLineHeight` | 0～96 / 0.5～32 |

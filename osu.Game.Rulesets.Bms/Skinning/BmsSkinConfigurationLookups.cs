@@ -101,5 +101,8 @@ namespace osu.Game.Rulesets.Bms.Skinning
 
         /// <summary>Optional press beam texture for every lane of this keymode, aligned to the centre of its hit-target image.</summary>
         KeyFlashImage,
+
+        /// <summary>Opt into a single side panel adjacent to the deck, using a fitted BGA within the panel.</summary>
+        BgaSidePanel,
     }
 }

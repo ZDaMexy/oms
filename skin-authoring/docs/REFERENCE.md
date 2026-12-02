@@ -418,6 +418,7 @@ keyAreaHeight / gaugeHeight 相对安全区高度，分别限0..0.18 / 0..0.25�
 | KeyAreaHeight | 判定线以下独立键盘区高度，安全区高度比例 0..0.18；默认 0，保留原判定区内的键图位置 |
 | ScratchKeyWidth | 独立键盘区中转盘视觉宽度相对于scratch音轨的倍率，1..4，默认1；向普通键之外扩展，受安全区与BGA限制，不改变音轨 |
 | BgaInformationHeight | BGA上下信息区域总高度，安全区高度比例0..0.30，默认0；大于0才发布四个information区域 |
+| BgaSidePanel | `1` 将非 14K 的自动旁侧窗口与信息带贴近读谱区，窗口在 `BgaWidth/BgaHeight` 内适配其可用宽度，媒体始终等比 `fit`。缺省沿用原布局，显式 `BgaViewports` 优先 |
 | GaugeHeight | 血槽区域占安全区高度的比例，0.02..0.12，默认0.036；与独立键区、信息区共同避让 |
 | BgaWidth/BgaHeight | BGA 最大框的安全区宽高比例 0.01..1；指定尺寸后在可用侧区按 4:3 适配。缺省宽为 0.225（14K 为 0.13），高上限 0.30 |
 | BgaVerticalPosition | 单侧单窗在剩余竖直空间中的位置 0..1，0 顶部、0.5 居中、1 底部；14K 上下窗在各半区对称向中间定位，窄屏底窗固定；默认 0 |

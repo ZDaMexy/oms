@@ -15,7 +15,7 @@ metadata:
 - decoder 产出 base/poor/layer/layer2 事件与 visual definitions；converter 写 `BmsBeatmap.BgaTimeline/PoorBgaMode`，不进入 `HitObjects`。
 - `DrawableBmsRuleset`在Overlays持有独立`BmsBgaPlaybackSession`；有时间线时唯一`BmsBgaPlayer`按frame-stable gameplay time播图片/视频，无时间线时会话只提供静态背景，不创建player。pause/seek/retry随游戏时钟。
 - BMS 资源经 `WorkingBeatmap.GetStream`/文件路径直读 `chartbms/`，不走 hash store。
-- `BmsBgaPanel`消费同一immutable layout/viewports与material/scene、只读状态事件。无`BgaViewports`声明才使用5/7/9K单角、14K四角或极窄下方兼容布局；作者可按Keymode声明最多16个安全区域矩形及fit/fill/stretch，none显式关闭。`BgaInformationHeight>0`时独立保留四类信息区域，不因零窗消失。converted-mania BGA不在当前范围。
+- `BmsBgaPanel`消费同一immutable layout/viewports与material/scene、只读状态事件。找信息区留白时，同时检查 BGA 矩形的横向锚点和留给媒体等比适配的区域。外框不出现时先区分没有窗口、没有媒体、作者外框隐藏三种状态。布局与显式关闭合同见[P1-A](../../doc_md/subline/P1-A/TECHNICAL_CONSTRAINTS.md#playfield-与-bga-布局约束)。
 - 所有窗口含单窗都是共享合成surface的只读view；皮肤显示/布局重建只换views与装饰，不重建或释放会话player/视频，不丢失POOR。退出游玩根才释放会话；隐藏或零窗停止合成重绘但继续时间与状态。皮肤不能取得timeline/player/可写clock。独立兼容预览的临时会话不能混作正式游玩路径。
 - 老式视频经 opt-in 外部 ffmpeg 转 mp4；无 ffmpeg/失败/超时均回退静态，不阻断游玩。
 

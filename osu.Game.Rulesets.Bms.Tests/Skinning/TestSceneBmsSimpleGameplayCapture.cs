@@ -19,6 +19,7 @@ using osu.Game.Beatmaps;
 using osu.Game.Database;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.DifficultyTable;
+using osu.Game.Rulesets.Bms.UI;
 using osu.Game.Rulesets.Mania;
 using osu.Game.Rulesets.Mania.Beatmaps;
 using osu.Game.Rulesets.Mania.Objects;
@@ -173,6 +174,16 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 Game.Notifications.Hide();
             });
             AddUntilStep("display chords and sustained notes", () => player.ChildrenOfType<GameplayClockContainer>().Single().CurrentTime >= 4050);
+            if (isBms && !importAuthorSkin)
+            {
+                AddUntilStep("the skin's BGA frames are visible with or without media", () =>
+                {
+                    var panel = player.ChildrenOfType<BmsBgaPanel>().Single();
+                    return panel.Drawable is DefaultBmsBgaPanelDisplay display
+                           && display.GameplaySkinFrameSceneVisuals.Count == (mode == "bms14" ? 4 : 1)
+                           && display.GameplaySkinFrameSceneVisuals.All(frame => frame.Alpha > 0 && frame.IsLoaded);
+                });
+            }
             if (includeBga)
             {
                 AddStep("verify every native BGA viewport is displaying the fixture", () =>

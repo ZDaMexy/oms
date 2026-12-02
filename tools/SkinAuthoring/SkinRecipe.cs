@@ -281,7 +281,14 @@ namespace SkinAuthoring
                 if (profile.CompactLayout && keys != 9)
                     ini.AppendLine("BlackLaneWidth: 0.7777778");
                 if (profile.CompactLayout)
-                    ini.AppendLine("KeyAreaHeight: 0.12").AppendLine("ScratchKeyWidth: 1").AppendLine("GaugeHeight: 0.07").AppendLine("BgaWidth: 0.60").AppendLine("BgaHeight: 0.76").AppendLine("BgaVerticalPosition: 0.45").AppendLine("BgaInformationHeight: 0.18");
+                {
+                    ini.AppendLine("KeyAreaHeight: 0.12").AppendLine("ScratchKeyWidth: 1").AppendLine("GaugeHeight: 0.07");
+                    if (keys == 14)
+                        ini.AppendLine("BgaWidth: 0.60").AppendLine("BgaHeight: 0.76").AppendLine("BgaVerticalPosition: 0.45");
+                    else
+                        ini.AppendLine("BgaSidePanel: 1").AppendLine("BgaWidth: 1").AppendLine("BgaHeight: 0.76").AppendLine("BgaVerticalPosition: 0");
+                    ini.AppendLine("BgaInformationHeight: 0.18");
+                }
                 IEnumerable<string> lanes = keys == 14 ? new[] { "S" }.Concat(Enumerable.Range(1, 14).Select(n => n.ToString())).Append("S2")
                     : keys == 9 ? Enumerable.Range(0, 9).Select(n => n.ToString()) : new[] { "S" }.Concat(Enumerable.Range(1, keys).Select(n => n.ToString()));
                 foreach (string lane in lanes)
@@ -570,18 +577,9 @@ namespace SkinAuthoring
                 templates.Add(new
                 {
                     id = "still.bga-frame-style",
-                    root = stageTemplateNode("still.bga-frame", "sprite", new() { ["visible"] = false }, slot: "bga.frame"),
+                    root = stageTemplateNode("still.bga-frame", "sprite", new(), slot: "bga.frame"),
                 });
                 instances.Add(new { id = "still.bga-frame-view", template = "still.bga-frame-style", material = new { slot = "bga.frame", resource = "bms/bga-frame" } });
-                variants.Add(new
-                {
-                    id = "still.bga-frame.visibility",
-                    target = "still.bga-frame",
-                    property = "visible",
-                    source = "bga.content-state",
-                    @default = false,
-                    cases = new[] { "ready", "playing", "paused" }.Select(state => new { id = "still.bga-frame." + state, key = state, value = true }).ToArray(),
-                });
                 templates.Add(new
                 {
                     id = "still.judgement-style",
@@ -863,13 +861,13 @@ namespace SkinAuthoring
             {
                 region("song",
                     inset("song-accent", 0.023, 0.15, 0.003, 0.68, cyan),
-                    inset("author-rule", 0.695, 0.16, 0.18, 0.012, "#45616fff"),
-                    text("table-classification", "", 0.04, 0.09, 0.63, 0.21, 14, cyan, source: "song.table-classification"),
-                    text("title", "", 0.04, 0.29, 0.63, 0.35, 24, source: "song.title"),
-                    text("artist", "", 0.04, 0.64, 0.63, 0.20, 12, muted, source: "song.artist"),
-                    text("difficulty", "", 0.69, 0.22, 0.21, 0.25, 13, cyan, "centre", "song.difficulty"),
-                    text("level-label", "LV.", 0.72, 0.58, 0.07, 0.20, 10, muted),
-                    text("level", "", 0.79, 0.51, 0.10, 0.28, 18, ink, "right", "song.level")),
+                    inset("author-rule", 0.62, 0.16, 0.19, 0.012, "#45616fff"),
+                    text("table-classification", "", 0.04, 0.09, 0.56, 0.21, 14, cyan, source: "song.table-classification"),
+                    text("title", "", 0.04, 0.29, 0.57, 0.35, 22, source: "song.title"),
+                    text("artist", "", 0.04, 0.64, 0.56, 0.20, 12, muted, source: "song.artist"),
+                    text("difficulty", "", 0.62, 0.22, 0.19, 0.25, 13, cyan, "centre", "song.difficulty"),
+                    text("level-label", "LV.", 0.65, 0.58, 0.07, 0.20, 10, muted),
+                    text("level", "", 0.73, 0.51, 0.08, 0.28, 18, ink, "right", "song.level")),
                 region("judgements", judgements.ToArray()),
                 region("tempo",
                     inset("bpm-rule", 0.38, 0.70, 0.24, 0.012, cyan),
