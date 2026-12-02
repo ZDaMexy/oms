@@ -16,6 +16,8 @@ metadata:
 
 轨道贴顶时，playfield HUD 仍可从不同的矩形起算。核对运行中的 HUD 图层、计数组件和实际进度条的屏幕四边。BMS 跨轨虚影若在不同帧固定于同一高度，先检查铺满读谱区的底板纹理，再查按键反馈和长条渲染。
 
+BMS 的每轨 HitTarget 与每舞台 JudgementLine 是两个槽。判定线位置和材质都正确但截图无像素时，检查同一底层中的轨道底色是否遮住舞台线，并用键区交界的取样核对线宽与颜色。
+
 ## 判断是否同一结果
 
 - 显式作者stage/lanes是同一solver的输入，不是新拓扑；按真实group-local logical顺序映射，空槽不进lane集合。BMS不得重建field时丢authorTop，旧BGA退让也不能重新移动作者field；键区/默认血槽越safe应整profile诊断回退，不留半套几何。

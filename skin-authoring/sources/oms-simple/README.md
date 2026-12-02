@@ -12,7 +12,7 @@ BMS 的 BGA 最大宽高和竖直位置由 `[Bms]` 中的 `BgaWidth`、`BgaHeigh
 
 BMS 的按键光和命中光以短、窄的普通纹理表现，独立键区绘制转盘。mania 的按下态沿 `KeyImageD`，普通按下与松开有不同键帽图片。遮挡装饰、转盘装饰、激光和自由装饰继续由包显式关闭。
 
-BMS 的底板 `bms/plate.png` 伸展至整个读谱区，使用连续暗色渐变。轨道分隔和判定线由各自的图层绘制。
+BMS 的底板 `bms/plate.png` 铺满读谱区。判定线使用 `bms/judgement-line.png` 的不透明红色，由 `HitTargetLineHeight` 控制厚度并贴齐判定端。每轨的 `bms/target.png` 保持透明，按键光和命中光各自显示。
 
 这是普通皮肤文件，不含隐藏素材、DLL 或特殊作者能力。最终安装保底由经验证的随游戏原件承担；本作者目录不是安装恢复位置。
 

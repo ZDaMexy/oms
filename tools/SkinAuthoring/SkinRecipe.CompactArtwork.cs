@@ -45,7 +45,16 @@ namespace SkinAuthoring
                 draw(Path.Combine(assets, name + ".png"), 256, 32, (x, _, _, _) =>
                     x < edge ? mix(steel, accent, x == 0 ? 0.37 : 0.10, x == 0 ? (byte)200 : (byte)125) : default);
 
-            draw(Path.Combine(assets, "target.png"), 256, 32, (x, y, w, _) => hitLine(x, y, w, bms ? scratch : accent));
+            if (bms)
+            {
+                // The stage judgement line is the only static line. The lane target stays transparent.
+                draw(Path.Combine(assets, "target.png"), 1, 1, (_, _, _, _) => default);
+                draw(Path.Combine(assets, "judgement-line.png"), 1, 1, (_, _, _, _) => new Rgba32(255, 36, 36));
+            }
+            else
+            {
+                draw(Path.Combine(assets, "target.png"), 256, 32, (x, y, w, _) => hitLine(x, y, w, accent));
+            }
             draw(Path.Combine(assets, "bar.png"), 256, 32, (x, y, w, _) => y == 15
                 ? mix(steel, accent, x is < 24 || x >= w - 24 ? 0.40 : 0.08, 105)
                 : default);

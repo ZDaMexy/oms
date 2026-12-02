@@ -110,7 +110,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                     if (!ReferenceEquals(slot, GameplaySkinSlotCatalog.LaneCoverFill)
                         && !ReferenceEquals(slot, GameplaySkinSlotCatalog.LaneCoverDecoration))
                     {
-                        string resource = ReferenceEquals(slot, GameplaySkinSlotCatalog.JudgementLine) ? "bms/target"
+                        string resource = ReferenceEquals(slot, GameplaySkinSlotCatalog.JudgementLine) ? "bms/judgement-line"
                             : ReferenceEquals(slot, GameplaySkinSlotCatalog.PlayfieldBackdrop) ? "bms/backdrop"
                             : ReferenceEquals(slot, GameplaySkinSlotCatalog.PlayfieldBaseplate) ? "bms/plate"
                             : ReferenceEquals(slot, GameplaySkinSlotCatalog.GaugeVisual) ? "bms/gauge" : "bms/hud";

@@ -282,7 +282,7 @@ namespace SkinAuthoring
                     ini.AppendLine("BlackLaneWidth: 0.7777778");
                 if (profile.CompactLayout)
                 {
-                    ini.AppendLine("KeyAreaHeight: 0.12").AppendLine("ScratchKeyWidth: 1").AppendLine("GaugeHeight: 0.07");
+                    ini.AppendLine("HitTargetLineHeight: 1.5").AppendLine("KeyAreaHeight: 0.12").AppendLine("ScratchKeyWidth: 1").AppendLine("GaugeHeight: 0.07");
                     if (keys == 14)
                         ini.AppendLine("BgaWidth: 0.60").AppendLine("BgaHeight: 0.76").AppendLine("BgaVerticalPosition: 0.45");
                     else
@@ -354,6 +354,8 @@ namespace SkinAuthoring
                                 operation = $"Provide \"bms/{asset(slot.Id, role)}\"";
                             if (slot.Id == "bga.frame")
                                 operation = "Provide \"bms/bga-frame\"";
+                            if (slot.Id == "playfield.judgement-line")
+                                operation = "Provide \"bms/judgement-line\"";
                             if (slot.Id == "playfield.lane-surface")
                                 operation = $"Provide \"bms/lane-{role}\"";
                             if (slot.Id == "playfield.lane-divider" && role == "scratch")

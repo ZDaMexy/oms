@@ -114,13 +114,14 @@ namespace osu.Game.Skinning.Gameplay
         /// <summary>
         /// Stable ordering within one shared scene layer. Higher osu! drawable depth renders behind lower depth.
         /// </summary>
-        public static float BaseDepthFor(GameplaySkinSlotDescriptor descriptor, GameplaySkinResolvedMaterialTarget? target = null)
+        public static float BaseDepthFor(GameplaySkinSlotDescriptor descriptor, GameplaySkinResolvedMaterialTarget? target, string rulesetId)
         {
             if (ReferenceEquals(descriptor, GameplaySkinSlotCatalog.StageBackground))
                 return target?.Kind == GameplaySkinResolvedMaterialTargetKind.Global ? 2 : 1;
 
-            if (ReferenceEquals(descriptor, GameplaySkinSlotCatalog.PlayfieldBackdrop))
-                return 0;
+            // BMS lane surfaces cover the whole playfield. The stage line must sit above them within the underlay.
+            if (rulesetId == "bms" && ReferenceEquals(descriptor, GameplaySkinSlotCatalog.JudgementLine))
+                return -1;
 
             return 0;
         }

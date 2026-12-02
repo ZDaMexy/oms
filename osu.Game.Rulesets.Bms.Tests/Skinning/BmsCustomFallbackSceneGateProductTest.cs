@@ -112,7 +112,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                     GameplaySkinResolvedMaterialTarget deck = GameplaySkinResolvedMaterialTarget.ForStage(group);
                     assertPackagedSemanticSurface(sceneHost, new GameplaySkinResolvedMaterialKey(GameplaySkinSlotCatalog.GaugeVisual, deck), false, "bms/gauge");
                     assertPackagedSemanticSurface(sceneHost, new GameplaySkinResolvedMaterialKey(GameplaySkinSlotCatalog.ComboDisplay, deck), false, "bms/hud");
-                    assertPackagedSemanticSurface(sceneHost, new GameplaySkinResolvedMaterialKey(GameplaySkinSlotCatalog.JudgementLine, deck), false, "bms/target");
+                    assertPackagedSemanticSurface(sceneHost, new GameplaySkinResolvedMaterialKey(GameplaySkinSlotCatalog.JudgementLine, deck), false, "bms/judgement-line");
                 }
                 assertCustomContrastCoverSurfaces(sceneHost, covers, groups, false);
                 assertCustomContrastLaneSurfaces(sceneHost, renderer, false);
@@ -304,7 +304,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 Assert.That(sceneHost.TryGetHostedDrawable(deck1ComboKey, out _), Is.False,
                     "An explicit deck-1 Combo Suppress must neither revive itself nor remove the visible canonical sibling.");
                 assertPackagedSemanticSurface(sceneHost, new GameplaySkinResolvedMaterialKey(GameplaySkinSlotCatalog.JudgementLine, deck1), true, "notes/author");
-                assertPackagedSemanticSurface(sceneHost, new GameplaySkinResolvedMaterialKey(GameplaySkinSlotCatalog.JudgementLine, deck2), false, "bms/target");
+                assertPackagedSemanticSurface(sceneHost, new GameplaySkinResolvedMaterialKey(GameplaySkinSlotCatalog.JudgementLine, deck2), false, "bms/judgement-line");
                 assertCustomContrastCoverSurfaces(sceneHost, coverHosts, groups, true);
                 assertCustomContrastLaneSurfaces(sceneHost, renderer, true);
             });
