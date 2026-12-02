@@ -2359,9 +2359,8 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 Assert.That(gate.SuppressesProgrammaticVisual, Is.True);
                 var authoredJudgement = gate.RoutedNodes.Single(node => node.Source.Id == "still.judgement");
                 Assert.That(scene.TryGetRuntimeNode(authoredJudgement.InstanceId, out judgementPresentation!), Is.True);
-                var badge = authoredJudgement.Children.Single(node => node.Source.Id == "still.judgement.badge");
-                Assert.That(badge.Resource!.Id, Is.EqualTo("texture.judgement-cool"));
-                Assert.That(containsTexture(judgementVisual, badge.ResolvedTexture!), Is.True);
+                Assert.That(authoredJudgement.Children.Select(node => node.Source.Id),
+                    Is.EquivalentTo(new[] { "still.judgement.result", "still.judgement.direction" }));
                 var result = authoredJudgement.Children.Single(node => node.Source.Id == "still.judgement.result");
                 Assert.That(scene.TryGetRuntimeNode(result.InstanceId, out var resultText), Is.True);
                 Assert.That(((SpriteText)resultText!.ContentDrawable).Text.ToString(), Is.EqualTo("PERFECT"));

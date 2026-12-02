@@ -26,8 +26,6 @@ namespace SkinAuthoring
             draw(Path.Combine(scene, "gauge-frame.png"), 768, 128, (x, y, w, h) => instrument(x, y, w, h, bms, true));
             draw(Path.Combine(scene, "gauge-cells.png"), 1000, 40, (x, y, w, h) => gaugeCell(x, y, w, h, bms));
             draw(Path.Combine(scene, "gauge-cells-mania.png"), 1000, 40, (x, y, w, h) => gaugeCell(x, y, w, h, mania));
-            foreach ((string name, Rgba32 accent) in new[] { ("cool", bms), ("warm", copper), ("fault", scratch) })
-                draw(Path.Combine(scene, $"judgement-{name}.png"), 384, 84, (x, y, w, h) => judgementPlate(x, y, w, h, accent));
         }
 
         private static void drawCompactDeck(string assets, bool bms, Rgba32 accent)
@@ -277,15 +275,6 @@ namespace SkinAuthoring
             if (edge == 0) return mix(carbon, accent, 0.54);
             if (y < 8) return mix(accent, porcelain, 0.48);
             return mix(carbon, accent, 1.0 - y / (double)h * 0.60);
-        }
-
-        private static Rgba32 judgementPlate(int x, int y, int w, int h, Rgba32 accent)
-        {
-            int edge = chamferedEdge(x, y, w, h, 24);
-            if (edge < 0) return default;
-            if (edge < 3) return mix(bezel, accent, 0.35, 175);
-            if (edge < 9 && (x < 48 || x > w - 49)) return mix(bezel, accent, 0.72, 220);
-            return mix(carbon, accent, 0.085, 143);
         }
 
         private static Rgba32 keyLight(int x, int y, int w, int h, Rgba32 accent)

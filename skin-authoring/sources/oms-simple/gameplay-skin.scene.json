@@ -253,35 +253,6 @@
   ],
   "variants": [
     {
-      "id": "still.judgement.badge.tone",
-      "target": "still.judgement.badge",
-      "property": "resource",
-      "source": "judgement.result",
-      "default": "texture.judgement-cool",
-      "cases": [
-        {
-          "id": "still.judgement.good-tone",
-          "key": "good",
-          "resource": "texture.judgement-warm"
-        },
-        {
-          "id": "still.judgement.ok-tone",
-          "key": "ok",
-          "resource": "texture.judgement-warm"
-        },
-        {
-          "id": "still.judgement.meh-tone",
-          "key": "meh",
-          "resource": "texture.judgement-fault"
-        },
-        {
-          "id": "still.judgement.miss-tone",
-          "key": "miss",
-          "resource": "texture.judgement-fault"
-        }
-      ]
-    },
-    {
       "id": "still.judgement.direction.visibility",
       "target": "still.judgement.direction",
       "property": "visible",
@@ -331,23 +302,6 @@
         },
         "effects": [],
         "children": [
-          {
-            "id": "still.judgement.badge",
-            "type": "sprite",
-            "target": {
-              "kind": "global"
-            },
-            "blend": "alpha",
-            "properties": {
-              "x": 0.18,
-              "y": 0.09,
-              "width": 0.64,
-              "height": 0.56
-            },
-            "effects": [],
-            "children": [],
-            "resource": "texture.judgement-cool"
-          },
           {
             "id": "still.judgement.result",
             "type": "text",

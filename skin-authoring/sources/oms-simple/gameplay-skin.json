@@ -67,21 +67,6 @@
       "id": "texture.gauge-cells-mania",
       "type": "texture",
       "path": "scene/gauge-cells-mania.png"
-    },
-    {
-      "id": "texture.judgement-cool",
-      "type": "texture",
-      "path": "scene/judgement-cool.png"
-    },
-    {
-      "id": "texture.judgement-warm",
-      "type": "texture",
-      "path": "scene/judgement-warm.png"
-    },
-    {
-      "id": "texture.judgement-fault",
-      "type": "texture",
-      "path": "scene/judgement-fault.png"
     }
   ]
 }

@@ -536,7 +536,7 @@ namespace SkinAuthoring
                     },
                 },
                 ["resources"] = (profile.Complex ? new[] { "white", "orbit", "prism", "console" } : profile.CompactLayout
-                        ? new[] { "white", "instrument", "instrument-mania", "gauge-frame", "gauge-cells", "gauge-cells-mania", "judgement-cool", "judgement-warm", "judgement-fault" }
+                        ? new[] { "white", "instrument", "instrument-mania", "gauge-frame", "gauge-cells", "gauge-cells-mania" }
                         : new[] { "white" })
                     .Select(id => new { id = "texture." + id, type = "texture", path = "scene/" + id + ".png" }).ToArray(),
             };
@@ -585,10 +585,6 @@ namespace SkinAuthoring
                     id = "still.judgement-style",
                     root = stageTemplateNode("still.judgement", "container", new() { ["opacity"] = 0 }, new object[]
                 {
-                    stageTemplateNode("still.judgement.badge", "sprite", new()
-                    {
-                        ["x"] = 0.18, ["y"] = 0.09, ["width"] = 0.64, ["height"] = 0.56,
-                    }, resource: "texture.judgement-cool"),
                     stageTemplateNode("still.judgement.result", "text", new()
                     {
                         ["text"] = "", ["format"] = "uppercase", ["y"] = 0.09, ["height"] = 0.53,
@@ -649,18 +645,6 @@ namespace SkinAuthoring
                              ("combo", "opacity", "combo.value"), ("gauge.value", "text", "gauge.value"), ("gauge.reveal", "reveal-x", "gauge.value"),
                          })
                     bindings.Add(new { id = "still.stage-bind." + target + "." + property, target = "still." + target, property, source });
-                variants.Add(new
-                {
-                    id = "still.judgement.badge.tone", target = "still.judgement.badge", property = "resource", source = "judgement.result",
-                    @default = "texture.judgement-cool",
-                    cases = new[]
-                    {
-                        new { id = "still.judgement.good-tone", key = "good", resource = "texture.judgement-warm" },
-                        new { id = "still.judgement.ok-tone", key = "ok", resource = "texture.judgement-warm" },
-                        new { id = "still.judgement.meh-tone", key = "meh", resource = "texture.judgement-fault" },
-                        new { id = "still.judgement.miss-tone", key = "miss", resource = "texture.judgement-fault" },
-                    },
-                });
                 variants.Add(new
                 {
                     id = "still.judgement.direction.visibility", target = "still.judgement.direction", property = "visible", source = "judgement.timing-direction",
