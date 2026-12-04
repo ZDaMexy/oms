@@ -1,0 +1,189 @@
+{
+  "contract": "oms-gameplay-skin-scene.v1",
+  "root": {
+    "id": "still.charge-size.root",
+    "type": "container",
+    "target": {
+      "kind": "global"
+    },
+    "blend": "inherit",
+    "properties": {},
+    "effects": [],
+    "children": []
+  },
+  "templates": [
+    {
+      "id": "still.head.white.template",
+      "root": {
+        "id": "still.head.white",
+        "type": "sprite",
+        "target": {
+          "kind": "global"
+        },
+        "blend": "alpha",
+        "properties": {
+          "height": 0.568889,
+          "anchor": "bottom-left",
+          "origin": "bottom-left"
+        },
+        "effects": [],
+        "children": [],
+        "slot": "object.long-note.head",
+        "resource": "still.head.white"
+      }
+    },
+    {
+      "id": "still.head.accent.template",
+      "root": {
+        "id": "still.head.accent",
+        "type": "sprite",
+        "target": {
+          "kind": "global"
+        },
+        "blend": "alpha",
+        "properties": {
+          "height": 0.568889,
+          "anchor": "bottom-left",
+          "origin": "bottom-left"
+        },
+        "effects": [],
+        "children": [],
+        "slot": "object.long-note.head",
+        "resource": "still.head.accent"
+      }
+    },
+    {
+      "id": "still.head.special.template",
+      "root": {
+        "id": "still.head.special",
+        "type": "sprite",
+        "target": {
+          "kind": "global"
+        },
+        "blend": "alpha",
+        "properties": {
+          "height": 0.568889,
+          "anchor": "bottom-left",
+          "origin": "bottom-left"
+        },
+        "effects": [],
+        "children": [],
+        "slot": "object.long-note.head",
+        "resource": "still.head.special"
+      }
+    },
+    {
+      "id": "still.tail.white.template",
+      "root": {
+        "id": "still.tail.white",
+        "type": "sprite",
+        "target": {
+          "kind": "global"
+        },
+        "blend": "alpha",
+        "properties": {
+          "height": 0.568889,
+          "anchor": "bottom-left",
+          "origin": "bottom-left"
+        },
+        "effects": [],
+        "children": [],
+        "slot": "object.long-note.tail",
+        "resource": "still.tail.white"
+      }
+    },
+    {
+      "id": "still.tail.accent.template",
+      "root": {
+        "id": "still.tail.accent",
+        "type": "sprite",
+        "target": {
+          "kind": "global"
+        },
+        "blend": "alpha",
+        "properties": {
+          "height": 0.568889,
+          "anchor": "bottom-left",
+          "origin": "bottom-left"
+        },
+        "effects": [],
+        "children": [],
+        "slot": "object.long-note.tail",
+        "resource": "still.tail.accent"
+      }
+    },
+    {
+      "id": "still.tail.special.template",
+      "root": {
+        "id": "still.tail.special",
+        "type": "sprite",
+        "target": {
+          "kind": "global"
+        },
+        "blend": "alpha",
+        "properties": {
+          "height": 0.568889,
+          "anchor": "bottom-left",
+          "origin": "bottom-left"
+        },
+        "effects": [],
+        "children": [],
+        "slot": "object.long-note.tail",
+        "resource": "still.tail.special"
+      }
+    }
+  ],
+  "instances": [
+    {
+      "id": "still.head.white.lanes",
+      "template": "still.head.white.template",
+      "material": {
+        "slot": "object.long-note.head",
+        "resource": "notes/head-white"
+      }
+    },
+    {
+      "id": "still.head.accent.lanes",
+      "template": "still.head.accent.template",
+      "material": {
+        "slot": "object.long-note.head",
+        "resource": "notes/head-accent"
+      }
+    },
+    {
+      "id": "still.head.special.lanes",
+      "template": "still.head.special.template",
+      "material": {
+        "slot": "object.long-note.head",
+        "resource": "notes/head-special"
+      }
+    },
+    {
+      "id": "still.tail.white.lanes",
+      "template": "still.tail.white.template",
+      "material": {
+        "slot": "object.long-note.tail",
+        "resource": "notes/tail-white"
+      }
+    },
+    {
+      "id": "still.tail.accent.lanes",
+      "template": "still.tail.accent.template",
+      "material": {
+        "slot": "object.long-note.tail",
+        "resource": "notes/tail-accent"
+      }
+    },
+    {
+      "id": "still.tail.special.lanes",
+      "template": "still.tail.special.template",
+      "material": {
+        "slot": "object.long-note.tail",
+        "resource": "notes/tail-special"
+      }
+    }
+  ],
+  "tracks": [],
+  "stateMachines": [],
+  "bindings": []
+}

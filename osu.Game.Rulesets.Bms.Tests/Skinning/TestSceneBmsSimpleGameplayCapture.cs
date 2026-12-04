@@ -1,10 +1,12 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using osu.Framework.Allocation;
@@ -102,16 +104,26 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 DismissAnyNotifications();
             });
             AddUntilStep("wait for the selected package", () => !importAuthorSkin || selection?.IsCompleted == true);
-            AddStep("apply the requested BMS presentation", () =>
+            AddStep("apply the requested skin options", () =>
             {
                 if (importAuthorSkin)
                     Assert.That(selection!.GetAwaiter().GetResult(), Is.True);
-                if (!isBms)
-                    return;
 
                 var skin = Game.Dependencies.Get<SkinManager>().CurrentSkin.Value;
-                GameplaySkinOptionDefinition layout = skin.GameplayOptions.Single(option => option.Effect == GameplaySkinOptionEffect.Presentation);
-                Game.Dependencies.Get<SkinOptionPreferences>().SetOverride(skin.SkinInfo.ID, "bms", layout.Id, presentation);
+                var preferences = Game.Dependencies.Get<SkinOptionPreferences>();
+                string rulesetId = isBms ? "bms" : "mania";
+                if (isBms)
+                {
+                    GameplaySkinOptionDefinition layout = skin.GameplayOptions.Single(option => option.Effect == GameplaySkinOptionEffect.Presentation);
+                    preferences.SetOverride(skin.SkinInfo.ID, rulesetId, layout.Id, presentation);
+                }
+
+                string? overrides = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_OPTIONS");
+                if (!string.IsNullOrWhiteSpace(overrides))
+                {
+                    foreach ((string option, string value) in JsonSerializer.Deserialize<Dictionary<string, string>>(overrides)!)
+                        preferences.SetOverride(skin.SkinInfo.ID, rulesetId, option, value);
+                }
             });
             AddStep("enter real autoplay player", () => Game.ScreenStack.Push(new PlayerLoader(() =>
                 player = new ReplayPlayer(ruleset.GetAutoplayMod()!.CreateScoreFromReplayData))));
@@ -134,6 +146,16 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 {
                     Assert.That(owner.PackageRevision.RetainsExact(skins.CurrentRevision), Is.True);
                     Assert.That(CanonicalSkinPackage.IsCanonicalSkin(skins.CurrentSkin.Value), Is.True);
+                    var runtime = ((IGameplaySkinSceneRuntimeSource)renderer).GameplaySkinSceneRuntime
+                                  ?? throw new InvalidOperationException("Still must publish a gameplay skin scene.");
+                    foreach (GameplaySkinSlotDescriptor slot in new[] { GameplaySkinSlotCatalog.HitExplosion, GameplaySkinSlotCatalog.LongNoteEffect })
+                    {
+                        Assert.That(runtime.HostedSlots.Where(gate => gate.Key.Slot == slot).Select(gate => gate.Route),
+                            Is.Not.Empty.And.All.EqualTo(GameplaySkinSceneHostRoute.Suppressed), slot.Id);
+                    }
+
+                    Assert.That(runtime.HostedSlots.Where(gate => gate.Key.Slot == GameplaySkinSlotCatalog.KeyFlash).Select(gate => gate.Route),
+                        Is.Not.Empty.And.All.EqualTo(GameplaySkinSceneHostRoute.Programmatic));
                 }
                 if (isBms)
                 {
@@ -177,6 +199,18 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             AddUntilStep("display chords and sustained notes", () => player.ChildrenOfType<GameplayClockContainer>().Single().CurrentTime >= 4050);
             if (isBms && !importAuthorSkin)
             {
+                AddStep("each beam stops at the playfield edge of the red line", () =>
+                {
+                    var ruleset = player.ChildrenOfType<DrawableBmsRuleset>().Single();
+                    foreach (BmsLane lane in ruleset.Playfield.Lanes)
+                    {
+                        BmsHitTarget target = lane.HitTarget;
+                        var beam = (Sprite)((Container)target.GameplaySkinKeyFlashFallbackVisual!).Child;
+                        Drawable line = target.GameplaySkinJudgementLineFallbackVisual!;
+                        Assert.That(beam.ScreenSpaceDrawQuad.BottomLeft.Y,
+                            Is.EqualTo(line.ScreenSpaceDrawQuad.TopLeft.Y).Within(0.05f));
+                    }
+                });
                 if (mode is "bms5" or "bms7" or "bms14")
                 {
                     AddUntilStep("autoplay rotates each displayed scratch plate", () =>

@@ -405,9 +405,11 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             Assert.That(scene.MaterialSet.Diagnostics, Is.Empty,
                 string.Join(Environment.NewLine, scene.MaterialSet.PersistenceSafeDiagnostics));
             Assert.That(scene.MaterialSet.Entries, Is.Not.Empty);
-            Assert.That(scene.MaterialSet.Entries.Any(entry => entry.Source.Kind == GameplaySkinResolvedMaterialSourceKind.ProgrammaticFallback), Is.False,
-                "Complete skin and missing user parts must resolve to package content.");
-            Assert.That(scene.HostedSlots.Any(slot => slot.Route == GameplaySkinSceneHostRoute.Programmatic), Is.False);
+            Assert.That(scene.MaterialSet.Entries.Any(entry => entry.Source.Kind == GameplaySkinResolvedMaterialSourceKind.ProgrammaticFallback
+                                                                 && entry.Slot != GameplaySkinSlotCatalog.KeyFlash), Is.False,
+                "Complete skin and missing user parts resolve to package content. Still explicitly uses the native beam host.");
+            Assert.That(scene.HostedSlots.Any(slot => slot.Route == GameplaySkinSceneHostRoute.Programmatic
+                                                      && slot.Key.Slot != GameplaySkinSlotCatalog.KeyFlash), Is.False);
             foreach (GameplaySkinResolvedMaterialEntry entry in scene.MaterialSet.Entries)
             {
                 if (entry.Slot.Requirement == SkinSlotRequirement.Critical)

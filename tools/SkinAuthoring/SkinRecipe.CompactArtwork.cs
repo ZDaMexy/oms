@@ -59,9 +59,9 @@ namespace SkinAuthoring
                 ? mix(steel, accent, x is < 24 || x >= w - 24 ? 0.40 : 0.08, 105)
                 : default);
             draw(Path.Combine(assets, "frame.png"), 256, 256, (x, y, w, h) => deckRail(x, y, w, h, accent));
-            draw(Path.Combine(assets, "plate.png"), 256, 96, (x, y, _, h) => bms
+            draw(Path.Combine(assets, "plate.png"), 256, 96, (_, y, _, h) => bms
                 ? mix(carbon, bezel, 0.38 + 0.37 * (1 - y / (double)h))
-                : deckBase(x, y, h, accent));
+                : deckBase(y, h));
             if (!bms)
             {
                 // The legacy stage gauge projects across each lane group. Keep it as a fine lower-edge
@@ -75,7 +75,6 @@ namespace SkinAuthoring
             draw(Path.Combine(assets, "bga-frame.png"), 1024, 768, (x, y, w, h) => videoBezel(x, y, w, h, accent));
             draw(Path.Combine(assets, "scratch-platter.png"), 512, 512, (x, y, w, _) => platter(x, y, w, accent, false));
             draw(Path.Combine(assets, "flash.png"), 192, 256, (x, y, w, h) => keyLight(x, y, w, h, accent));
-            draw(Path.Combine(assets, "explosion.png"), 192, 192, (x, y, w, _) => hitSpark(x, y, w, accent));
             draw(Path.Combine(assets, "gauge.png"), 512, 80, (x, y, w, h) => instrument(x, y, w, h, accent, true));
         }
 
@@ -238,14 +237,12 @@ namespace SkinAuthoring
             return mix(carbon, bezel, 0.68, (byte)(220 - 30 * (side - 4)));
         }
 
-        private static Rgba32 deckBase(int x, int y, int h, Rgba32 accent)
+        private static Rgba32 deckBase(int y, int h)
         {
             if (y < 3 || y >= h - 3)
                 return carbon;
             if (y < 6 || y >= h - 8)
                 return mix(bezel, steel, 0.46);
-            if (y > h * 0.78 && x % 36 is >= 9 and <= 21)
-                return mix(carbon, accent, 0.34);
             return mix(carbon, bezel, 0.38 + 0.37 * (1 - y / (double)h));
         }
 
@@ -292,15 +289,6 @@ namespace SkinAuthoring
             double length = Math.Pow(Math.Clamp(1 - y / (double)h, 0, 1), 3);
             double opacity = Math.Pow(across, 2.4) * length;
             return mix(accent, porcelain, Math.Pow(across, 10) * 0.45, (byte)(112 * opacity));
-        }
-
-        private static Rgba32 hitSpark(int x, int y, int w, Rgba32 accent)
-        {
-            (double radius, double angle) = polar(x, y, w, w);
-            double band = Math.Max(0, 1 - Math.Abs(radius - 0.43) * 12) * 0.52;
-            double rays = Math.Pow(Math.Abs(Math.Cos(angle * 4 + 0.3)), 12) * Math.Max(0, 1 - radius) * 0.66;
-            double core = 0.92 * Math.Max(0, 1 - radius * 4.2);
-            return mix(accent, porcelain, core, (byte)(225 * Math.Clamp(band + rays + core, 0, 1)));
         }
 
         private static (double Radius, double Angle) polar(int x, int y, int width, int height)

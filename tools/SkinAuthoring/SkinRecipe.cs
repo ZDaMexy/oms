@@ -53,8 +53,12 @@ namespace SkinAuthoring
                 }
 
                 foreach (string name in new[] { "lane", "divider", "target", "bar", "cover", "stage", "frame", "backdrop", "plate", "mine", "hud", "gauge", "flash", "explosion", "turntable", "laser", "viewport" })
+                {
+                    if (name == "explosion" && profile.CompactLayout)
+                        continue;
                     draw(Path.Combine(assets, name + ".png"), name == "mine" ? 128 : 256, name is "target" or "bar" or "divider" ? 32 : 256,
                         (x, y, w, h) => surface(x, y, w, h, name, accent, background, highlight, profile.Complex));
+                }
 
                 if (profile.CompactLayout)
                     drawCompactDeck(assets, bms, accent);
@@ -351,9 +355,11 @@ namespace SkinAuthoring
                             : $"Provide \"{layout.Ruleset}/{asset(slot.Id, role)}\"";
                         if (profile.CompactLayout && slot.Id == "stage.background" && target.StartsWith("Target: Global", StringComparison.Ordinal))
                             operation = layout.Ruleset == "bms" ? "Provide \"scene/cabinet\"" : "Provide \"mania/cabinet\"";
+                        if (profile.CompactLayout && slot == GameplaySkinSlotCatalog.HitExplosion)
+                            operation = "Suppress";
                         if (profile.CompactLayout && layout.Ruleset == "bms")
                         {
-                            if (slot.Id is "effect.key-flash" or "effect.hit-explosion")
+                            if (slot.Id == "effect.key-flash")
                                 operation = $"Provide \"bms/{asset(slot.Id, role)}\"";
                             if (slot.Id == "bga.frame")
                                 operation = "Provide \"bms/bga-frame\"";

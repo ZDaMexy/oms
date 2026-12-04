@@ -30,6 +30,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Author.ps1 -Action imp
 
 把工具提示的**导入副本**拖入 OMS，在设置 → 皮肤分别选择 BMS 与 osu!mania 的皮肤。只改图片、INI、场景或脚本时直接 `check → import`；`generate` 会按配方重新生成文件，会覆盖手写改动。
 
+静线成品的 `sources/oms-simple/notes/` 是自包含作者素材。Beam 和长条图序列取自随包的 SimpleTou。音符和端头在 `notes/art/` 内沿用 SimpleTou 图形，`notes/content.json` 选择四档高度，直接编辑这些文件后执行 `check`。同名的 `notes/` 根目录音符和端头图片为不使用场景时的标准尺寸素材。
+
 反复修改可使用设置中的“打开皮肤文件夹”，把作品放入 `chartskin/<作品名>/`，退出游玩/预览后点“刷新皮肤”。不需要注册外部目录，没有自动文件监视或游玩中重载。原组件编辑器可保存独立副本，完整场景与脚本仍在文件中编辑。
 
 ## 文件去哪里找

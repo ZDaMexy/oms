@@ -463,6 +463,14 @@ namespace osu.Game.Rulesets.Bms.UI
                     Alpha = 0,
                     Colour = glowColour,
                 };
+
+                if (texture == null)
+                {
+                    // A separate judgement line sits at the receptor edge. Meet the line on its playfield side
+                    // so the beam does not tint it. Combined legacy receptor images keep their lit row alignment.
+                    pressBeam.RelativePositionAxes = line.RelativeSizeAxes & Axes.Y;
+                    pressBeam.Y = -line.Height;
+                }
             }
 
             if (texture != null)

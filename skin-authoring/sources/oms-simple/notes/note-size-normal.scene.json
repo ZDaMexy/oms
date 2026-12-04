@@ -1,0 +1,105 @@
+{
+  "contract": "oms-gameplay-skin-scene.v1",
+  "root": {
+    "id": "still.note-size.root",
+    "type": "container",
+    "target": {
+      "kind": "global"
+    },
+    "blend": "inherit",
+    "properties": {},
+    "effects": [],
+    "children": []
+  },
+  "templates": [
+    {
+      "id": "still.note.white.template",
+      "root": {
+        "id": "still.note.white",
+        "type": "sprite",
+        "target": {
+          "kind": "global"
+        },
+        "blend": "alpha",
+        "properties": {
+          "height": 0.474074,
+          "anchor": "bottom-left",
+          "origin": "bottom-left"
+        },
+        "effects": [],
+        "children": [],
+        "slot": "object.note",
+        "resource": "still.note.white"
+      }
+    },
+    {
+      "id": "still.note.accent.template",
+      "root": {
+        "id": "still.note.accent",
+        "type": "sprite",
+        "target": {
+          "kind": "global"
+        },
+        "blend": "alpha",
+        "properties": {
+          "height": 0.474074,
+          "anchor": "bottom-left",
+          "origin": "bottom-left"
+        },
+        "effects": [],
+        "children": [],
+        "slot": "object.note",
+        "resource": "still.note.accent"
+      }
+    },
+    {
+      "id": "still.note.special.template",
+      "root": {
+        "id": "still.note.special",
+        "type": "sprite",
+        "target": {
+          "kind": "global"
+        },
+        "blend": "alpha",
+        "properties": {
+          "height": 0.474074,
+          "anchor": "bottom-left",
+          "origin": "bottom-left"
+        },
+        "effects": [],
+        "children": [],
+        "slot": "object.note",
+        "resource": "still.note.special"
+      }
+    }
+  ],
+  "instances": [
+    {
+      "id": "still.note.white.lanes",
+      "template": "still.note.white.template",
+      "material": {
+        "slot": "object.note",
+        "resource": "notes/note-white"
+      }
+    },
+    {
+      "id": "still.note.accent.lanes",
+      "template": "still.note.accent.template",
+      "material": {
+        "slot": "object.note",
+        "resource": "notes/note-accent"
+      }
+    },
+    {
+      "id": "still.note.special.lanes",
+      "template": "still.note.special.template",
+      "material": {
+        "slot": "object.note",
+        "resource": "notes/note-special"
+      }
+    }
+  ],
+  "tracks": [],
+  "stateMachines": [],
+  "bindings": []
+}

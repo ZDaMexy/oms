@@ -267,7 +267,13 @@ namespace osu.Game.Skinning.Gameplay
 
                     if (canonicalDocument != null)
                         addDocumentProvider(canonicalDocument, canonical_provider_name, name => canonicalSkin!.GetTexture(name), canonicalTextures);
-                    else
+
+                    // Native beam ownership is local to the skin that explicitly delegates it.
+                    // An omitted slot in another skin must not turn on its native default light.
+                    bool canonicalUsesNativeBeam = ReferenceEquals(descriptor, GameplaySkinSlotCatalog.KeyFlash)
+                        && canonicalDocument?.GetEntry(descriptor, target).Operation == GameplaySkinDocumentOperation.Inherit;
+                    if (canonicalDocument == null || (canonicalUsesNativeBeam
+                        && selectedDocument?.GetEntry(descriptor, target).Operation == GameplaySkinDocumentOperation.Inherit))
                         providers.Add(new ProgrammaticProvider());
 
                     void addDocumentProvider(
@@ -354,6 +360,10 @@ namespace osu.Game.Skinning.Gameplay
 
                         case SkinSlotResultKind.Suppress:
                             entries.Add(GameplaySkinResolvedMaterialEntry.Suppress(descriptor, target, sourceIdentity(resolution.ProviderName)));
+                            break;
+
+                        case SkinSlotResultKind.Inherit when canonicalUsesNativeBeam:
+                            entries.Add(GameplaySkinResolvedMaterialEntry.Suppress(descriptor, target, canonicalIdentity!));
                             break;
 
                         default:

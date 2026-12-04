@@ -341,6 +341,34 @@ namespace osu.Game.Tests.Visual.Settings
         }
 
         [Test]
+        public void TestStillNoteSizesUseSeparateSavedChoices()
+        {
+            var scope = new SkinSelectionScope("bms", 7);
+            Guid still = SkinInfo.OMS_SKIN;
+            AddStep("open the seven-key Still skin settings", () =>
+            {
+                skins.SelectionPreferences!.SetSkin(scope, still);
+                Game.Settings.Show();
+            });
+            AddUntilStep("settings section loaded", () => Game.Settings.SectionsContainer.ChildrenOfType<SkinSection>().SingleOrDefault()?.IsLoaded == true);
+            AddStep("inspect the seven-key scope", () => section.ScopeSelector.Current.Value = scope);
+            AddUntilStep("both size choices start at Standard", () => section.IsTargetReady && section.DisplayedSkinId == still
+                && dropdown("音符尺寸")?.Current.Value == "normal" && dropdown("长音符尺寸")?.Current.Value == "normal");
+            AddStep("set different tap and hold sizes", () =>
+            {
+                dropdown("音符尺寸")!.Current.Value = "veryshort";
+                dropdown("长音符尺寸")!.Current.Value = "long";
+            });
+            AddUntilStep("both choices are saved for seven keys", () =>
+                options.GetLocalOverrides(still, "bms", 7).GetValueOrDefault("note-size") == "veryshort"
+                && options.GetLocalOverrides(still, "bms", 7).GetValueOrDefault("charge-size") == "long");
+            AddAssert("the mode defaults stay at the author's sizes", () => options.GetLocalOverrides(still, "bms").Count == 0);
+
+            FormDropdown<string>? dropdown(string label) => section.ChildrenOfType<SkinOptionsSettings>().Single().ChildrenOfType<FormDropdown<string>>()
+                .SingleOrDefault(control => control.Caption.ToString() == label);
+        }
+
+        [Test]
         public void TestSimpleTouKeyFlashToggleUsesManiaSkinAndKeyScopes()
         {
             var mania = new SkinSelectionScope("mania");

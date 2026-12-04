@@ -440,6 +440,8 @@ BMS原生挡板的覆盖范围、上下位置和透明度继续由原生owner控
 
 作者可在原皮肤的 `skin.ini` 显式启用 `[OMS]` 下的 `GameplayVisuals: Legacy`。未声明的公共视觉槽交给原游玩宿主，作者指定的单槽 Provide/Suppress 仍优先。舞台边缘、提示线和判定省略文件名时，先使用包内标准名或其动画首帧；透明图也算已有素材。必要的音符和长条继续按现有规则查找。SimpleTou 的 BMS 判定使用原包判定图。BMS 和 mania 都用原作的透明键图隐藏装饰键盘。内置与普通导入共用这份适配包。
 
+静线在两种规则集明确关闭 `effect.hit-explosion` 和 `effect.long-note`。静线对 `effect.key-flash` 声明 Inherit，由原生按键灯处理输入和判定位置，图片来自包内 SimpleTou Beam。原生 Beam 由所选皮肤显式启用，缺少该槽声明的其他皮肤不借此打开发光。静线的两项尺寸走普通皮肤内容目录，可按模式和键数设定。长音符尺寸作用于两端，持续时间仍决定条身长度。
+
 ## playfield 与 BGA 布局约束
 
 `[OMS] ManiaPlayfieldHudAnchor: StageTop` 将 `Playfield.json` 的定位矩形扩展至舞台顶边。缺省沿用原布局。此声明只定位皮肤信息层，判定位置和音符起始位置仍由原游玩几何决定。

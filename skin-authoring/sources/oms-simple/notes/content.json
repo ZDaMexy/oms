@@ -1,0 +1,67 @@
+{
+  "contract": "oms-gameplay-skin-content.v1",
+  "modules": [
+    {
+      "id": "note-size",
+      "label": "\u97f3\u7b26\u5c3a\u5bf8",
+      "default": "normal",
+      "choices": [
+        {
+          "value": "normal",
+          "label": "\u6807\u51c6",
+          "manifest": "notes/note-size.json",
+          "scene": "notes/note-size-normal.scene.json"
+        },
+        {
+          "value": "long",
+          "label": "\u957f",
+          "manifest": "notes/note-size.json",
+          "scene": "notes/note-size-long.scene.json"
+        },
+        {
+          "value": "short",
+          "label": "\u77ed",
+          "manifest": "notes/note-size.json",
+          "scene": "notes/note-size-short.scene.json"
+        },
+        {
+          "value": "veryshort",
+          "label": "\u6781\u77ed",
+          "manifest": "notes/note-size.json",
+          "scene": "notes/note-size-veryshort.scene.json"
+        }
+      ]
+    },
+    {
+      "id": "charge-size",
+      "label": "\u957f\u97f3\u7b26\u5c3a\u5bf8",
+      "default": "normal",
+      "choices": [
+        {
+          "value": "normal",
+          "label": "\u6807\u51c6",
+          "manifest": "notes/charge-size.json",
+          "scene": "notes/charge-size-normal.scene.json"
+        },
+        {
+          "value": "long",
+          "label": "\u957f",
+          "manifest": "notes/charge-size.json",
+          "scene": "notes/charge-size-long.scene.json"
+        },
+        {
+          "value": "short",
+          "label": "\u77ed",
+          "manifest": "notes/charge-size.json",
+          "scene": "notes/charge-size-short.scene.json"
+        },
+        {
+          "value": "veryshort",
+          "label": "\u6781\u77ed",
+          "manifest": "notes/charge-size.json",
+          "scene": "notes/charge-size-veryshort.scene.json"
+        }
+      ]
+    }
+  ]
+}

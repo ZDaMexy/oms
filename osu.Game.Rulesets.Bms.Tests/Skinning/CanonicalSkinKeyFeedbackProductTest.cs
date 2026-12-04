@@ -216,11 +216,12 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 Assert.That(maniaPressed.Alpha, Is.Zero);
                 if (package != "oms-complex")
                 {
-                    Assert.That(bms.MaterialSet.Entries.Where(item => ReferenceEquals(item.Slot, GameplaySkinSlotCatalog.KeyFlash))
-                                   .All(item => item.State == (package == "oms-simple"
-                                       ? GameplaySkinResolvedMaterialState.Provide : GameplaySkinResolvedMaterialState.Suppress)), Is.True);
-                    Assert.That(mania.MaterialSet.Entries.Where(item => ReferenceEquals(item.Slot, GameplaySkinSlotCatalog.KeyFlash))
-                                   .All(item => item.State == GameplaySkinResolvedMaterialState.Suppress), Is.True);
+                    var expected = package == "oms-simple" ? GameplaySkinSceneHostRoute.Programmatic : GameplaySkinSceneHostRoute.Suppressed;
+                    foreach (var scene in new[] { bms, mania })
+                    {
+                        Assert.That(scene.HostedSlots.Where(slot => slot.Key.Slot == GameplaySkinSlotCatalog.KeyFlash).Select(slot => slot.Route),
+                            Is.Not.Empty.And.All.EqualTo(expected));
+                    }
                 }
             });
             AddStep("press the real BMS and mania input producers", () =>

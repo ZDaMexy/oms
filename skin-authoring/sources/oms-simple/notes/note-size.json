@@ -1,0 +1,26 @@
+{
+  "contract": "oms-gameplay-skin-manifest.v1",
+  "scene": "gameplay-skin.scene.json",
+  "sceneContract": "oms-gameplay-skin-scene.v1",
+  "eventContract": "oms-gameplay-skin-event.v1",
+  "resources": [
+    {
+      "id": "still.note.white",
+      "type": "texture",
+      "path": "notes/art/note-white.png",
+      "filter": "nearest"
+    },
+    {
+      "id": "still.note.accent",
+      "type": "texture",
+      "path": "notes/art/note-accent.png",
+      "filter": "nearest"
+    },
+    {
+      "id": "still.note.special",
+      "type": "texture",
+      "path": "notes/art/note-special.png",
+      "filter": "nearest"
+    }
+  ]
+}

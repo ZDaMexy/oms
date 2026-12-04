@@ -7,7 +7,7 @@
     {
       "id": "layout",
       "type": "choice",
-      "label": "\u6E38\u73A9\u533A\u57DF\u6837\u5F0F",
+      "label": "\u6e38\u73a9\u533a\u57df\u6837\u5f0f",
       "default": "center-p1",
       "effect": "presentation",
       "rulesets": [
@@ -20,19 +20,19 @@
       "choices": [
         {
           "value": "p1",
-          "label": "1P\uFF08\u5C45\u5DE6\uFF09"
+          "label": "1P\uff08\u5c45\u5de6\uff09"
         },
         {
           "value": "p2",
-          "label": "2P\uFF08\u5C45\u53F3\uFF09"
+          "label": "2P\uff08\u5c45\u53f3\uff09"
         },
         {
           "value": "center-p1",
-          "label": "\u5C45\u4E2D\uFF08\u5DE6\u76BF\uFF09"
+          "label": "\u5c45\u4e2d\uff08\u5de6\u76bf\uff09"
         },
         {
           "value": "center-p2",
-          "label": "\u5C45\u4E2D\uFF08\u53F3\u76BF\uFF09"
+          "label": "\u5c45\u4e2d\uff08\u53f3\u76bf\uff09"
         }
       ]
     }
@@ -68,5 +68,6 @@
       "type": "texture",
       "path": "scene/gauge-cells-mania.png"
     }
-  ]
+  ],
+  "contentCatalog": "notes/content.json"
 }
