@@ -66,7 +66,10 @@ namespace SkinAuthoring
 
             Directory.CreateDirectory(Path.Combine(root, "scene"));
             if (profile.CompactLayout)
+            {
                 drawCompactStage(root, profile);
+                draw(Path.Combine(root, "scene", "transparent.png"), 1, 1, (_, _, _, _) => default);
+            }
             draw(Path.Combine(root, "scene", "white.png"), 1, 1, (_, _, _, _) => new Rgba32(255, 255, 255));
             draw(Path.Combine(root, "scene", "orbit.png"), 256, 256, (x, y, w, h) =>
             {
@@ -355,6 +358,8 @@ namespace SkinAuthoring
                             : $"Provide \"{layout.Ruleset}/{asset(slot.Id, role)}\"";
                         if (profile.CompactLayout && slot.Id == "stage.background" && target.StartsWith("Target: Global", StringComparison.Ordinal))
                             operation = layout.Ruleset == "bms" ? "Provide \"scene/cabinet\"" : "Provide \"mania/cabinet\"";
+                        if (profile.CompactLayout && slot == GameplaySkinSlotCatalog.StageForeground)
+                            operation = "Provide \"scene/transparent\"";
                         if (profile.CompactLayout && slot == GameplaySkinSlotCatalog.HitExplosion)
                             operation = "Suppress";
                         if (profile.CompactLayout && layout.Ruleset == "bms")

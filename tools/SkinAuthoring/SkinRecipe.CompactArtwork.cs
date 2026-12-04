@@ -59,9 +59,15 @@ namespace SkinAuthoring
                 ? mix(steel, accent, x is < 24 || x >= w - 24 ? 0.40 : 0.08, 105)
                 : default);
             draw(Path.Combine(assets, "frame.png"), 256, 256, (x, y, w, h) => deckRail(x, y, w, h, accent));
-            draw(Path.Combine(assets, "plate.png"), 256, 96, (_, y, _, h) => bms
-                ? mix(carbon, bezel, 0.38 + 0.37 * (1 - y / (double)h))
-                : deckBase(y, h));
+            draw(Path.Combine(assets, "plate.png"), 256, 256, (x, y, w, h) =>
+            {
+                const int plate_height = 96;
+                int plateRow = y * plate_height / h;
+                Rgba32 plate = bms ? mix(carbon, bezel, 0.38 + 0.37 * (1 - plateRow / (double)plate_height)) : deckBase(plateRow, plate_height);
+                Rgba32 rail = deckRail(x, y, w, h, accent);
+                // Bake the rail into the plate so the same frame is visible between scrolling objects.
+                return mix(plate, rail, rail.A / 255.0);
+            });
             if (!bms)
             {
                 // The legacy stage gauge projects across each lane group. Keep it as a fine lower-edge

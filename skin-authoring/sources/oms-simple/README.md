@@ -8,11 +8,11 @@
 
 BMS 的 BGA 最大宽高和竖直位置由 `[Bms]` 中的 `BgaWidth`、`BgaHeight`、`BgaVerticalPosition` 控制。单舞台设置 `BgaSidePanel: 1`，曲名、BGA 和统计沿同一列贴近读谱区。无素材时也画外框。独立键区高度由 `KeyAreaHeight` 控制。轨道底色、分隔线、音符和长条分文件绘制。
 
-转盘、底板、音符、键帽、仪表和命中光由离线绘图配方从颜色与几何生成，没有引用私发包的像素或 HDD 原素材。`Author.ps1 generate` 会更新配方管理的文件。修改过美术的作者应先保留副本。游戏以等比显示方形转盘纹理，正常构建只打包作者源中的现有文件。
+转盘、底板、键帽和仪表由离线配方绘制。`notes/` 保存已适配的 SimpleTou 音符、长条和 Beam，以及静线的皿红素材。`Author.ps1 generate` 会更新配方管理的文件。修改过美术的作者应先保留副本。游戏以等比显示方形转盘纹理，正常构建直接打包作者源中的现有文件。
 
-BMS 的独立键区使用 `BmsScratchKeyRotation: Input`，盘面绕圆心按各自皿轴的方向和位移转动。键盘打皿和没有方向数据的回放在按住期间使用固定转速，松开后停在当前角度。按键光和命中光以短、窄的普通纹理表现。mania 的按下态沿 `KeyImageD`。
+BMS 的独立键区使用 `BmsScratchKeyRotation: Input`，盘面绕圆心按各自皿轴的方向和位移转动。键盘打皿和没有方向数据的回放在按住期间使用固定转速，松开后停在当前角度。mania 的按下态沿 `KeyImageD`。
 
-BMS 的底板 `bms/plate.png` 铺满读谱区。判定线使用 `bms/judgement-line.png` 的不透明红色，由 `HitTargetLineHeight` 控制厚度并贴齐判定端。每轨的 `bms/target.png` 保持透明，按键光和命中光各自显示。
+BMS 和 mania 的 `plate.png` 将轨道底色与边框合成在同一张底板上。底板铺满读谱区，位于音符之下。BMS 判定线使用 `bms/judgement-line.png` 的不透明红色，由 `HitTargetLineHeight` 控制厚度并贴齐判定端。每轨的 `bms/target.png` 保持透明，按键光来自 SimpleTou Beam。
 
 这是普通皮肤文件，不含隐藏素材、DLL 或特殊作者能力。最终安装保底由经验证的随游戏原件承担；本作者目录不是安装恢复位置。
 
