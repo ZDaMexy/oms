@@ -73,6 +73,26 @@
       }
     },
     {
+      "id": "still.head.scratch.template",
+      "root": {
+        "id": "still.head.scratch",
+        "type": "sprite",
+        "target": {
+          "kind": "global"
+        },
+        "blend": "alpha",
+        "properties": {
+          "height": 0.948148,
+          "anchor": "bottom-left",
+          "origin": "bottom-left"
+        },
+        "effects": [],
+        "children": [],
+        "slot": "object.long-note.head",
+        "resource": "still.head.scratch"
+      }
+    },
+    {
       "id": "still.tail.white.template",
       "root": {
         "id": "still.tail.white",
@@ -131,6 +151,26 @@
         "slot": "object.long-note.tail",
         "resource": "still.tail.special"
       }
+    },
+    {
+      "id": "still.tail.scratch.template",
+      "root": {
+        "id": "still.tail.scratch",
+        "type": "sprite",
+        "target": {
+          "kind": "global"
+        },
+        "blend": "alpha",
+        "properties": {
+          "height": 0.948148,
+          "anchor": "bottom-left",
+          "origin": "bottom-left"
+        },
+        "effects": [],
+        "children": [],
+        "slot": "object.long-note.tail",
+        "resource": "still.tail.scratch"
+      }
     }
   ],
   "instances": [
@@ -159,6 +199,14 @@
       }
     },
     {
+      "id": "still.head.scratch.lanes",
+      "template": "still.head.scratch.template",
+      "material": {
+        "slot": "object.long-note.head",
+        "resource": "notes/head-scratch"
+      }
+    },
+    {
       "id": "still.tail.white.lanes",
       "template": "still.tail.white.template",
       "material": {
@@ -180,6 +228,14 @@
       "material": {
         "slot": "object.long-note.tail",
         "resource": "notes/tail-special"
+      }
+    },
+    {
+      "id": "still.tail.scratch.lanes",
+      "template": "still.tail.scratch.template",
+      "material": {
+        "slot": "object.long-note.tail",
+        "resource": "notes/tail-scratch"
       }
     }
   ],

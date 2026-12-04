@@ -23,6 +23,12 @@
       "filter": "nearest"
     },
     {
+      "id": "still.head.scratch",
+      "type": "texture",
+      "path": "notes/art/head-scratch.png",
+      "filter": "nearest"
+    },
+    {
       "id": "still.tail.white",
       "type": "texture",
       "path": "notes/art/tail-white.png",
@@ -38,6 +44,12 @@
       "id": "still.tail.special",
       "type": "texture",
       "path": "notes/art/tail-special.png",
+      "filter": "nearest"
+    },
+    {
+      "id": "still.tail.scratch",
+      "type": "texture",
+      "path": "notes/art/tail-scratch.png",
       "filter": "nearest"
     }
   ]

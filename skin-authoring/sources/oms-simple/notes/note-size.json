@@ -21,6 +21,12 @@
       "type": "texture",
       "path": "notes/art/note-special.png",
       "filter": "nearest"
+    },
+    {
+      "id": "still.note.scratch",
+      "type": "texture",
+      "path": "notes/art/note-scratch.png",
+      "filter": "nearest"
     }
   ]
 }

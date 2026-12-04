@@ -71,6 +71,26 @@
         "slot": "object.note",
         "resource": "still.note.special"
       }
+    },
+    {
+      "id": "still.note.scratch.template",
+      "root": {
+        "id": "still.note.scratch",
+        "type": "sprite",
+        "target": {
+          "kind": "global"
+        },
+        "blend": "alpha",
+        "properties": {
+          "height": 0.237037,
+          "anchor": "bottom-left",
+          "origin": "bottom-left"
+        },
+        "effects": [],
+        "children": [],
+        "slot": "object.note",
+        "resource": "still.note.scratch"
+      }
     }
   ],
   "instances": [
@@ -96,6 +116,14 @@
       "material": {
         "slot": "object.note",
         "resource": "notes/note-special"
+      }
+    },
+    {
+      "id": "still.note.scratch.lanes",
+      "template": "still.note.scratch.template",
+      "material": {
+        "slot": "object.note",
+        "resource": "notes/note-scratch"
       }
     }
   ],

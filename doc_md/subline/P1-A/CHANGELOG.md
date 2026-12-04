@@ -1,5 +1,11 @@
 # P1-A 变动日志
 
+## 2026-12-05 静线 Scratch 皿红
+
+5K、7K 和 14K 的 Scratch 普通音符改用 OMS 的 IIDX 皿红 `#FC0014`。长音符头尾和条身用同色相，保留 SimpleTou 的明暗与动画。两个皿共用这组素材，四档尺寸均适用。mania 中键保留原来的黄色。
+
+Windows Release 构建与作者包检查通过。桌面回放核对 5K 左皿、7K 右皿、14K 双皿和 mania 中键，并在普通导入的 14K 回放中检查两侧 Charge Note 的端头和条身。
+
 ## 2026-12-05 静线音符与按键反馈
 
 静线关闭普通击打及长音符的 Bomb。BMS、PMS 与 osu!mania 使用随包 SimpleTou 的 Beam、音符和长条。保留 SimpleTou 长条体图序列，用同款端头翻转作为可见尾端。移除 mania 底板上容易被看成常亮 Beam 的紫色竖条。
