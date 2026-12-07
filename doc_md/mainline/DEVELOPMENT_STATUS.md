@@ -1,6 +1,6 @@
 # OMS 当前开发状态
 
-> 最后核对：2026-11-29（内置皮肤选择）
+> 状态核对：2026-12-07，源码至 `f48b147dd4`。各项验证沿其原日期。
 > 本页只保留全局状态与风险。执行顺序见[当前计划](DEVELOPMENT_PLAN.md)，专项事实从[子线路由](../subline/README.md)进入，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 一句话状态
@@ -13,7 +13,7 @@ Autoplay连续跳转、详细窗统计及独立Omni血条/33默认FC已修，具
 
 ## 产品与仓库基线
 
-[十一月底座](CHANGELOG.md#2026-11-25-osulazer-十一月底座接续)形成 [Windows 候选](../subline/P1-F/CHANGELOG.md#2026-11-26-windows-候选及六月升级)，已验六月升级回退、BMS 重建成绩、实际媒体和公开镜像样本。后续的[界面接续](CHANGELOG.md#2026-11-26-稳定版界面接续)当前在开发版可见，11 月 26 日 ZIP 早于该改动。公开仍为 20260626。
+[十一月底座](CHANGELOG.md#2026-11-25-osulazer-十一月底座接续)形成 [Windows 候选](../subline/P1-F/CHANGELOG.md#2026-11-26-windows-候选及六月升级)，已验六月升级回退、BMS 重建成绩、实际媒体和公开镜像样本。候选 ZIP 早于[界面接续](CHANGELOG.md#2026-11-26-稳定版界面接续)、[五模式拆分](../other/OMS_PLAY_MODES_20261201.md)及十二月的两款内置皮肤改动。公开仍为 [20260626](https://github.com/ZDaMexy/oms/releases/tag/delta)。
 
 游玩判定/结果及性能取[10月19日深审](../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md)；设备入口、输入时间、轴用途、长皿与校准接续取[10月21日输入审查](../other/INPUT_SIGNAL_REVIEW_20261021.md)。前台帧时间与实体设备仍待验收。
 
@@ -61,11 +61,11 @@ Standard20分别完成11月10日OMS同包/原图/交付核验及11月15日beator
 
 2026-10-11转谱补算、Debug读取及旧失败对照保留原日期，范围与未验项取[P1-H](../subline/P1-H/DEVELOPMENT_STATUS.md#最近一次验证)。
 
-下载完成状态的 2026-10-03 软件、两源 BMS 小包的 10 月 1 日桌面成功及 Sayobot 素材 / 原连接失败分别保留原日期，从 [P1-A 状态与证据索引](../subline/P1-A/DEVELOPMENT_STATUS.md)读取。Sayobot 真实包成功、修复后实站观察与大包 / 听感仍待验，旧连接结果不表示节点持续故障；已采用官网外链获取沿 [P3-IR 合同](../subline/P3-IR/TECHNICAL_CONSTRAINTS.md#身份结算与保存)。
+11 月 26 日的 Ginger Rush、616、Sayobot 真实小包已下载入库并核对 MD5。正常窗口首次精确打开、大包和整曲仍待，见[样本与待验范围](../subline/P1-A/DEVELOPMENT_STATUS.md#最近一次验证)。官网外链沿 [P3-IR 合同](../subline/P3-IR/TECHNICAL_CONSTRAINTS.md#身份结算与保存)。
 
 2026-09-30 的 BGA 作者窗口 / 共享会话、完整手册及原生 / 转谱性能软件证据分别见 [作者能力验证](../other/BGA_SKIN_AUTHORING_20260930.md)与 [性能记录](../other/GAMEPLAY_PERFORMANCE_20260930.md)。真实素材、设备 / 听感、静线外观和发行门保留。
 
-2026-10-12 P3-IR 模式→所属来源、BMS 来源恢复与等待关闭已有软件和隔离内容宽度证据，取 [模式分层记录](../subline/P3-IR/CHANGELOG.md#2026-10-12谱面列表模式与来源分层)；正常 OMS 窗口体验未签收。10 月 11 日等待 / 压缩和手动补交修复仍取 [具名网络来源](../../../oms-server/oms_client_bridge_md/doc_md/other/oms-ir-network-snapshot-20261011.md)；真实账号 / 两端同范围、P/C 和发行门保持。
+12 月 1 日的[五模式证据](../other/OMS_PLAY_MODES_20261201.md)包含列表来源和已读页恢复、PMS 目录及排行默认范围的本地软件检查。正常窗口、真实账号、两端同范围及 P/C 取 [P3-IR](../subline/P3-IR/DEVELOPMENT_STATUS.md) 的剩余门。
 
 历史回归按原报告保留失败身份与堆栈，后续修复取owning STATUS；专项通过不代表全仓库全绿。较早谱库、偏移/TOTAL及设置/编辑证据从相应STATUS或[CHANGELOG](CHANGELOG.md)检索。
 
@@ -73,6 +73,6 @@ Standard20分别完成11月10日OMS同包/原图/交付核验及11月15日beator
 
 ## 文档治理验证
 
-最近文档、诊断记忆及本机空间回收见[11 月 26 日回执](CHANGELOG.md#2026-11-26-本机空间与文档记忆复核)。旧框架测试输出清理仍取[11 月 25 日回执](CHANGELOG.md#2026-11-25-开发缓存清理与文档记忆复核)。旧取景恢复位置取[11 月 24 日回执](CHANGELOG.md#2026-11-24-本机清理与文档记忆同步)，皮肤交付摘要取[11 月 22 日成品复核](CHANGELOG.md#2026-11-22-本机存储续审与成品索引)。主线与专项剩余门按各自的产品证据接续。
+最近文档、诊断记忆及本机空间回收见[12 月 7 日回执](CHANGELOG.md#2026-12-07-本机空间与文档记忆复核)。旧框架测试输出取[11 月 25 日回执](CHANGELOG.md#2026-11-25-开发缓存清理与文档记忆复核)。旧取景恢复位置取[11 月 24 日回执](CHANGELOG.md#2026-11-24-本机清理与文档记忆同步)，皮肤交付摘要取[11 月 22 日成品复核](CHANGELOG.md#2026-11-22-本机存储续审与成品索引)。主线与专项剩余门按各自的产品证据接续。
 
 开发存储遵守[AGENTS](../../AGENTS.md#开发磁盘约束)，清理取上方工作区记录。Codex全局迁移未执行，不能声称系统盘零增长，接续边界见[PLAN](DEVELOPMENT_PLAN.md#改动验收矩阵)。

@@ -17,6 +17,7 @@ metadata:
 - `BmsRulesetSetting.PlayfieldWidth` 不覆盖 strict profile；不要把已删除的 scale/offset config 接回来。
 - 不把 solver 缺省值当内置成品值：scratch:key `1.5:1`、playfield height `0.92` 是未声明配置的兼容默认；静线 5/7/14K 的白/黑/皿轨为参考图测得约 `54:42:92`，皿旁无额外间隔，不是官方像素规格。`BlackLaneWidth` 只读选定包 accepted declaration，缺失/非法回到该次已解析 normal width；9K 不按黑白键分宽。最终像素尺寸服从唯一 solver；`LongNoteBodyWidth` 独立要求 finite 且 `0 < width <= 1`，缺失/非法按 typed 原因回到默认。测量与边界见[轨宽记录](../../doc_md/other/SKIN_SIMPLE_LANE_PROPORTIONS_20260913.md)。
 - playfield 顶边贴屏，`HitTargetVerticalOffset=0`。改变高度只改像素路程，不改 GN/TimeRange；不要重加整体向下 offset。
+- 外侧音符变窄或边缘变暗，先比较同一帧的实白区与已求解的轨道宽，再检查 `stage.foreground` 的遮挡。14K 的 1P 第 7 键、2P 第 1 键都贴着各自舞台的外缘。静线将边框合进 `playfield.baseplate` 后恢复完整音符，证据见[边框回放](../../doc_md/subline/P1-A/CHANGELOG.md#2026-12-05-静线读谱区边框)。
 
 ## LN 视觉
 

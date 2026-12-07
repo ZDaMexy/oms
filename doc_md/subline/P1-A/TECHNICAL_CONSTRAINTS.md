@@ -104,7 +104,7 @@
 
 ## 皮肤配置项与显式舞台
 
-2026-10-18用户授权以皮肤配置项替代旧全局BMS游玩区域样式。作者在同一manifest声明choice/toggle/number、默认值与玩法/键数适用范围；玩家覆盖按皮肤记录、规则集和可选键数保存在用户配置。键数未设置的选项继承同一皮肤的模式配置，再取作者默认；不同皮肤不互借配置，不写包或external源。旧全局PlayfieldStyle只保留历史配置键，production不再将它作为布局authority。静线与制作示例仅声明原有四种视觉布局，默认居中左皿，不改其素材或比例。
+2026-10-18用户授权以皮肤配置项替代旧全局BMS游玩区域样式。作者声明choice/toggle/number、默认值与玩法/键数适用范围；玩家覆盖按皮肤记录、规则集和可选键数保存在用户配置。键数未设置的选项继承同一皮肤的模式配置，再取作者默认；不同皮肤不互借配置，不写包或external源。旧全局PlayfieldStyle只保留历史配置键。静线的四种站位用于 BMS 5K/7K，默认居中左皿。当前作品其他配置与证据见[状态](DEVELOPMENT_STATUS.md)。
 
 1. 选项在每次root准备时验证并冻结于同一LayoutContext；偏好改变只影响下一次游玩/重新打开预览，不监听或修改活跃publication。无声明/失效覆盖使用作者默认或原有布局，不增设reload、watcher、publication authority。
    有效作者layout可用可选`modsRect`给已有原生Mod提示指定安全区矩形，同一snapshot发布为`hud.mods`；原生HUD按同C5全画布坐标移动并必要时等比缩小现有控件，保留真实Mods、回放/悬停/HUD可见性，不生成视觉、资源、离屏缓冲或输入轨道。live在实际开谱`Reset(startClock:true)`后给予原生提示2秒可见期，不能被加载或C5准备消耗；Replay guard与HUD父显隐不变。缺省和不匹配layout保留原几何；字段只在[作者参考](../../../skin-authoring/docs/REFERENCE.md#显式舞台与留空位置)维护。

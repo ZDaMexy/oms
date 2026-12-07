@@ -130,7 +130,8 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             AddStep("select OMS skin", () =>
                 skinManager.CurrentSkinInfo.Value = skinManager.GetAllUsableSkins().Single(s => s.ID == SkinInfo.OMS_SKIN));
 
-            AddAssert("current skin is OMS", () => CanonicalSkinPackage.IsCanonicalSkin(skinManager.CurrentSkin.Value) && ReferenceEquals(skinManager.CurrentSkin.Value, skinManager.DefaultOmsSkin));
+            AddUntilStep("current skin is OMS", () => ReferenceEquals(skinManager.CurrentSkin.Value, skinManager.DefaultOmsSkin)
+                                                     && CanonicalSkinPackage.IsCanonicalSkin(skinManager.CurrentSkin.Value));
         }
         [Test]
         public void TestUsableSkinListContainsOmsThenUserSkins()
@@ -510,8 +511,8 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 GameplaySkinSlotDescriptor slot = body ? GameplaySkinSlotCatalog.LongNoteBody : GameplaySkinSlotCatalog.Note;
                 GameplaySkinResolvedMaterialEntry entry = publication.MaterialSet.Entries.Single(candidate =>
                     candidate.Slot == slot && candidate.Target.GlobalLogicalIndex == 0);
-                Texture frame = body ? entry.GetMaterial<ManiaGameplaySkinBodyMaterial>().Body.Frames.Single()
-                                     : entry.GetMaterial<ManiaGameplaySkinNoteMaterial>().Animation.Frames.Single();
+                IReadOnlyList<Texture> frames = body ? entry.GetMaterial<ManiaGameplaySkinBodyMaterial>().Body.Frames
+                                                    : entry.GetMaterial<ManiaGameplaySkinNoteMaterial>().Animation.Frames;
                 Assert.Multiple(() =>
                 {
                     Assert.That(publication.MaterialSet.Snapshot, Is.SameAs(publication.Snapshot));
@@ -519,10 +520,24 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                     Assert.That(entry.Source.Kind, Is.EqualTo(authoredNote ? GameplaySkinResolvedMaterialSourceKind.SelectedPackage : GameplaySkinResolvedMaterialSourceKind.CanonicalPackage));
                     Assert.That(entry.Source.ContentRevision, Is.EqualTo((authoredNote ? skinManager.CurrentSkin.Value : skinManager.DefaultOmsSkin).GameplaySkinDocument.Identity.ContentRevision));
                     if (authoredNote)
+                    {
                         Assert.That(entry.Source.StableId, Is.EqualTo("selected-legacy-mania"), "Ordinary conventional note assets retain selected-author priority.");
-                    Assert.That(frame.Width, Is.EqualTo(authoredNote ? 11 : 128));
-                    Assert.That(frame.Height, Is.EqualTo(authoredNote ? 13 : body ? 128 : 24));
-                    Assert.That(hasTexture(visual, frame), Is.True, "The live note must display the exact prepared material, including its texture region.");
+                        Assert.That(frames, Has.Count.EqualTo(1));
+                        Assert.That(frames[0].Width, Is.EqualTo(11));
+                        Assert.That(frames[0].Height, Is.EqualTo(13));
+                    }
+                    else
+                    {
+                        Skin canonical = skinManager.DefaultOmsSkin;
+                        var lookup = new LegacyManiaSkinConfigurationLookup(5,
+                            body ? LegacyManiaSkinConfigurationLookups.HoldNoteBodyImage : LegacyManiaSkinConfigurationLookups.NoteImage, 0);
+                        string resource = canonical.GetConfig<LegacyManiaSkinConfigurationLookup, string>(lookup)!.Value;
+                        Texture[] expected = canonical.GetTextures(resource, WrapMode.ClampToEdge, WrapMode.ClampToEdge, true, "-", null, out _);
+                        Assert.That(frames.Select(frame => (frame.Width, frame.Height)),
+                            Is.EqualTo(expected.Select(frame => (frame.Width, frame.Height))), "Keep the canonical package's complete texture sequence.");
+                    }
+
+                    Assert.That(frames.Any(frame => hasTexture(visual, frame)), Is.True, "The live note must display a prepared frame, including its texture region.");
                     Assert.That(visual.DrawSize.X, Is.GreaterThan(0));
                     Assert.That(visual.DrawSize.Y, Is.GreaterThan(0));
                     Assert.That(host.Drawable.ChildrenOfType<OmsNotePiece>(), Is.Empty);
