@@ -1,5 +1,13 @@
 # OMS 更新日志
 
+## 2026-12-07 追加清理与候选包定位
+
+本轮另行核销 23,323 个文件，按 NTFS 文件分配量回收 8,521,342,976 B，其中 E 盘 6,301,179,904 B、F 盘 2,117,279,744 B、C 盘 102,883,328 B。D 盘保留两款早期 beatoraja 皮肤的构建来源及烘焙输入。下节是同日先前一轮的独立回执。
+
+E 盘移除两款皮肤验收目录中与交付 ZIP 成员相同的 20,606 份展开文件，以及两个早期 Windows 候选演练目录中的 1,336 份程序副本。E、F 盘移除七个 Windows 验收宿主中 490 份有同字节保留件的非 Windows 依赖。其余为隔离测试的字形缓存与临时 SQLite 文件，以及 C 盘 OMS 的字形与着色器缓存。清理后逐项确认目标已移除，重新读取四个保留 ZIP 的 20,940 个不同成员和 70 份保留依赖，SHA-256 均与清单相符。
+
+复跑旧验收时，从本机 `E:/OMS-Development/evidence/workspace-cleanup-20261207-followup/recovery-plan.json` 按目标 `path` 查 `copy`。有 `member` 时从该 ZIP 取出指定成员，其余依赖直接从 `copy` 取回；写回前核对该行 `sha256`。`verified-storage.json` 记录逐盘核销和可用空间。取用最终 Windows 候选走 [P1-F 当前入口](../subline/P1-F/DEVELOPMENT_STATUS.md)，校验和已对回原发行收据。发行入口也已按当前开发版区分 osu!mania 与 BMS/PMS 的首次默认皮肤。本轮复跑 Release 的 `BuiltInSkinColdStartTest`，7 项通过，覆盖全新配置、既有选择和已退役内置身份迁移。
+
 ## 2026-12-07 本机空间与文档记忆复核
 
 盘点八仓、登记的 C／D／E／F 盘开发目录和缓存。E 盘移除 17,261 个 Lightning／Standard `v26112500` 展开媒体，每个都与保留 ZIP 的成员逐字节核对 SHA-256。E、F 盘还移除 63 个历史 Windows 验收宿主中的 iOS／tvOS／Mac Catalyst 冗余依赖和 F 盘 154 个旧 Release `obj`。作者源、成品 ZIP、验收日志、玩家资料、备份与 WSL 虚拟盘保留。硬链接及仍被烘焙清单引用的输入按本地证据保留。
