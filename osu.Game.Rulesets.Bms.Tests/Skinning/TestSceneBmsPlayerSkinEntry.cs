@@ -63,6 +63,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             Player firstPlayer = null!;
             GameplaySkinLayoutSnapshot firstSnapshot = null!;
             IRulesetConfigCache configs = null!;
+            SkinManager skins = null!;
 
             AddStep("set actual game configuration without a concrete parent config", () =>
             {
@@ -81,9 +82,8 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                     ((ManiaRulesetConfigManager)configs.GetConfigFor(ruleset)!).SetValue(ManiaRulesetSetting.ScrollDirection, ManiaScrollingDirection.Up);
                 else
                 {
-                    var skins = Game.Dependencies.Get<SkinManager>();
-                    GameplaySkinOptionDefinition layout = skins.CurrentSkin.Value.GameplayOptions.Single(option => option.Effect == GameplaySkinOptionEffect.Presentation);
-                    Game.Dependencies.Get<SkinOptionPreferences>().SetOverride(skins.CurrentSkin.Value.SkinInfo.ID, "bms", layout.Id, "p2");
+                    skins = Game.Dependencies.Get<SkinManager>();
+                    Game.PlayModes.Select(OmsPlayMode.Bms7K);
                 }
 
                 Game.Ruleset.Value = ruleset.RulesetInfo;
@@ -91,6 +91,18 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 Game.SelectedMods.Value = autoplayPreview ? new[] { ruleset.GetAutoplayMod()! } : Array.Empty<Mod>();
                 DismissAnyNotifications();
             });
+
+            if (!mania)
+            {
+                AddUntilStep("the selected BMS mode applies its skin", () => skins.CurrentSkin.Value.SkinInfo.ID
+                    == skins.GetConfiguredSkin(new SkinSelectionScope("bms", 7)).ID);
+                AddStep("set the active seven-key skin to P2", () =>
+                {
+                    var skin = skins.CurrentSkin.Value;
+                    var layout = skin.GameplayOptions.Single(option => option.Effect == GameplaySkinOptionEffect.Presentation);
+                    Game.Dependencies.Get<SkinOptionPreferences>().SetOverride(skin.SkinInfo.ID, "bms", layout.Id, "p2", keyCount: 7);
+                });
+            }
 
             AddStep("enter the real loading screen", () => Game.ScreenStack.Push(new PlayerLoader(() =>
             {

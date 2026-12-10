@@ -38,7 +38,6 @@ namespace osu.Game.Rulesets.Bms.Tests
             ProbePlayer player = null!;
             ProbeLoader loader = null!;
             SkinCurrentRevision revision = null!;
-            int participantCount = 0;
             int scoreCount = 0;
             int resultsShown = 0;
 
@@ -61,7 +60,6 @@ namespace osu.Game.Rulesets.Bms.Tests
                 });
                 Game.SelectedMods.Value = Array.Empty<Mod>();
                 revision = Game.Dependencies.Get<SkinManager>().CurrentRevision;
-                participantCount = revision.ParticipantLeaseCount;
                 scoreCount = Game.Realm.Run(realm => realm.All<ScoreInfo>().Count());
                 DismissAnyNotifications();
             });
@@ -77,8 +75,12 @@ namespace osu.Game.Rulesets.Bms.Tests
             AddUntilStep("layout failure is reported with a retry notification", () =>
                 Game.Notifications.AllNotifications.OfType<SimpleErrorNotification>()
                     .Any(notification => notification.Text == PlayerLoaderOmsStrings.GameplaySkinLayoutPreparationFailed));
-            AddUntilStep("failed layout owner and gameplay participants are released", () =>
-                preparation.Owner?.IsDisposed == true && revision.ParticipantLeaseCount == participantCount);
+            AddUntilStep("failed layout owner is released", () => preparation.Owner?.IsDisposed == true);
+            // Returning to the menu creates legitimate visual and sample holders. Switching away from the
+            // failed player's exact revision proves every consumer can detach, including those menu holders.
+            AddStep("switch the skin after the failed play", () => Game.Dependencies.Get<SkinManager>().SelectNextSkin());
+            AddUntilStep("the previous skin releases every participant", () =>
+                !ReferenceEquals(Game.Dependencies.Get<SkinManager>().CurrentRevision, revision) && revision.ConsumersDetached.IsCompletedSuccessfully);
             AddAssert("rejected renderer subtree is reclaimed without being loaded", () =>
                 preparation.UnattachedChild is { Disposed: true, IsLoaded: false });
             AddStep("no incomplete gameplay or score is published", () => Assert.Multiple(() =>

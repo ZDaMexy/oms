@@ -148,8 +148,9 @@ namespace osu.Game.Rulesets.Bms.Tests
                     AddUntilStep("actual assisted note materials mounted", () =>
                     {
                         BmsAsyncNoteDrawable[] surfaces = assistedOrdinarySurfaces().ToArray();
-                        return surfaces.Length > 0 && surfaces.All(surface => surface.IsLoaded
-                            && surface.Drawable is { IsLoaded: true } and not BmsPublishedNotePendingDrawable && surface.PendingLoadTask == null);
+                        return surfaces.Length > 0 && surfaces.All(surface => surface.IsLoaded && surface.PendingLoadTask == null
+                            && (surface.SpecialisedSceneVisual is { IsLoaded: true, IsApplied: true }
+                                || surface.Drawable is { IsLoaded: true } and not BmsPublishedNotePendingDrawable));
                     });
                 }
                 AddStep("exact objects retain actual assistance after reset and late attach", () =>
