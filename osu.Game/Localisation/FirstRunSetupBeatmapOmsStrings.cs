@@ -55,9 +55,19 @@ namespace osu.Game.Localisation
         public static LocalisableString ExternalLinkDisclaimer => new TranslatableString(getKey(@"external_link_disclaimer"), @"The above pages link to external websites and are unrelated to the OMS project. If you manage one of the above sites and do not wish it to appear here, please contact the developers promptly. We sincerely apologise.");
 
         /// <summary>
-        /// "目前游戏内已有 {0} 张谱面！"
+        /// "Playable beatmap sets: {0}"
         /// </summary>
-        public static LocalisableString CurrentlyLoadedBeatmaps(int beatmaps) => new TranslatableString(getKey(@"currently_loaded_beatmaps"), @"目前游戏内已有 {0} 张谱面！", beatmaps);
+        public static LocalisableString CurrentlyLoadedBeatmaps(int beatmaps) => new TranslatableString(getKey(@"currently_loaded_beatmaps"), @"Playable beatmap sets: {0}", beatmaps);
+
+        /// <summary>
+        /// "Find a chart in OMS"
+        /// </summary>
+        public static LocalisableString BrowseInOms => new TranslatableString(getKey("browse_in_oms"), "Find a chart in OMS");
+
+        /// <summary>
+        /// "Use an existing library"
+        /// </summary>
+        public static LocalisableString UseLibrary => new TranslatableString(getKey("use_library"), "Use an existing library");
 
         private static string getKey(string key) => $@"{prefix}:{key}";
     }

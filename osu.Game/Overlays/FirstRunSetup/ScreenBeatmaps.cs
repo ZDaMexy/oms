@@ -15,6 +15,7 @@ using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Localisation;
 using osu.Game.Overlays.Settings;
+using osu.Game.Rulesets;
 using osuTK;
 using osuTK.Graphics;
 using Realms;
@@ -37,8 +38,8 @@ namespace osu.Game.Overlays.FirstRunSetup
 
         private IDisposable? beatmapSubscription;
 
-        [BackgroundDependencyLoader]
-        private void load()
+        [BackgroundDependencyLoader(true)]
+        private void load(OsuGame? game, FirstRunSetupOverlay? wizard)
         {
             const string maniaOfficialUrl = "https://osu.ppy.sh/beatmapsets";
             const string maniaSayobotUrl = "https://osu.sayobot.cn/home";
@@ -46,7 +47,50 @@ namespace osu.Game.Overlays.FirstRunSetup
 
             Vector2 buttonSize = new Vector2(320, 50);
 
-            Content.Children = new Drawable[]
+            if (game != null && wizard != null && (game.BmsDownloadsEnabled || game.ManiaDownloadsEnabled))
+            {
+                Content.Add(createSectionHeader(FirstRunSetupBeatmapOmsStrings.BrowseInOms));
+                var modes = new FillFlowContainer
+                {
+                    RelativeSizeAxes = Axes.X,
+                    AutoSizeAxes = Axes.Y,
+                    Direction = FillDirection.Full,
+                    Spacing = new Vector2(8),
+                };
+                foreach (var mode in Enum.GetValues<OmsPlayMode>())
+                {
+                    if (mode == OmsPlayMode.Mania ? game.ManiaDownloadsEnabled : game.BmsDownloadsEnabled)
+                    {
+                        modes.Add(new SettingsButtonV2
+                        {
+                            RelativeSizeAxes = Axes.None,
+                            AutoSizeAxes = Axes.None,
+                            Padding = new MarginPadding(2),
+                            Size = new Vector2(125, 44),
+                            Text = mode.DisplayName(),
+                            Action = () =>
+                            {
+                                wizard.Hide();
+                                game.SelectBeatmapBrowserMode(mode);
+                                game.OpenBeatmapBrowser();
+                            },
+                        });
+                    }
+                }
+
+                Content.Add(modes);
+            }
+
+            if (wizard != null)
+            {
+                Content.Add(new SettingsButtonV2
+                {
+                    Text = FirstRunSetupBeatmapOmsStrings.UseLibrary,
+                    Action = () => wizard.NextButton?.TriggerClick(),
+                });
+            }
+
+            Content.AddRange(new Drawable[]
             {
                 new OsuTextFlowContainer(cp => cp.Font = OsuFont.Default.With(size: CONTENT_FONT_SIZE))
                 {
@@ -100,14 +144,14 @@ namespace osu.Game.Overlays.FirstRunSetup
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y
                 },
-            };
+            });
         }
 
         protected override void LoadComplete()
         {
             base.LoadComplete();
 
-            beatmapSubscription = realmAccess.RegisterForNotifications(r => r.All<BeatmapSetInfo>().Where(s => !s.DeletePending && !s.Protected), beatmapsChanged);
+            beatmapSubscription = realmAccess.RegisterForNotifications(r => r.All<BeatmapSetInfo>().Where(s => !s.DeletePending && !s.Protected && !s.FilesystemUnavailable), beatmapsChanged);
         }
 
         protected override void Dispose(bool isDisposing)

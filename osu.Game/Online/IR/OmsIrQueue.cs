@@ -15,7 +15,21 @@ namespace osu.Game.Online.IR
 {
     /// <summary>A saved, deterministic request. Tokens never enter this store.</summary>
     internal sealed record OmsIrQueueEntry(Guid SubmissionId, OmsIrSubmissionTarget Target, string Body, int Attempts,
-                                          DateTimeOffset NextAttempt, string? BlockedReason);
+                                          DateTimeOffset NextAttempt, string? BlockedReason, string ChartLabel, DateTimeOffset? PlayedAt)
+    {
+        public static OmsIrQueueEntry Create(Guid id, OmsIrSubmissionTarget target, string body, JObject payload, int attempts, DateTimeOffset next, string? reason)
+        {
+            var chart = payload["chart"] as JObject;
+            string? title = chart?["title"]?.Type == JTokenType.String ? (string?)chart["title"] : null;
+            string? difficulty = chart?["difficulty"]?.Type == JTokenType.String ? (string?)chart["difficulty"] : null;
+            string label = string.IsNullOrWhiteSpace(title) ? id.ToString("D") : title.ReplaceLineEndings(" ");
+            if (!string.IsNullOrWhiteSpace(difficulty))
+                label += $" [{difficulty.ReplaceLineEndings(" ")}]";
+            DateTimeOffset? playedAt = payload["played_at"]?.Type == JTokenType.String &&
+                                       DateTimeOffset.TryParse((string?)payload["played_at"], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time) ? time : null;
+            return new OmsIrQueueEntry(id, target, body, attempts, next, reason, label, playedAt);
+        }
+    }
 
     internal sealed class OmsIrQueue
     {
@@ -71,7 +85,7 @@ namespace osu.Game.Online.IR
                 return;
             }
 
-            var entry = new OmsIrQueueEntry(submission.SubmissionId, target, body, 0, nextAttempt, null);
+            var entry = OmsIrQueueEntry.Create(submission.SubmissionId, target, body, submission.Payload, 0, nextAttempt, null);
             persist(entry);
             entries.Add(key, entry);
         }
@@ -137,16 +151,19 @@ namespace osu.Game.Online.IR
             long userId = OmsIrJson.Integer(document, "user_id");
             long attempts = OmsIrJson.Integer(document, "attempts");
             string body = OmsIrJson.String(document, "body");
-            if (userId <= 0 || attempts is < 0 or > 5 || Encoding.UTF8.GetByteCount(body) > MaximumPayloadBytes
+            if (Encoding.UTF8.GetByteCount(body) > MaximumPayloadBytes)
+                throw new InvalidDataException("The OMS IR queue payload exceeds its size limit.");
+            JObject payload = OmsIrJson.Parse(body);
+            if (userId <= 0 || attempts is < 0 or > 5
                 || !DateTimeOffset.TryParseExact(OmsIrJson.String(document, "next_attempt"), "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset nextAttempt)
-                || (string?)OmsIrJson.Parse(body)["submission_id"] != id.ToString())
+                || (string?)payload["submission_id"] != id.ToString())
                 throw new InvalidDataException("The OMS IR queue record has invalid ownership, timing or payload.");
 
             JToken? blockedToken = document["blocked_reason"];
             if (blockedToken == null || blockedToken.Type is not (JTokenType.Null or JTokenType.String))
                 throw new InvalidDataException("The OMS IR queue record has an invalid failure description.");
 
-            return new OmsIrQueueEntry(id, new OmsIrSubmissionTarget(origin, userId), body, (int)attempts, nextAttempt, (string?)blockedToken);
+            return OmsIrQueueEntry.Create(id, new OmsIrSubmissionTarget(origin, userId), body, payload, (int)attempts, nextAttempt, (string?)blockedToken);
         }
     }
 

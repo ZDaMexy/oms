@@ -124,7 +124,7 @@ namespace osu.Game.Overlays
                                || string.Equals(Path.GetExtension(selected.FileName), ".bmson", StringComparison.OrdinalIgnoreCase);
             StatusText.Text = unsupported ? BmsDownloadStrings.UnsupportedChart : !Package.CanDownload ? BmsDownloadStrings.NoPackage : task?.Progress.State switch
             {
-                BmsDownloadState.Failed => BmsDownloadStrings.Failed,
+                BmsDownloadState.Failed => BmsDownloadStrings.Failure(task.Progress.Failure),
                 BmsDownloadState.Cancelled => BmsDownloadStrings.Cancelled,
                 _ => string.Empty,
             };

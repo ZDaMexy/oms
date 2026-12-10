@@ -470,10 +470,10 @@ namespace osu.Game.Overlays
             public void UpdateState(OmsIrState state)
             {
                 var lines = new List<string>();
-                if (state.PendingCount > 0)
-                    lines.Add($"待上传 {state.PendingCount} 条");
-                if (state.BlockedCount > 0)
-                    lines.Add($"暂不能上传 {state.BlockedCount} 条");
+                if (state.CurrentAccountPendingCount > 0)
+                    lines.Add($"待上传 {state.CurrentAccountPendingCount} 条");
+                if (state.CurrentAccountBlockedCount > 0)
+                    lines.Add($"暂不能上传 {state.CurrentAccountBlockedCount} 条");
                 if (state.WaitingOtherAccountCount > 0)
                     lines.Add($"其他账号有 {state.WaitingOtherAccountCount} 条待上传成绩，请登录原账号重试。");
                 if (state.Message.Length > 0)

@@ -67,6 +67,21 @@ namespace osu.Game.Online.IR
             }
         }
 
+        internal IReadOnlyList<OmsIrPendingPlay> GetPendingPlays(long accountId)
+        {
+            lock (stateLock)
+            {
+                if (session?.UserId != accountId || requiresLogin || queue == null)
+                    return Array.Empty<OmsIrPendingPlay>();
+
+                lock (queueLock)
+                    return queue.Entries.Where(entry => matches(entry, ServiceOrigin, accountId))
+                                .OrderByDescending(entry => entry.PlayedAt).ThenBy(entry => entry.SubmissionId)
+                                .Select(entry => new OmsIrPendingPlay(entry.ChartLabel, entry.PlayedAt, entry.BlockedReason,
+                                    entry.Attempts > 0 || entry.NextAttempt > DateTimeOffset.UtcNow)).ToArray();
+            }
+        }
+
         public OmsIrService(Storage storage, HttpClient? httpClient = null, IOmsIrCredentialStore? credentialStore = null)
         {
             credentialScope = hash(storage.GetFullPath(string.Empty).ToUpperInvariant());
@@ -663,7 +678,10 @@ namespace osu.Game.Online.IR
                     snapshot = new OmsIrState(ServiceOrigin.AbsoluteUri, session != null && !requiresLogin && storageFailure == null,
                         session == null ? null : new OmsIrAccount(session.UserId, session.Username),
                         entries.Length, entries.Count(entry => entry.BlockedReason != null),
-                        entries.Count(entry => session == null || !matches(entry, ServiceOrigin, session.UserId)), requiresLogin, busy, message);
+                        entries.Count(entry => session == null || !matches(entry, ServiceOrigin, session.UserId)), requiresLogin, busy, message)
+                    {
+                        CurrentAccountBlockedCount = entries.Count(entry => entry.BlockedReason != null && session != null && matches(entry, ServiceOrigin, session.UserId)),
+                    };
                 }
                 Volatile.Write(ref state, snapshot);
             }
@@ -786,7 +804,7 @@ namespace osu.Game.Online.IR
                             validateAcknowledgement(response, entry);
                             lock (queueLock)
                                 queue!.Remove(entry);
-                            setMessage("IR 已收到本局成绩；重复发送也只保留同一局。");
+                            setMessage($"IR 已收到本局成绩：{entry.ChartLabel}");
                         }
                         catch (OmsIrException exception)
                         {

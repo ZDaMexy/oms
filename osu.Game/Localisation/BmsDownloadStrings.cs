@@ -1,6 +1,7 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
 using osu.Framework.Localisation;
+using osu.Game.Online;
 
 namespace osu.Game.Localisation
 {
@@ -38,6 +39,20 @@ namespace osu.Game.Localisation
         public static LocalisableString Importing => text("importing", "Adding to library");
         public static LocalisableString Available => text("available", "Ready to play");
         public static LocalisableString Cancelled => text("cancelled", "Cancelled");
+        public static LocalisableString Failure(BeatmapDownloadFailure reason) => reason switch
+        {
+            BeatmapDownloadFailure.Timeout => text("timeout", "Download timed out. Retry when the connection is stable."),
+            BeatmapDownloadFailure.TooLarge => text("too_large", "This package exceeds the size limit. Choose a smaller package."),
+            BeatmapDownloadFailure.Incomplete => text("incomplete", "The download was incomplete. Retry the download."),
+            BeatmapDownloadFailure.Source => text("source_failed", "The source could not provide this package. Retry later or choose another source."),
+            BeatmapDownloadFailure.MissingPackage => text("missing_package", "The source no longer has this package. Choose another package."),
+            BeatmapDownloadFailure.Transfer => text("transfer_failed", "Download interrupted. Check the connection and available disk space before retrying."),
+            BeatmapDownloadFailure.Access => text("access_failed", "Cannot access the data folder. Check read and write permissions before retrying."),
+            BeatmapDownloadFailure.InvalidPackage => text("invalid_package", "Import failed. Choose a valid package containing the selected chart."),
+            BeatmapDownloadFailure.ImportStorage => text("import_storage", "Import failed while reading or writing files. Check disk space and file access."),
+            _ => Failed,
+        };
+
         public static LocalisableString Failed => text("failed", "Download or import failed. Please retry.");
         public static LocalisableString NoPackage => text("no_package", "No package available from this source");
         public static LocalisableString UnsupportedChart => text("unsupported_chart", "This chart format or key count is not supported yet");

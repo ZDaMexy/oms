@@ -1286,6 +1286,11 @@ namespace osu.Game
                 HideOmsPages();
                 return;
             }
+            OpenBeatmapBrowser();
+        }
+
+        internal void OpenBeatmapBrowser()
+        {
             if (browserReadingStates.TryGetValue((BeatmapBrowserMode.Value, BeatmapBrowserSource.Value), out var saved))
             {
                 OmsPages.OpenBrowser(saved.Route, saved.Scroll);
@@ -1447,7 +1452,7 @@ namespace osu.Game
 
                 case BmsDownloadState.Failed:
                     notification.State = ProgressNotificationState.Cancelled;
-                    Notifications.Post(new SimpleErrorNotification { Text = LocalisableString.Format("{0} · {1}", task.Package.Name, BmsDownloadStrings.Failed) });
+                    Notifications.Post(new SimpleErrorNotification { Text = LocalisableString.Format("{0} · {1}", task.Package.Name, BmsDownloadStrings.Failure(progress.Failure)) });
                     break;
 
                 case BmsDownloadState.Cancelled:
@@ -1499,7 +1504,7 @@ namespace osu.Game
 
                 case ManiaDownloadState.Failed:
                     notification.State = ProgressNotificationState.Cancelled;
-                    Notifications.Post(new SimpleErrorNotification { Text = LocalisableString.Format("{0} · {1}", task.Set.Title, BmsDownloadStrings.Failed) });
+                    Notifications.Post(new SimpleErrorNotification { Text = LocalisableString.Format("{0} · {1}", task.Set.Title, BmsDownloadStrings.Failure(progress.Failure)) });
                     break;
 
                 case ManiaDownloadState.Cancelled:

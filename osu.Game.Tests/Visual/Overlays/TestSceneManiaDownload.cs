@@ -33,6 +33,8 @@ using osu.Game.Online.Sayobot;
 using osu.Game.Overlays;
 using osu.Game.Overlays.BeatmapListing;
 using osu.Game.Overlays.Notifications;
+using osu.Game.Overlays.FirstRunSetup;
+using osu.Game.Overlays.Settings;
 using osu.Game.Overlays.Toolbar;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms.Beatmaps;
@@ -74,6 +76,26 @@ namespace osu.Game.Tests.Visual.Overlays
         private ManiaDownloadManager manager => ((DownloadGame)Game).Manager;
         private BeatmapSetOverlay nativeDetails => Game.ChildrenOfType<BeatmapSetOverlay>().Single();
         private NewsOverlay nativeNews => Game.ChildrenOfType<NewsOverlay>().Single();
+
+        [TestCase(OmsPlayMode.Mania)]
+        [TestCase(OmsPlayMode.Bms7K)]
+        public void TestFirstRunOpensSelectedChartBrowser(OmsPlayMode mode)
+        {
+            waitForNativePagesAndBrowsers();
+            AddStep("open setup from the main menu", () => Game.FirstRunOverlay.Show());
+            AddUntilStep("welcome step loaded", () => Game.FirstRunOverlay.CurrentScreen is ScreenWelcome { IsLoaded: true });
+            AddStep("continue to interface size", () => Game.FirstRunOverlay.NextButton!.TriggerClick());
+            AddUntilStep("interface size loaded", () => Game.FirstRunOverlay.CurrentScreen is ScreenUIScale { IsLoaded: true });
+            AddStep("continue to charts", () => Game.FirstRunOverlay.NextButton!.TriggerClick());
+            AddUntilStep("chart choices loaded", () => Game.FirstRunOverlay.CurrentScreen is ScreenBeatmaps { IsLoaded: true });
+            AddAssert("no catalogue request before choosing a mode", () => metadata.Requests == 0 && bmsMetadata.Requests == 0);
+            AddStep("choose a mode in setup", () => Game.FirstRunOverlay.CurrentScreen!.ChildrenOfType<SettingsButtonV2>()
+                .Single(button => button.Text.ToString() == mode.DisplayName()).TriggerClick());
+            AddUntilStep("only the selected browser opens", () => Game.FirstRunOverlay.State.Value == Visibility.Hidden
+                && Game.BeatmapBrowserMode.Value == mode && (mode == OmsPlayMode.Mania
+                    ? overlay.State.Value == Visibility.Visible && metadata.Requests > 0 && bmsMetadata.Requests == 0
+                    : Game.BmsDownloads.State.Value == Visibility.Visible && bmsMetadata.Requests > 0 && metadata.Requests == 0));
+        }
 
         [Test]
         public void TestOneBeatmapBrowserUsesRealSourcesAndRestoresFilters()

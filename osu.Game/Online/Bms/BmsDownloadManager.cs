@@ -25,7 +25,7 @@ namespace osu.Game.Online.Bms
     }
 
     public record BmsDownloadProgress(BmsDownloadState State, long Bytes = 0, long? TotalBytes = null,
-                                     IReadOnlyList<BmsDownloadImportedBeatmap>? Imported = null);
+                                     IReadOnlyList<BmsDownloadImportedBeatmap>? Imported = null, BeatmapDownloadFailure Failure = BeatmapDownloadFailure.None);
 
     public sealed class BmsDownloadTask
     {
@@ -143,7 +143,7 @@ namespace osu.Game.Online.Bms
                 budget.CancelAfter(TimeSpan.FromMinutes(30));
 
                 if (task.Package.Size > MaximumPackageBytes)
-                    throw new InvalidDataException("The package exceeds the download size limit.");
+                    throw new PackageSizeLimitException();
 
                 staging = storage.GetFullPath(Path.Combine("bms-downloads", Guid.NewGuid().ToString("N")));
                 Directory.CreateDirectory(staging);
@@ -154,8 +154,10 @@ namespace osu.Game.Online.Bms
                 using (var response = await requestPackage(task.Package.DownloadUrl!, token).ConfigureAwait(false))
                 {
                     long? length = response.Content.Headers.ContentLength;
-                    if (length > MaximumPackageBytes || length == 0)
-                        throw new InvalidDataException("Invalid package size.");
+                    if (length > MaximumPackageBytes)
+                        throw new PackageSizeLimitException();
+                    if (length == 0)
+                        throw new EndOfStreamException("The package is empty.");
 
                     update(task, new BmsDownloadProgress(BmsDownloadState.Downloading, TotalBytes: length ?? task.Package.Size));
 
@@ -170,7 +172,7 @@ namespace osu.Game.Online.Bms
                     {
                         copied = checked(copied + read);
                         if (copied > MaximumPackageBytes)
-                            throw new InvalidDataException("The package exceeds the download size limit.");
+                            throw new PackageSizeLimitException();
 
                         await output.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
 
@@ -182,7 +184,7 @@ namespace osu.Game.Online.Bms
                     }
 
                     if (copied == 0 || (length.HasValue && copied != length.Value))
-                        throw new InvalidDataException("The downloaded package is incomplete.");
+                        throw new EndOfStreamException("The downloaded package is incomplete.");
 
                     await output.FlushAsync(token).ConfigureAwait(false);
                     update(task, new BmsDownloadProgress(BmsDownloadState.Downloading, copied, copied));
@@ -195,12 +197,18 @@ namespace osu.Game.Online.Bms
             }
             catch (OperationCanceledException)
             {
-                terminal = task.Progress with { State = task.Token.IsCancellationRequested ? BmsDownloadState.Cancelled : BmsDownloadState.Failed };
+                terminal = task.Token.IsCancellationRequested
+                    ? task.Progress with { State = BmsDownloadState.Cancelled }
+                    : task.Progress with { State = BmsDownloadState.Failed, Failure = BeatmapDownloadFailure.Timeout };
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 Logger.Log($"BMS package download or import failed.\n{ex}", LoggingTarget.Network);
-                terminal = task.Progress with { State = BmsDownloadState.Failed };
+                terminal = task.Progress with
+                {
+                    State = BmsDownloadState.Failed,
+                    Failure = BeatmapDownloadFailures.For(ex, task.Progress.State == BmsDownloadState.Importing),
+                };
             }
             finally
             {

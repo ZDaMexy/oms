@@ -272,6 +272,44 @@ namespace osu.Game.Tests.Online.IR
             Assert.That(submits, Is.EqualTo(1));
         }
 
+        [Test]
+        public async Task AccountPanelKeepsOfflineAndBlockedPlaysDistinctAfterReconnect()
+        {
+            var blocked = submission();
+            blocked.Payload["chart"] = new JObject { ["title"] = "Blocked chart", ["difficulty"] = "Hard" };
+            var offline = submission();
+            offline.Payload["chart"] = new JObject { ["title"] = "Offline chart", ["difficulty"] = "Normal" };
+            bool online = false;
+            using var http = standardHttp(async (request, token) =>
+            {
+                var payload = JObject.Parse(await request.Content!.ReadAsStringAsync(token));
+                if ((string?)payload["submission_id"] == blocked.SubmissionId.ToString())
+                    return error(HttpStatusCode.UnprocessableEntity, "unsupported_mod");
+                if (!Volatile.Read(ref online))
+                    throw new HttpRequestException("offline");
+                return acknowledge(payload, 1);
+            });
+            using var service = new OmsIrService(storage, http, credentials);
+            await service.LoginAsync("player_one", password);
+            var target = service.CaptureSubmissionTarget()!;
+            await service.QueueSubmissionAsync(target, blocked);
+            await waitUntil(() => service.State.CurrentAccountBlockedCount == 1);
+            await service.QueueSubmissionAsync(target, offline);
+            await waitUntil(() => service.GetPendingPlays(1).Any(p => p.ChartLabel == "Offline chart [Normal]" && p.WaitingForRetry));
+            Assert.That(service.GetPendingPlays(1).Single(p => p.ChartLabel == "Blocked chart [Hard]").BlockedReason, Does.Contain("unsupported_mod"));
+
+            Volatile.Write(ref online, true);
+            await service.RetryPendingAsync();
+            await waitUntil(() => service.State.CurrentAccountPendingCount == 1 && service.State.CurrentAccountBlockedCount == 1);
+            Assert.That(service.GetPendingPlays(1).Single().ChartLabel, Is.EqualTo("Blocked chart [Hard]"));
+            await service.LogoutAsync();
+            Assert.That(service.GetPendingPlays(1), Is.Empty);
+            await service.LoginAsync("player_two", password);
+            Assert.That(service.State.CurrentAccountPendingCount, Is.Zero);
+            Assert.That(service.GetPendingPlays(1), Is.Empty);
+            Assert.That(service.GetPendingPlays(2), Is.Empty);
+        }
+
         [TestCase(HttpStatusCode.UnprocessableEntity, "unsupported_mod")]
         [TestCase(HttpStatusCode.Conflict, "submission_conflict")]
         public async Task UnsupportedAndConflictingSubmissionsStayBlockedUntilManualRetry(HttpStatusCode status, string code)
@@ -286,9 +324,17 @@ namespace osu.Game.Tests.Online.IR
             });
             using var service = new OmsIrService(storage, http, credentials);
             await service.LoginAsync("player_one", password);
-            await service.QueueSubmissionAsync(service.CaptureSubmissionTarget()!, submission());
+            var play = submission();
+            play.Payload["chart"] = new JObject { ["title"] = "First song", ["difficulty"] = "Another" };
+            play.Payload["played_at"] = "2026-12-10T10:00:00Z";
+            await service.QueueSubmissionAsync(service.CaptureSubmissionTarget()!, play);
             await waitUntil(() => service.State.BlockedCount == 1 && !service.State.Busy);
             Assert.That(service.PendingSubmissions.Single().BlockedReason, Does.Contain(code));
+            var detail = service.GetPendingPlays(1).Single();
+            Assert.That(detail.ChartLabel, Is.EqualTo("First song [Another]"));
+            Assert.That(detail.PlayedAt, Is.EqualTo(DateTimeOffset.Parse("2026-12-10T10:00:00Z")));
+            Assert.That(detail.BlockedReason, Does.Contain(code));
+            Assert.That(service.GetPendingPlays(2), Is.Empty);
             await Task.Delay(100);
             Assert.That(requests, Is.EqualTo(1));
             supported = true;

@@ -967,7 +967,7 @@ namespace osu.Game.Tests.Visual.Overlays
                     AddStep("download a package whose server returns 503", () => task = manager.Download(overlay.Cards.Single().Package, normal_md5));
                     AddUntilStep("package failure settles", () => task!.Completion.IsCompleted && task.Progress.State == BmsDownloadState.Failed);
                     AddUntilStep("package failure is explained in Chinese", () => Game.Notifications.AllNotifications.OfType<SimpleErrorNotification>().Any(notification =>
-                        Game.Dependencies.Get<LocalisationManager>().GetLocalisedString(notification.Text).Contains("下载或入库失败，请重试。", StringComparison.Ordinal)));
+                        Game.Dependencies.Get<LocalisationManager>().GetLocalisedString(notification.Text).Contains("来源暂时无法提供此谱包，请稍后重试或更换来源。", StringComparison.Ordinal)));
                     break;
             }
             AddUntilStep("complete exception is retained in the Network log", () => logEntries.Any(entry =>
@@ -981,7 +981,7 @@ namespace osu.Game.Tests.Visual.Overlays
                 notification.Text.ToString().Contains(context, StringComparison.Ordinal)));
             if (kind == "download")
                 AddAssert("only one actionable download failure notification is posted", () => Game.Notifications.AllNotifications.OfType<SimpleErrorNotification>().Count(notification =>
-                    Game.Dependencies.Get<LocalisationManager>().GetLocalisedString(notification.Text).Contains("下载或入库失败，请重试。", StringComparison.Ordinal)), () => Is.EqualTo(1));
+                    Game.Dependencies.Get<LocalisationManager>().GetLocalisedString(notification.Text).Contains("来源暂时无法提供此谱包，请稍后重试或更换来源。", StringComparison.Ordinal)), () => Is.EqualTo(1));
         }
 
         [Test]

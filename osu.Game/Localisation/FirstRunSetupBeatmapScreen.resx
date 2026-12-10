@@ -5,4 +5,7 @@
   <data name="mania_sayobot_button" xml:space="preserve"><value>Open Sayobot beatmap mirror</value></data>
   <data name="bms_download_button" xml:space="preserve"><value>Open hakura bms</value></data>
   <data name="external_link_disclaimer" xml:space="preserve"><value>The above pages link to external websites and are unrelated to the OMS project. If you manage one of the above sites and do not wish it to appear here, please contact the developers promptly. We sincerely apologise.</value></data>
+  <data name="browse_in_oms" xml:space="preserve"><value>Find a chart in OMS</value></data>
+  <data name="use_library" xml:space="preserve"><value>Use an existing library</value></data>
+  <data name="currently_loaded_beatmaps" xml:space="preserve"><value>Playable beatmap sets: {0}</value></data>
 </root>

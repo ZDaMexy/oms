@@ -19,6 +19,7 @@ using osu.Framework.Logging;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
+using osu.Game.Online;
 using osu.Game.Online.Bms;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms.Beatmaps;
@@ -277,6 +278,18 @@ namespace osu.Game.Tests.Online
         }
 
         [Test]
+        public async Task ImportAccessFailureIdentifiesTheDataDirectory()
+        {
+            using var http = new HttpClient(new StubHandler((_, _) => Task.FromResult(responseFor(new ProbeStream(archive_bytes)))));
+            var importer = new StubImporter((_, _, _) => throw new UnauthorizedAccessException());
+            using var manager = new BmsDownloadManager(storage, importer, downloads: http);
+            var task = manager.Download(createPackage(), md5_b);
+            await task.Completion.WaitAsync(wait_limit);
+            Assert.That(task.Progress.Failure, Is.EqualTo(BeatmapDownloadFailure.Access));
+            assertStoragePreservedAndClean();
+        }
+
+        [Test]
         public async Task TestOversizedCatalogueSizeIsRejectedBeforeMakingARequest()
         {
             var handler = new StubHandler((_, _) => throw new InvalidOperationException("An oversized catalogue package must not be requested."));
@@ -288,6 +301,7 @@ namespace osu.Game.Tests.Online
             await task.Completion.WaitAsync(wait_limit);
 
             Assert.That(task.Progress.State, Is.EqualTo(BmsDownloadState.Failed));
+            Assert.That(task.Progress.Failure, Is.EqualTo(BeatmapDownloadFailure.TooLarge));
             Assert.That(handler.Requests, Is.Zero);
             Assert.That(importer.Calls, Is.Zero);
             assertStoragePreservedAndClean();
@@ -306,6 +320,7 @@ namespace osu.Game.Tests.Online
             await task.Completion.WaitAsync(wait_limit);
 
             Assert.That(task.Progress.State, Is.EqualTo(BmsDownloadState.Failed));
+            Assert.That(task.Progress.Failure, Is.EqualTo(length == 0 ? BeatmapDownloadFailure.Incomplete : BeatmapDownloadFailure.TooLarge));
             Assert.That(stream.ReadCalls, Is.Zero);
             Assert.That(stream.Released, Is.True);
             Assert.That(importer.Calls, Is.Zero);

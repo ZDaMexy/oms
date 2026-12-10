@@ -214,7 +214,7 @@ namespace osu.Game.Overlays.Login
                         {
                             RelativeSizeAxes = Axes.X,
                             AutoSizeAxes = Axes.Y,
-                            Text = state.RequiresLogin && state.Account != null ? $"请重新登录 {state.Account.Username}。待上传成绩已保留。" : "离线游玩无需账号。只上传登录后开始并已保存的成绩。",
+                            Text = state.RequiresLogin ? "请重新登录原账号。待上传成绩已保留。" : "离线游玩无需账号。只上传登录后开始并已保存的成绩。",
                         },
                     },
                 },

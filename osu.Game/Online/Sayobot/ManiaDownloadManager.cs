@@ -25,7 +25,7 @@ namespace osu.Game.Online.Sayobot
     }
 
     public record ManiaDownloadProgress(ManiaDownloadState State, long Bytes = 0, long? TotalBytes = null,
-                                       IReadOnlyList<ManiaDownloadImportedBeatmap>? Imported = null);
+                                       IReadOnlyList<ManiaDownloadImportedBeatmap>? Imported = null, BeatmapDownloadFailure Failure = BeatmapDownloadFailure.None);
 
     public sealed class ManiaDownloadTask
     {
@@ -147,8 +147,10 @@ namespace osu.Game.Online.Sayobot
                 using (var response = await requestPackage(task.Set.DownloadUrl, token).ConfigureAwait(false))
                 {
                     long? length = response.Content.Headers.ContentLength;
-                    if (length > MaximumPackageBytes || length == 0)
-                        throw new InvalidDataException("Invalid package size.");
+                    if (length > MaximumPackageBytes)
+                        throw new PackageSizeLimitException();
+                    if (length == 0)
+                        throw new EndOfStreamException("The package is empty.");
 
                     update(task, new ManiaDownloadProgress(ManiaDownloadState.Downloading, TotalBytes: length));
 
@@ -163,7 +165,7 @@ namespace osu.Game.Online.Sayobot
                     {
                         copied = checked(copied + read);
                         if (copied > MaximumPackageBytes)
-                            throw new InvalidDataException("The package exceeds the download size limit.");
+                            throw new PackageSizeLimitException();
 
                         await output.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
 
@@ -175,7 +177,7 @@ namespace osu.Game.Online.Sayobot
                     }
 
                     if (copied == 0 || (length.HasValue && copied != length.Value))
-                        throw new InvalidDataException("The downloaded package is incomplete.");
+                        throw new EndOfStreamException("The downloaded package is incomplete.");
 
                     await output.FlushAsync(token).ConfigureAwait(false);
                     update(task, new ManiaDownloadProgress(ManiaDownloadState.Downloading, copied, copied));
@@ -188,12 +190,18 @@ namespace osu.Game.Online.Sayobot
             }
             catch (OperationCanceledException)
             {
-                terminal = task.Progress with { State = task.Token.IsCancellationRequested ? ManiaDownloadState.Cancelled : ManiaDownloadState.Failed };
+                terminal = task.Token.IsCancellationRequested
+                    ? task.Progress with { State = ManiaDownloadState.Cancelled }
+                    : task.Progress with { State = ManiaDownloadState.Failed, Failure = BeatmapDownloadFailure.Timeout };
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 Logger.Log($"Sayobot mania package download or import failed.\n{ex}", LoggingTarget.Network);
-                terminal = task.Progress with { State = ManiaDownloadState.Failed };
+                terminal = task.Progress with
+                {
+                    State = ManiaDownloadState.Failed,
+                    Failure = BeatmapDownloadFailures.For(ex, task.Progress.State == ManiaDownloadState.Importing),
+                };
             }
             finally
             {

@@ -5,4 +5,7 @@
   <data name="mania_sayobot_button" xml:space="preserve"><value>打开sayobot谱面镜像站</value></data>
   <data name="bms_download_button" xml:space="preserve"><value>打开hakura bms</value></data>
   <data name="external_link_disclaimer" xml:space="preserve"><value>上述页面为对外部页面的引用，与oms项目无关，若您为上述站点的管理人员且不希望站点出现在此，请及时与开发者联系，万分抱歉。</value></data>
+  <data name="browse_in_oms" xml:space="preserve"><value>在 OMS 里找谱</value></data>
+  <data name="use_library" xml:space="preserve"><value>使用已有谱库</value></data>
+  <data name="currently_loaded_beatmaps" xml:space="preserve"><value>可玩的谱集：{0}</value></data>
 </root>

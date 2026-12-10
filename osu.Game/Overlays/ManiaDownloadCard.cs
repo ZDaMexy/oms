@@ -115,7 +115,7 @@ namespace osu.Game.Overlays
 
             StatusText.Text = task?.Progress.State switch
             {
-                ManiaDownloadState.Failed => BmsDownloadStrings.Failed,
+                ManiaDownloadState.Failed => BmsDownloadStrings.Failure(task.Progress.Failure),
                 ManiaDownloadState.Cancelled => BmsDownloadStrings.Cancelled,
                 _ => string.Empty,
             };

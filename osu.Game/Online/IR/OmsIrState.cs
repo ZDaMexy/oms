@@ -13,9 +13,15 @@ namespace osu.Game.Online.IR
     public sealed record OmsIrSubmissionTarget(Uri ServiceUri, long UserId);
 
     public sealed record OmsIrState(string ServiceAddress, bool Enabled, OmsIrAccount? Account, int PendingCount, int BlockedCount,
-                                   int WaitingOtherAccountCount, bool RequiresLogin, bool Busy, string Message);
+                                   int WaitingOtherAccountCount, bool RequiresLogin, bool Busy, string Message)
+    {
+        public int CurrentAccountPendingCount => PendingCount - WaitingOtherAccountCount;
+        public int CurrentAccountBlockedCount { get; init; }
+    }
 
     public sealed record OmsIrPendingSubmission(Guid SubmissionId, OmsIrSubmissionTarget Target, string? BlockedReason);
+
+    internal sealed record OmsIrPendingPlay(string ChartLabel, DateTimeOffset? PlayedAt, string? BlockedReason, bool WaitingForRetry);
 
     public sealed class OmsIrException : Exception
     {
