@@ -241,6 +241,9 @@ namespace osu.Game.Rulesets.Bms.UI
             ArgumentNullException.ThrowIfNull(result);
             ArgumentOutOfRangeException.ThrowIfNegative(objectId);
 
+            if (HitExplosionPoolCapacity == 0)
+                return;
+
             if (hitExplosionPool.CountInUse >= HitExplosionPoolCapacity)
             {
                 HitExplosionCapacityDropCount++;
