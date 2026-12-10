@@ -16,8 +16,9 @@ from beatoraja_author import material_bindings, material_templates, source_path
 from beatoraja_native import anchor, colour, native_colour, native_rect, node_rect, scene_properties
 
 
-_MOTION_CLOCKS = {"timing.time", "input.motion-counts-1", "input.motion-counts-2",
-                  "input.motion-revolutions-1", "input.motion-revolutions-2"}
+_STAGE_CLOCKS = {f"input.{quantity}-{stage}": stage for stage in (1, 2)
+                 for quantity in ("motion-counts", "motion-revolutions", "turntable-revolutions")}
+_MOTION_CLOCKS = {"timing.time", *_STAGE_CLOCKS}
 
 
 def _quad_mapping(quad, rect):
@@ -187,7 +188,8 @@ def _export(author, options, keymode, presentation, sink, canvas, module):
                 keys = track["keyframes"]
                 if (track.get("type") != "tween" or track.get("easing") != "linear" or not track.get("loop")
                         or len(keys) != 2 or keys[0]["time"] != 0 or keys[0]["value"] != 0
-                        or keys[1]["time"] <= 0 or abs(keys[1]["value"]) != 360):
+                        or keys[1]["time"] <= 0 or abs(keys[1]["value"]) != 360
+                        or (track["clock"].startswith("input.turntable-revolutions-") and keys[1]["time"] != 1)):
                     gap(node, "unqualified-turntable-motion-track", track=track["id"])
                     return
                 current_motions.append(track["clock"])
@@ -255,14 +257,14 @@ def _export(author, options, keymode, presentation, sink, canvas, module):
             if any(any(not math.isclose(a, b, abs_tol=1e-6) for a, b in zip(pivot, center)) for _, pivot in motions):
                 gap(node, "turntable-rotation-pivots-need-bake")
                 return
-            groups = {int(clock.rsplit("-", 1)[1]) for clock, _ in motions if clock.startswith("input.motion-")}
+            groups = {_STAGE_CLOCKS[clock] for clock, _ in motions if clock in _STAGE_CLOCKS}
             if len(groups) != 1 or presentation != "dp" and groups != {1}:
                 gap(node, "turntable-native-stage-unresolved")
                 return
             offset = groups.pop()
             gap(node, "native-scratch-motion", native_offset=offset,
                 source_clocks=sorted({clock for clock, _ in motions}),
-                detail="beatoraja scratch angle includes host automatic rotation and key acceleration; it is not the OMS timing/motion-counts/motion-revolutions sum.")
+                detail="beatoraja's native scratch offset supplies the mounted stage's rotation, including automatic movement and digital scratch input.")
         resource = contribution.resources[properties["resource"]]
         if resource["type"] != "texture":
             raise ValueError("Decoration sprite requires its declared texture")

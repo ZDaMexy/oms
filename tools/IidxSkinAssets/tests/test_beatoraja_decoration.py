@@ -59,12 +59,12 @@ class DecorationTests(unittest.TestCase):
         self.sink = AssetSink(self.author_root, self.output)
         ini = "\n".join('[BmsMaterial]\nTarget: global ruleset=bms keymode=' + mode + ' presentation=' + side
                         + '\ndecoration: resource Provide "marker-' + side + '"'
-                        for mode, side in (("7k", "p1"), ("7k", "p2"), ("14k", "dp")))
+                        for mode, side in (("5k", "p1"), ("5k", "p2"), ("7k", "p1"), ("7k", "p2"), ("14k", "dp")))
         self.parts = {"frame": contribution("frame", ini=ini)}
         self.author = SimpleNamespace(root=self.author_root, family="standard", modules=self.parts,
                                       contribution=lambda module, options: self.parts[module])
 
-    def add_turntables(self):
+    def add_turntables(self, unified=False):
         templates, tracks = [], []
         for mode in ("p1", "p2", "dp"):
             children = []
@@ -76,8 +76,11 @@ class DecorationTests(unittest.TestCase):
                 spin = node(prefix + ".spin", properties={"x": .25 if group == 1 else .75, "y": .5,
                             "width": .1, "height": .2, "origin": "centre"}, children=[counts])
                 children.append(spin)
-                tracks += [motion(spin["id"], "timing.time"), motion(counts["id"], "input.motion-counts-" + str(group)),
-                           motion(sprite["id"], "input.motion-revolutions-" + str(group))]
+                if unified:
+                    tracks.append(motion(sprite["id"], f"input.turntable-revolutions-{group}"))
+                else:
+                    tracks += [motion(spin["id"], "timing.time"), motion(counts["id"], "input.motion-counts-" + str(group)),
+                               motion(sprite["id"], "input.motion-revolutions-" + str(group))]
                 if mode == "p2":
                     tracks[-1]["keyframes"][-1]["value"] = -360
                     tracks.append(quad(sprite["id"], [[1, 0, 1], [0, 0, 1], [0, 1, 1], [1, 1, 1]]))
@@ -98,6 +101,21 @@ class DecorationTests(unittest.TestCase):
                 with Image.open(self.output / self.sink.source[result["image"][0]["src"]]["path"]) as flipped:
                     self.assertEqual([flipped.getpixel((x, y)) for y in range(2) for x in range(2)], [self.pattern[i] for i in (1, 0, 3, 2)])
                 self.assertEqual(result["destination"][0]["dst"][0]["a"], 191)
+
+    def test_turntable_revolutions_use_the_mounted_stage_once_per_revolution(self):
+        self.add_turntables(unified=True)
+        for keymode, mode, stages in (("5k", "p1", [1]), ("5k", "p2", [1]), ("7k", "p1", [1]),
+                                      ("7k", "p2", [1]), ("14k", "dp", [1, 2])):
+            result = export_turntable(self.author, {}, keymode, mode, self.sink, (0, 0, 200, 100))
+            self.assertEqual([d["offsets"] for d in result["destination"]], [[s] for s in stages])
+            self.assertEqual([g["source_clocks"] for g in result["gaps"] if g["code"] == "native-scratch-motion"],
+                             [[f"input.turntable-revolutions-{s}"] for s in stages])
+
+        track = next(t for t in self.parts["turntable"].scene["tracks"] if t["target"] == "p11.sprite")
+        track["keyframes"][-1]["time"] = 2
+        result = export_turntable(self.author, {}, "7k", "p1", self.sink, (0, 0, 200, 100))
+        self.assertEqual(result["destination"], [])
+        self.assertIn("unqualified-turntable-motion-track", [g["code"] for g in result["gaps"]])
 
     def test_fixed_quad_keeps_real_keycap_overhang_and_rejects_shear(self):
         sprite = node("key", "projective-sprite")
