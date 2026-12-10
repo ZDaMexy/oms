@@ -12,6 +12,7 @@
 | 共用OMS作者生成 | `build_skin.py`、`customization_modules.py` | 节点、模块和材料闭包有OMS合同；Standard通过`standard_components.py`复用其中函数，不能因共享Python代码就认作beatoraja格式 |
 | Standard配方与整合 | `compose_standard_sources.py`、`compose_standard_research.py`、`standard_*.py`、`build_standard_skin.py` | 只消费Standard明确来源及组成库；各来源族的配方与缺口独立 |
 | Lightning配方与整合 | `build_omni_skin.py`、`build_lighting_*.py`、`lighting_*.py` | 使用Lightning独立来源、冻结作者及增量链；旧文件名保留，停止边界沿状态页 |
+| 两套 OMS 成品的转盘运动 | `python tools/IidxSkinAssets/omni_turntable_motion.py <原有OSK> <新OSK>` | 从原配方导出的 Standard v26111000 或 Lightning v26102902 接续。按 Turntable 模块的实际引用更新盘面，保留左右侧、DP 分组、原图、投影及圆心。输出路径须为新文件，标准输出是生成收据。 |
 | OMS检查与实际游玩 | [SkinAuthoring](../SkinAuthoring/)、[StandardSkinCapture](../StandardSkinCapture/README.md)及各作品既有验证入口 | CLI只证明对应作者合同；实际Player证据须匹配候选和宿主，Standard取景不代签Lightning或beatoraja |
 | beatoraja原生导出 | `beatoraja_author.py`、`beatoraja_native.py`、`beatoraja_materials.py`、`beatoraja_widgets.py`、`beatoraja_hud.py`、`beatoraja_graph.py`、`beatoraja_decoration.py`、`beatoraja_timing.py`、`beatoraja_covers.py`、`beatoraja_export.py` | 只读一族冻结作者，保留first-match/DP选择、原图尺寸、原生计时与明确gaps；独立导出器用于小切片验证，不修改OMS作者或运行时 |
 | beatoraja动画挡板 | `beatoraja_cover_atlas.py`、`beatoraja_covers.py` | 把完整验证帧无损排列为最大2048边长的规则grid；同族Cover/Lift/Graph共享资产，仍使用原生Slider/Hidden/Lift移动与裁切。只读timer精确选格，另按原帧范围控制显示；保留原fps、loopStart、空终止帧、层序与blend。重排逐源PNG和逐目标页处理，缓存只在一个AssetSink内复用；不跨作者共享 |
