@@ -362,8 +362,16 @@ namespace osu.Game.Skinning.Gameplay
 
         public double LastGameplayTime { get; private set; }
 
+        private readonly Func<int, double, double>? turntableRevolutions;
+
         public GameplaySkinSceneRuntimeHost(GameplaySkinLayoutPublication publication, GameplaySkinEventStream eventStream)
+            : this(publication, eventStream, null)
         {
+        }
+
+        internal GameplaySkinSceneRuntimeHost(GameplaySkinLayoutPublication publication, GameplaySkinEventStream eventStream, Func<int, double, double>? turntableRevolutions)
+        {
+            this.turntableRevolutions = turntableRevolutions;
             Publication = publication ?? throw new ArgumentNullException(nameof(publication));
             EventStream = eventStream ?? throw new ArgumentNullException(nameof(eventStream));
 

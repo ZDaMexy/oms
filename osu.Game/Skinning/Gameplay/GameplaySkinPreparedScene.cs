@@ -800,6 +800,7 @@ namespace osu.Game.Skinning.Gameplay
             GameplaySkinSceneBindingSource.InputMotionCounts2 => GameplaySkinSceneStateFamily.Input,
             GameplaySkinSceneBindingSource.InputMotionRevolutions1 => GameplaySkinSceneStateFamily.Input,
             GameplaySkinSceneBindingSource.InputMotionRevolutions2 => GameplaySkinSceneStateFamily.Input,
+            GameplaySkinSceneBindingSource.InputTurntableRevolutions1 or GameplaySkinSceneBindingSource.InputTurntableRevolutions2 => GameplaySkinSceneStateFamily.Time | GameplaySkinSceneStateFamily.Input,
             GameplaySkinSceneBindingSource.InputMotionAvailable1 => GameplaySkinSceneStateFamily.Input,
             GameplaySkinSceneBindingSource.InputMotionAvailable2 => GameplaySkinSceneStateFamily.Input,
             GameplaySkinSceneBindingSource.JudgementCountFast => GameplaySkinSceneStateFamily.Score,

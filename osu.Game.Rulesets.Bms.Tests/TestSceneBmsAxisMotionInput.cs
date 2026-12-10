@@ -75,6 +75,33 @@ namespace osu.Game.Rulesets.Bms.Tests
             AddUntilStep("the adjustment consumer receives the input reset", () => resets > 0);
         }
 
+        [Test]
+        public void TestTurntableHandsOffBetweenDigitalAxisAndIdleWithoutMovingTheOtherDeck()
+        {
+            arrange(BmsLongNoteMode.LN, hid: false, longNote: false);
+            AddStep("enable the authored platter", () => renderer.Input.EnableTurntablePresentation());
+            seekTo(() => 200);
+            AddStep("press the digital scratch", () => renderer.Input.TriggerOmsActionPressed(OmsAction.Key1P_Scratch));
+            seekTo(() => 450);
+            AddAssert("digital scratch runs faster than the idle second deck", () =>
+                Math.Abs(renderer.Input.GetTurntableRevolutions(0, 450) - 0.7) < 0.001
+                && Math.Abs(renderer.Input.GetTurntableRevolutions(1, 450) - 0.45) < 0.001);
+            AddStep("release the key", () => renderer.Input.TriggerOmsActionReleased(OmsAction.Key1P_Scratch));
+            seekTo(() => 700);
+            double beforeAxis = 0;
+            AddStep("observe the pre-input angle", () => beforeAxis = renderer.Input.GetTurntableRevolutions(0, 700));
+            move();
+            AddAssert("the physical pulse adds its four counts exactly once", () =>
+                Math.Abs(renderer.Input.GetTurntableRevolutions(0, 700) - beforeAxis - 4.0 / 360) < 0.001);
+            seekTo(() => 725);
+            AddAssert("a held physical disc stays at its measured position", () =>
+                Math.Abs(renderer.Input.GetTurntableRevolutions(0, 725) - beforeAxis - 4.0 / 360) < 0.001);
+            seekTo(() => 825);
+            AddAssert("idle rotation resumes after the 50 ms axis timeout", () =>
+                Math.Abs(renderer.Input.GetTurntableRevolutions(0, 825) - beforeAxis - 4.0 / 360 - 0.075) < 0.001
+                && Math.Abs(renderer.Input.GetTurntableRevolutions(1, 825) - 0.825) < 0.001);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void TestAcceptedMotionPresentationUsesActualInputAndClearsWithEpoch(bool hid)

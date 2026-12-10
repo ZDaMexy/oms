@@ -43,6 +43,10 @@ namespace osu.Game.Rulesets.Bms.Input
         private readonly BmsScratchMotionTracker scratchMotion;
         private (double Counts1, double Revolutions1, double Counts2, double Revolutions2) scratchPresentationMotion;
         private bool hasScratchPresentationMotion;
+        private BmsTurntableMotion[]? turntables;
+
+        [Resolved(canBeNull: true)]
+        private GameplayClockContainer? gameplayClockContainer { get; set; }
         private readonly GameplayInputQueue<DeviceInput> deviceInputQueue;
         private readonly Action<OmsHidInputEvent> receiveHidInput;
         private readonly HashSet<int> boundJoystickButtons = new HashSet<int>();
@@ -116,6 +120,8 @@ namespace osu.Game.Rulesets.Bms.Input
         private void load(RealmAccess? realmAccess)
         {
             applyBindings(OmsBmsBindingResolver.GetBindingsOrDefault(realmAccess, variant));
+            if (gameplayClockContainer != null)
+                gameplayClockContainer.OnSeek += resetTurntables;
         }
 
         internal void ActivateRawKeyboard()
@@ -162,6 +168,22 @@ namespace osu.Game.Rulesets.Bms.Input
                || lane == BmsAction.Scratch1 && releasing != BmsAction.Scratch1Motion && KeyBindingContainer.PressedActions.Contains(BmsAction.Scratch1Motion)
                || lane == BmsAction.Scratch2 && releasing != BmsAction.Scratch2Motion && KeyBindingContainer.PressedActions.Contains(BmsAction.Scratch2Motion);
 
+        internal void EnableTurntablePresentation()
+        {
+            if (turntables != null)
+                return;
+
+            turntables = new BmsTurntableMotion[2];
+        }
+
+        private void resetTurntables()
+        {
+            if (turntables != null)
+                Array.Clear(turntables);
+        }
+
+        internal double GetTurntableRevolutions(int group, double time) => turntables?[group].At(time) ?? time / 1000;
+
         internal bool ScratchPresentationMotionAvailable => UseParentInput && liveInputEnabled && hasScratchPresentationMotion;
 
         internal (double Counts1, double Revolutions1, double Counts2, double Revolutions2) GetScratchPresentationMotion()
@@ -179,6 +201,12 @@ namespace osu.Game.Rulesets.Bms.Input
             }
 
             scratchMotion.Observe(motion, toDeviceTime(Time.Current));
+
+            if (turntables != null && motion.Action is OmsAction.Key1P_Scratch or OmsAction.Key2P_Scratch)
+            {
+                int group = motion.Action == OmsAction.Key1P_Scratch ? 0 : 1;
+                turntables[group].MoveAxis(Time.Current, motion.Mode == OmsAxisMode.RelativeMotion ? motion.Delta / 360.0 : motion.Delta);
+            }
 
             // Presentation only: retain the accepted direction without changing lane attacks, judgement or replay.
             // Relative counts and calibrated revolutions deliberately remain separate physical units.
@@ -258,6 +286,19 @@ namespace osu.Game.Rulesets.Bms.Input
             if (!hasPreparedInput && UseParentInput)
                 hidDeviceHandler?.PollOnce();
             base.Update();
+
+            if (turntables != null)
+            {
+                updateTurntable(0, BmsAction.Scratch1);
+                updateTurntable(1, BmsAction.Scratch2);
+            }
+        }
+
+        private void updateTurntable(int group, BmsAction action)
+        {
+            bool held = IsLaneHeld(action);
+            // A replay may carry a motion hold without its physical direction. Only live axes take over the motor.
+            turntables![group].SetInput(Time.Current, held, ScratchPresentationMotionAvailable && IsScratchMotionHeld(action));
         }
 
         double? IFrameStableInputHandler.NextInputTime
@@ -487,6 +528,8 @@ namespace osu.Game.Rulesets.Bms.Input
                     mouseAxisSource.RelativeMouseMoved -= onRelativeMouseMoved;
                     mouseAxisSource.InputReset -= onMouseInputReset;
                 }
+                if (gameplayClockContainer != null)
+                    gameplayClockContainer.OnSeek -= resetTurntables;
                 mouseCapture?.Dispose();
                 hostActive?.UnbindAll();
                 deviceInputQueue.Dispose();

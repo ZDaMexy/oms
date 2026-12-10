@@ -92,6 +92,8 @@ namespace osu.Game.Skinning.Gameplay
                 case GameplaySkinSceneBindingSource.TimingBeatPhase: value = timingState.Beat - Math.Floor(timingState.Beat); return true;
                 case GameplaySkinSceneBindingSource.ArrivalTime: value = arrivalFor(node) ?? 0; return true;
                 case GameplaySkinSceneBindingSource.ArrivalRemaining: value = arrivalFor(node) is double arrival ? arrival - sceneGameplayTime : 0; return true;
+                case GameplaySkinSceneBindingSource.InputTurntableRevolutions1: value = turntableRevolutions?.Invoke(0, sceneGameplayTime) ?? sceneGameplayTime / 1000; return true;
+                case GameplaySkinSceneBindingSource.InputTurntableRevolutions2: value = turntableRevolutions?.Invoke(1, sceneGameplayTime) ?? sceneGameplayTime / 1000; return true;
                 case GameplaySkinSceneBindingSource.InputMotionCounts1: value = motionForGroup(0)?.MotionCounts ?? 0; return true;
                 case GameplaySkinSceneBindingSource.InputMotionCounts2: value = motionForGroup(1)?.MotionCounts ?? 0; return true;
                 case GameplaySkinSceneBindingSource.InputMotionRevolutions1: value = motionForGroup(0)?.MotionRevolutions ?? 0; return true;

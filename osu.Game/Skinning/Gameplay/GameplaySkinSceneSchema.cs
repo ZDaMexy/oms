@@ -550,6 +550,8 @@ namespace osu.Game.Skinning.Gameplay
         GaugeIncreaseAvailable = 113,
         ScrollPreviewPhase = 114,
         ScrollPreviewAvailable = 115,
+        InputTurntableRevolutions1 = 116,
+        InputTurntableRevolutions2 = 117,
     }
 
     public enum GameplaySkinSceneEvent
@@ -1121,6 +1123,8 @@ namespace osu.Game.Skinning.Gameplay
             "input.motion-counts-2" => GameplaySkinSceneBindingSource.InputMotionCounts2,
             "input.motion-revolutions-1" => GameplaySkinSceneBindingSource.InputMotionRevolutions1,
             "input.motion-revolutions-2" => GameplaySkinSceneBindingSource.InputMotionRevolutions2,
+            "input.turntable-revolutions-1" => GameplaySkinSceneBindingSource.InputTurntableRevolutions1,
+            "input.turntable-revolutions-2" => GameplaySkinSceneBindingSource.InputTurntableRevolutions2,
             "input.motion-available-1" => GameplaySkinSceneBindingSource.InputMotionAvailable1,
             "input.motion-available-2" => GameplaySkinSceneBindingSource.InputMotionAvailable2,
             "judgement.count.fast" => GameplaySkinSceneBindingSource.JudgementCountFast,

@@ -144,6 +144,30 @@ namespace osu.Game.Tests.NonVisual.Skinning
             }
         }
 
+        [TestCase("input.turntable-revolutions-1", 0)]
+        [TestCase("input.turntable-revolutions-2", 1)]
+        public void TestTurntableUsesTheSelectedDeckAndFallsBackToIdleWithoutScratchInput(string clock, int deck)
+        {
+            using Texture texture = new DummyRenderer().CreateTexture(8, 8);
+            using GameplaySkinLayoutPublication publication = liveClockPublication(texture, clock);
+            using GameplaySkinEventStream stream = createStream(publication);
+            using GameplaySkinEventProducer producer = stream.CreateProducer();
+            using var idle = new GameplaySkinSceneRuntimeHost(publication, stream);
+            using var moving = new GameplaySkinSceneRuntimeHost(publication, stream, (group, time) =>
+            {
+                Assert.That(group, Is.EqualTo(deck));
+                return time / 1000 - 0.5;
+            });
+            producer.SynchroniseTiming(250, publication.PreparedScene.InitialEventState.Timing);
+            idle.ProcessFrame();
+            moving.ProcessFrame();
+            Assert.That(runtime(idle, "phase").TransformDrawable.Rotation, Is.EqualTo(90));
+            Assert.That(runtime(moving, "phase").TransformDrawable.Rotation, Is.EqualTo(270));
+            moving.ProcessFrame();
+            Assert.That(runtime(moving, "phase").TransformDrawable.Rotation, Is.EqualTo(270));
+            Assert.That(moving.RuntimeFaults, Is.Empty);
+        }
+
         [Test]
         public void TestReadOnlyPhaseClockSamplesNegativeMotionAndBeatWithoutInventingPresses()
         {

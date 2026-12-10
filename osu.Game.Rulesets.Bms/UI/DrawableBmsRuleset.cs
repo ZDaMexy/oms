@@ -310,7 +310,8 @@ namespace osu.Game.Rulesets.Bms.UI
                 dependencies.Cache(GameplaySkinEventRuntime);
                 dependencies.Cache(GameplaySkinEventRuntime.EventStream);
 
-                GameplaySkinSceneRuntime = new GameplaySkinSceneRuntimeHost(publication, GameplaySkinEventRuntime.EventStream);
+                GameplaySkinSceneRuntime = new GameplaySkinSceneRuntimeHost(publication, GameplaySkinEventRuntime.EventStream,
+                    (group, time) => gameplaySkinInputManager?.GetTurntableRevolutions(group, time) ?? time / 1000);
                 dependencies.Cache(GameplaySkinSceneRuntime);
             }
 
@@ -706,6 +707,11 @@ namespace osu.Game.Rulesets.Bms.UI
             gameplaySkinInputManager = KeyBindingInputManager as BmsInputManager;
             if (gameplaySkinInputManager != null)
             {
+                var scene = GameplaySkinSceneRuntime!.PreparedScene.Program;
+                if (scene.UsesBindingSource(GameplaySkinSceneBindingSource.InputTurntableRevolutions1)
+                    || scene.UsesBindingSource(GameplaySkinSceneBindingSource.InputTurntableRevolutions2))
+                    gameplaySkinInputManager.EnableTurntablePresentation();
+
                 gameplaySkinInputManager.Router.ActionPressed += onGameplaySkinInputPressed;
                 gameplaySkinInputManager.Router.ActionReleased += onGameplaySkinInputReleased;
             }

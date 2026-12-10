@@ -52,7 +52,7 @@ namespace osu.Game.Skinning.Gameplay
         private static readonly HashSet<string> binding_source_ids = new(StringComparer.Ordinal)
         {
             "preparation.available", "preparation.active", "preparation.elapsed", "preparation.remaining", "preparation.ready", "preparation.ready-elapsed", "arrival.first-row", "arrival.cue-opacity",
-            "timing.time", "timing.elapsed", "presentation.elapsed", "timing.start-available", "timing.beat-phase", "arrival.available", "arrival.time", "arrival.remaining", "arrival.visible", "input.motion-counts-1", "input.motion-counts-2", "input.motion-revolutions-1", "input.motion-revolutions-2", "input.motion-available-1", "input.motion-available-2", "judgement.count.fast", "judgement.count.slow", "offset.value", "offset.available", "offset.automatic", "offset.automatic-available", "score.personal-best", "score.personal-best-progress", "score.personal-best-available", "score.rank-aaa", "score.rank-aa", "score.rank-a", "score.rank-aaa-progress", "score.rank-aa-progress", "score.rank-a-progress", "score.rank-available",
+            "timing.time", "timing.elapsed", "presentation.elapsed", "timing.start-available", "timing.beat-phase", "arrival.available", "arrival.time", "arrival.remaining", "arrival.visible", "input.motion-counts-1", "input.motion-counts-2", "input.motion-revolutions-1", "input.motion-revolutions-2", "input.turntable-revolutions-1", "input.turntable-revolutions-2", "input.motion-available-1", "input.motion-available-2", "judgement.count.fast", "judgement.count.slow", "offset.value", "offset.available", "offset.automatic", "offset.automatic-available", "score.personal-best", "score.personal-best-progress", "score.personal-best-available", "score.rank-aaa", "score.rank-aa", "score.rank-a", "score.rank-aaa-progress", "score.rank-aa-progress", "score.rank-a-progress", "score.rank-available",
             "score.pacemaker-next", "score.pacemaker-next-progress", "score.pacemaker-next-label", "score.pacemaker-next-available",
             "judgement.timing-direction", "judgement.keys-timing-direction", "judgement.scratch-timing-direction",
             "layout.ruleset", "layout.presentation", "layout.stage", "layout.group", "layout.lane", "input.pressed", "gameplay.full-combo", "object.state", "judgement.result", "judgement.offset",
@@ -713,7 +713,8 @@ namespace osu.Game.Skinning.Gameplay
                     || (binding.Source is GameplaySkinSceneBindingSource.JudgementOffset or GameplaySkinSceneBindingSource.TimingBeat
                         or GameplaySkinSceneBindingSource.TimingTime or GameplaySkinSceneBindingSource.ArrivalTime or GameplaySkinSceneBindingSource.ArrivalRemaining
                         or GameplaySkinSceneBindingSource.InputMotionCounts1 or GameplaySkinSceneBindingSource.InputMotionCounts2
-                        or GameplaySkinSceneBindingSource.InputMotionRevolutions1 or GameplaySkinSceneBindingSource.InputMotionRevolutions2 or GameplaySkinSceneBindingSource.OffsetValue
+                        or GameplaySkinSceneBindingSource.InputMotionRevolutions1 or GameplaySkinSceneBindingSource.InputMotionRevolutions2
+                        or GameplaySkinSceneBindingSource.InputTurntableRevolutions1 or GameplaySkinSceneBindingSource.InputTurntableRevolutions2 or GameplaySkinSceneBindingSource.OffsetValue
                         || optionSource(binding.SourceId, context.Manifest) is { Kind: GameplaySkinOptionKind.Number, Minimum: < 0 }
                         || numericSource(binding.SourceId, context)?.CanBeNegative == true)
                         && !declaration.Font.CanRender("-"))
@@ -1970,7 +1971,7 @@ namespace osu.Game.Skinning.Gameplay
                        || option.Kind == GameplaySkinOptionKind.Toggle && (number_properties.Contains(property) || boolean_properties.Contains(property));
             }
 
-            bool sourceIsNumber = source is "timing.time" or "timing.elapsed" or "presentation.elapsed" or "timing.beat-phase" or "arrival.time" or "arrival.remaining" or "input.motion-counts-1" or "input.motion-counts-2" or "input.motion-revolutions-1" or "input.motion-revolutions-2" or "judgement.count.fast" or "judgement.count.slow" or "offset.value" or "score.personal-best" or "score.personal-best-progress" or "score.rank-aaa" or "score.rank-aa" or "score.rank-a" or "score.rank-aaa-progress" or "score.rank-aa-progress" or "score.rank-a-progress"
+            bool sourceIsNumber = source is "timing.time" or "timing.elapsed" or "presentation.elapsed" or "timing.beat-phase" or "arrival.time" or "arrival.remaining" or "input.motion-counts-1" or "input.motion-counts-2" or "input.motion-revolutions-1" or "input.motion-revolutions-2" or "input.turntable-revolutions-1" or "input.turntable-revolutions-2" or "judgement.count.fast" or "judgement.count.slow" or "offset.value" or "score.personal-best" or "score.personal-best-progress" or "score.rank-aaa" or "score.rank-aa" or "score.rank-a" or "score.rank-aaa-progress" or "score.rank-aa-progress" or "score.rank-a-progress"
                 or "score.pacemaker-next" or "score.pacemaker-next-progress"
                 or "preparation.elapsed" or "preparation.remaining" or "preparation.ready-elapsed" or "arrival.cue-opacity"
                 or "judgement.offset" or "score.value" or "score.accuracy" or "combo.value" or "combo.maximum" or "gauge.value" or "gauge.maximum" or "gauge.clear-threshold"
