@@ -164,7 +164,7 @@ foreach ($name in @('oms-simple', 'oms-simpletou')) {
 }
 $toolSource = Join-Path $publishedAuthoring 'tool-source'
 [IO.Directory]::CreateDirectory($toolSource) | Out-Null
-foreach ($name in @('SkinAuthoring.csproj', 'Program.cs', 'SkinRecipe.cs', 'SkinPreview.cs')) {
+foreach ($name in @('SkinAuthoring.csproj', 'Program.cs', 'SkinRecipe.cs', 'SkinRecipe.CompactArtwork.cs', 'SkinPreview.cs')) {
     $sourceFile = Join-Path $repoRoot "tools/SkinAuthoring/$name"
     Assert-OrdinaryDeliveryEntry $sourceFile
     Copy-Item -LiteralPath $sourceFile -Destination $toolSource

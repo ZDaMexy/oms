@@ -1,5 +1,6 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
+using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
 namespace SkinAuthoring
@@ -28,7 +29,7 @@ namespace SkinAuthoring
             draw(Path.Combine(scene, "gauge-cells-mania.png"), 1000, 40, (x, y, w, h) => gaugeCell(x, y, w, h, mania));
         }
 
-        private static void drawCompactDeck(string assets, bool bms, Rgba32 accent)
+        private static void drawCompactDeck(string assets, bool bms, Rgba32 accent, bool catalogNotes)
         {
             if (bms)
             {
@@ -58,16 +59,19 @@ namespace SkinAuthoring
             draw(Path.Combine(assets, "bar.png"), 256, 32, (x, y, w, _) => y == 15
                 ? mix(steel, accent, x is < 24 || x >= w - 24 ? 0.40 : 0.08, 105)
                 : default);
-            draw(Path.Combine(assets, "frame.png"), 256, 256, (x, y, w, h) => deckRail(x, y, w, h, accent));
-            draw(Path.Combine(assets, "plate.png"), 256, 256, (x, y, w, h) =>
-            {
-                const int plate_height = 96;
-                int plateRow = y * plate_height / h;
-                Rgba32 plate = bms ? mix(carbon, bezel, 0.38 + 0.37 * (1 - plateRow / (double)plate_height)) : deckBase(plateRow, plate_height);
-                Rgba32 rail = deckRail(x, y, w, h, accent);
-                // Bake the rail into the plate so the same frame is visible between scrolling objects.
-                return mix(plate, rail, rail.A / 255.0);
-            });
+            if (!catalogNotes || !bms)
+                draw(Path.Combine(assets, "frame.png"), 256, 256, (x, y, w, h) => deckRail(x, y, w, h, accent));
+            if (catalogNotes)
+                drawAuthoredDeckPlate(Path.Combine(assets, "plate.png"), bms, accent);
+            else
+                draw(Path.Combine(assets, "plate.png"), 256, 256, (x, y, w, h) =>
+                {
+                    const int plate_height = 96;
+                    int plateRow = y * plate_height / h;
+                    Rgba32 plate = bms ? mix(carbon, bezel, 0.38 + 0.37 * (1 - plateRow / (double)plate_height)) : deckBase(plateRow, plate_height);
+                    Rgba32 rail = deckRail(x, y, w, h, accent);
+                    return mix(plate, rail, rail.A / 255.0);
+                });
             if (!bms)
             {
                 // The legacy stage gauge projects across each lane group. Keep it as a fine lower-edge
@@ -80,8 +84,29 @@ namespace SkinAuthoring
             draw(Path.Combine(assets, "stage.png"), 256, 256, (_, y, _, h) => mix(carbon, bezel, y < h * 0.70 ? 0.07 : 0.36));
             draw(Path.Combine(assets, "bga-frame.png"), 1024, 768, (x, y, w, h) => videoBezel(x, y, w, h, accent));
             draw(Path.Combine(assets, "scratch-platter.png"), 512, 512, (x, y, w, _) => platter(x, y, w, accent, false));
-            draw(Path.Combine(assets, "flash.png"), 192, 256, (x, y, w, h) => keyLight(x, y, w, h, accent));
+            if (!catalogNotes)
+                draw(Path.Combine(assets, "flash.png"), 192, 256, (x, y, w, h) => keyLight(x, y, w, h, accent));
             draw(Path.Combine(assets, "gauge.png"), 512, 80, (x, y, w, h) => instrument(x, y, w, h, accent, true));
+        }
+
+        private static void drawAuthoredDeckPlate(string path, bool bms, Rgba32 accent)
+        {
+            using Stream source = openStillSource(bms ? "bms.plate.png" : "mania.plate.png");
+            if (accent == colour(bms ? "58d3ea" : "b7a3ff"))
+            {
+                using var destination = File.Create(path);
+                source.CopyTo(destination);
+                return;
+            }
+
+            // The current plate already contains the bezel and background. Only the two accent strips change.
+            using var image = Image.Load<Rgba32>(source);
+            for (int y = 0; y < image.Height; y++)
+            {
+                for (int x = 2; x < 4; x++)
+                    image[x, y] = image[image.Width - 1 - x, y] = deckRail(x, y, image.Width, image.Height, accent);
+            }
+            image.SaveAsPng(path);
         }
 
         private static Rgba32 compactPart(int x, int y, int width, int height, string part, string role, Rgba32 accent, bool bms)

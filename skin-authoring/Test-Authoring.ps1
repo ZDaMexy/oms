@@ -147,6 +147,17 @@ foreach ($name in @('oms-simple', 'oms-simpletou', 'aurora-study')) {
             Assert-SimpleTouSource $SimpleTouReference $source
             $results.Add([pscustomobject]@{ Case = 'SimpleTou original assets, transparent keys and mania layouts'; ExitCode = 0; Output = 'Original art, authored flash positions and all key counts verified.' })
         }
+        $direct = Join-Path $verificationRoot 'new-direct-art'
+        Invoke-Expected 'new author from SimpleTou keeps direct artwork' 0 @('new', $source, $direct, 'Direct Art Exercise')
+        Invoke-Expected 'direct artwork has no generate recipe' 1 @('generate', $direct)
+        $iniPath = Join-Path $direct 'skin.ini'
+        $expectedIni = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes((Join-Path $source 'skin.ini')))
+        $actualIni = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($iniPath))
+        if ($actualIni -cne $expectedIni.Replace('Name: SimpleTou', 'Name: Direct Art Exercise')) { throw 'SimpleTou 新作未精确保留原 INI 的编码、布局及作者。' }
+        [IO.File]::Copy((Join-Path $source 'skin.ini'), $iniPath, $true)
+        $directPackage = Join-Path $verificationRoot 'new-direct-art.osk'
+        Invoke-Expected 'direct artwork packs after renaming' 0 @('pack', $direct, $directPackage)
+        Assert-PackageContentsEqual $first $directPackage
         continue
     }
     $regenerated = Join-Path $verificationRoot ($name + '-regenerated')
@@ -162,6 +173,23 @@ foreach ($name in @('oms-simple', 'oms-simpletou', 'aurora-study')) {
 $newAuthor = Join-Path $verificationRoot 'new-author-lf'
 Invoke-Expected 'new author profile uses reproducible LF text' 0 @('new', (Join-Path $PSScriptRoot 'sources/oms-simple'), $newAuthor, 'LF Author Exercise')
 if ([IO.File]::ReadAllText((Join-Path $newAuthor 'author.json')).Contains("`r")) { throw '新作者配置不是固定 LF 换行。' }
+$template = Join-Path $PSScriptRoot 'sources/oms-simple'
+$profilePath = Join-Path $newAuthor 'author.json'
+$profile = [IO.File]::ReadAllText($profilePath) | ConvertFrom-Json
+$profile.bmsAccent = 'e38142'
+$profile.author = 'Author Exercise'
+[IO.File]::WriteAllText($profilePath, ($profile | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+Invoke-Expected 'Still changes BMS palette and author with the selected catalog' 0 @('generate', $newAuthor)
+$iniText = [IO.File]::ReadAllText((Join-Path $newAuthor 'skin.ini'))
+if (-not $iniText.Contains('Name: LF Author Exercise') -or -not $iniText.Contains('Author: Author Exercise')) { throw '改名或改作者未进入作品。' }
+if ((Get-ContentHash (Join-Path $newAuthor 'bms/plate.png')) -eq (Get-ContentHash (Join-Path $template 'bms/plate.png')) -or
+    (Get-ContentHash (Join-Path $newAuthor 'bms/gauge.png')) -eq (Get-ContentHash (Join-Path $template 'bms/gauge.png')) -or
+    (Get-ContentHash (Join-Path $newAuthor 'mania/plate.png')) -ne (Get-ContentHash (Join-Path $template 'mania/plate.png'))) { throw '静线配色没有独立应用到两种玩法。' }
+Copy-Item -LiteralPath (Join-Path $template 'author.json') -Destination $profilePath -Force
+Invoke-Expected 'Still restores original palette and artwork' 0 @('generate', $newAuthor)
+$restored = Join-Path $verificationRoot 'new-restored.osk'
+Invoke-Expected 'Still restored profile packs' 0 @('pack', $newAuthor, $restored)
+Assert-PackageContentsEqual (Join-Path $PSScriptRoot 'dist/oms-simple.osk') $restored
 $copy = Join-Path $verificationRoot 'damaged-author'
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'sources/aurora-study') -Destination $copy -Recurse
 $asset = Join-Path $copy 'bms/note-white.png'

@@ -6,5 +6,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../osu.Game/osu.Game.csproj" />
+    <EmbeddedResource Include="../../skin-authoring/sources/oms-simple/skin.ini" LogicalName="Still.skin.ini" />
+    <EmbeddedResource Include="../../skin-authoring/sources/oms-simple/gameplay-skin.json" LogicalName="Still.gameplay-skin.json" />
+    <EmbeddedResource Include="../../skin-authoring/sources/oms-simple/bms/plate.png" LogicalName="Still.bms.plate.png" />
+    <EmbeddedResource Include="../../skin-authoring/sources/oms-simple/mania/plate.png" LogicalName="Still.mania.plate.png" />
   </ItemGroup>
 </Project>

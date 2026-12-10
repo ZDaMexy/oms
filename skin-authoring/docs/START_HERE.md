@@ -35,15 +35,17 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Author.ps1 -Action new
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Author.ps1 -Action generate -Source .\work\my-skin
 ```
 
-预期：名字、两种玩法的设置、图片和演出文件按配方重生。`author.json` 是离线工具的配方，不是游戏必需文件；游戏实际读取 `skin.ini`、图片和场景。
+静线的新名字和作者会写入 `skin.ini`。修改 `bmsAccent` 或 `maniaAccent` 会分别重绘对应玩法的键面、仪表和舞台配色。生成后的普通音符与长条仍可在游戏中调节大小。
+
+从 SimpleTou 的原作图片起步，可在 `new` 命令中加 `-Source .\sources\oms-simpletou`。新作品保留原有图片、布局和作者署名。它没有 `author.json` 配方，直接编辑副本后执行 `check` 和 `pack`。
 
 **从现在起若开始手绘 PNG、手改 INI 或 JSON，不再运行 `generate`。** 它不是“保存”，会重新生成这些内容。手写文件直接检查和打包。
 
 ## 3. 替换第一张图片
 
-打开 `bms/note-white.png`，在图片编辑器里改色，保留透明背景并另存为同名 PNG。它是静线白键短音符，原图为 128×24；这只是可直接沿用的起点，不是强制尺寸。可先只改颜色，下一次再调整厚度和透明边缘。
+打开 `notes/art/note-white.png`，在图片编辑器里改色并另存为同名 PNG。它是静线四档大小共用的白键短音符，原图为 256×120。先改颜色，进入 BMS 和 mania 确认结果，再调整厚度和透明边缘。
 
-同色长条头、身、尾分别为 `head-white.png`、`body-white.png`、`tail-white.png`，它们是独立素材。修改短音符不会自动改变其它三张。mania 的素材在 `mania/` 中，不能只改 BMS 图片就期待两种玩法同时变化。具体文件和字段见[逐字段参考](REFERENCE.md)与模板 `skin.ini`。
+同色长条头、尾采用 `notes/art/head-white.png` 和 `notes/art/tail-white.png`。长条身体采用 `notes/body-white-0.png` 起的连续编号帧。具体文件和字段见[逐字段参考](REFERENCE.md)与模板 `skin.ini`。
 
 ## 4. 检查、打包、导入
 

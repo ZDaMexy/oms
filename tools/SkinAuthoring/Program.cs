@@ -36,7 +36,10 @@ namespace SkinAuthoring
                 switch (args[0])
                 {
                     case "generate":
-                        var profile = JsonSerializer.Deserialize<AuthorProfile>(File.ReadAllText(Path.Combine(args[1], "author.json")), json_options)
+                        string profilePath = Path.Combine(args[1], "author.json");
+                        if (!File.Exists(profilePath))
+                            throw new InvalidDataException("没有 author.json 制作配方。可直接编辑现有图片或 skin.ini，然后运行 check 和 pack。");
+                        var profile = JsonSerializer.Deserialize<AuthorProfile>(File.ReadAllText(profilePath), json_options)
                                       ?? throw new InvalidDataException("author.json: 制作配置为空。");
                         SkinRecipe.Generate(Path.GetFullPath(args[1]), profile);
                         Console.WriteLine("素材、两种玩法设置与演出文件已重新生成。继续检查，再打包。");
@@ -593,7 +596,15 @@ namespace SkinAuthoring
         {
             if (Directory.Exists(destination) || File.Exists(destination))
                 throw new InvalidDataException("新作品目录已存在；不会合并或覆盖已有作品。");
+            if (string.IsNullOrWhiteSpace(name) || name.Contains('\r') || name.Contains('\n'))
+                throw new InvalidDataException("作品名必须为非空单行文字。");
             Dictionary<string, byte[]> files = check(template);
+            if (!files.ContainsKey("author.json"))
+            {
+                // Direct-art templates have no recipe. Rename only their General metadata, preserving the BOM.
+                string ini = files.TryGetValue("skin.ini", out byte[]? bytes) ? utf8.GetString(bytes) : string.Empty;
+                files["skin.ini"] = utf8.GetBytes(SkinRecipe.SetGeneralMetadata(ini, name));
+            }
             Directory.CreateDirectory(destination);
             foreach ((string path, byte[] bytes) in files)
             {
@@ -603,10 +614,13 @@ namespace SkinAuthoring
             }
 
             string profilePath = Path.Combine(destination, "author.json");
-            var profile = JsonSerializer.Deserialize<AuthorProfile>(File.ReadAllText(profilePath), json_options)!;
-            profile.Name = name;
-            File.WriteAllText(profilePath, JsonSerializer.Serialize(profile, json_options).Replace("\r\n", "\n", StringComparison.Ordinal) + "\n", utf8);
-            SkinRecipe.Generate(destination, profile);
+            if (File.Exists(profilePath))
+            {
+                var profile = JsonSerializer.Deserialize<AuthorProfile>(File.ReadAllText(profilePath), json_options)!;
+                profile.Name = name;
+                File.WriteAllText(profilePath, JsonSerializer.Serialize(profile, json_options).Replace("\r\n", "\n", StringComparison.Ordinal) + "\n", utf8);
+                SkinRecipe.Generate(destination, profile);
+            }
             check(destination);
             Console.WriteLine($"新作品已准备：{destination}");
         }

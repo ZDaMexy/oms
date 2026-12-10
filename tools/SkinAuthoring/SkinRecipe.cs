@@ -25,6 +25,9 @@ namespace SkinAuthoring
             Directory.CreateDirectory(root);
             Rgba32 background = colour(profile.Background);
             Rgba32 highlight = colour(profile.Highlight);
+            // Older compact recipes have their own per-ruleset notes. The current Still template supplies its
+            // note artwork and size options through a shared author content catalogue.
+            bool catalogNotes = profile.CompactLayout && File.Exists(Path.Combine(root, "notes", "content.json"));
             foreach (string ruleset in new[] { "bms", "mania" })
             {
                 bool bms = ruleset == "bms";
@@ -34,7 +37,7 @@ namespace SkinAuthoring
                 foreach (string role in new[] { "white", "accent", "special", "scratch" })
                 {
                     Rgba32 roleColour = role switch { "white" => new Rgba32(234, 241, 247), "accent" => accent, "special" => highlight, _ => new Rgba32(251, 119, 127) };
-                    foreach (string part in new[] { "note", "head", "body", "tail", "key", "pressed" })
+                    foreach (string part in catalogNotes ? new[] { "key", "pressed" } : new[] { "note", "head", "body", "tail", "key", "pressed" })
                     {
                         int height = part == "body" || profile.CompactLayout && bms && part is "key" or "pressed"
                             ? 128 : part is "key" or "pressed" ? 72 : 24;
@@ -54,14 +57,14 @@ namespace SkinAuthoring
 
                 foreach (string name in new[] { "lane", "divider", "target", "bar", "cover", "stage", "frame", "backdrop", "plate", "mine", "hud", "gauge", "flash", "explosion", "turntable", "laser", "viewport" })
                 {
-                    if (name == "explosion" && profile.CompactLayout)
+                    if ((name == "explosion" && profile.CompactLayout) || (catalogNotes && (name == "flash" || (bms && name == "frame"))))
                         continue;
                     draw(Path.Combine(assets, name + ".png"), name == "mine" ? 128 : 256, name is "target" or "bar" or "divider" ? 32 : 256,
                         (x, y, w, h) => surface(x, y, w, h, name, accent, background, highlight, profile.Complex));
                 }
 
                 if (profile.CompactLayout)
-                    drawCompactDeck(assets, bms, accent);
+                    drawCompactDeck(assets, bms, accent, catalogNotes);
             }
 
             Directory.CreateDirectory(Path.Combine(root, "scene"));
@@ -94,9 +97,56 @@ namespace SkinAuthoring
                         return tint(highlight, 0.4, 180);
                     return tint(background, 1.2 + (1 - y / (double)h) * 0.6, 245);
                 });
-            writeIni(root, profile);
-            writeScene(root, profile);
+            if (catalogNotes)
+            {
+                using var reader = new StreamReader(openStillSource("skin.ini"));
+                File.WriteAllText(Path.Combine(root, "skin.ini"), SetGeneralMetadata(reader.ReadToEnd(), profile.Name, profile.Author), utf8);
+            }
+            else
+                writeIni(root, profile);
+
+            writeScene(root, profile, catalogNotes);
             writeSamples(root, profile.Complex);
+        }
+
+        private static Stream openStillSource(string name) => typeof(SkinRecipe).Assembly.GetManifestResourceStream("Still." + name)
+                                                             ?? throw new InvalidDataException("缺少静线配方素材：" + name);
+
+        internal static string SetGeneralMetadata(string ini, string name, string? author = null)
+        {
+            var lines = ini.Split('\n');
+            bool general = false;
+            int header = -1;
+            bool foundName = false;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].Trim().TrimStart('\uFEFF');
+                if (line.StartsWith('['))
+                {
+                    general = line.Equals("[General]", StringComparison.OrdinalIgnoreCase);
+                    if (general)
+                        header = i;
+                }
+                else if (general && line.Contains(':'))
+                {
+                    string key = line[..line.IndexOf(':')].Trim();
+                    bool isName = key.Equals("Name", StringComparison.OrdinalIgnoreCase);
+                    foundName |= isName;
+                    string? value = isName ? name
+                        : key.Equals("Author", StringComparison.OrdinalIgnoreCase) ? author : null;
+                    if (value != null)
+                        lines[i] = $"{key}: {value}{(lines[i].EndsWith('\r') ? "\r" : "")}";
+                }
+            }
+
+            if (!foundName)
+            {
+                string newline = ini.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+                if (header < 0)
+                    return (ini.StartsWith('\uFEFF') ? "\uFEFF" : "") + $"[General]{newline}Name: {name}{newline}" + ini.TrimStart('\uFEFF');
+                lines[header] = lines[header].TrimEnd('\r') + newline + $"Name: {name}" + (newline == "\r\n" ? "\r" : "");
+            }
+            return string.Join('\n', lines);
         }
 
         private static void writeSamples(string root, bool complex)
@@ -530,7 +580,7 @@ namespace SkinAuthoring
             }
         }
 
-        private static void writeScene(string root, AuthorProfile profile)
+        private static void writeScene(string root, AuthorProfile profile, bool catalogNotes)
         {
             var manifest = new Dictionary<string, object>
             {
@@ -793,7 +843,15 @@ namespace SkinAuthoring
                 children.Add(new { id = "astral.decoration", type = "container", target = new { kind = "global" }, slot = "decoration", blend = "alpha", properties = new { }, effects = Array.Empty<object>(), children = decorations });
             }
             var scene = new { contract = GameplaySkinSceneContracts.SCENE_CONTRACT_ID, root = new { id = "skin.root", type = "container", target = new { kind = "global" }, blend = "inherit", properties = new { }, effects = Array.Empty<object>(), children }, tracks, stateMachines = machines, bindings, variants, templates, instances };
-            File.WriteAllText(Path.Combine(root, GameplaySkinSceneContracts.MANIFEST_FILE_NAME), JsonSerializer.Serialize(manifest, json_options).Replace("\r\n", "\n", StringComparison.Ordinal) + "\n", utf8);
+            string manifestPath = Path.Combine(root, GameplaySkinSceneContracts.MANIFEST_FILE_NAME);
+            if (catalogNotes)
+            {
+                using var source = openStillSource("gameplay-skin.json");
+                using var destination = File.Create(manifestPath);
+                source.CopyTo(destination);
+            }
+            else
+                File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, json_options).Replace("\r\n", "\n", StringComparison.Ordinal) + "\n", utf8);
             File.WriteAllText(Path.Combine(root, GameplaySkinSceneContracts.SCENE_FILE_NAME), JsonSerializer.Serialize(scene, json_options).Replace("\r\n", "\n", StringComparison.Ordinal) + "\n", utf8);
             if (profile.Complex)
                 File.WriteAllText(Path.Combine(root, GameplaySkinSceneContracts.SCRIPT_FILE_NAME), script(), utf8);
