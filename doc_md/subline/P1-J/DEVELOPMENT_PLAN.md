@@ -1,6 +1,6 @@
 # P1-J 当前计划：BMS gameplay 性能与音频时序
 
-> 最后更新：2026-10-19（补前台帧时间/GC验收；保留听感门与极端谱触发条件）
+> 最后更新：2026-12-10（按 Xecus 实谱分配复核音频优先级）
 > 当前事实见 [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)，稳定音频合同见 [TECHNICAL_CONSTRAINTS.md](TECHNICAL_CONSTRAINTS.md)，已完成修复与取证按日期查 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 子线职责
@@ -27,7 +27,7 @@ P1-J 只拥有 BMS gameplay runtime 的 keysound timing、shared audio pool、la
 
 P1-A的目录素材共享和scope复用修复作为[已实施输入](../../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md#内存压力下的驻留与音符复用修复)，不按高低内存另立运行分支。后续补正常空闲内存对照，与受压运行分别记录保留字节、进程驻留与暂停，不能将元数据节省直接当帧率收益。单改SustainedLowLatency的候选已因长帧增加否决，不得按GC次数下降采纳。
 
-每play音频绑定分配仍按[已确认方案](../../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md#具体方案与验收顺序)处理：需要Framework窄范围的从头重播能力，守住per-WAV cut、多声部、暂停/完成、设备变化与revision退休。当前Stop/Play只会保位续播，不得直接缓存或预造整谱通道来冒充完成。
+Xecus 的优先改动是字号轨道的逐帧排版分配，实测见 [12 月 10 日对照](CHANGELOG.md#2026-12-10-xecus-字号轨道与演奏分配)。每次发声仍会创建底层通道并绑定音量等属性。若真实音频密集谱的采样显示这部分已成为主要开销，沿[原方案](../../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md#具体方案与验收顺序)评估 Framework 的从头重播接口，并分别复验同槽截音、多声部、暂停与完成、设备切换和资源退休。当前公开 Stop/Play 保留播放位置。
 
 随后在正常OMS前台和真实设备上，确认生产高性能会话、实际Update/Draw节奏及长帧；固定谱面、配置和区间，隔离截图/落盘及后台限帧，同时记录系统物理可用内存和进程驻留。验收须有可比较的长尾改善和判定/结果无回归，整曲自动完成与组件零分配不能代签；系统低内存暂停不能用屏蔽诊断或吞掉输入掩盖。
 

@@ -24,6 +24,39 @@ namespace osu.Game.Tests.NonVisual.Skinning
 {
     public sealed partial class GameplaySkinSceneRuntimeHostTest
     {
+        [Test]
+        public void TestFontSizeTrackKeepsItsFinalSizeWithoutRebuildingTheFontEveryFrame()
+        {
+            using Texture texture = new DummyRenderer().CreateTexture(2, 2);
+            JObject scene = optionScene();
+            scene["tracks"] = JArray.Parse("""
+                [{"id":"font.grow","type":"tween","target":"option.text","property":"font-size","easing":"linear","loop":false,
+                  "keyframes":[{"id":"font.small","time":0,"value":12},{"id":"font.large","time":100,"value":24}]}]
+                """);
+            using GameplaySkinLayoutPublication publication = optionPublication(texture, texture, new Dictionary<string, string>(), sceneJson: scene);
+            using GameplaySkinEventStream stream = createStream(publication);
+            using GameplaySkinEventProducer producer = stream.CreateProducer();
+            using var host = new GameplaySkinSceneRuntimeHost(publication, stream);
+            host.ProcessFrame();
+            Assert.That(host.TryGetRuntimeNode("option.text", out GameplaySkinSceneRuntimeNode? node), Is.True);
+            var text = (SpriteText)node!.ContentDrawable;
+            text.Font = text.Font.With(family: "Torus", weight: "Bold");
+            producer.SynchroniseTiming(50, new GameplaySkinTimingStateSnapshot(50, 0, 120, false, 1));
+            host.ProcessFrame();
+            Assert.That(text.Font.Size, Is.EqualTo(18));
+            producer.SynchroniseTiming(101, new GameplaySkinTimingStateSnapshot(101, 0, 120, false, 1));
+            host.ProcessFrame();
+            Assert.That(text.Font.Size, Is.EqualTo(24));
+            host.ProcessFrame();
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 1024; i++)
+                host.ProcessFrame();
+
+            Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
+            Assert.That(text.Font.Weight, Is.EqualTo("Bold"));
+        }
+
         [TestCase(-2, 0.8)]
         [TestCase(-1, 0.4)]
         [TestCase(0, 0)]

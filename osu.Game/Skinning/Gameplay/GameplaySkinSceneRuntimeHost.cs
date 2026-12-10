@@ -3106,7 +3106,7 @@ namespace osu.Game.Skinning.Gameplay
                     return;
 
                 case GameplaySkinSceneProperty.FontSize when node.ContentDrawable is SpriteText text:
-                    text.Font = text.Font.With(size: (float)value);
+                    applyFontSize(text, (float)value);
                     return;
 
                 case GameplaySkinSceneProperty.CornerRadius when node.ContentDrawable is Container clip:
@@ -3160,6 +3160,12 @@ namespace osu.Game.Skinning.Gameplay
             }
             if (content is SpriteText text && content is not GameplaySkinBitmapText && getString(properties, "format", string.Empty) == "uppercase")
                 text.Text = text.Text.ToString().ToUpperInvariant();
+        }
+
+        private static void applyFontSize(SpriteText text, float size)
+        {
+            if (text.Font.Size != size)
+                text.Font = text.Font.With(size: size);
         }
 
         private static void applyReveal(Container clip, float fraction)
@@ -3239,7 +3245,7 @@ namespace osu.Game.Skinning.Gameplay
                     break;
 
                 case "font-size" when value.Kind == GameplaySkinScenePropertyValueKind.Number && drawable is SpriteText text:
-                    text.Font = text.Font.With(size: (float)value.NumberValue);
+                    applyFontSize(text, (float)value.NumberValue);
                     break;
 
                 case "text" when drawable is GameplaySkinBitmapText bitmap:

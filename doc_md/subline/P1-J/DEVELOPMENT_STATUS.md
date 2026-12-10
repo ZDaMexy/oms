@@ -1,11 +1,13 @@
 # P1-J 当前状态：BMS gameplay 性能与音频时序
 
-> 最后核对：2026-10-25（接续连续跳转软件修复；前台长尾待验，音频绑定优化待做）
+> 最后核对：2026-12-10（Xecus 实谱分配对照；前台长尾与设备听感待验）
 > 全局状态见 [../../mainline/DEVELOPMENT_STATUS.md](../../mainline/DEVELOPMENT_STATUS.md)。
 
 ## 当前阶段
 
-10月19日用户四首Autoplay直通演奏未再崩溃，但仍有严重长帧；该结果不覆盖随后反馈的连续seek。连续跳转已完成软件修复，取[P1-A的10月22日记录](../P1-A/CHANGELOG.md#2026-10-22autoplay跳转与omni反馈修复)，正常窗口仍待复验。[后续定因](../../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md#正常客户端反馈后的定因取证)确认隔离实谱的低物理内存阻塞Gen2与素材重复驻留，原用户三次GC没有Reason，不能倒推。同一exact capsule共享和组件复用修复取[压力下证据](../../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md#内存压力下的驻留与音符复用修复)。音频每play通道/调整绑定仍待做，前台流畅度未签收；长帧更多的单改GC候选已撤回。
+Xecus 全曲 Autoplay 复现了低内存 GC 长帧，也测到了独立的皮肤文字分配热点。字号轨道已跳过重复赋值，同谱固定区间的 Update 线程分配由 30.82 MB 降到 9.25 MB。每次发声的通道绑定仍有分配，是否改变音频后端取决于音频密集谱的实测占比。正常 OMS 前台帧时间和真实音频设备听感仍待验，详见 [12 月 10 日对照](CHANGELOG.md#2026-12-10-xecus-字号轨道与演奏分配)。
+
+10月19日用户四首Autoplay直通演奏未再崩溃，但仍有严重长帧；原用户三次GC没有Reason。连续跳转软件修复见[P1-A的10月22日记录](../P1-A/CHANGELOG.md#2026-10-22autoplay跳转与omni反馈修复)，正常窗口仍待复验。10月隔离实谱的低物理内存阻塞、素材驻留和组件复用，以及单改GC候选的回退依据见[压力下证据](../../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md#内存压力下的驻留与音符复用修复)。
 
 后续深审已去除实测的DirectInput、通用轮询、轴切换、稳定replay状态及未变化血条的逐帧分配；HID运行中发现与资源退休不再同步执行于Update，BGA图片在既有加载树准备。真实判定/结果修复、组件前后值和同包Xecus帧时间取[集中记录](../../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md)。零分配只覆盖已测组件稳态，wall interval不等同CPU/GPU工作时间，不作所有机器零卡顿保证。
 
@@ -26,7 +28,7 @@
 - LN tail 不发声；默认手动键音时自然 miss 不发声，key-down 的 hit/pressed-poor 按既有合同发声；开启自动键音后仅声音改由谱面时刻触发。
 - pause 将既有 one-shot 通道频率乘数置零、保留播放位置，resume 恢复原速率；seek/retry 仍停止并清除旧声部，不重建跨越目标时刻的过去长 BGM。
 - full autoplay 走对象级 autoplay + direct-time replay 分流；普通 replay 保留 framed 边界推进。
-- 玩家模式已预热 keysound；同样本重触发走 channel fast path，避免 sample-drawable 重建 churn。
+- 玩家模式已预热 keysound。同槽重新触发时，无论旧声部仍在播放还是已空闲，只要仍持有同一样本即可沿用其 sample drawable。其它槽已借走的声部回到常规分配。
 - `LaneKeysoundTimelines` 已使用完整 lane count；末端 lane、post-mod 对象/armed timeline/skin `LaneId` 与 shared-store 请求已有 production 回归，不再等待 converter 修复。
 
 ## BMS→mania 音频当前态
@@ -49,6 +51,8 @@
 | J6 转谱音频 | tap/BGM/scratch、手动与自动 LN、长样本暂停保位均有自动证据；保留真实听感门 |
 
 ## 最近一次验证
+
+- 2026-12-10：整曲前后均为 EX 5428、最大连击 2714，BGA 时间线 2878 项且运行故障为 0。字号轨道从变化到稳定的分配回归及同宿主区间结果见 [Xecus 对照记录](CHANGELOG.md#2026-12-10-xecus-字号轨道与演奏分配)。
 
 - 2026-10-19驻留/池化修复：真实Player确认catalog重复编码字节从399.05MiB降至0，全部素材保留。Core更广范围1217通过、3跳过；BMS完整2804通过、28旧失败、18跳过，失败身份/消息/业务栈无新增或变化；mania完整960通过、2跳过。20秒后台运行退出0、scene fault为0，系统物理负载88%，不与此前96%或重CPU采样直接作帧率因果比较。原始GC定因与本次实现证据分别见[集中记录](../../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md#内存压力下的驻留与音符复用修复)，正常空闲内存/前台长尾门保留。
 

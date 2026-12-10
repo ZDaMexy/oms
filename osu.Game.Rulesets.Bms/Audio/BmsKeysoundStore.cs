@@ -247,15 +247,13 @@ namespace osu.Game.Rulesets.Bms.Audio
 
         private BmsKeysoundChannel getChannelForCutGroup(int cutGroup)
         {
-            // Per-WAV cut: if this WAV slot is still sounding on its channel, reuse that channel so the re-trigger
-            // restarts the single voice instead of allocating a second overlapping copy. The busy guard
-            // (`!isChannelAvailable`) plus the CurrentCutGroup match confirms the channel is still that very slot.
+            // A sounding slot cuts its previous voice. An idle slot can reuse the same loaded sample drawable.
+            // A channel borrowed by another slot or removed by a live pool resize no longer belongs to this slot.
             if (activeSampleChannels.TryGetValue(cutGroup, out var existing)
                 && !existing.Retired
-                && !isChannelAvailable(existing)
                 && existing.CurrentCutGroup == cutGroup)
             {
-                lastDecision = KeysoundPlaybackDecision.PerWavCutReuse;
+                lastDecision = isChannelAvailable(existing) ? KeysoundPlaybackDecision.IdleChannel : KeysoundPlaybackDecision.PerWavCutReuse;
                 return existing;
             }
 
@@ -268,8 +266,8 @@ namespace osu.Game.Rulesets.Bms.Audio
                 throw new InvalidOperationException("BMS keysound playback requires at least one channel.");
 
             // 1. Common path (O(1)): take a channel known to be idle from the per-frame free set, so a still-sounding
-            // sample is never cut while idle channels exist. The free set is reconciled once per frame (and seeded on
-            // (re)size); entries stay valid until popped because only playback (which pops first) makes a channel busy.
+            // sample is never cut while idle channels exist. A slot can restart its own channel between the per-frame
+            // reclaim and this pop, so recheck availability before handing it to another voice.
             while (freeChannels.TryPop(out var freeChannel))
             {
                 if (!freeChannel.Retired && isChannelAvailable(freeChannel))

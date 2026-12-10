@@ -26,5 +26,29 @@ namespace osu.Game.Rulesets.Bms.Tests
                 Assert.That(store.ChannelPool.Count(channel => channel.RequestedPlaying), Is.EqualTo(1));
             });
         }
+
+        [Test]
+        public void TestIdleSlotKeepsItsLoadedSampleWithoutTakingAnotherSlotsVoice()
+        {
+            using var store = new BmsKeysoundStore(2);
+            var first = new BmsKeysoundSampleInfo("one.wav");
+            var second = new BmsKeysoundSampleInfo("two.wav");
+            store.Play(first, 0, 1);
+            store.Play(second, 0, 2);
+            var secondChannel = store.ChannelPool.Single(channel => channel.Samples.Single() == second);
+            var loadedSamples = secondChannel.Samples;
+
+            store.StopAllPlayback();
+            store.Play(second, 0, 2);
+            store.Play(new BmsKeysoundSampleInfo("three.wav"), 0, 3);
+            store.Play(first, 0, 1);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(secondChannel.Samples, Is.SameAs(loadedSamples));
+                Assert.That(store.ActualConcurrentChannels, Is.EqualTo(3));
+                Assert.That(store.ChannelPool.Count(channel => channel.RequestedPlaying), Is.EqualTo(3));
+            });
+        }
     }
 }
