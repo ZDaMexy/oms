@@ -90,7 +90,8 @@ namespace osu.Game.Rulesets.Bms.Tests
                 Assert.That(current(renderer).JudgementTimingGroups.All(entry => entry.State.Combined == null), Is.True);
             });
 
-            advanceTrackTo(2600);
+            // Observe both the autoplay hit and the natural miss while their grade is still visible.
+            advanceTrackTo(2400);
             AddUntilStep("the unpressed key head is naturally judged", () =>
                 Player.ScoreProcessor.HitEvents.Any(hit => hit.HitObject is BmsHitObject && hit.HitObject.StartTime == 2000));
             AddStep("key feedback comes from the unchanged real judgement", () =>
@@ -105,6 +106,8 @@ namespace osu.Game.Rulesets.Bms.Tests
                     Assert.That(actual.Result, Is.EqualTo(autoplay ? HitResult.Perfect : HitResult.Miss));
                     Assert.That(keyJudgement.Grade, Is.EqualTo(autoplay ? GameplaySkinJudgementGrade.Perfect : GameplaySkinJudgementGrade.Miss));
                     Assert.That(keyJudgement.Offset, Is.EqualTo(actual.TimeOffset));
+                    Assert.That(snapshot.CurrentJudgements.Where(item => item.Scope != GameplaySkinJudgementScope.Object).Select(item => item.Scope),
+                        Is.EquivalentTo(new[] { GameplaySkinJudgementScope.Global, GameplaySkinJudgementScope.Group, GameplaySkinJudgementScope.Lane }));
                     Assert.That(renderer.LayoutProvider.RevisionOwner!.CurrentPublication!.Snapshot.GetLane(keyJudgement.LaneId!).TopologyEntry.Identity.Role,
                         Is.EqualTo(GameplaySkinLaneRole.Key));
                     Assert.That(snapshot.Inputs.All(input => !input.IsPressed), Is.True);
@@ -122,7 +125,8 @@ namespace osu.Game.Rulesets.Bms.Tests
             });
 
             advanceTrackTo(3400);
-            AddUntilStep("the transient key POOR display expires", () => current(renderer).CurrentJudgements.Count == 0);
+            AddUntilStep("the global, group and lane key grades expire", () =>
+                current(renderer).CurrentJudgements.All(item => item.Scope == GameplaySkinJudgementScope.Object));
             AddStep("key SLOW survives the grade expiry", () =>
                 Assert.That(group(current(renderer), groupId).Keys, Is.EqualTo(keyJudgement.JudgementTimingState.Keys)));
 
