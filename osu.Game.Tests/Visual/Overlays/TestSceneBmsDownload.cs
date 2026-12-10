@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -37,6 +38,7 @@ using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Screens.Menu;
 using osu.Game.Screens.Play;
+using osu.Game.Screens.Ranking;
 using osu.Game.Screens.Select;
 using osu.Game.Tests.Resources;
 using osuTK;
@@ -440,6 +442,19 @@ namespace osu.Game.Tests.Visual.Overlays
             AddWaitStep("allow selection debounce", 5);
             AddAssert("settled selection keeps original chart", () => Game.Beatmap.Value.BeatmapInfo.ID, () => Is.EqualTo(target));
             AddAssert("first download was enough", () => packages.Requests, () => Is.EqualTo(1));
+            if (another)
+            {
+                AddStep("play the downloaded difficulty with autoplay", () =>
+                {
+                    DismissAnyNotifications();
+                    InputManager.PressKey(Key.ControlLeft);
+                    InputManager.Key(Key.Enter);
+                    InputManager.ReleaseKey(Key.ControlLeft);
+                });
+                AddUntilStep("downloaded difficulty enters gameplay", () => Game.ScreenStack.CurrentScreen is Player);
+                AddUntilStep("entire selected difficulty finishes at results", () => Game.ScreenStack.CurrentScreen is ResultsScreen results
+                    && results.Score?.BeatmapInfo?.ID == target && results.Score.Combo > 0);
+            }
         }
 
         [TestCase(false)]
@@ -1616,6 +1631,8 @@ namespace osu.Game.Tests.Visual.Overlays
 
             protected override BmsDownloadManager CreateBmsDownloadManager() => Manager = new BmsDownloadManager(Storage,
                 new BmsDownloadImporter(Storage, ClientRealm), new BmsDownloadClient(new HttpClient(metadata)), new HttpClient(packages));
+
+            protected override IEnumerable<ICustomBeatmapLoader> CreateCustomBeatmapLoaders() => new[] { new BmsBeatmapLoader() };
         }
 
         private sealed class StubHandler : HttpMessageHandler

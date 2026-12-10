@@ -15,9 +15,9 @@ namespace osu.Game.Localisation
         public static LocalisableString Header => new TranslatableString(getKey(@"header"), @"导入");
 
         /// <summary>
-        /// "If you have osu!stable (non-lazer) installed, or already have a local BMS library in another directory, you can choose an external directory for direct traversal indexing. Indexing will not copy beatmap files or use additional storage space."
+        /// "Add your BMS folder or your osu!mania Songs folder, then choose “Scan this library” beside it. When the scan finishes, open song select to play. OMS reads the charts from their original folder."
         /// </summary>
-        public static LocalisableString Description => new TranslatableString(getKey(@"description"), @"If you have osu!stable (non-lazer) installed, or already have a local BMS library in another directory, you can choose an external directory for direct traversal indexing. Indexing will not copy beatmap files or use additional storage space.");
+        public static LocalisableString Description => new TranslatableString(getKey(@"description"), @"Add your BMS folder or your osu!mania Songs folder, then choose “Scan this library” beside it. When the scan finishes, open song select to play. OMS reads the charts from their original folder.");
 
         private static string getKey(string key) => $@"{prefix}:{key}";
     }

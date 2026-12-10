@@ -25,6 +25,7 @@ using osu.Framework.Testing;
 using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.Drawables.Cards;
 using osu.Game.Graphics.UserInterface;
+using osu.Game.Localisation;
 using osu.Game.Online;
 using osu.Game.Online.API;
 using osu.Game.Online.Bms;
@@ -35,12 +36,14 @@ using osu.Game.Overlays.BeatmapListing;
 using osu.Game.Overlays.Notifications;
 using osu.Game.Overlays.FirstRunSetup;
 using osu.Game.Overlays.Settings;
+using osu.Game.Overlays.Settings.Sections.Maintenance;
 using osu.Game.Overlays.Toolbar;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Mania.Beatmaps;
 using osu.Game.Screens.Menu;
 using osu.Game.Screens.Play;
+using osu.Game.Screens.Ranking;
 using osu.Game.Screens.Select;
 using osuTK;
 using osuTK.Input;
@@ -81,13 +84,7 @@ namespace osu.Game.Tests.Visual.Overlays
         [TestCase(OmsPlayMode.Bms7K)]
         public void TestFirstRunOpensSelectedChartBrowser(OmsPlayMode mode)
         {
-            waitForNativePagesAndBrowsers();
-            AddStep("open setup from the main menu", () => Game.FirstRunOverlay.Show());
-            AddUntilStep("welcome step loaded", () => Game.FirstRunOverlay.CurrentScreen is ScreenWelcome { IsLoaded: true });
-            AddStep("continue to interface size", () => Game.FirstRunOverlay.NextButton!.TriggerClick());
-            AddUntilStep("interface size loaded", () => Game.FirstRunOverlay.CurrentScreen is ScreenUIScale { IsLoaded: true });
-            AddStep("continue to charts", () => Game.FirstRunOverlay.NextButton!.TriggerClick());
-            AddUntilStep("chart choices loaded", () => Game.FirstRunOverlay.CurrentScreen is ScreenBeatmaps { IsLoaded: true });
+            openFirstRunChartStep();
             AddAssert("no catalogue request before choosing a mode", () => metadata.Requests == 0 && bmsMetadata.Requests == 0);
             AddStep("choose a mode in setup", () => Game.FirstRunOverlay.CurrentScreen!.ChildrenOfType<SettingsButtonV2>()
                 .Single(button => button.Text.ToString() == mode.DisplayName()).TriggerClick());
@@ -95,6 +92,28 @@ namespace osu.Game.Tests.Visual.Overlays
                 && Game.BeatmapBrowserMode.Value == mode && (mode == OmsPlayMode.Mania
                     ? overlay.State.Value == Visibility.Visible && metadata.Requests > 0 && bmsMetadata.Requests == 0
                     : Game.BmsDownloads.State.Value == Visibility.Visible && bmsMetadata.Requests > 0 && metadata.Requests == 0));
+        }
+
+        [Test]
+        public void TestFirstRunUsesExistingLocalLibrary()
+        {
+            openFirstRunChartStep();
+            AddStep("use existing library", () => Game.FirstRunOverlay.CurrentScreen!.ChildrenOfType<SettingsButtonV2>()
+                .Single(button => button.Text == FirstRunSetupBeatmapOmsStrings.UseLibrary).TriggerClick());
+            AddUntilStep("external folder settings are ready", () => Game.FirstRunOverlay.CurrentScreen is ScreenImportFromStable screen
+                && screen.ChildrenOfType<ExternalLibrarySettings>().SingleOrDefault()?.IsLoaded == true);
+            AddAssert("external library flow stays offline", () => metadata.Requests == 0 && bmsMetadata.Requests == 0);
+        }
+
+        private void openFirstRunChartStep()
+        {
+            waitForNativePagesAndBrowsers();
+            AddStep("open setup from the main menu", () => Game.FirstRunOverlay.Show());
+            AddUntilStep("welcome step loaded", () => Game.FirstRunOverlay.CurrentScreen is ScreenWelcome { IsLoaded: true });
+            AddStep("continue to interface size", () => Game.FirstRunOverlay.NextButton!.TriggerClick());
+            AddUntilStep("interface size loaded", () => Game.FirstRunOverlay.CurrentScreen is ScreenUIScale { IsLoaded: true });
+            AddStep("continue to charts", () => Game.FirstRunOverlay.NextButton!.TriggerClick());
+            AddUntilStep("chart choices loaded", () => Game.FirstRunOverlay.CurrentScreen is ScreenBeatmaps { IsLoaded: true });
         }
 
         [Test]
@@ -743,6 +762,19 @@ namespace osu.Game.Tests.Visual.Overlays
             AddWaitStep("allow selection debounce", 5);
             AddAssert("settled selection keeps original chart", () => Game.Beatmap.Value.BeatmapInfo.ID, () => Is.EqualTo(target));
             AddAssert("first download was enough", () => packages.Requests, () => Is.EqualTo(1));
+            if (requestedId == another_bid)
+            {
+                AddStep("play the downloaded difficulty with autoplay", () =>
+                {
+                    DismissAnyNotifications();
+                    InputManager.PressKey(Key.ControlLeft);
+                    InputManager.Key(Key.Enter);
+                    InputManager.ReleaseKey(Key.ControlLeft);
+                });
+                AddUntilStep("downloaded difficulty enters gameplay", () => Game.ScreenStack.CurrentScreen is Player);
+                AddUntilStep("entire selected difficulty finishes at results", () => Game.ScreenStack.CurrentScreen is ResultsScreen results
+                    && results.Score?.BeatmapInfo?.ID == target && results.Score.Combo > 0);
+            }
         }
 
         [TestCase(false)]
