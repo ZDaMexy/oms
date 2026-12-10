@@ -1,6 +1,6 @@
 # P1-A 当前状态：Skin V1、产品面与 release gate
 
-> 最近核对：IIDX 转盘与双盘输入见[转盘记录](CHANGELOG.md#iidx-转盘的游玩与回放)。首次找谱及下载记录为 2026-12-10。
+> 核对：2026-12-11（IIDX 转盘）。
 > 全局见[主线状态](../../mainline/DEVELOPMENT_STATUS.md)，后续门见[PLAN](DEVELOPMENT_PLAN.md)，稳定合同见[TECHNICAL_CONSTRAINTS](TECHNICAL_CONSTRAINTS.md)，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 一句话状态
@@ -11,15 +11,15 @@ osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键�
 
 ## IIDX 作品与平台维护状态
 
-[维护计划](IIDX_SKIN_MAINTENANCE.md)。
+[维护计划](IIDX_SKIN_MAINTENANCE.md) · [OMS 转盘实测](CHANGELOG.md#iidx-转盘的游玩与回放) · [beatoraja 原生回放](../../other/BEATORAJA_IIDX_SKINS_20261107.md#2026-12-11-原生转盘与数字皿输入)。
 
 | 作品 | 宿主 | 推进状态与证据 |
 | --- | --- | --- |
 | Lightning Model Skin Omni Until 33 | OMS | `v26121100` 接入常转、数字皿键与方向轴，包含 27～33 和八支 BPL。其它组件按[作品记录](../../other/OMNI_GAMEPLAY_COMPLETION_20261026.md)保留原进度 |
 | Standard Model Skin Omni Until 26 | OMS | `v26121100`，19 个主题和 22 种盘贴均支持待机、数字皿键、回放及轴输入。主题来源见[作品记录](../../other/STANDARD_MODEL_SKIN_20261105.md#20-来源-oms-交付) |
-| Lightning Until33 | beatoraja | `v26112500`。Lightning 33 和 BPL TAITO STATION Tradz 的左右站位与双打均经[原生 Replay 实绘](../../other/BEATORAJA_IIDX_SKINS_20261107.md#2026-12-11-原生转盘与数字皿输入) |
-| Standard Until26 | beatoraja | `v26112500`，19 个主题。20 tricoro 的两种单人站位及 14KEYS 双打均经[原生 Replay 实绘](../../other/BEATORAJA_IIDX_SKINS_20261107.md#2026-12-11-原生转盘与数字皿输入) |
-| 静线 IIDX 通用素材版 | OMS | `v261211` 将键座、固定皿圈和活动盘贴分开；5K、7K 右皿和 14K 双盘均已进入实际 Player。内置静线沿用按住旋转、松开停留的原设计 |
+| Lightning Until33 | beatoraja | `v26112500`。Lightning 33 和 BPL TAITO STATION Tradz 已验单人左右与双打 |
+| Standard Until26 | beatoraja | `v26112500`，19 个主题。20 tricoro 已验单人左右与双打 |
+| 静线 IIDX 通用素材版 | OMS | `v261211` 固定键座皿圈，盘贴独立转动。已验 5K、7K 右皿和 14K 双盘 |
 
 安装与缺口取[适配记录](../../other/BEATORAJA_IIDX_SKINS_20261107.md)。OMS选曲/Results沿[原界面决定](CHANGELOG.md#2026-10-28omni两页拟真硬门)。
 

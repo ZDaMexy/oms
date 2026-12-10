@@ -287,7 +287,7 @@ namespace osu.Game.Rulesets.Bms.Input
                 hidDeviceHandler?.PollOnce();
             base.Update();
 
-            if (turntables != null)
+            if (turntables != null && UseParentInput)
             {
                 updateTurntable(0, BmsAction.Scratch1);
                 updateTurntable(1, BmsAction.Scratch2);
@@ -297,7 +297,6 @@ namespace osu.Game.Rulesets.Bms.Input
         private void updateTurntable(int group, BmsAction action)
         {
             bool held = IsLaneHeld(action);
-            // A replay may carry a motion hold without its physical direction. Only live axes take over the motor.
             turntables![group].SetInput(Time.Current, held, ScratchPresentationMotionAvailable && IsScratchMotionHeld(action));
         }
 

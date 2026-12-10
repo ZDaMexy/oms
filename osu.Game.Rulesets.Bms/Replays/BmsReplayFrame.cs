@@ -24,6 +24,10 @@ namespace osu.Game.Rulesets.Bms.Replays
         private const int scratch_1_motion_bit = 1 << 20;
         private const int scratch_2_motion_bit = 1 << 21;
 
+        internal bool HoldsScratch(int group) => (InputActionMask & (group == 0
+            ? (1 << (int)BmsAction.Scratch1) | scratch_1_motion_bit
+            : (1 << (int)BmsAction.Scratch2) | scratch_2_motion_bit)) != 0;
+
         public BmsReplayFrame()
         {
         }

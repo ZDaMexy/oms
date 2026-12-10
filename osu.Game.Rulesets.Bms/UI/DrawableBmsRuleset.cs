@@ -121,6 +121,7 @@ namespace osu.Game.Rulesets.Bms.UI
         private readonly HashSet<long> gameplaySkinActiveObjectIds = new HashSet<long>();
         private readonly Dictionary<GameplaySkinLaneId, bool> gameplaySkinPressedInputs = new Dictionary<GameplaySkinLaneId, bool>();
         private BmsInputManager? gameplaySkinInputManager;
+        private BmsReplayTurntableMotion? replayTurntables;
         // Direct lane-local objects (mines and bar lines) can be applied by the playfield while this ruleset is
         // still loading, before the beatmap-root identity table is installed. Keep that provisional namespace above
         // the deterministic [0, Beatmap.HitObjects.Count) root range so early allocations can never alias a later
@@ -311,7 +312,7 @@ namespace osu.Game.Rulesets.Bms.UI
                 dependencies.Cache(GameplaySkinEventRuntime.EventStream);
 
                 GameplaySkinSceneRuntime = new GameplaySkinSceneRuntimeHost(publication, GameplaySkinEventRuntime.EventStream,
-                    (group, time) => gameplaySkinInputManager?.GetTurntableRevolutions(group, time) ?? time / 1000);
+                    getTurntableRevolutions);
                 dependencies.Cache(GameplaySkinSceneRuntime);
             }
 
@@ -513,6 +514,14 @@ namespace osu.Game.Rulesets.Bms.UI
                 : new DrawableBmsHitObject(h, Playfield.LayoutSnapshot, LayoutProvider.CurrentMaterialSet);
         }
 
+        private double getTurntableRevolutions(int group, double time)
+        {
+            if (ReplayScore?.Replay is Replay replay)
+                return (replayTurntables ??= new BmsReplayTurntableMotion(replay)).At(group, time);
+
+            return gameplaySkinInputManager?.GetTurntableRevolutions(group, time) ?? time / 1000;
+        }
+
         protected override ReplayInputHandler CreateReplayInputHandler(Replay replay)
             => Mods.OfType<BmsModAutoplay>().Any()
                 ? new BmsAutoplayReplayInputHandler(replay)
@@ -556,6 +565,7 @@ namespace osu.Game.Rulesets.Bms.UI
                 gauge.ApplyScoreTotalRules(replayScore.ScoreInfo);
 
             base.SetReplayScore(replayScore!);
+            replayTurntables = null;
             applyReplayReadingSettings(replayScore);
             refreshHiSpeedConfiguration();
             replayVisualOffset = incomingVisualOffset;
