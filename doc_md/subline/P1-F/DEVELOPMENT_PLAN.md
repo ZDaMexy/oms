@@ -1,6 +1,6 @@
 # P1-F 当前计划：离线发行物与覆盖更新
 
-> 最后核对：2026-11-26（完成候选软件验收，保留现场和正式发行门）
+> 最后核对：2026-12-10（现行候选与剩余现场验收）
 > 主线顺序见 [../../mainline/DEVELOPMENT_PLAN.md](../../mainline/DEVELOPMENT_PLAN.md)。当前事实见 [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)，稳定发行红线见 [TECHNICAL_CONSTRAINTS.md](TECHNICAL_CONSTRAINTS.md)，历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 子线职责
@@ -9,11 +9,11 @@ P1-F 负责离线完整发行物、便携与自定义保存位置、覆盖更新
 
 ## 当前剩余验收
 
-已完成项取[11 月 26 日候选收据](CHANGELOG.md#2026-11-26-windows-候选及六月升级)。原 ZIP 用于保留旧候选验收和回退，含 SimpleTou 和[稳定版界面接续](../../mainline/CHANGELOG.md#2026-11-26-稳定版界面接续)的发行物需重新构建并按下方合同复验。待实际附件可下载再同步官网下载、新闻及版本标识。
+当前 Windows 包包含五个选歌模式及两套内置皮肤。取包与已完成的软件验证见[12 月 10 日候选收据](CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)。正式发行签收后，再同步官网下载、新闻及版本标识。
 
 1. 在独立的无 SDK Windows 账户或虚拟机复核应用和工具启动，覆盖保留原账户 AppData 路径的非便携旧包升级与配对回退。已有隔离便携、自定义根和非便携文件保护结果继续有效。
 2. 真实玩家大库、不同设备与缩放、品牌和长期体验沿 [P1-G](../P1-G/DEVELOPMENT_STATUS.md)。实体手台、键盘、音频及主观听感按用户暂缓，两套内置皮肤分别记录实际玩法与显示环境，原 V-001～V-005 的人工记录按原输入保留。
-3. 三来源实网小包已完成。真实界面的首次完成后精确打开、实际大包、慢网和整曲按 [P1-A](../P1-A/DEVELOPMENT_PLAN.md#下载维护与回归)接续；自动化用例继续覆盖关页后台、失败与取消。
+3. Ginger Rush 的 BMS/PMS 和 Sayobot 的原生 mania 均已首次下载并从所选难度整曲结算。候选的大包和 Sayobot 两种包型收据见本线日志。616 本次返回 HTTP 502，恢复后复验同一 MD5。实网慢速下的交互、关页后通知与真人听感另在 [P1-A](../P1-A/DEVELOPMENT_PLAN.md#下载维护与回归)跟进。
 4. OMSIR 原账号与真实游玩暂缓，恢复时取 [P3-IR](../P3-IR/DEVELOPMENT_PLAN.md)。保留既往 schema 57 事故现场，当前隔离升级不读取该现场。
 
 ## 后续发行必须保持的合同

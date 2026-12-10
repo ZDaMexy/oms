@@ -1,6 +1,6 @@
 # P1-G 当前状态：Phase 1.x 人工验收汇总
 
-> 最后核对：2026-11-26（候选软件与桌面演练；设备、听感与原账号由用户暂缓）
+> 最后核对：2026-12-10（隔离安装及真实歌曲结算；设备、听感与原账号由用户暂缓）
 > [全局状态与待人工项](../../mainline/DEVELOPMENT_STATUS.md) · [执行清单](DEVELOPMENT_PLAN.md) · [人工反馈如何归线、哪些结果可签收](TECHNICAL_CONSTRAINTS.md)
 
 ## 当前阶段
@@ -14,7 +14,7 @@ P1-G 仍处于分项收集与最终汇总待闭合阶段。它不实现功能，
 ## 已有分项证据
 
 - 2026-07-14 无外部皮肤、`.osk`、partial fallback、BMS 5K/7K/9K/14K、14K 双皿与 mania/BMS 资源隔离已通过。
-- [11 月 26 日候选](../P1-F/CHANGELOG.md#2026-11-26-windows-候选及六月升级)已完成标准解压、两种保存布局的六月升级回退、同包恢复、作者制作与三个公共来源实际入库。隔离 Windows 桌面已绘制 BMS 7K 静线、真实 Xecus SHD 的 BGA 及 mania 7K 长条。
+- [12 月 10 日候选](../P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)已经完成隔离安装、便携及自定义根的六月升级回退。隔离 Windows 游戏窗口从 Ginger Rush 下载完整原包，BMS 7K 与 PMS 9K 两张原难度均完整自动演奏至结算，见[真实歌曲记录](../P1-K/CHANGELOG.md#标准-pms-原谱)。Sayobot 原生 mania 也从首跑向导进入并在同一难度获得 SS，见[窗口记录](../P1-A/CHANGELOG.md#2026-12-10-首次向导到-sayobot-原难度结算)。11 月的 Xecus BGA 和 mania 长条取[当时记录](../P1-F/CHANGELOG.md#2026-11-26-windows-候选及六月升级)。
 - P1-J 普通密度主要音频故障已有历史用户实机结论；最终跨谱音频清单仍未汇总闭门。
 
 这些分项结论不等于 Phase 1.x 人工 release checklist 已完成。独立 IR 的真实游玩、断网重启与账号归属验收沿 [P3-IR](../P3-IR/DEVELOPMENT_PLAN.md)，不由本矩阵代签。

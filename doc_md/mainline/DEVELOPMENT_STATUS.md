@@ -13,7 +13,7 @@ Autoplay连续跳转、详细窗统计及独立Omni血条/33默认FC已修，具
 
 ## 产品与仓库基线
 
-[十一月底座](CHANGELOG.md#2026-11-25-osulazer-十一月底座接续)形成 [Windows 候选](../subline/P1-F/CHANGELOG.md#2026-11-26-windows-候选及六月升级)，已验六月升级回退、BMS 重建成绩、实际媒体和公开镜像样本。候选 ZIP 早于[界面接续](CHANGELOG.md#2026-11-26-稳定版界面接续)、[五模式拆分](../other/OMS_PLAY_MODES_20261201.md)及十二月的两款内置皮肤改动。公开仍为 [20260626](https://github.com/ZDaMexy/oms/releases/tag/delta)。
+[12 月 10 日候选](../subline/P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)包含[五个选歌模式](../other/OMS_PLAY_MODES_20261201.md)、静线、SimpleTou 以及本轮谱库和下载改动。已验标准解压、启动、六月升级及回退。公开下载仍为 [20260626](https://github.com/ZDaMexy/oms/releases/tag/delta)。
 
 游玩判定/结果及性能取[10月19日深审](../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md)；设备入口、输入时间、轴用途、长皿与校准接续取[10月21日输入审查](../other/INPUT_SIGNAL_REVIEW_20261021.md)。前台帧时间与实体设备仍待验收。
 
@@ -61,7 +61,7 @@ Standard20分别完成11月10日OMS同包/原图/交付核验及11月15日beator
 
 2026-10-11转谱补算、Debug读取及旧失败对照保留原日期，范围与未验项取[P1-H](../subline/P1-H/DEVELOPMENT_STATUS.md#最近一次验证)。
 
-11 月 26 日的 Ginger Rush、616、Sayobot 真实小包已下载入库并核对 MD5。正常窗口首次精确打开、大包和整曲仍待，见[样本与待验范围](../subline/P1-A/DEVELOPMENT_STATUS.md#最近一次验证)。官网外链沿 [P3-IR 合同](../subline/P3-IR/TECHNICAL_CONSTRAINTS.md#身份结算与保存)。
+Ginger Rush 的 BMS 7K、PMS 9K 和 Sayobot 的[原生 mania](../subline/P1-A/CHANGELOG.md#2026-12-10-首次向导到-sayobot-原难度结算)均已从空库下载原难度并整曲结算。Ginger 大包、Sayobot 两种包型及 616 当前外部故障见[12 月 10 日候选](../subline/P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)。原谱与结算见[P1-K](../subline/P1-K/CHANGELOG.md#标准-pms-原谱)。
 
 2026-09-30 的 BGA 作者窗口 / 共享会话、完整手册及原生 / 转谱性能软件证据分别见 [作者能力验证](../other/BGA_SKIN_AUTHORING_20260930.md)与 [性能记录](../other/GAMEPLAY_PERFORMANCE_20260930.md)。真实素材、设备 / 听感、静线外观和发行门保留。
 

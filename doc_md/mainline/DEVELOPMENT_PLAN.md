@@ -5,7 +5,7 @@
 
 ## 当前目标
 
-十一月框架、资源和客户端改动取[底座接续](CHANGELOG.md#2026-11-25-osulazer-十一月底座接续)及[界面接续](CHANGELOG.md#2026-11-26-稳定版界面接续)。当前界面已有开发版入口。实际启动、旧库覆盖、实体输入与发行走 [P1-F](../subline/P1-F/DEVELOPMENT_PLAN.md#当前剩余验收)。继续按[维护入口](../other/UPSTREAM.md)核对未采用项。
+当前界面、五个选歌模式与双内置皮肤已进入[12 月 10 日候选](../subline/P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)。现场启动、非便携旧库、实体输入与正式发行沿 [P1-F](../subline/P1-F/DEVELOPMENT_PLAN.md#当前剩余验收) 接续。十一月框架、资源和界面来源见[底座接续](CHANGELOG.md#2026-11-25-osulazer-十一月底座接续)与[界面接续](CHANGELOG.md#2026-11-26-稳定版界面接续)。
 
 原生媒体最终配方已完成干净重编，候选的载荷、源码和许可旁带、真实视频与两款程序的库身份取[P1-F 验证](../subline/P1-F/CHANGELOG.md#2026-11-26-windows-候选及六月升级)。后续仅在相关依赖或发行内容改变时复验对应门。
 
@@ -13,7 +13,7 @@ Autoplay跳转、统计及Omni血条/默认FC的既有修复与保留人工门�
 
 独立Standard Model Skin Omni Until 26以[P1-A已交付状态](../subline/P1-A/DEVELOPMENT_STATUS.md)为输入，后续按实际反馈或新来源继续，未解来源和更早HDD边界取[P1-A计划](../subline/P1-A/DEVELOPMENT_PLAN.md#iidx-历代皮肤作品)。Lightning仍按10月29日要求停止，两作品不混合素材或交付；SongSelect/Results 沿 OMS 界面和通用 PageAPI。两套内置皮肤的玩法表现由 P1-A 验收。
 
-先按[P3-IR 原生页面接续计划](../subline/P3-IR/CLIENT_NATIVE_SERVICES_PLAN.md)在用户正常OMS窗口对标lazer，验已交付模式→所属来源、BMS来源恢复、加载中关闭与阅读体验。按已授权的独立IR与完整玩家网站范围，沿[P3-IR真人接续](../subline/P3-IR/DEVELOPMENT_PLAN.md#原版官网部署后的接续)验收原账号、保存后的新局 / 断网补交、网站公开最佳可见记录及同谱同来源 / 条件，先完成OMS＋全量历史＋ED7K的P，再完成指定宿主与玩法的C；继续维护备份、增长和同库回退，不重复未变已过门。用户通过VS Code非调试启动当前工作区，发行构建自行执行，不生成额外Windows包或安装副本；旧 osu! API endpoint 与下方Phase 1.x门不变。
+先按[P3-IR 原生页面接续计划](../subline/P3-IR/CLIENT_NATIVE_SERVICES_PLAN.md)在用户正常OMS窗口对标lazer，验已交付模式→所属来源、BMS来源恢复、加载中关闭与阅读体验。按已授权的独立IR与完整玩家网站范围，沿[P3-IR真人接续](../subline/P3-IR/DEVELOPMENT_PLAN.md#原版官网部署后的接续)验收原账号、保存后的新局 / 断网补交、网站公开最佳可见记录及同谱同来源 / 条件，先完成OMS＋全量历史＋ED7K的P，再完成指定宿主与玩法的C；继续维护备份、增长和同库回退，不重复未变已过门。日常开发沿用 VS Code 非调试入口；十二月候选与隔离安装见 P1-F；旧 osu! API endpoint 与下方Phase 1.x门不变。
 
 按 [P1-A 品牌正常窗口验收](../subline/P1-A/DEVELOPMENT_PLAN.md#客户端品牌正常窗口验收)观察共用徽章、启动字标、窗口标题 / 图标和用户主题 / DPI；软件与隔离截图作为输入，结果由 P1-G 汇总，后续实际候选由 P1-F 承接。
 

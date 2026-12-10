@@ -50,7 +50,7 @@ P1-G 只汇总，不实现：发现问题必须回到 owning 子线，修复后�
 - shared visual/ruleset 切换不串线。
 - P1-I 单轨上限段已实现；验收拖拽手感、零宽编辑、数值提交、窄窗口和三项全开时的无解提示。自动控件证明不代替人工体验。
 - 桌面拖放导入、首次启动/重扫后的可见结果和基本 UI smoke。
-- 公共 BMS/mania 下载按 [P1-A 剩余计划](../P1-A/DEVELOPMENT_PLAN.md#下载维护与回归)记录：两源 BMS 修复后首次完成与精确打开、实际大包/网络/完整歌曲，Sayobot 真实纯 mania/混合小包成功入库及稳定打开。软件/素材成功与旧实站结果分别保留日期，未验项不代填通过。
+- 公共 BMS/mania 下载按 [P1-A 剩余计划](../P1-A/DEVELOPMENT_PLAN.md#下载维护与回归)记录。Ginger BMS/PMS 与 Sayobot 原生 mania 已从首次点击走到完整结算，另有 Ginger 大包及 Sayobot 混合包实网入库。后续记录慢网、常用窗口及真实听感，616 源服务恢复后再查。
 
 ### 5. Gimmick 与 BGA
 
