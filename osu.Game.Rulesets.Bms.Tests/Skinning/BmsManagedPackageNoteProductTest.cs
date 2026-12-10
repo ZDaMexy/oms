@@ -3199,15 +3199,30 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 lookup.Element, lookup.Keymode, lookup.LaneIndex, lookup.IsScratch), out IBmsResolvedNoteMaterial? material), Is.True);
             Assert.That(material, Is.TypeOf<BmsSourceBoundNoteMaterial>());
             using Drawable expected = material!.CreateDrawable();
-            Sprite expectedSprite = expected.ChildrenOfType<Sprite>().Single();
-            Sprite actualSprite = actual.ChildrenOfType<Sprite>().Single();
+            var expectedAnimation = expected.ChildrenOfType<TextureAnimation>().SingleOrDefault();
+            if (expectedAnimation != null)
+            {
+                var actualAnimation = actual.ChildrenOfType<TextureAnimation>().Single();
+                Assert.That(actualAnimation.FrameCount, Is.EqualTo(expectedAnimation.FrameCount));
+                Assert.That(actualAnimation.Loop, Is.EqualTo(expectedAnimation.Loop));
+                Assert.That(actualAnimation.DefaultFrameLength, Is.EqualTo(expectedAnimation.DefaultFrameLength));
+
+                // Compare the same decoded frame despite the live body's clock having already advanced.
+                double position = actualAnimation.PlaybackPosition;
+                actualAnimation.GotoFrame(0);
+                actualAnimation.UpdateSubTree();
+                Assert.That(actualAnimation.CurrentFrame, Is.SameAs(expectedAnimation.CurrentFrame));
+                actualAnimation.Seek(position);
+            }
+            else
+            {
+                Assert.That(actual.ChildrenOfType<TextureAnimation>(), Is.Empty);
+                Assert.That(actual.ChildrenOfType<Sprite>().Single().Texture, Is.SameAs(expected.ChildrenOfType<Sprite>().Single().Texture));
+            }
+
             Assert.Multiple(() =>
             {
-                // The exact immutable package preparation supplies both visuals. Matching the retained texture
-                // object proves origin, rather than merely accepting any sprite or a same-sized lower-source file.
-                Assert.That(actualSprite.Texture, Is.SameAs(expectedSprite.Texture));
                 Assert.That(actual.ChildrenOfType<Box>(), Is.Empty);
-                Assert.That(actual.ChildrenOfType<TextureAnimation>(), Is.Empty);
                 Assert.That(actual.Alpha, Is.EqualTo(expected.Alpha).Within(0.0001f));
                 Assert.That(actual.Alpha, Is.GreaterThan(0));
                 if (lookup.Element == BmsNoteSkinElements.LongNoteBody)

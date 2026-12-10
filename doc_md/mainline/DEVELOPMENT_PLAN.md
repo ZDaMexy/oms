@@ -1,6 +1,6 @@
 # OMS 当前开发规划
 
-> 最后核对：2026-11-26（正式候选出包，剩余现场验收与正式发行确认）
+> 最后核对：2026-12-10（Windows 候选和现场验收分项记录）
 > 本页维护全局顺序、跨线依赖和改动验收；当前事实见[STATUS](DEVELOPMENT_STATUS.md)，专项动作从[子线路由](../subline/README.md)进入，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 当前目标
@@ -21,7 +21,7 @@ Autoplay跳转、统计及Omni血条/默认FC的既有修复与保留人工门�
 
 Ginger Rush与616/Alvorna后续真实窗口、首次完成、大包/网络/完整歌曲体验见[P1-A计划](../subline/P1-A/DEVELOPMENT_PLAN.md#第三方-bms-剩余体验验收)。不自动推进独立在线试听、整表下载或续传，既有皮肤/设备/发行门保留。
 
-Sayobot真实纯mania及混合小包成功入库与稳定打开仍待补验，动作见[P1-A计划](../subline/P1-A/DEVELOPMENT_PLAN.md#sayobot-mania-实网成功验收)。网络结论沿最近留存实测日期读取，不把素材或HEAD结果替代实际下载；下载不启用官网/旧在线链，独立 IR 只沿 P3-IR。
+Sayobot 纯 mania 与混合小包已有[实包入库收据](../subline/P1-F/CHANGELOG.md#2026-11-26-windows-候选及六月升级)，当前窗口、大包及第三方网络体验见[P1-A计划](../subline/P1-A/DEVELOPMENT_PLAN.md#sayobot-mania-实网成功验收)。网络结论沿最近留存实测日期读取，不把素材或HEAD结果替代实际下载；下载不启用官网/旧在线链，独立 IR 只沿 P3-IR。
 
 以已有软件与桌面证据为输入，后续补齐 BGA/作者作品的设备、真实素材与长时验收，归 [P1-A](../subline/P1-A/DEVELOPMENT_PLAN.md) / [P1-L](../subline/P1-L/DEVELOPMENT_PLAN.md)。谱库、声音与单轨筛选的隔离根、大库、听感与交互验收归 [P1-H](../subline/P1-H/DEVELOPMENT_PLAN.md)、[P1-J](../subline/P1-J/DEVELOPMENT_PLAN.md)、[P1-I](../subline/P1-I/DEVELOPMENT_PLAN.md)。已交付实现与验证只在 STATUS/CHANGELOG 维护，不重复开发或据此关闭人工门。
 

@@ -13,12 +13,12 @@
     {
       "id": "ref.warm",
       "type": "texture",
-      "path": "bms/note-accent.png"
+      "path": "notes/art/note-scratch.png"
     },
     {
       "id": "ref.cool",
       "type": "texture",
-      "path": "mania/note-accent.png"
+      "path": "notes/art/note-accent.png"
     }
   ]
 }

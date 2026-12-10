@@ -407,9 +407,10 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
 
                 var flash = new GameplaySkinResolvedMaterialKey(GameplaySkinSlotCatalog.KeyFlash, target);
                 Assert.That(scene.MaterialSet.TryGet(flash, out GameplaySkinResolvedMaterialEntry? entry), Is.True);
-                Assert.That(entry!.State, Is.EqualTo(selected ? GameplaySkinResolvedMaterialState.Suppress : GameplaySkinResolvedMaterialState.Provide));
+                // Still's native beam requires an explicit delegation. These author skins either omit it or suppress it.
+                Assert.That(entry!.State, Is.EqualTo(GameplaySkinResolvedMaterialState.Suppress));
                 Assert.That(entry.Source.Kind, Is.EqualTo(selected ? GameplaySkinResolvedMaterialSourceKind.SelectedPackage : GameplaySkinResolvedMaterialSourceKind.CanonicalPackage));
-                Assert.That(scene.TryGetHostedDrawable(flash, out _), Is.EqualTo(!selected));
+                Assert.That(scene.TryGetHostedDrawable(flash, out _), Is.False);
 
                 GameplaySkinSpecialisedSceneVisual visual = assertPackagedNativeSurface(scene, lane.HitTarget.KeyVisual!,
                     lane.HitTarget.ResolvedMaterialKey, false, exactLane.IsScratch ? "bms/scratch-platter" : $"bms/key-{role}");

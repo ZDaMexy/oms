@@ -1,6 +1,6 @@
 # OMS 当前开发状态
 
-> 状态核对：2026-12-07，源码至 `f48b147dd4`。各项验证沿其原日期。
+> 状态核对：2026-12-10。各项验证沿其原日期。
 > 本页只保留全局状态与风险。执行顺序见[当前计划](DEVELOPMENT_PLAN.md)，专项事实从[子线路由](../subline/README.md)进入，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 一句话状态
@@ -19,7 +19,7 @@ Autoplay连续跳转、详细窗统计及独立Omni血条/33默认FC已修，具
 
 Standard20的OMS `v26111000`已交付，beatoraja `v26111500`已安装、保全并交付；本代在当前皮肤范围闭环，范围取[P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。新OMS皮肤须用含`b40ee0ce`或更新源码的客户端重编重启；Lightning的OMS停止边界、设备与发行门不变。
 
-玩家直接登录固定OMSIR，保存后新局上传。新闻、帮助、排行、玩家沿原生页面。谱面列表先选五个模式之一，再选可用来源。四个 BMS 系模式使用 Ginger Rush / 616，osu!mania 使用 Sayobot，筛选和阅读位置按模式与来源保存。正常窗口体验与剩余门见 [P3-IR 状态](../subline/P3-IR/DEVELOPMENT_STATUS.md)。
+首次设置可按模式打开内置找谱或接入已有谱库，下载失败会给出对应处理方式。玩家直接登录固定 OMSIR 后，新局保存即尝试上传；断网或服务退回的成绩可从个人菜单按谱查看，详见 [P3-IR](../subline/P3-IR/DEVELOPMENT_STATUS.md)。新闻、帮助、排行、玩家沿原生页面。谱面列表先选五个模式之一，再选可用来源。四个 BMS 系模式使用 Ginger Rush / 616，osu!mania 使用 Sayobot，筛选和阅读位置按模式与来源保存。正常窗口体验与剩余门见 [P3-IR 状态](../subline/P3-IR/DEVELOPMENT_STATUS.md)。
 
 - Windows-only，保留osu!mania与第一类BMS，Osu/Taiko/Catch已删除；离线优先，旧 osu! API endpoint 为空。固定 OMSIR 的直接登录与按需公开查榜沿 P3-IR，不扩大旧全套在线产品面。公共BMS难度表URL、用户指定Ginger Rush / 616 BMS与Sayobot原生mania镜像下载为窄例外，合同见 P1-A [BMS](../subline/P1-A/TECHNICAL_CONSTRAINTS.md#第三方-bms-浏览下载) / [mania](../subline/P1-A/TECHNICAL_CONSTRAINTS.md#sayobot-mania-浏览下载)。
 - BMS直读`chartbms/`，mania直读`chartmania/`；支持portable `data/`与自定义数据根。主要工程为`osu.Desktop.slnf`、`osu.Game.Rulesets.Bms`及`oms.Input`。

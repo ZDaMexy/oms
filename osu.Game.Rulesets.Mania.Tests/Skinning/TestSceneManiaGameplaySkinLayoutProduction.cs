@@ -1984,17 +1984,26 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                     inputManager.KeyBindingContainer.TriggerReleased(secondStage.Columns[0].Action.Value);
             });
             AddAssert("provider package is exact", () => drawableRuleset.LayoutSnapshot.Context.PackageRevision.SourceKind != GameplaySkinPackageSourceKind.Compatibility);
-            AddAssert("owner publication adapter and root share one exact reference", () =>
-                ReferenceEquals(drawableRuleset.LayoutRevisionOwner.CurrentPublication?.Snapshot, drawableRuleset.LayoutSnapshot)
-                && ReferenceEquals(
-                    drawableRuleset.LayoutRevisionOwner.CurrentPublication?.GetAdapter<ManiaGameplaySkinLayout>(),
-                    drawableRuleset.LayoutAdapter)
-                && ReferenceEquals(drawableRuleset.LayoutAdapter.Snapshot, drawableRuleset.LayoutSnapshot)
-                && ReferenceEquals(drawableRuleset.LayoutRevisionOwner.CurrentPublication?.MaterialSet.Snapshot, drawableRuleset.LayoutSnapshot)
-                && drawableRuleset.LayoutRevisionOwner.CurrentPublication?.MaterialSet.IsEmpty == false
-                && drawableRuleset.LayoutRevisionOwner.CurrentPublication?.MaterialSet.Entries.Count
-                == GameplaySkinSlotCatalog.All.Take(28).Where(GameplaySkinRuntimeSupportProfile.Mania.IsSupported).Sum(descriptor =>
-                    GameplaySkinPublicSlotMaterialTargets.Enumerate(descriptor, drawableRuleset.LayoutSnapshot).Count));
+            AddStep("owner publication adapter and root share one exact snapshot and its materials", () =>
+            {
+                var publication = drawableRuleset.LayoutRevisionOwner.CurrentPublication!;
+                var snapshot = drawableRuleset.LayoutSnapshot;
+                var document = Dependencies.Get<SkinManager>().CurrentSkin.Value.GetGameplaySkinDocument(snapshot.Context).BindToPublication(snapshot);
+                var expectedKeys = GameplaySkinSlotCatalog.All.Where(GameplaySkinRuntimeSupportProfile.Mania.IsSupported)
+                    .SelectMany(slot => GameplaySkinPublicSlotMaterialTargets.Enumerate(slot, snapshot)
+                        .Where(target => (slot != GameplaySkinSlotCatalog.AuxiliaryDisplay && slot != GameplaySkinSlotCatalog.AuxiliaryConcentrationDisplay
+                                          && slot != GameplaySkinSlotCatalog.LongNoteEffect)
+                                         || document.GetEntry(slot, target).Presence == GameplaySkinDocumentDeclarationPresence.Declared)
+                        .Select(target => new GameplaySkinResolvedMaterialKey(slot, target)));
+                Assert.Multiple(() =>
+                {
+                    Assert.That(publication.Snapshot, Is.SameAs(snapshot));
+                    Assert.That(publication.GetAdapter<ManiaGameplaySkinLayout>(), Is.SameAs(drawableRuleset.LayoutAdapter));
+                    Assert.That(drawableRuleset.LayoutAdapter.Snapshot, Is.SameAs(snapshot));
+                    Assert.That(publication.MaterialSet.Snapshot, Is.SameAs(snapshot));
+                    Assert.That(publication.MaterialSet.Entries.Select(entry => entry.Key), Is.EquivalentTo(expectedKeys));
+                });
+            });
             AddStep("prepare is background", () => Assert.That(drawableRuleset.LayoutRevisionOwner.LastPrepareWasUpdateThread, Is.False));
             AddStep("commit is update thread", () => Assert.That(drawableRuleset.LayoutRevisionOwner.LastCommitWasUpdateThread, Is.True));
             GameplaySkinLayoutPublication firstPublication = null!;
@@ -2762,9 +2771,14 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 Skin canonical = Dependencies.Get<SkinManager>().CurrentSkin.Value;
                 Assert.That(CanonicalSkinPackage.IsCanonicalSkin(canonical), Is.True);
                 GameplaySkinLayoutPublication publication = omsRuleset.LayoutRevisionOwner.CurrentPublication!;
+                string contentRevision = canonical.GetGameplaySkinDocument(publication.Snapshot.Context).Identity.ContentRevision;
                 Assert.That(scene.RuntimeFaults, Is.Empty);
                 Assert.That(omsRuleset.Playfield.Stages, Has.Count.EqualTo(2));
-                Assert.That(publication.MaterialSet.Entries.Any(entry => entry.Source.Kind == GameplaySkinResolvedMaterialSourceKind.ProgrammaticFallback), Is.False);
+                // Still delegates only its key beams to the per-lane native visual, including both stage edges.
+                var expectedBeams = GameplaySkinPublicSlotMaterialTargets.Enumerate(GameplaySkinSlotCatalog.KeyFlash, omsRuleset.LayoutSnapshot)
+                    .Select(target => new GameplaySkinResolvedMaterialKey(GameplaySkinSlotCatalog.KeyFlash, target));
+                Assert.That(publication.MaterialSet.Entries.Where(entry => entry.Source.Kind == GameplaySkinResolvedMaterialSourceKind.ProgrammaticFallback)
+                                       .Select(entry => entry.Key), Is.EquivalentTo(expectedBeams));
                 for (int stageIndex = 0; stageIndex < omsRuleset.Playfield.Stages.Count; stageIndex++)
                 {
                     Stage stage = omsRuleset.Playfield.Stages[stageIndex];
@@ -2792,7 +2806,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                         var key = new GameplaySkinResolvedMaterialKey(GameplaySkinSlotCatalog.KeyVisual, target);
                         Assert.That(publication.MaterialSet.TryGet(key, out GameplaySkinResolvedMaterialEntry? keyEntry), Is.True);
                         Assert.That(keyEntry!.Source.Kind, Is.EqualTo(GameplaySkinResolvedMaterialSourceKind.SelectedPackage));
-                        Assert.That(keyEntry.Source.ContentRevision, Is.EqualTo(canonical.GameplaySkinDocument.Identity.ContentRevision));
+                        Assert.That(keyEntry.Source.ContentRevision, Is.EqualTo(contentRevision));
                         Assert.That(containsTexture(keyArea, keyEntry.GetMaterial<ManiaGameplaySkinKeyMaterial>().UpTexture), Is.True);
 
                         foreach (GameplaySkinSlotDescriptor slot in new[] { GameplaySkinSlotCatalog.LaneSurface, GameplaySkinSlotCatalog.LaneDivider })
@@ -2800,7 +2814,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                             var surfaceKey = new GameplaySkinResolvedMaterialKey(slot, target);
                             Assert.That(publication.MaterialSet.TryGet(surfaceKey, out GameplaySkinResolvedMaterialEntry? entry), Is.True);
                             Assert.That(entry!.Source.Kind, Is.EqualTo(GameplaySkinResolvedMaterialSourceKind.SelectedPackage));
-                            Assert.That(entry.Source.ContentRevision, Is.EqualTo(canonical.GameplaySkinDocument.Identity.ContentRevision));
+                            Assert.That(entry.Source.ContentRevision, Is.EqualTo(contentRevision));
                             Assert.That(entry.State, Is.EqualTo(GameplaySkinResolvedMaterialState.Provide));
                             GameplaySkinPublicSlotMaterial material = entry.GetMaterial<GameplaySkinPublicSlotMaterial>();
                             Assert.That(material.ResourceName, Is.EqualTo(slot == GameplaySkinSlotCatalog.LaneSurface ? "mania/lane" : "mania/divider"));
