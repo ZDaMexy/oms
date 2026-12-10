@@ -1,6 +1,9 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
 using System;
+using System.Collections.Generic;
+using osu.Game.Beatmaps;
+using osu.Game.Rulesets.Bms.DifficultyTable;
 using osu.Game.Rulesets.Bms.Difficulty;
 
 namespace osu.Game.Rulesets.Bms.Beatmaps
@@ -102,6 +105,13 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
     {
         public BmsKeymode? KeymodeOverride { get; }
 
+        internal string? ExpectedChartHash { get; private init; }
+
+        internal static BmsBeatmapDecoderOptions? FromBeatmap(BeatmapInfo beatmap)
+            => beatmap.Metadata.GetChartMetadata()?.ExplicitKeymode is BmsKeymode mode
+                ? new BmsBeatmapDecoderOptions(mode) { ExpectedChartHash = beatmap.Hash }
+                : null;
+
         public BmsBeatmapDecoderOptions(BmsKeymode? keymodeOverride = null)
         {
             if (keymodeOverride.HasValue && !Enum.IsDefined(keymodeOverride.Value))
@@ -120,9 +130,12 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
 
         public string StableDiagnostic { get; }
 
-        internal BmsKeymodeResolutionException(BmsKeymodeDiagnosticCode diagnosticCode)
+        public IReadOnlyList<BmsKeymode> CompatibleKeymodes { get; }
+
+        internal BmsKeymodeResolutionException(BmsKeymodeDiagnosticCode diagnosticCode, IReadOnlyList<BmsKeymode>? compatibleKeymodes = null)
             : base(BmsKeymodeDiagnostics.GetStableDiagnostic(diagnosticCode))
         {
+            CompatibleKeymodes = compatibleKeymodes ?? Array.Empty<BmsKeymode>();
             DiagnosticCode = diagnosticCode;
             StableDiagnostic = BmsKeymodeDiagnostics.GetStableDiagnostic(diagnosticCode);
         }

@@ -20,4 +20,20 @@
   <data name="path_not_found" xml:space="preserve"><value>— パスが見つかりません</value></data>
   <data name="last_scan" xml:space="preserve"><value>— 最終スキャン：{0}</value></data>
   <data name="never_scanned" xml:space="preserve"><value>— 未スキャン</value></data>
+  <data name="scan_root" xml:space="preserve"><value>このライブラリをスキャン</value></data>
+  <data name="refresh_directory" xml:space="preserve"><value>この曲のフォルダーを再読込</value></data>
+  <data name="pending_keymodes" xml:space="preserve"><value>{0} 譜面のキーモードを確認してください。クリックしてレポートを開きます。</value></data>
+  <data name="previous_page" xml:space="preserve"><value>前のページ</value></data>
+  <data name="next_page" xml:space="preserve"><value>次のページ</value></data>
+  <data name="close_report" xml:space="preserve"><value>レポートを閉じる</value></data>
+  <data name="keymode_report_page" xml:space="preserve"><value>BMS インポートレポート（{0}/{1}）</value></data>
+  <data name="keymode_report_help" xml:space="preserve"><value>キーモードを確認する譜面を選んでください。他の対応譜面は自動的にインポートされます。</value></data>
+  <data name="keymode_help" xml:space="preserve"><value>使用されているレーンに対応するキーモードが複数あります。作者の指定に従って選んでください。</value></data>
+  <data name="return_to_notifications" xml:space="preserve"><value>通知へ戻る</value></data>
+  <data name="retry_in_progress" xml:space="preserve"><value>譜面をインポートしています。完了してから次の譜面を選んでください。</value></data>
+  <data name="imported_chart" xml:space="preserve"><value>{0} をインポートしました</value></data>
+  <data name="chart_import_failed" xml:space="preserve"><value>{0} をインポートできませんでした：{1}</value></data>
+  <data name="archive_pending_keymodes" xml:space="preserve"><value>アーカイブを読み込みました。{0} 譜面のキーモードを確認してください。</value></data>
+  <data name="refreshed_directory" xml:space="preserve"><value>{0} を更新しました</value></data>
+  <data name="refresh_directory_failed" xml:space="preserve"><value>{0} を更新できませんでした：{1}</value></data>
 </root>

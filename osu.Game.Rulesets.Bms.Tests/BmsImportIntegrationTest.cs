@@ -998,6 +998,149 @@ SliderTickRate: 1
             }
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task TestSparseChartCorrectionSurvivesReopenAndRefresh(bool external)
+        {
+            using var storage = new TemporaryNativeStorage($"bms-correction-{Guid.NewGuid():N}");
+            string root = storage.GetFullPath(external ? "external" : "chartbms");
+            string folder = Path.Combine(root, "song");
+            Directory.CreateDirectory(folder);
+            string filepath = Path.Combine(folder, "sparse.bms");
+            const string sparse = "#TITLE Sparse\n#BPM 135\n#00111:01\n";
+            File.WriteAllText(filepath, sparse);
+            Guid scoreId;
+            Guid collectionId;
+
+            using (var db = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME))
+            {
+                using var rulesets = new RealmRulesetStore(db, storage);
+                var config = new ExternalLibraryConfig(storage);
+                if (external)
+                    config.AddRoot(root, ExternalLibraryRootType.BMS);
+                var libraries = new ManagedLibraryScanner(new ExternalLibraryScanner(config),
+                    new[] { new ExternalLibraryScanner.ScanRootDefinition(root, ExternalLibraryRootType.BMS, false) });
+                var reports = new List<BmsKeymodeReportEntry>();
+                var importer = new BmsBeatmapImporter(storage, db, libraries)
+                {
+                    ReportKeymodes = (entries, _) => reports.AddRange(entries),
+                };
+                Assert.ThrowsAsync<InvalidDataException>(() => external ? importer.RegisterExternalDirectory(folder, root) : importer.RegisterManagedDirectory(folder));
+                Assert.That(reports.Select(row => row.Issue.Filename), Is.EqualTo(new[] { "sparse.bms" }));
+                await reports.Single().Retry(BmsKeymode.Key7K, CancellationToken.None).ConfigureAwait(false);
+                Guid originalChartId = db.Run(r => r.All<BeatmapInfo>().Single().ID);
+                var ids = db.Write(realm =>
+                {
+                    var chart = realm.Find<BeatmapInfo>(originalChartId)!;
+                    var score = realm.Add(new ScoreInfo(chart, chart.Ruleset));
+                    var collection = realm.Add(new BeatmapCollection("kept", new[] { chart.MD5Hash }));
+                    return (score.ID, collection.ID);
+                });
+                (scoreId, collectionId) = ids;
+            }
+
+            using (var db = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME))
+            {
+                var importer = new BmsFolderImporter(storage, db); // No UI callback after restart.
+                File.WriteAllText(Path.Combine(folder, "another.bme"), buildChartText());
+                var config = new ExternalLibraryConfig(storage);
+                if (external)
+                    config.AddRoot(root, ExternalLibraryRootType.BMS);
+                var scanner = new ExternalLibraryScanner(config, new FilesystemBeatmapIndex(storage, db))
+                {
+                    BmsDirectoryImporter = (path, registered, token) => importer.RegisterExternalDirectory(path, registered, token),
+                };
+                var libraries = new ManagedLibraryScanner(scanner, new[] { new ExternalLibraryScanner.ScanRootDefinition(root, ExternalLibraryRootType.BMS, false) })
+                {
+                    BmsDirectoryImporter = (path, _, token) => importer.RegisterManagedDirectory(path, token),
+                };
+                await libraries.RefreshDirectory(folder, ExternalLibraryRootType.BMS, external).ConfigureAwait(false);
+                db.Run(r =>
+                {
+                    var set = r.All<BeatmapSetInfo>().Single(s => !s.FilesystemUnavailable);
+                    var chart = set.Beatmaps.Single(b => b.LocalFilePath == "sparse.bms");
+                    Assert.That(set.Beatmaps.Count, Is.EqualTo(2));
+                    Assert.That(r.Find<ScoreInfo>(scoreId)!.BeatmapInfo!.ID, Is.EqualTo(chart.ID));
+                    Assert.That(r.Find<BeatmapCollection>(collectionId)!.BeatmapMD5Hashes, Does.Contain(chart.MD5Hash));
+                    using var input = File.OpenRead(filepath);
+                    var loaded = (BmsDecodedBeatmap)loader.Load(input, chart.LocalFilePath!, chart);
+                    Assert.That(loaded.DecodedChart.BeatmapInfo.KeymodeResolution.Keymode, Is.EqualTo(BmsKeymode.Key7K));
+                    Assert.That(File.ReadAllText(filepath), Is.EqualTo(sparse));
+                });
+
+                File.WriteAllText(filepath, sparse + "#00112:02\n");
+                db.Run(r =>
+                {
+                    var stale = r.All<BeatmapSetInfo>().Single(s => !s.FilesystemUnavailable).Beatmaps.Single(b => b.LocalFilePath == "sparse.bms");
+                    using var changed = File.OpenRead(filepath);
+                    Assert.Throws<InvalidDataException>(() => loader.Load(changed, stale.LocalFilePath!, stale));
+                });
+                await libraries.RefreshDirectory(folder, ExternalLibraryRootType.BMS, external).ConfigureAwait(false);
+                Assert.That(db.Run(r => r.All<BeatmapSetInfo>().Single(s => !s.FilesystemUnavailable).Beatmaps.Count), Is.EqualTo(1));
+
+                if (external)
+                    Directory.Delete(folder, true);
+                else
+                    foreach (string chart in Directory.GetFiles(folder))
+                        File.Delete(chart);
+                await libraries.RefreshDirectory(folder, ExternalLibraryRootType.BMS, external).ConfigureAwait(false);
+                Assert.That(db.Run(r => r.All<BeatmapSetInfo>().Count(s => !s.FilesystemUnavailable)), Is.Zero);
+                Assert.That(db.Run(r => r.Find<ScoreInfo>(scoreId) != null && r.Find<BeatmapCollection>(collectionId) != null), Is.True);
+            }
+        }
+
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public async Task TestSparseArchiveReportsAfterImportAndRetriesOnlySelectedChart(bool streamInput, bool mixed)
+        {
+            using var storage = new TemporaryNativeStorage($"bms-report-{Guid.NewGuid():N}");
+            using var db = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME);
+            using var rulesets = new RealmRulesetStore(db, storage);
+            var libraries = new ManagedLibraryScanner(new ExternalLibraryScanner(new ExternalLibraryConfig(storage)), new[]
+            {
+                new ExternalLibraryScanner.ScanRootDefinition(storage.GetFullPath("chartbms"), ExternalLibraryRootType.BMS, false),
+            });
+            var reports = new List<BmsKeymodeReportEntry>();
+            IDisposable? source = null;
+            var importer = new BmsBeatmapImporter(storage, db, libraries)
+            {
+                ReportKeymodes = (entries, extracted) =>
+                {
+                    reports.AddRange(entries);
+                    source = extracted;
+                },
+            };
+            var charts = Enumerable.Range(1, 14).Select(n => ($"Pack/song/{n}.bms", $"#TITLE Sparse {n}\n#BPM 135\n#00111:01\n")).ToList();
+            if (mixed)
+                charts.Add(("Pack/song/ready.bme", buildChartText()));
+            using var archive = createArchiveStream(charts.ToArray());
+            string path = storage.GetFullPath("source.zip");
+            File.WriteAllBytes(path, archive.ToArray());
+            try
+            {
+                await importer.Import(new[] { streamInput ? new ImportTask(archive, "source.zip") : new ImportTask(path) }).ConfigureAwait(false);
+                Assert.That(reports.Count, Is.EqualTo(14));
+                Assert.That(db.Run(r => r.All<BeatmapInfo>().Count()), Is.EqualTo(mixed ? 1 : 0));
+                Assert.That(File.Exists(path), Is.True);
+                Assert.That(source != null, Is.EqualTo(streamInput && !mixed));
+                await reports[2].Retry(BmsKeymode.Key5K, CancellationToken.None).ConfigureAwait(false);
+                await reports[5].Retry(BmsKeymode.Key7K, CancellationToken.None).ConfigureAwait(false);
+                db.Run(r =>
+                {
+                    var active = r.All<BeatmapSetInfo>().Single(s => !s.FilesystemUnavailable);
+                    Assert.That(active.Beatmaps.Count, Is.EqualTo(mixed ? 3 : 2));
+                    Assert.That(active.Beatmaps.Single(b => b.LocalFilePath == reports[2].Issue.Filename).Metadata.GetChartMetadata()!.ExplicitKeymode, Is.EqualTo(BmsKeymode.Key5K));
+                    Assert.That(active.Beatmaps.Single(b => b.LocalFilePath == reports[5].Issue.Filename).Metadata.GetChartMetadata()!.ExplicitKeymode, Is.EqualTo(BmsKeymode.Key7K));
+                });
+            }
+            finally
+            {
+                source?.Dispose();
+            }
+        }
+
         [Test]
         public async Task TestRebuildUpdatesRenamedChartFilename()
         {
@@ -1189,6 +1332,25 @@ SliderTickRate: 1
             Assert.That(realm.Run(r => r.All<BeatmapSetInfo>().Count(s => !s.FilesystemUnavailable)), Is.EqualTo(2));
             Assert.That(File.Exists(Path.Combine(directory, "chart.bms")), Is.True);
             Assert.That(File.Exists(Path.Combine(directory, "chart.osu")), Is.True);
+
+            Guid scoreId = realm.Write(r =>
+            {
+                var chart = r.Find<BeatmapSetInfo>(maniaId)!.Beatmaps.Single();
+                return r.Add(new ScoreInfo(chart, chart.Ruleset)).ID;
+            });
+            string original = File.ReadAllText(Path.Combine(directory, "chart.osu"));
+            File.WriteAllText(Path.Combine(directory, "second.osu"), original + "\n// second difficulty\n");
+            var config = new ExternalLibraryConfig(storage);
+            config.AddRoot(directory, ExternalLibraryRootType.Mania);
+            var libraries = new ManagedLibraryScanner(new ExternalLibraryScanner(config) { ManiaDirectoryImporter = (path, token) => mania.RegisterExternalDirectory(path, token) },
+                Array.Empty<ExternalLibraryScanner.ScanRootDefinition>());
+            await libraries.RefreshDirectory(directory, ExternalLibraryRootType.Mania, true).ConfigureAwait(false);
+            realm.Run(r =>
+            {
+                var current = r.All<BeatmapSetInfo>().Where(s => !s.FilesystemUnavailable).ToArray().Single(s => s.Beatmaps[0].Ruleset.ShortName == "mania");
+                Assert.That(current.Beatmaps.Count, Is.EqualTo(2));
+                Assert.That(r.Find<ScoreInfo>(scoreId)!.BeatmapInfo!.ID, Is.EqualTo(current.Beatmaps.Single(b => b.LocalFilePath == "chart.osu").ID));
+            });
         }
 
         [Test]

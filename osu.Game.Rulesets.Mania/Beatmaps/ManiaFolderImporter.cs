@@ -201,6 +201,7 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
                 {
                     foreach (var beatmap in managed.Beatmaps)
                         beatmap.LocalFilePath = prepared.Beatmaps.First(b => b.Hash == beatmap.Hash).LocalFilePath;
+                    FilesystemBeatmapIndex.RelinkUnchangedScores(realm, managed);
                 }
                 transaction.Commit();
 
@@ -246,6 +247,7 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
 
                 FilesystemBeatmapIndex.SupersedeDirectory(realm, beatmapSet);
                 realm.Add(beatmapSet);
+                FilesystemBeatmapIndex.RelinkUnchangedScores(realm, beatmapSet);
                 transaction.Commit();
 
                 return beatmapSet.ToLive(realmAccess);

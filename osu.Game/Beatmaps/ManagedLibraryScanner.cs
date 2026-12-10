@@ -27,6 +27,10 @@ namespace osu.Game.Beatmaps
             this.roots = roots.ToArray();
         }
 
+        public Task RefreshDirectory(string path, ExternalLibraryRootType type, bool external, CancellationToken token = default,
+                                     Func<string, string, CancellationToken, Task>? bmsImport = null, string? registeredRoot = null)
+            => scanner.RefreshDirectory(path, type, external, roots, BmsDirectoryImporter, ManiaDirectoryImporter, token, bmsImport, registeredRoot);
+
         public Task<ExternalLibraryScanner.ScanResult> ScanAllRoots(IProgress<ExternalLibraryScanner.ScanProgress>? progress = null, CancellationToken cancellationToken = default)
             => ScanAllRoots(ExternalLibraryScanner.ScanMode.Rebuild, progress, cancellationToken);
 

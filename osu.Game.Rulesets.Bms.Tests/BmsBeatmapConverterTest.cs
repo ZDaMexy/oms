@@ -22,6 +22,27 @@ namespace osu.Game.Rulesets.Bms.Tests
         private static readonly BmsBeatmapDecoderOptions five_key_contract = new BmsBeatmapDecoderOptions(BmsKeymode.Key5K);
 
         [Test]
+        public void TestStandardPmsMapsTheNineCrispDayChannelsToNinePlayableLanes()
+        {
+            string[] channels = { "11", "12", "13", "14", "15", "22", "23", "24", "25" };
+            string taps = string.Join("\n", channels.Select((channel, i) => $"#{i + 1:000}{channel}:01"));
+            string text = $"#BPM 120\n#WAV01 tap.wav\n#WAV02 invisible.wav\n{taps}\n#01062:0101\n#01144:02\n#012E5:01";
+            var decoded = decoder.DecodeText(text, "chart.pms");
+            var beatmap = (BmsBeatmap)new BmsBeatmapConverter(new BmsDecodedBeatmap(decoded), new BmsRuleset()).Convert();
+            var objects = beatmap.HitObjects.OfType<BmsHitObject>().ToArray();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(beatmap.BmsInfo.Keymode, Is.EqualTo(BmsKeymode.Key9K_Pms));
+                Assert.That(objects.Where(hit => hit is not BmsHoldNote).Select(hit => hit.LaneIndex), Is.EqualTo(Enumerable.Range(0, 9)));
+                Assert.That(objects.All(hit => !hit.IsScratch), Is.True);
+                Assert.That(objects.OfType<BmsHoldNote>().Single().LaneIndex, Is.EqualTo(5));
+                Assert.That(beatmap.GetLaneKeysoundTimeline(7).Any(entry => entry.KeysoundId == 2), Is.True);
+                Assert.That(beatmap.Mines.Single().LaneIndex, Is.EqualTo(8));
+            });
+        }
+
+        [Test]
         public void TestConvertsMetadataAndHitObjectTypes()
         {
             const string text = @"

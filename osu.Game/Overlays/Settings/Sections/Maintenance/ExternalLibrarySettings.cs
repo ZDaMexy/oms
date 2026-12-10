@@ -274,6 +274,12 @@ namespace osu.Game.Overlays.Settings.Sections.Maintenance
                 rootsList.Add(new ExternalLibraryRootRow(root)
                 {
                     OnRemove = removeRoot,
+                    OnScan = selected =>
+                    {
+                        if (libraryScanner != null && scanExternalRebuildButton.Enabled.Value)
+                            scanLibraries((progress, token) => libraryScanner.RescanRegisteredRoot(selected, progress, token),
+                                ExternalLibrarySettingsStrings.ScanningExternalLibrariesRebuild, "External library scan failed.", refreshRoots: true);
+                    },
                 });
             }
         }
@@ -281,6 +287,7 @@ namespace osu.Game.Overlays.Settings.Sections.Maintenance
         private partial class ExternalLibraryRootRow : CompositeDrawable
         {
             public Action<ExternalLibraryRoot>? OnRemove;
+            public Action<ExternalLibraryRoot>? OnScan;
             private readonly ExternalLibraryRoot root;
 
             public ExternalLibraryRootRow(ExternalLibraryRoot root)
@@ -309,6 +316,7 @@ namespace osu.Game.Overlays.Settings.Sections.Maintenance
                     {
                         new Dimension(GridSizeMode.AutoSize),
                         new Dimension(),
+                        new Dimension(GridSizeMode.AutoSize),
                         new Dimension(GridSizeMode.AutoSize),
                     },
                     RowDimensions = new[]
@@ -351,6 +359,16 @@ namespace osu.Game.Overlays.Settings.Sections.Maintenance
                                         Colour = colours.Yellow,
                                     },
                                 }
+                            },
+                            new SettingsButtonV2
+                            {
+                                Text = ExternalLibrarySettingsStrings.ScanRoot,
+                                Width = 100,
+                                Height = 40,
+                                RelativeSizeAxes = Axes.None,
+                                AutoSizeAxes = Axes.None,
+                                Enabled = { Value = pathExists && root.Enabled },
+                                Action = () => OnScan?.Invoke(root),
                             },
                             new DangerousSettingsButtonV2
                             {

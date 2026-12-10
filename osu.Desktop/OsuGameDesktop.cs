@@ -26,6 +26,7 @@ using osu.Game.IO;
 using osu.Game.IPC;
 using osu.Game.Online.Bms;
 using osu.Game.Online.Sayobot;
+using osu.Game.Overlays;
 using osu.Game.Overlays.Settings;
 using osu.Game.Performance;
 using osu.Game.Rulesets.Bms.Beatmaps;
@@ -41,6 +42,7 @@ namespace osu.Desktop
         private ArchiveImportIPCChannel? archiveImportIPCChannel;
         private BmsBeatmapImporter? bmsBeatmapImporter;
         private ManiaBeatmapImporter? maniaBeatmapImporter;
+        private BmsKeymodeImportReports? keymodeReports;
         private ManagedLibraryScanner? managedLibraryScanner;
         private DependencyContainer desktopDependencies = null!;
         private readonly SdlRelativeMouseSource relativeMouse = new SdlRelativeMouseSource();
@@ -198,9 +200,12 @@ namespace osu.Desktop
 
             Add(relativeMouse);
 
-            bmsBeatmapImporter = new BmsBeatmapImporter(Storage, ClientRealm)
+            keymodeReports = new BmsKeymodeImportReports(action => Schedule(action),
+                notification => BeatmapManager.PostNotification?.Invoke(notification), dialog => desktopDependencies.Get<IDialogOverlay>().Push(dialog));
+            bmsBeatmapImporter = new BmsBeatmapImporter(Storage, ClientRealm, managedLibraryScanner)
             {
-                PostNotification = notification => BeatmapManager.PostNotification?.Invoke(notification)
+                PostNotification = notification => BeatmapManager.PostNotification?.Invoke(notification),
+                ReportKeymodes = keymodeReports.Add,
             };
             RegisterImportHandler(bmsBeatmapImporter);
 
@@ -312,6 +317,7 @@ namespace osu.Desktop
 
         protected override void Dispose(bool isDisposing)
         {
+            keymodeReports?.Dispose();
             if (maniaBeatmapImporter != null)
                 UnregisterImportHandler(maniaBeatmapImporter);
 

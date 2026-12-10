@@ -510,7 +510,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                 if (stream == null)
                     return null;
 
-                return ComputeFromDecodedChart(BmsImportedBeatmapFactory.DecodeChart(stream, beatmapInfo.Path));
+                return ComputeFromDecodedChart(BmsImportedBeatmapFactory.DecodeChart(stream, beatmapInfo.Path, BmsBeatmapDecoderOptions.FromBeatmap(beatmapInfo)));
             }
             catch
             {

@@ -43,18 +43,29 @@ namespace osu.Game.Beatmaps
         public void Unregister(string root, ExternalLibraryRootType type, IReadOnlyCollection<string> remainingRoots)
             => setUnavailable(root, type, true, set => !remainingRoots.Any(remaining => ContainsPath(remaining, resolvePath(set))));
 
-        private void setUnavailable(string root, ExternalLibraryRootType type, bool external, Func<BeatmapSetInfo, bool> missing)
+        public void SetDirectoryUnavailable(string directory, ExternalLibraryRootType type, bool external)
+            => setUnavailable(directory, type, external, _ => true, includeChildren: false);
+
+        private void setUnavailable(string root, ExternalLibraryRootType type, bool external, Func<BeatmapSetInfo, bool> missing, bool includeChildren = true)
         {
             string ruleset = type == ExternalLibraryRootType.BMS ? "bms" : "mania";
+            string storedRoot = external ? NormalisePath(root) : Path.GetRelativePath(storage.GetFullPath(string.Empty), NormalisePath(root)).Replace(Path.DirectorySeparatorChar, '/');
+            string prefix = Path.TrimEndingDirectorySeparator(storedRoot).TrimEnd('/', '\\');
+            string windowsPrefix = prefix.Replace('/', '\\') + '\\';
+            string standardPrefix = prefix.Replace('\\', '/') + '/';
             realm.Write(r =>
             {
-                foreach (var set in r.All<BeatmapSetInfo>().Where(s => !s.DeletePending && !s.FilesystemUnavailable).ToList())
+                // External import stores a full Windows path; managed import stores a standardised relative path.
+                // Include the root itself and use a separator boundary so e.g. "pack2" is never claimed by "pack".
+                const string active = "DeletePending == false AND FilesystemUnavailable == false AND IsExternalFilesystemStorage == $0 AND ";
+                var sets = r.All<BeatmapSetInfo>();
+                var candidates = includeChildren
+                    ? sets.Filter(active + "(FilesystemStoragePath ==[c] $1 OR FilesystemStoragePath BEGINSWITH[c] $2 OR FilesystemStoragePath BEGINSWITH[c] $3)",
+                        external, storedRoot, windowsPrefix, standardPrefix)
+                    : sets.Filter(active + "FilesystemStoragePath ==[c] $1", external, storedRoot);
+                foreach (var set in candidates.ToArray())
                 {
-                    if (set.IsExternalFilesystemStorage != external || string.IsNullOrEmpty(set.FilesystemStoragePath)
-                        || !set.Beatmaps.Any(b => b.Ruleset.ShortName == ruleset) || !ContainsPath(root, resolvePath(set)))
-                        continue;
-
-                    if (missing(set))
+                    if (set.Beatmaps.Any(b => b.Ruleset.ShortName == ruleset) && missing(set))
                         set.FilesystemUnavailable = true;
                 }
             });
@@ -62,6 +73,34 @@ namespace osu.Game.Beatmaps
 
         private string resolvePath(BeatmapSetInfo set)
             => NormalisePath(set.IsExternalFilesystemStorage ? set.FilesystemStoragePath! : storage.GetFullPath(set.FilesystemStoragePath!));
+
+        public static void RelinkUnchangedScores(Realm realm, BeatmapSetInfo current)
+        {
+            // A rebuild can change which difficulties make up a set, including after a decoder upgrade.
+            // Scores for unchanged chart bytes still belong to the same playable chart in this directory.
+            var retired = realm.All<BeatmapSetInfo>()
+                               .Filter("FilesystemStoragePath ==[c] $0 AND IsExternalFilesystemStorage == $1 AND DeletePending == false AND FilesystemUnavailable == true",
+                                   current.FilesystemStoragePath, current.IsExternalFilesystemStorage)
+                               .ToArray();
+
+            if (retired.Length == 0)
+                return;
+
+            string ruleset = current.Beatmaps.First().Ruleset.ShortName;
+            var currentCharts = current.Beatmaps.ToDictionary(beatmap => beatmap.Hash, StringComparer.Ordinal);
+
+            foreach (var previous in retired.SelectMany(set => set.Beatmaps))
+            {
+                string hash = previous.Hash;
+
+                if (previous.Ruleset.ShortName != ruleset || string.IsNullOrEmpty(hash)
+                    || !currentCharts.TryGetValue(hash, out var replacement))
+                    continue;
+
+                foreach (var score in previous.Scores.Where(score => !score.DeletePending && score.BeatmapHash == hash).ToArray())
+                    score.BeatmapInfo = replacement;
+            }
+        }
 
         public static void SupersedeDirectory(Realm realm, BeatmapSetInfo replacement)
         {

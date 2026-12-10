@@ -162,6 +162,86 @@ namespace osu.Game.Localisation
         /// </summary>
         public static LocalisableString NeverScanned => new TranslatableString(getKey(@"never_scanned"), @"— never scanned");
 
+        /// <summary>
+        /// "Scan this library"
+        /// </summary>
+        public static LocalisableString ScanRoot => new TranslatableString(getKey(@"scan_root"), @"Scan this library");
+
+        /// <summary>
+        /// "Refresh this song folder"
+        /// </summary>
+        public static LocalisableString RefreshDirectory => new TranslatableString(getKey(@"refresh_directory"), @"Refresh this song folder");
+
+        /// <summary>
+        /// "{0} BMS charts need a key mode. Open the import report to review them."
+        /// </summary>
+        public static LocalisableString PendingKeymodes(int count) => new TranslatableString(getKey(@"pending_keymodes"), @"{0} BMS charts need a key mode. Open the import report to review them.", count);
+
+        /// <summary>
+        /// "Previous page"
+        /// </summary>
+        public static LocalisableString PreviousPage => new TranslatableString(getKey(@"previous_page"), @"Previous page");
+
+        /// <summary>
+        /// "Next page"
+        /// </summary>
+        public static LocalisableString NextPage => new TranslatableString(getKey(@"next_page"), @"Next page");
+
+        /// <summary>
+        /// "Close report"
+        /// </summary>
+        public static LocalisableString CloseReport => new TranslatableString(getKey(@"close_report"), @"Close report");
+
+        /// <summary>
+        /// "BMS import report ({0}/{1})"
+        /// </summary>
+        public static LocalisableString KeymodeReportPage(int page, int total) => new TranslatableString(getKey(@"keymode_report_page"), @"BMS import report ({0}/{1})", page, total);
+
+        /// <summary>
+        /// "Choose a chart to confirm its key mode. Other supported charts import automatically."
+        /// </summary>
+        public static LocalisableString KeymodeReportHelp => new TranslatableString(getKey(@"keymode_report_help"), @"Choose a chart to confirm its key mode. Other supported charts import automatically.");
+
+        /// <summary>
+        /// "The lanes used in this chart allow several key modes. Choose the mode specified by the chart author."
+        /// </summary>
+        public static LocalisableString KeymodeHelp => new TranslatableString(getKey(@"keymode_help"), @"The lanes used in this chart allow several key modes. Choose the mode specified by the chart author.");
+
+        /// <summary>
+        /// "Return to notifications"
+        /// </summary>
+        public static LocalisableString ReturnToNotifications => new TranslatableString(getKey(@"return_to_notifications"), @"Return to notifications");
+
+        /// <summary>
+        /// "A chart is being imported. Wait for it to finish before choosing another."
+        /// </summary>
+        public static LocalisableString RetryInProgress => new TranslatableString(getKey(@"retry_in_progress"), @"A chart is being imported. Wait for it to finish before choosing another.");
+
+        /// <summary>
+        /// "Imported {0}"
+        /// </summary>
+        public static LocalisableString ImportedChart(string filename) => new TranslatableString(getKey(@"imported_chart"), @"Imported {0}", filename);
+
+        /// <summary>
+        /// "Could not import {0}: {1}"
+        /// </summary>
+        public static LocalisableString ChartImportFailed(string filename, string error) => new TranslatableString(getKey(@"chart_import_failed"), @"Could not import {0}: {1}", filename, error);
+
+        /// <summary>
+        /// "Archive read. {0} charts need a key mode."
+        /// </summary>
+        public static LocalisableString ArchivePendingKeymodes(int count) => new TranslatableString(getKey(@"archive_pending_keymodes"), @"Archive read. {0} charts need a key mode.", count);
+
+        /// <summary>
+        /// "Refreshed {0}"
+        /// </summary>
+        public static LocalisableString RefreshedDirectory(string folder) => new TranslatableString(getKey(@"refreshed_directory"), @"Refreshed {0}", folder);
+
+        /// <summary>
+        /// "Could not refresh {0}: {1}"
+        /// </summary>
+        public static LocalisableString RefreshDirectoryFailed(string folder, string error) => new TranslatableString(getKey(@"refresh_directory_failed"), @"Could not refresh {0}: {1}", folder, error);
+
         private static string getKey(string key) => $@"{prefix}:{key}";
     }
 }

@@ -25,7 +25,7 @@ P1-K 拥有 decoder、normalized chart model、converter、projection reuse 与 
 1. 明确 BMS→mania 的入口 wording、source/target ruleset 与转换后限制。
 2. 复核 Song Select、loading、results 的标题/难度/键数/star 展示使用同一 persisted/display authority。
 3. 用人工清单证明 native BMS 与 converted-mania 的公开表面，不在 converter 内新增展示逻辑。
-4. 普通 `ICustomBeatmapLoader` 仍不提供用户 override，模糊 sparse 谱证据不足时继续 fail-closed。若最终产品要接受此类谱，为现有 decoder seam 补 authoritative importer/UI caller 及真实导入回归，不用 layout 猜测代替；已闭合的 C3 前置不代表用户纠正入口已交付。
+4. 真实稀疏谱按[本线状态](DEVELOPMENT_STATUS.md)从通知确认键型，并在重新打开后对照作者约定的键型与实际可玩轨道。
 
 ### 2. 真实特殊谱驱动的解析补口
 

@@ -74,5 +74,5 @@ Lightning的10月29日候选、产品回归和Release保持[原记录](CHANGELOG
 - V-005 的外部注册及工作区行级入口已退出设置，当前可操作项见[集中清单 V-005](../../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md#v-005c6-可选脚本与双规则集-momentum-候选)。
 - OmsSkin只保留历史证据与人工对照，源码物理移除仍待原实机门；安装故障不得重新启用它。
 - G1 held-root/journal不是filesystem transaction，foreign addition/replacement可导致冻结；未知旧记录及无完整恢复证据的intent不猜测迁移。旧保存根事故只有事后保全，不追溯宣称无损。
-- BmsBeatmapDecoderOptions.KeymodeOverride只是host/importer seam，普通loader无用户纠正UI；证据不足的sparse .bms/.bml仍拒绝，该缺口归P1-K。
+- 拖入和扫描遇到仅凭轨道无法定键型的 .bms/.bml 时，玩家可在导入报告中选择该文件、确认兼容键型后重试；所选键型跟随该谱的原始字节。适用范围见 [P1-K](../P1-K/DEVELOPMENT_STATUS.md)。
 - BGA内容/seek/decoder归P1-L；本轮会话与作者窗口改动不关闭逐谱视觉门。输入与设备归P1-B/D，真实LN/音频和发行验收仍见对应子线。

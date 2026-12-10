@@ -103,7 +103,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                                                    b.BeatmapSet?.FilesystemStoragePath ?? string.Empty,
                                                    b.BeatmapSet?.IsExternalFilesystemStorage ?? false,
                                                    b.Metadata.AudioFile ?? string.Empty,
-                                                   b.Metadata.PreviewTime))
+                                                   b.Metadata.PreviewTime, BmsBeatmapDecoderOptions.FromBeatmap(b)))
                                                .Where(c => !string.IsNullOrEmpty(c.FilesystemStoragePath))
                                                .ToList());
 
@@ -186,7 +186,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                 if (stream == null)
                     return false;
 
-                previewHeader = BmsImportedBeatmapFactory.DecodeChart(stream, candidate.Path).BeatmapInfo.PreviewFile;
+                previewHeader = BmsImportedBeatmapFactory.DecodeChart(stream, candidate.Path, candidate.Options).BeatmapInfo.PreviewFile;
             }
             catch
             {
@@ -295,6 +295,6 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             notification.State = ProgressNotificationState.Completed;
         }
 
-        private readonly record struct Candidate(Guid Id, string Path, string FilesystemStoragePath, bool IsExternal, string AudioFile, int PreviewTime);
+        private readonly record struct Candidate(Guid Id, string Path, string FilesystemStoragePath, bool IsExternal, string AudioFile, int PreviewTime, BmsBeatmapDecoderOptions? Options);
     }
 }

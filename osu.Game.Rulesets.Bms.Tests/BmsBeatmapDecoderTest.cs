@@ -1051,10 +1051,12 @@ namespace osu.Game.Rulesets.Bms.Tests
             });
         }
 
-        [Test]
-        public void TestPmsExtensionRejectsContradictoryPlayerTwoEvidenceWithStableRedactedDiagnostic()
+        [TestCase("#00121:AA00\n")]
+        [TestCase("#00166:AAZZ\n")]
+        [TestCase("#00116:AA00\n#00122:AA00\n")]
+        public void TestPmsExtensionRejectsContradictoryPlayerTwoEvidenceWithStableRedactedDiagnostic(string channels)
         {
-            var exception = Assert.Throws<BmsKeymodeResolutionException>(() => decoder.DecodeText("#00121:AA00\n", "contradiction.pms"));
+            var exception = Assert.Throws<BmsKeymodeResolutionException>(() => decoder.DecodeText(channels, "contradiction.pms"));
 
             Assert.Multiple(() =>
             {

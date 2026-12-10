@@ -566,6 +566,9 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
 
         private static int mapLaneIndex(BmsKeymode keymode, int channel)
         {
+            if (keymode == BmsKeymode.Key9K_Pms && channel is >= 0x22 and <= 0x25)
+                return 5 + (channel - 0x22);
+
             if (keymode == BmsKeymode.Key9K_Bms || keymode == BmsKeymode.Key9K_Pms)
                 return channel - 0x11;
 

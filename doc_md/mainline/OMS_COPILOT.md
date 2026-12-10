@@ -138,9 +138,10 @@ Channel `02` is a measure-local multiplier: `beatsPerMeasure = 4 * multiplier`, 
 | 5K (5+1) | `11`–`15` | `16` |
 | 7K (7+1) | `11`–`15` + `18`/`19` | `16` |
 | 9K (BMS) | `11`–`19` | — |
+| 9K (PMS) | `11`–`15` + `22`–`25`, or single-side `11`–`19` | — |
 | 14K DP | `11`–`15` + `18`/`19`; `21`–`25` + `28`/`29` | `16` + `26` |
 
-**Keymode authority:** `BmsBeatmapDecoder` resolves keymode once from the override and chart evidence, in this order: explicit override → P2 evidence → `.pms` → `.bme` → complete 9K coverage → distinctive 9K evidence → complete 7K coverage → complete 5K coverage. Sparse/ambiguous or conflicting evidence is rejected with diagnostics; there is no silent 7K default and no current user correction UI. The converter, lane timeline and layout consume the resolved mode; rendering must not re-detect it. Detailed evidence families and rejection tests belong to [P1-K CONSTRAINTS](../subline/P1-K/TECHNICAL_CONSTRAINTS.md).
+**Keymode authority.** The decoder first validates an explicit selection. A `.pms` chart can use nine lanes on one side or the PMS split layout (`11–15` and `22–25`). For other files, player-two channels identify double play before the `.bme` rule. The converter, timeline and layout consume the resulting identity. The desktop import report lets the player choose a compatible mode for an ambiguous file and retains that choice for the same chart bytes. [P1-K keymode rules](../subline/P1-K/TECHNICAL_CONSTRAINTS.md)
 
 **Branch compatibility:** `#RANDOM` currently selects the fixed value `1`; `#SETRANDOM n` selects `n`. `#IF/#ELSEIF/#ELSE` execute the matching branch, so an `#ELSE` body can run when `#IF 1` is absent. `#SWITCH` defaults to `1`, while `#SETSWITCH n` fixes `n`; `#CASE/#SKIP/#DEF` are implemented. Preserve diagnostics for this deterministic compatibility path. True random selection remains future work.
 

@@ -11,6 +11,7 @@ using osu.Framework.Logging;
 using osu.Framework.Platform;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
+using osu.Game.Localisation;
 using osu.Game.Overlays.Notifications;
 
 namespace osu.Game.Rulesets.Bms.Beatmaps
@@ -19,6 +20,10 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
     {
         private readonly BmsArchiveReader archiveReader = new BmsArchiveReader();
         private readonly BmsFolderImporter folderImporter;
+        private readonly Storage storage;
+        private readonly ManagedLibraryScanner? libraries;
+
+        public Action<IReadOnlyList<BmsKeymodeReportEntry>, IDisposable?>? ReportKeymodes { get; init; }
         private Action<Notification>? postNotification;
 
         public IEnumerable<string> HandledExtensions => BmsImportExtensions.SupportedImportExtensions;
@@ -28,8 +33,10 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             set => postNotification = value;
         }
 
-        public BmsBeatmapImporter(Storage storage, RealmAccess realm)
+        public BmsBeatmapImporter(Storage storage, RealmAccess realm, ManagedLibraryScanner? libraries = null)
         {
+            this.storage = storage;
+            this.libraries = libraries;
             folderImporter = new BmsFolderImporter(storage, realm);
         }
 
@@ -37,13 +44,41 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             => Import(paths.Select(path => new ImportTask(path)).ToArray());
 
         public Task RegisterExternalDirectory(string path, CancellationToken cancellationToken = default)
-            => folderImporter.RegisterExternalDirectory(path, cancellationToken);
+            => RegisterExternalDirectory(path, path, cancellationToken);
 
         public Task RegisterExternalDirectory(string path, string rootPath, CancellationToken cancellationToken = default)
-            => folderImporter.RegisterExternalDirectory(path, rootPath, cancellationToken);
+            => registerDirectory(path, rootPath, true, cancellationToken);
 
         public Task RegisterManagedDirectory(string path, CancellationToken cancellationToken = default)
-            => folderImporter.RegisterManagedDirectory(path, cancellationToken);
+            => registerDirectory(path, path, false, cancellationToken);
+
+        private async Task registerDirectory(string path, string root, bool external, CancellationToken token)
+        {
+            var review = new BmsKeymodeImportReview();
+            try
+            {
+                if (external)
+                    await folderImporter.RegisterExternalDirectory(path, root, token, review).ConfigureAwait(false);
+                else
+                    await folderImporter.RegisterManagedDirectory(path, token, review).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (!token.IsCancellationRequested && review.Issues.Count > 0)
+                    ReportKeymodes?.Invoke(review.Issues.Select(issue => new BmsKeymodeReportEntry(path, issue,
+                        (mode, ct) => retryRegistered(path, external, new BmsKeymodeImportReview(issue, mode), ct, root))).ToArray(), null);
+            }
+        }
+
+        private Task retryRegistered(string path, bool external, BmsKeymodeImportReview selection, CancellationToken token, string? registeredRoot = null)
+        {
+            if (libraries == null)
+                throw new InvalidOperationException("The library scanner is unavailable.");
+
+            return libraries.RefreshDirectory(path, ExternalLibraryRootType.BMS, external, token,
+                (directory, root, ct) => external ? folderImporter.RegisterExternalDirectory(directory, root, ct, selection)
+                                                  : folderImporter.RegisterManagedDirectory(directory, ct, selection), registeredRoot);
+        }
 
         public bool ShouldImportExternalDirectory(string path)
             => folderImporter.ShouldImportExternalDirectory(path);
@@ -66,11 +101,15 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
 
                 postNotification?.Invoke(notification);
 
+                BmsArchiveReader.PreparedImport? preparedImport = null;
                 try
                 {
-                    using var preparedImport = await Task.Run(() => archiveReader.Prepare(task, notification.CancellationToken), notification.CancellationToken).ConfigureAwait(false);
+                    preparedImport = await Task.Run(() => archiveReader.Prepare(task, notification.CancellationToken), notification.CancellationToken).ConfigureAwait(false);
 
                     var imported = new List<Live<BeatmapSetInfo>>();
+                    var reported = new List<BmsKeymodeReportEntry>();
+                    bool keepStreamExtraction = false;
+                    int folderCount = preparedImport.FolderTasks.Count;
                     var skippedBeatmapFiles = new List<string>();
                     var importWarnings = new List<BmsFolderImporter.ImportWarningSummary>();
 
@@ -84,7 +123,13 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
 
                         try
                         {
-                            var result = await folderImporter.Import(preparedImport.FolderTasks[i], parameters, notification.CancellationToken).ConfigureAwait(false);
+                            var review = new BmsKeymodeImportReview();
+                            var folder = preparedImport.FolderTasks[i];
+                            var result = await folderImporter.Import(folder, parameters, notification.CancellationToken, review).ConfigureAwait(false);
+                            if (review.Issues.Count > 0 && ReportKeymodes != null)
+                            {
+                                keepStreamExtraction |= reportFolderIssues(reported, review, result, preparedImport, folder, task.Path, task.Stream != null, parameters);
+                            }
 
                             if (result.ImportedBeatmapSet != null)
                                 imported.Add(result.ImportedBeatmapSet);
@@ -107,8 +152,22 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
 
                     notification.CancellationToken.ThrowIfCancellationRequested();
 
-                    if (imported.Any() && preparedImport.DeleteSourceOnSuccess)
+                    if (reported.Count > 0)
+                    {
+                        ReportKeymodes!.Invoke(reported, keepStreamExtraction ? preparedImport : null);
+                        if (keepStreamExtraction)
+                            preparedImport = null; // The report owns this stream-only source until resolved or dismissed.
+                    }
+
+                    if (imported.Any() && reported.Count == 0 && preparedImport!.DeleteSourceOnSuccess)
                         task.DeleteFile();
+
+                    if (imported.Count == 0 && reported.Count > 0)
+                    {
+                        notification.CompletionText = ExternalLibrarySettingsStrings.ArchivePendingKeymodes(reported.Count);
+                        notification.State = ProgressNotificationState.Completed;
+                        continue;
+                    }
 
                     if (imported.Count == 0)
                     {
@@ -123,8 +182,8 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                         continue;
                     }
 
-                    notification.CompletionText = imported.Count < preparedImport.FolderTasks.Count
-                        ? $"Imported {imported.Count} of {preparedImport.FolderTasks.Count} BMS sets."
+                    notification.CompletionText = imported.Count < folderCount
+                        ? $"Imported {imported.Count} of {folderCount} BMS sets."
                         : imported.Count == 1
                             ? "Imported 1 BMS set!"
                             : $"Imported {imported.Count} BMS sets!";
@@ -146,7 +205,47 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                         Text = "Import failed: no valid BMS files found in archive."
                     });
                 }
+                finally
+                {
+                    preparedImport?.Dispose();
+                }
             }
+        }
+
+        private bool reportFolderIssues(List<BmsKeymodeReportEntry> reported, BmsKeymodeImportReview review, BmsFolderImporter.FolderImportResult result,
+                                        BmsArchiveReader.PreparedImport preparedImport, ImportTask folder, string sourcePath, bool streamInput, ImportParameters parameters)
+        {
+            string? managedPath = result.ReusedCopy ? null : result.ImportedBeatmapSet?.PerformRead(set => storage.GetFullPath(set.FilesystemStoragePath!));
+            bool usePrepared = preparedImport.CleanupPath == null || streamInput;
+            bool keepStreamExtraction = managedPath == null && streamInput;
+            string relativeFolder = preparedImport.CleanupPath == null ? "." : Path.GetRelativePath(preparedImport.CleanupPath, folder.Path);
+            string reportFolder = preparedImport.CleanupPath == null ? folder.Path
+                : relativeFolder == "." ? sourcePath : Path.Combine(sourcePath, relativeFolder);
+
+            foreach (var issue in review.Issues)
+            {
+                // All entries for this source folder share the first recovered managed copy.
+                reported.Add(new BmsKeymodeReportEntry(reportFolder, issue, async (mode, ct) =>
+                {
+                    var selection = new BmsKeymodeImportReview(issue, mode);
+                    if (managedPath != null)
+                    {
+                        await retryRegistered(managedPath, false, selection, ct).ConfigureAwait(false);
+                        return;
+                    }
+
+                    using var reopened = usePrepared ? null : await Task.Run(() => archiveReader.Prepare(new ImportTask(sourcePath), ct), ct).ConfigureAwait(false);
+                    var source = reopened == null ? folder : reopened.FolderTasks.FirstOrDefault(candidate =>
+                        string.Equals(Path.GetRelativePath(reopened.CleanupPath!, candidate.Path), relativeFolder, StringComparison.OrdinalIgnoreCase));
+                    if (source == null)
+                        throw new InvalidDataException("The song folder in the archive has changed. Import the archive again.");
+
+                    var recovered = await folderImporter.Import(source, parameters, ct, selection).ConfigureAwait(false);
+                    managedPath = recovered.ImportedBeatmapSet!.PerformRead(set => storage.GetFullPath(set.FilesystemStoragePath!));
+                }));
+            }
+
+            return keepStreamExtraction;
         }
 
         private void postSkippedFilesWarning(IReadOnlyCollection<string> skippedBeatmapFiles)

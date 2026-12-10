@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using osu.Game.Rulesets.Bms.Difficulty;
 using Ude;
@@ -55,6 +56,9 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
         public BmsDecodedChart Decode(byte[] data, string? filePath, BmsBeatmapDecoderOptions? options)
         {
             ArgumentNullException.ThrowIfNull(data);
+
+            if (options?.ExpectedChartHash is string expected && !Convert.ToHexString(SHA256.HashData(data)).Equals(expected, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("This BMS chart changed after its key mode was confirmed. Refresh its song folder.");
 
             return DecodeText(decodeText(data), filePath, options);
         }
@@ -1112,7 +1116,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                 BmsKeymode.Key7K => channel is >= 0x11 and <= 0x16 || channel is 0x18 or 0x19,
                 BmsKeymode.Key14K => channel is >= 0x11 and <= 0x16 || channel is 0x18 or 0x19 || channel is >= 0x21 and <= 0x26 || channel is 0x28 or 0x29,
                 BmsKeymode.Key9K_Bms => channel is >= 0x11 and <= 0x19,
-                BmsKeymode.Key9K_Pms => channel is >= 0x11 and <= 0x19,
+                BmsKeymode.Key9K_Pms => channel is >= 0x11 and <= 0x19 or >= 0x22 and <= 0x25,
                 _ => false,
             };
 
@@ -1123,7 +1127,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                 BmsKeymode.Key7K => channel is >= 0x51 and <= 0x56 || channel is 0x58 or 0x59,
                 BmsKeymode.Key14K => channel is >= 0x51 and <= 0x56 || channel is 0x58 or 0x59 || channel is >= 0x61 and <= 0x66 || channel is 0x68 or 0x69,
                 BmsKeymode.Key9K_Bms => channel is >= 0x51 and <= 0x59,
-                BmsKeymode.Key9K_Pms => channel is >= 0x51 and <= 0x59,
+                BmsKeymode.Key9K_Pms => isPlayableNoteChannel(channel - 0x40, keymode),
                 _ => false,
             };
 
@@ -1230,7 +1234,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
 
             if (explicitOverride.HasValue)
             {
-                if (!laneEvidenceChannels.All(channel => isLaneEvidenceCompatible(explicitOverride.Value, channel)))
+                if (!areLaneChannelsCompatible(explicitOverride.Value, laneEvidenceChannels))
                     throw new BmsKeymodeResolutionException(BmsKeymodeDiagnosticCode.OverrideConflictsWithChannelEvidence);
 
                 return new BmsKeymodeResolution(
@@ -1240,27 +1244,26 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                     BmsKeymodeDiagnosticCode.ExplicitOverrideApplied);
             }
 
-            // P2 channel evidence is stronger than .bme because .bme is also used by real double-play charts. PMS has
-            // no second stage, so accepting P2 there would silently discard objects and must fail closed.
-            if (hasPlayer2Channels)
-            {
-                if (isPms)
-                    throw new BmsKeymodeResolutionException(BmsKeymodeDiagnosticCode.ExtensionConflictsWithChannelEvidence);
-
-                return new BmsKeymodeResolution(
-                    BmsKeymode.Key14K,
-                    BmsKeymodeResolutionSource.Player2ChannelEvidence,
-                    evidence,
-                    BmsKeymodeDiagnosticCode.Player2ChannelEvidenceApplied);
-            }
-
             if (isPms)
             {
+                if (!areLaneChannelsCompatible(BmsKeymode.Key9K_Pms, laneEvidenceChannels))
+                    throw new BmsKeymodeResolutionException(BmsKeymodeDiagnosticCode.ExtensionConflictsWithChannelEvidence);
+
                 return new BmsKeymodeResolution(
                     BmsKeymode.Key9K_Pms,
                     BmsKeymodeResolutionSource.FileExtension,
                     evidence,
                     BmsKeymodeDiagnosticCode.PmsExtensionApplied);
+            }
+
+            // Double-play BMS charts also use .bme, so their second-side channels take priority.
+            if (hasPlayer2Channels)
+            {
+                return new BmsKeymodeResolution(
+                    BmsKeymode.Key14K,
+                    BmsKeymodeResolutionSource.Player2ChannelEvidence,
+                    evidence,
+                    BmsKeymodeDiagnosticCode.Player2ChannelEvidenceApplied);
             }
 
             if (isBme)
@@ -1311,14 +1314,20 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                     BmsKeymodeDiagnosticCode.CompleteFiveKeyChannelSetApplied);
             }
 
-            throw new BmsKeymodeResolutionException(
-                laneEvidenceChannels.Count == 0
-                    ? BmsKeymodeDiagnosticCode.NoLaneEvidenceRequiresExplicitOverride
-                    : BmsKeymodeDiagnosticCode.SparseBmsRequiresExplicitOverride);
+            if (laneEvidenceChannels.Count == 0)
+                throw new BmsKeymodeResolutionException(BmsKeymodeDiagnosticCode.NoLaneEvidenceRequiresExplicitOverride);
+
+            var compatible = Enum.GetValues<BmsKeymode>().Where(mode => areLaneChannelsCompatible(mode, laneEvidenceChannels)).ToArray();
+            throw new BmsKeymodeResolutionException(BmsKeymodeDiagnosticCode.SparseBmsRequiresExplicitOverride, compatible);
         }
 
-        private static bool isLaneEvidenceCompatible(BmsKeymode keymode, int channel)
-            => keymode switch
+        private static bool areLaneChannelsCompatible(BmsKeymode keymode, ISet<int> channels)
+        {
+            // Standard PMS places lanes 6–9 on 22–25. The single-side variant uses 16–19 instead.
+            if (keymode == BmsKeymode.Key9K_Pms && containsAny(channels, 0x21, 0x29))
+                return channels.All(channel => channel is >= 0x11 and <= 0x15 or >= 0x22 and <= 0x25);
+
+            return channels.All(channel => keymode switch
             {
                 // 17/27 are legacy free-zone channels. They are retained as raw evidence, but do not force a wider
                 // layout when an extension/override has already established classic 5K/7K/14K semantics.
@@ -1327,7 +1336,8 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                 BmsKeymode.Key9K_Bms or BmsKeymode.Key9K_Pms => channel is >= 0x11 and <= 0x19,
                 BmsKeymode.Key14K => channel is >= 0x11 and <= 0x29,
                 _ => false,
-            };
+            });
+        }
 
         private static bool containsAll(ISet<int> values, int startInclusive, int endInclusive)
         {

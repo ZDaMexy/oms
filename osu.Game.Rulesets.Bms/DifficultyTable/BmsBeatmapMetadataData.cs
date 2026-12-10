@@ -7,6 +7,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using osu.Game.Beatmaps;
 using osu.Game.Rulesets.Bms.Beatmaps;
+using osu.Game.Rulesets.Bms.Difficulty;
 using osu.Game.Rulesets.Bms.Objects;
 using osu.Game.Rulesets.Bms.Scoring;
 
@@ -106,6 +107,9 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
 
     public class BmsChartMetadata : IEquatable<BmsChartMetadata>
     {
+        [JsonProperty("explicit_keymode", NullValueHandling = NullValueHandling.Ignore)]
+        public BmsKeymode? ExplicitKeymode { get; set; }
+
         [JsonProperty("subtitle")]
         public string Subtitle { get; set; } = string.Empty;
 
@@ -135,7 +139,7 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
                && string.IsNullOrWhiteSpace(Genre)
                && string.IsNullOrWhiteSpace(PlayLevel)
                && HeaderDifficulty == null
-               && JudgeRank == null;
+               && JudgeRank == null && ExplicitKeymode == null;
 
         public static BmsChartMetadata FromBeatmapInfo(BmsBeatmapInfo beatmapInfo)
         {
@@ -150,6 +154,7 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
                 PlayLevel = beatmapInfo.PlayLevel,
                 HeaderDifficulty = beatmapInfo.HeaderDifficulty,
                 JudgeRank = beatmapInfo.Rank,
+                ExplicitKeymode = beatmapInfo.KeymodeResolution.Source == BmsKeymodeResolutionSource.ExplicitOverride ? beatmapInfo.KeymodeResolution.Keymode : null,
             };
         }
 
@@ -217,12 +222,12 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
                    && string.Equals(Genre, other.Genre, StringComparison.Ordinal)
                    && string.Equals(PlayLevel, other.PlayLevel, StringComparison.Ordinal)
                    && HeaderDifficulty == other.HeaderDifficulty
-                   && JudgeRank == other.JudgeRank;
+                   && JudgeRank == other.JudgeRank && ExplicitKeymode == other.ExplicitKeymode;
         }
 
         public override bool Equals(object? obj) => Equals(obj as BmsChartMetadata);
 
-        public override int GetHashCode() => HashCode.Combine(Subtitle, SubArtist, Comment, Genre, PlayLevel, HeaderDifficulty, JudgeRank);
+        public override int GetHashCode() => HashCode.Combine(Subtitle, SubArtist, Comment, Genre, PlayLevel, HeaderDifficulty, JudgeRank, ExplicitKeymode);
     }
 
     public static class BmsBeatmapMetadataExtensions

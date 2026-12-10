@@ -3,7 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using osu.Framework.Allocation;
 using osu.Framework.Audio;
 using osu.Framework.Audio.Sample;
@@ -58,6 +60,9 @@ namespace osu.Game.Screens.Select
         [Resolved]
         private Storage storage { get; set; } = null!;
 
+        [Resolved(CanBeNull = true)]
+        private ManagedLibraryScanner? libraryScanner { get; set; }
+
         private Sample? sampleConfirmSelection { get; set; }
 
         [BackgroundDependencyLoader]
@@ -76,6 +81,9 @@ namespace osu.Game.Screens.Select
             // Reveal the chart file on disk (filesystem-backed BMS / direct-read mania only).
             if (FilesystemBeatmapLocation.CreateOpenChartFileItem(beatmap, storage, host) is OsuMenuItem openChartFileItem)
                 yield return openChartFileItem;
+
+            if (CreateRefreshDirectoryItem(beatmap.BeatmapSet) is OsuMenuItem refreshItem)
+                yield return refreshItem;
 
             yield return new OsuMenuItemSpacer();
 
@@ -110,6 +118,47 @@ namespace osu.Game.Screens.Select
 
             if (beatmaps.CanHide(beatmap))
                 yield return new OsuMenuItem(WebCommonStrings.ButtonsHide.ToSentence(), MenuItemType.Destructive, () => beatmaps.Hide(beatmap));
+        }
+
+        internal OsuMenuItem? CreateRefreshDirectoryItem(BeatmapSetInfo? set)
+        {
+            if (libraryScanner == null || set == null || !FilesystemBeatmapLocation.TryGetSetDirectory(set, storage, out string path))
+                return null;
+
+            ExternalLibraryRootType? type = set.Beatmaps.FirstOrDefault()?.Ruleset.ShortName switch
+            {
+                "bms" => ExternalLibraryRootType.BMS,
+                "mania" => ExternalLibraryRootType.Mania,
+                _ => null,
+            };
+            if (type == null)
+                return null;
+
+            bool external = set.IsExternalFilesystemStorage;
+            string? registeredRoot = set.ExternalLibraryRootPath;
+            return new OsuMenuItem(ExternalLibrarySettingsStrings.RefreshDirectory, MenuItemType.Standard,
+                () => refreshDirectory(path, type.Value, external, registeredRoot)) { Icon = FontAwesome.Solid.Sync };
+        }
+
+        private async void refreshDirectory(string path, ExternalLibraryRootType type, bool external, string? registeredRoot)
+        {
+            var notification = new ProgressNotification { Text = ExternalLibrarySettingsStrings.RefreshDirectory, State = ProgressNotificationState.Active };
+            notifications?.Post(notification);
+            try
+            {
+                await Task.Run(() => libraryScanner!.RefreshDirectory(path, type, external, notification.CancellationToken, registeredRoot: registeredRoot)).ConfigureAwait(false);
+                notification.CompletionText = ExternalLibrarySettingsStrings.RefreshedDirectory(Path.GetFileName(path));
+                notification.State = ProgressNotificationState.Completed;
+            }
+            catch (OperationCanceledException) when (notification.CancellationToken.IsCancellationRequested)
+            {
+                notification.State = ProgressNotificationState.Cancelled;
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                notification.State = ProgressNotificationState.Cancelled;
+                notifications?.Post(new SimpleErrorNotification { Text = ExternalLibrarySettingsStrings.RefreshDirectoryFailed(Path.GetFileName(path), error.Message) });
+            }
         }
 
         protected override void OnStart()

@@ -150,6 +150,80 @@ namespace osu.Game.Beatmaps
             => await ScanRoot(new ScanRootDefinition(root.Path, root.Type), 0, 1, 0, 0, 0, null, cancellationToken, mode,
                 BmsDirectoryImporter, ManiaDirectoryImporter, BmsDirectoryShouldImport, ManiaDirectoryShouldImport).ConfigureAwait(false);
 
+        public async Task<ScanResult> RescanRegisteredRoot(ExternalLibraryRoot root, IProgress<ScanProgress>? progress, CancellationToken token)
+        {
+            var result = await ScanRoot(new ScanRootDefinition(root.Path, root.Type), 0, 1, 0, 0, 0, progress, token, ScanMode.Rebuild,
+                BmsDirectoryImporter, ManiaDirectoryImporter, null, null, requireRegistered: true).ConfigureAwait(false);
+            if (config.Roots.Contains(root))
+                config.MarkScanned(root);
+            return result;
+        }
+
+        internal async Task RefreshDirectory(string path, ExternalLibraryRootType type, bool external, IReadOnlyList<ScanRootDefinition> managedRoots,
+                                             Func<string, string, CancellationToken, Task>? managedBmsImporter, Func<string, CancellationToken, Task>? managedManiaImporter,
+                                             CancellationToken token, Func<string, string, CancellationToken, Task>? bmsImport, string? registeredRoot)
+        {
+            await scanLock.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                // Recheck membership after taking the same lock as unregister. Older configurations can have overlapping roots.
+                var roots = external ? config.GetEnabledRoots(type).Select(r => r.Path) : managedRoots.Where(r => r.Type == type).Select(r => r.Path);
+                string? original = registeredRoot == null ? null : FilesystemBeatmapIndex.NormalisePath(registeredRoot);
+                string? root = roots.Where(r => FilesystemBeatmapIndex.ContainsPath(r, path))
+                                    .OrderByDescending(r => string.Equals(FilesystemBeatmapIndex.NormalisePath(r), original, StringComparison.OrdinalIgnoreCase))
+                                    .ThenByDescending(r => r.Length)
+                                    .FirstOrDefault();
+                if (root == null)
+                    throw new IOException("The folder is no longer in an enabled library for this ruleset.");
+
+                bool available = checkDirectoryUnderRoot(path, root);
+                if (!available || (type == ExternalLibraryRootType.BMS ? classifyBmsDirectory(path) : classifyManiaDirectory(path)) != DirectoryScanClassification.Candidate)
+                {
+                    token.ThrowIfCancellationRequested();
+                    index?.SetDirectoryUnavailable(path, type, external);
+                    if (bmsImport != null)
+                        throw new InvalidDataException("The BMS song folder no longer contains the chart to import.");
+                    return;
+                }
+
+                if (type == ExternalLibraryRootType.BMS)
+                {
+                    var import = bmsImport ?? (external ? BmsDirectoryImporter : managedBmsImporter) ?? throw new InvalidOperationException("The BMS importer is unavailable.");
+                    await import(path, root, token).ConfigureAwait(false);
+                }
+                else
+                {
+                    var import = (external ? ManiaDirectoryImporter : managedManiaImporter) ?? throw new InvalidOperationException("The osu!mania importer is unavailable.");
+                    await import(path, token).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                scanLock.Release();
+            }
+        }
+
+        private static bool checkDirectoryUnderRoot(string path, string root)
+        {
+            bool exists = true;
+            for (DirectoryInfo? directory = new DirectoryInfo(path); directory != null; directory = directory.Parent)
+            {
+                try
+                {
+                    if ((File.GetAttributes(directory.FullName) & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException($"Cannot scan the directory link {directory.Name}.");
+                }
+                catch (IOException e) when (e is DirectoryNotFoundException or FileNotFoundException
+                                            && FilesystemBeatmapIndex.ContainsPath(root, directory.FullName)
+                                            && !string.Equals(FilesystemBeatmapIndex.NormalisePath(root), directory.FullName, StringComparison.OrdinalIgnoreCase))
+                {
+                    // Missing children of an online root can be retired. A missing or inaccessible root must retain its history and index.
+                    exists = false;
+                }
+            }
+            return exists;
+        }
+
         public async Task<ScanResult> ScanRoots(IEnumerable<ScanRootDefinition> roots, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default,
                                                 Func<string, string, CancellationToken, Task>? bmsDirectoryImporter = null, Func<string, CancellationToken, Task>? maniaDirectoryImporter = null)
             => await ScanRoots(roots, ScanMode.Rebuild, progress, cancellationToken, bmsDirectoryImporter, maniaDirectoryImporter).ConfigureAwait(false);
@@ -191,7 +265,7 @@ namespace osu.Game.Beatmaps
             try
             {
                 // A root can have been removed while another root was scanning.
-                if (requireRegistered && !config.Roots.Any(r => string.Equals(FilesystemBeatmapIndex.NormalisePath(r.Path), FilesystemBeatmapIndex.NormalisePath(root.Path), StringComparison.OrdinalIgnoreCase)))
+                if (requireRegistered && !config.GetEnabledRoots(root.Type).Any(r => string.Equals(FilesystemBeatmapIndex.NormalisePath(r.Path), FilesystemBeatmapIndex.NormalisePath(root.Path), StringComparison.OrdinalIgnoreCase)))
                     return new ScanResult(0, 0, 0);
 
                 return await scanRootCore(root, rootIndex, totalRoots, importedSoFar, skippedSoFar, errorsSoFar,
@@ -218,14 +292,7 @@ namespace osu.Game.Beatmaps
             try
             {
                 // Existing configuration and direct scan calls must obey the same no-directory-links boundary as new roots.
-                for (DirectoryInfo? directory = new DirectoryInfo(root.Path); directory != null; directory = directory.Parent)
-                {
-                    if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
-                    {
-                        Logger.Log($"Skipping linked library root: {root.Path}", LoggingTarget.Database, LogLevel.Important);
-                        return new ScanResult(0, 0, 1);
-                    }
-                }
+                checkDirectoryUnderRoot(root.Path, root.Path);
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
@@ -273,9 +340,7 @@ namespace osu.Game.Beatmaps
 
             return await scanRootDirectories(
                 rootPath,
-                dir => Directory.EnumerateFiles(dir, "*", SearchOption.TopDirectoryOnly).Any(isBmsFile)
-                    ? DirectoryScanClassification.Candidate
-                    : DirectoryScanClassification.NotRelevant,
+                classifyBmsDirectory,
                 (dir, ct) => importer(dir, rootPath, ct),
                 rootIndex,
                 totalRoots,
@@ -423,6 +488,11 @@ namespace osu.Game.Beatmaps
             using var stream = File.OpenRead(path);
             return OsuFileModeDetector.IsMania(stream);
         }
+
+        private static DirectoryScanClassification classifyBmsDirectory(string dir)
+            => Directory.EnumerateFiles(dir, "*", SearchOption.TopDirectoryOnly).Any(isBmsFile)
+                ? DirectoryScanClassification.Candidate
+                : DirectoryScanClassification.NotRelevant;
 
         private static DirectoryScanClassification classifyManiaDirectory(string dir)
         {

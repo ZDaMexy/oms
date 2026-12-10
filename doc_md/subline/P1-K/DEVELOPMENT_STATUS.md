@@ -1,15 +1,19 @@
 # P1-K 当前状态：BMS 解析与转换治理
 
-> 最后核对：2026-10-03（校正 K11 旧待办并收简计划/记忆；产品验证与真实特殊谱门保留）
+> 最后核对：2026-12-10（稀疏 BMS 键型确认、标准 PMS 原包）
 > 全局状态见 [../../mainline/DEVELOPMENT_STATUS.md](../../mainline/DEVELOPMENT_STATUS.md)。格式参考见 [BMS_FORMAT_REFERENCE.md](../../other/BMS_FORMAT_REFERENCE.md)。
 
 ## 当前阶段
+
+2026-12-10，Ginger Rush 的 `Crisp Day` 原包在旧宿主下载完整后，三张标准 PMS 因第二侧通道被跳过。修正后 EX9 首次下载入库，选歌保留原 MD5。逐轨结果、固定 beatoraja 0.8.9 对照和窗口回执见[标准 PMS 原谱](CHANGELOG.md#标准-pms-原谱)。
 
 2026-09-22 TOTAL 修正：作者值改为 nullable，未声明不再冒充200；非法值诊断并忽略，最后有效分支内合法值生效，clone/converter/cache保留状态。规则来源、具名失败与验证限制见[TOTAL报告](../../other/BMS_TOTAL_RULES_AUDIT_20260922.md)，玩法合同归P1-C。
 
 K1–K12 主体已阶段性收口：解析 authority、主要控制事件、projection reuse、BMS→mania 转换与 converted-star 修正均已落地。P1-A C3 所需的 P1-K Skin 前置（keymode authority、全 lane armed timeline 与 mod 后键音/LaneId 一致性）也已闭合。该结论只关闭 C3 的解析/转换前置，不代表整条 P1-K 完成；公开表面 wording、真实特殊谱与更宽人工证明仍按本线继续。
 
 ## 已落地能力
+
+- 桌面导入／扫描将仅因键型不明而跳过的文件列在通知报告。玩家点选文件后，只能选择与原谱轨道兼容的键型。普通谱先完成，关闭报告窗口后可从原通知重开。同一来源目录和原始字节重建时重用所选键型；正常选歌加载及后台读取沿用该谱保存的选择。
 
 - raw carrier + typed model 双层保留：未知 header/channel 不因 typed consumer 缺席而静默丢失。
 - signed BPM、duplicate channel compound、同拍位 `BPM → STOP → object`、LNTYPE 2 最小表达。
@@ -35,6 +39,8 @@ K1–K12 主体已阶段性收口：解析 authority、主要控制事件、proj
 
 ## 最近一次验证
 
+- 2026-12-10 Windows Release 解析、库导入与选歌界面定向共 120 项通过。14 张歧义谱的混合／全歧义压缩包按文件及流式输入分别测试；报告用实际弹窗测试按页选谱、取消后重开、活动重试期间移除通知。内置与外部目录重开后读取选定键型，内容修改后拒用旧决定。日志和 TRX 在本机 `artifacts/library-maintenance-20261210/library-entry.*`。
+
 2026-09-30 原生/转谱性能专项保留 converter 数据、普通 mania 样本及回退合同；最终 BMS full 的 `TestManualConvertedHoldUsesSharedStoreAndSilentTail` 通过，后续作者窗口工作的完整回归也保持该结果。证据分别见[性能验证](../../other/GAMEPLAY_PERFORMANCE_20260930.md)与[作者能力验证](../../other/BGA_SKIN_AUTHORING_20260930.md)；这些是运行时软件证明，不代表真实特殊谱或听感已签收。
 
 2026-09-29 自动键音的 converter/Mod/clone 证明见 [P1-J 历史记录](../P1-J/CHANGELOG.md#bms-与-bmsmania-自动键音)；同日后续手动 LN 的 Player/store 路由证明见[体验验证](../../other/EXPERIENCE_CLOSURE_20260929.md)。
@@ -46,7 +52,7 @@ K1–K12 主体已阶段性收口：解析 authority、主要控制事件、proj
 ## 当前风险
 
 - 特殊 long-note、极端控制流和少见 header family 仍可能暴露 typed consumer 缺口。
-- 新出现的稀有扩展名/channel family 若无法由现有 evidence 无歧义归类，仍会按合同 fail-closed，需要显式 override 或新的 parser 证据；不得在 layout/runtime 增补猜测兜底。当前override仅是production host/importer API seam，普通导入入口传`null`且没有终端用户纠正UI；真实模糊sparse谱的用户可用纠正流程仍是P1-K后续产品缺口。
+- 新出现的稀有扩展名/channel family 若无法由现有 evidence 无歧义归类，仍会按合同 fail-closed，需要显式 override 或新的 parser 证据；不得在 layout/runtime 增补猜测兜底。桌面报告处理可确认的稀疏谱；无轨道对象和扩展名矛盾仍按原诊断处理。
 - public wording/展示证明不完整不等于 parser 错误；先区分存储、projection 与 presentation owner。
 - 任何 parser 改动都可能同时影响 native BMS、转谱 mania、统计、筛选、BGA 与缓存失效，必须跑全量。
 

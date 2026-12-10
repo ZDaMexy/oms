@@ -13,6 +13,7 @@ using osu.Game.Beatmaps;
 using osu.Game.Database;
 using osu.Game.Extensions;
 using osu.Game.IO.Archives;
+using osu.Game.Rulesets.Bms.Difficulty;
 using osu.Game.Rulesets.Bms.DifficultyTable;
 using osu.Game.Utils;
 using Realms;
@@ -41,17 +42,17 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             this.tableMd5Index = new Lazy<BmsTableMd5Index>(() => tableMd5Index ?? new BmsTableMd5Index(BmsDifficultyTableManager.GetShared(storage, realm)));
         }
 
-        public Task<FolderImportResult> Import(ImportTask task, ImportParameters parameters = default, CancellationToken cancellationToken = default)
-            => Task.Run(() => import(task, cancellationToken), cancellationToken);
+        public Task<FolderImportResult> Import(ImportTask task, ImportParameters parameters = default, CancellationToken cancellationToken = default, BmsKeymodeImportReview? review = null)
+            => Task.Run(() => import(task, cancellationToken, review), cancellationToken);
 
         public Task<FolderImportResult> RegisterExternalDirectory(string path, CancellationToken cancellationToken = default)
             => RegisterExternalDirectory(path, path, cancellationToken);
 
-        public Task<FolderImportResult> RegisterExternalDirectory(string path, string rootPath, CancellationToken cancellationToken = default)
-            => Task.Run(() => registerExternalDirectory(path, rootPath, cancellationToken), cancellationToken);
+        public Task<FolderImportResult> RegisterExternalDirectory(string path, string rootPath, CancellationToken cancellationToken = default, BmsKeymodeImportReview? review = null)
+            => Task.Run(() => registerExternalDirectory(path, rootPath, cancellationToken, review), cancellationToken);
 
-        public Task<FolderImportResult> RegisterManagedDirectory(string path, CancellationToken cancellationToken = default)
-            => Task.Run(() => registerManagedDirectory(path, cancellationToken), cancellationToken);
+        public Task<FolderImportResult> RegisterManagedDirectory(string path, CancellationToken cancellationToken = default, BmsKeymodeImportReview? review = null)
+            => Task.Run(() => registerManagedDirectory(path, cancellationToken, review), cancellationToken);
 
         public bool ShouldImportExternalDirectory(string path)
             => ShouldImportExternalDirectory(path, path);
@@ -62,7 +63,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
         public bool ShouldImportManagedDirectory(string path)
             => !hasActiveManagedDirectory(getManagedRelativePath(path));
 
-        private FolderImportResult import(ImportTask task, CancellationToken cancellationToken)
+        private FolderImportResult import(ImportTask task, CancellationToken cancellationToken, BmsKeymodeImportReview? review)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -71,7 +72,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             if (reader is not DirectoryArchiveReader directoryReader)
                 throw new InvalidOperationException("BMS folder import requires a directory source.");
 
-            var preparedBeatmapSet = createBeatmapSet(directoryReader, cancellationToken);
+            var preparedBeatmapSet = createBeatmapSet(directoryReader, null, false, cancellationToken, review);
 
             if (preparedBeatmapSet.BeatmapSet == null)
                 return new FolderImportResult(null, preparedBeatmapSet.SkippedBeatmapFiles, preparedBeatmapSet.ImportWarnings);
@@ -79,7 +80,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             var existing = tryReuseImportedCopy(preparedBeatmapSet.BeatmapSet);
 
             if (existing != null)
-                return new FolderImportResult(existing, preparedBeatmapSet.SkippedBeatmapFiles, preparedBeatmapSet.ImportWarnings);
+                return new FolderImportResult(existing, preparedBeatmapSet.SkippedBeatmapFiles, preparedBeatmapSet.ImportWarnings, reusedCopy: true);
 
             string destinationPath = allocateDestinationPath(directoryReader.Name, preparedBeatmapSet.BeatmapSet.Hash);
             preparedBeatmapSet.BeatmapSet.FilesystemStoragePath = destinationPath;
@@ -98,7 +99,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             }
         }
 
-        private FolderImportResult registerExternalDirectory(string path, string rootPath, CancellationToken cancellationToken)
+        private FolderImportResult registerExternalDirectory(string path, string rootPath, CancellationToken cancellationToken, BmsKeymodeImportReview? review)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -107,17 +108,16 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             if (reader is not DirectoryArchiveReader directoryReader)
                 throw new InvalidOperationException("BMS external registration requires a directory source.");
 
-            var preparedBeatmapSet = createBeatmapSet(directoryReader, cancellationToken);
-
-            if (preparedBeatmapSet.BeatmapSet == null)
-                throw new InvalidDataException("The BMS directory contains no valid playable charts.");
-
             string sourcePath = normaliseExternalPath(directoryReader.GetFullPath(string.Empty));
             string rootSnapshotPath = normaliseExternalPath(rootPath);
 
             if (!string.Equals(sourcePath, rootSnapshotPath, StringComparison.OrdinalIgnoreCase)
                 && !FilesystemSanityCheckHelpers.IsSubDirectory(rootSnapshotPath, sourcePath))
                 throw new InvalidOperationException($"BMS external registration requires '{sourcePath}' to be under root '{rootSnapshotPath}'.");
+
+            var preparedBeatmapSet = createBeatmapSet(directoryReader, sourcePath, true, cancellationToken, review);
+            if (preparedBeatmapSet.BeatmapSet == null)
+                throw new InvalidDataException("The BMS directory contains no valid playable charts.");
 
             var existing = tryReuseExternal(preparedBeatmapSet.BeatmapSet, sourcePath);
 
@@ -134,7 +134,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             return new FolderImportResult(importIntoRealm(preparedBeatmapSet.BeatmapSet, cancellationToken), preparedBeatmapSet.SkippedBeatmapFiles, preparedBeatmapSet.ImportWarnings);
         }
 
-        private FolderImportResult registerManagedDirectory(string path, CancellationToken cancellationToken)
+        private FolderImportResult registerManagedDirectory(string path, CancellationToken cancellationToken, BmsKeymodeImportReview? review)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -143,12 +143,11 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             if (reader is not DirectoryArchiveReader directoryReader)
                 throw new InvalidOperationException("BMS managed registration requires a directory source.");
 
-            var preparedBeatmapSet = createBeatmapSet(directoryReader, cancellationToken);
-
+            string relativePath = getManagedRelativePath(directoryReader.GetFullPath(string.Empty));
+            var preparedBeatmapSet = createBeatmapSet(directoryReader, relativePath, false, cancellationToken, review);
             if (preparedBeatmapSet.BeatmapSet == null)
                 throw new InvalidDataException("The BMS directory contains no valid playable charts.");
 
-            string relativePath = getManagedRelativePath(directoryReader.GetFullPath(string.Empty));
             var existing = tryReuseManaged(preparedBeatmapSet.BeatmapSet, relativePath);
 
             if (existing != null)
@@ -161,7 +160,9 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
         }
 
         private Live<BeatmapSetInfo>? tryReuseImportedCopy(BeatmapSetInfo preparedBeatmapSet)
-            => tryReuseExisting(preparedBeatmapSet, existing => !existing.IsExternalFilesystemStorage && !existing.FilesystemUnavailable, refreshPaths: false);
+            => tryReuseExisting(preparedBeatmapSet, existing => !existing.IsExternalFilesystemStorage && !existing.FilesystemUnavailable
+                                       && existing.Beatmaps.Select(chart => chart.Metadata.GetChartMetadata()?.ExplicitKeymode)
+                                                  .SequenceEqual(preparedBeatmapSet.Beatmaps.Select(chart => chart.Metadata.GetChartMetadata()?.ExplicitKeymode)), refreshPaths: false);
 
         private bool hasActiveExternalDirectory(string externalPath, string externalRootPath)
             => realmAccess.Run(realm => realm.All<BeatmapSetInfo>()
@@ -220,7 +221,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                     foreach (var beatmap in managedExisting.Beatmaps)
                         beatmap.LocalFilePath = preparedBeatmapSet.Beatmaps.First(b => b.Hash == beatmap.Hash).LocalFilePath;
 
-                    relinkUnchangedScores(realm, managedExisting);
+                    FilesystemBeatmapIndex.RelinkUnchangedScores(realm, managedExisting);
                 }
                 transaction.Commit();
 
@@ -284,42 +285,16 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
 
                 FilesystemBeatmapIndex.SupersedeDirectory(realm, beatmapSet);
                 realm.Add(beatmapSet);
-                relinkUnchangedScores(realm, beatmapSet);
+                FilesystemBeatmapIndex.RelinkUnchangedScores(realm, beatmapSet);
                 transaction.Commit();
 
                 return beatmapSet.ToLive(realmAccess);
             });
 
-        private static void relinkUnchangedScores(Realm realm, BeatmapSetInfo current)
-        {
-            // A rebuild can change which difficulties make up a set, including after a decoder upgrade.
-            // Scores for unchanged chart bytes still belong to the same playable chart in this directory.
-            var retired = realm.All<BeatmapSetInfo>()
-                               .Filter("FilesystemStoragePath ==[c] $0 AND IsExternalFilesystemStorage == $1 AND DeletePending == false AND FilesystemUnavailable == true",
-                                   current.FilesystemStoragePath, current.IsExternalFilesystemStorage)
-                               .ToArray();
-
-            if (retired.Length == 0)
-                return;
-
-            var currentCharts = current.Beatmaps.ToDictionary(beatmap => beatmap.Hash, StringComparer.Ordinal);
-
-            foreach (var previous in retired.SelectMany(set => set.Beatmaps))
-            {
-                string hash = previous.Hash;
-
-                if (previous.Ruleset.ShortName != BmsRuleset.SHORT_NAME || string.IsNullOrEmpty(hash)
-                    || !currentCharts.TryGetValue(hash, out var replacement))
-                    continue;
-
-                foreach (var score in previous.Scores.Where(score => !score.DeletePending && score.BeatmapHash == hash).ToArray())
-                    score.BeatmapInfo = replacement;
-            }
-        }
-
-        private PreparedBeatmapSet createBeatmapSet(DirectoryArchiveReader reader, CancellationToken cancellationToken)
+        private PreparedBeatmapSet createBeatmapSet(DirectoryArchiveReader reader, string? storedPath, bool external, CancellationToken cancellationToken, BmsKeymodeImportReview? review)
         {
             var beatmaps = new List<BeatmapInfo>();
+            bool selectedChartLoaded = false;
             var skippedBeatmapFiles = new List<string>();
             var importWarnings = new List<ImportWarningSummary>();
             string? firstPreviewFile = null;
@@ -334,6 +309,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             if (beatmapFiles.Length == 0)
             {
                 Logger.Log($"No BMS beatmap files found in the import source ({reader.Name}).", LoggingTarget.Database);
+                review?.CheckApplied(false);
                 return new PreparedBeatmapSet(null, Array.Empty<string>(), Array.Empty<ImportWarningSummary>());
             }
 
@@ -356,7 +332,36 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                 try
                 {
                     memoryStream.Position = 0;
-                    var loadedBeatmap = BmsImportedBeatmapFactory.Create(memoryStream, beatmapFile);
+                    BmsDecodedBeatmap loadedBeatmap;
+                    try
+                    {
+                        loadedBeatmap = BmsImportedBeatmapFactory.Create(memoryStream, beatmapFile);
+                    }
+                    catch (BmsKeymodeResolutionException error) when (error.DiagnosticCode == BmsKeymodeDiagnosticCode.SparseBmsRequiresExplicitOverride)
+                    {
+                        memoryStream.Position = 0;
+                        string chartHash = memoryStream.ComputeSHA2Hash();
+                        BmsKeymode? mode = storedPath == null ? null : realmAccess.Run(realm => realm.All<BeatmapSetInfo>()
+                            .Filter("FilesystemStoragePath ==[c] $0 AND IsExternalFilesystemStorage == $1 AND DeletePending == false", storedPath, external)
+                            .OrderBy(set => set.FilesystemUnavailable).AsEnumerable().SelectMany(set => set.Beatmaps)
+                            .Where(chart => chart.Ruleset.ShortName == BmsRuleset.SHORT_NAME && chart.Hash == chartHash)
+                            .Select(chart => chart.Metadata.GetChartMetadata()?.ExplicitKeymode).FirstOrDefault(previous => previous.HasValue));
+                        if (review?.Matches(beatmapFile, chartHash) == true)
+                        {
+                            if (mode.HasValue && mode != review.Mode)
+                                throw new InvalidDataException("A different key mode was already confirmed for this chart. Reopen the import report.");
+                            mode = review.Mode;
+                        }
+                        if (!mode.HasValue)
+                        {
+                            review?.Issues.Add(new BmsKeymodeIssue(beatmapFile, chartHash, error.CompatibleKeymodes));
+                            throw;
+                        }
+
+                        cancellationToken.ThrowIfCancellationRequested();
+                        memoryStream.Position = 0;
+                        loadedBeatmap = BmsImportedBeatmapFactory.Create(memoryStream, beatmapFile, new BmsBeatmapDecoderOptions(mode));
+                    }
                     normaliseBackgroundMetadata(fileLookup, loadedBeatmap);
                     var loadedInfo = loadedBeatmap.BeatmapInfo;
 
@@ -407,6 +412,11 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
 
                     TableMd5Index.ApplyTo(beatmapInfo);
                     beatmaps.Add(beatmapInfo);
+                    selectedChartLoaded |= review?.Matches(beatmapFile, hash) == true;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {
@@ -415,6 +425,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                 }
             }
 
+            review?.CheckApplied(selectedChartLoaded);
             if (!beatmaps.Any())
                 return new PreparedBeatmapSet(null, skippedBeatmapFiles, importWarnings);
 
@@ -560,14 +571,16 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
         public sealed class FolderImportResult
         {
             public Live<BeatmapSetInfo>? ImportedBeatmapSet { get; }
+            internal bool ReusedCopy { get; }
 
             public IReadOnlyList<string> SkippedBeatmapFiles { get; }
 
             public IReadOnlyList<ImportWarningSummary> ImportWarnings { get; }
 
-            public FolderImportResult(Live<BeatmapSetInfo>? importedBeatmapSet, IReadOnlyList<string> skippedBeatmapFiles, IReadOnlyList<ImportWarningSummary> importWarnings)
+            public FolderImportResult(Live<BeatmapSetInfo>? importedBeatmapSet, IReadOnlyList<string> skippedBeatmapFiles, IReadOnlyList<ImportWarningSummary> importWarnings, bool reusedCopy = false)
             {
                 ImportedBeatmapSet = importedBeatmapSet;
+                ReusedCopy = reusedCopy;
                 SkippedBeatmapFiles = skippedBeatmapFiles;
                 ImportWarnings = importWarnings;
             }

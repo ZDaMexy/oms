@@ -14,11 +14,10 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             => beatmapInfo.Ruleset.ShortName == BmsRuleset.SHORT_NAME && BmsImportExtensions.IsBeatmapFile(filename);
 
         public IBeatmap Load(Stream stream, string filename, BeatmapInfo beatmapInfo)
-            => Load(stream, filename, beatmapInfo, null);
+            => Load(stream, filename, beatmapInfo, BmsBeatmapDecoderOptions.FromBeatmap(beatmapInfo));
 
         /// <summary>
-        /// Production correction seam for an importer/host which has explicit keymode authority. The ordinary
-        /// <see cref="ICustomBeatmapLoader"/> entry point remains source-compatible and uses parser evidence only.
+        /// Load with an explicit keymode when the caller has confirmed this chart's identity.
         /// </summary>
         public IBeatmap Load(Stream stream, string filename, BeatmapInfo beatmapInfo, BmsBeatmapDecoderOptions? options)
             => BmsImportedBeatmapFactory.Create(stream, filename, options);

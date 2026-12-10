@@ -14,7 +14,7 @@
 | [P1-H](P1-H/DEVELOPMENT_STATUS.md) | 存储拓扑 | 缺失恢复、历史保全、当前页难度表刷新及扫描热路径优化已落；便携日志定位宿主链已修复 | 隔离数据根与真实大库、Explorer 实机定位及现场读取错误诊断 |
 | [P1-I](P1-I/DEVELOPMENT_STATUS.md) | BMS 选歌筛选与搜索 | read-model/搜索与单轨上限筛选已落 | 拖拽手感、窄窗口与真实大库体验 |
 | [P1-J](P1-J/DEVELOPMENT_STATUS.md) | gameplay 性能与音频 | 原生/转谱第二轮热路径优化；自动键音、长伴奏暂停保位与手动 LN 基线保留 | 双模式实谱听感、按现场证据触发50k profile、人工清单 |
-| [P1-K](P1-K/DEVELOPMENT_STATUS.md) | BMS 解析与转换 | K1–K12主体及C3前置已落；TOTAL保留作者声明/缺省区别与有限正数边界 | 保持parser/converter唯一authority，补模糊谱纠正入口及真实特殊谱证明 |
+| [P1-K](P1-K/DEVELOPMENT_STATUS.md) | BMS 解析与转换 | K1–K12主体及C3前置已落；TOTAL保留作者声明/缺省区别与有限正数边界 | 稀疏谱可从导入报告确认键型，真实特殊谱及作者键型对照待验 |
 | [P1-L](P1-L/DEVELOPMENT_STATUS.md) | Gimmick/BGA 视觉 | 游戏持有共享播放会话；作者窗口与显示偏移保持；进程内四库已整体升级并通过专项 | 最终配方从零重编及发行输出复验；真实素材、窗口/DPI与长时待验，反向滚动未实现；偏移人工门归 P1-C |
 | [P1-M](P1-M/DEVELOPMENT_STATUS.md) | 内置音乐播放器 | 规划完成，未开工 | 主线 R3–R6/release gate 完成或产品改序后，再启动 PlayQueue 地基 |
 

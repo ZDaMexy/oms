@@ -309,6 +309,9 @@ namespace osu.Game.Screens.Select
                 if (FilesystemBeatmapLocation.CreateOpenSongFolderItem(beatmapSet, storage, host) is OsuMenuItem openSongFolderItem)
                     items.Add(openSongFolderItem);
 
+                if (songSelect is SoloSongSelect solo && solo.CreateRefreshDirectoryItem(beatmapSet) is OsuMenuItem refreshItem)
+                    items.Add(refreshItem);
+
                 items.Add(new OsuMenuItem(CommonStrings.DeleteWithConfirmation, MenuItemType.Destructive, () => songSelect?.Delete(beatmapSet)));
                 return items.ToArray();
             }

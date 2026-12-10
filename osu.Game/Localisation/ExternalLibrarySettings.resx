@@ -32,4 +32,20 @@
   <data name="path_not_found" xml:space="preserve"><value>— path not found</value></data>
   <data name="last_scan" xml:space="preserve"><value>— last scan: {0}</value></data>
   <data name="never_scanned" xml:space="preserve"><value>— never scanned</value></data>
+  <data name="scan_root" xml:space="preserve"><value>Scan this library</value></data>
+  <data name="refresh_directory" xml:space="preserve"><value>Refresh this song folder</value></data>
+  <data name="pending_keymodes" xml:space="preserve"><value>{0} BMS charts need a key mode. Open the import report to review them.</value></data>
+  <data name="previous_page" xml:space="preserve"><value>Previous page</value></data>
+  <data name="next_page" xml:space="preserve"><value>Next page</value></data>
+  <data name="close_report" xml:space="preserve"><value>Close report</value></data>
+  <data name="keymode_report_page" xml:space="preserve"><value>BMS import report ({0}/{1})</value></data>
+  <data name="keymode_report_help" xml:space="preserve"><value>Choose a chart to confirm its key mode. Other supported charts import automatically.</value></data>
+  <data name="keymode_help" xml:space="preserve"><value>The lanes used in this chart allow several key modes. Choose the mode specified by the chart author.</value></data>
+  <data name="return_to_notifications" xml:space="preserve"><value>Return to notifications</value></data>
+  <data name="retry_in_progress" xml:space="preserve"><value>A chart is being imported. Wait for it to finish before choosing another.</value></data>
+  <data name="imported_chart" xml:space="preserve"><value>Imported {0}</value></data>
+  <data name="chart_import_failed" xml:space="preserve"><value>Could not import {0}: {1}</value></data>
+  <data name="archive_pending_keymodes" xml:space="preserve"><value>Archive read. {0} charts need a key mode.</value></data>
+  <data name="refreshed_directory" xml:space="preserve"><value>Refreshed {0}</value></data>
+  <data name="refresh_directory_failed" xml:space="preserve"><value>Could not refresh {0}: {1}</value></data>
 </root>

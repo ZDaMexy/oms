@@ -32,4 +32,20 @@
   <data name="path_not_found" xml:space="preserve"><value>— 路径未找到</value></data>
   <data name="last_scan" xml:space="preserve"><value>— 上次扫描：{0}</value></data>
   <data name="never_scanned" xml:space="preserve"><value>— 从未扫描</value></data>
+  <data name="scan_root" xml:space="preserve"><value>扫描此谱库</value></data>
+  <data name="refresh_directory" xml:space="preserve"><value>重新读取此目录</value></data>
+  <data name="pending_keymodes" xml:space="preserve"><value>有 {0} 张 BMS 需要确认键型，点击查看导入报告。</value></data>
+  <data name="previous_page" xml:space="preserve"><value>上一页</value></data>
+  <data name="next_page" xml:space="preserve"><value>下一页</value></data>
+  <data name="close_report" xml:space="preserve"><value>关闭报告</value></data>
+  <data name="keymode_report_page" xml:space="preserve"><value>BMS 导入报告（{0}/{1}）</value></data>
+  <data name="keymode_report_help" xml:space="preserve"><value>选择一张谱面确认键型。其他可识别的谱面会自动导入。</value></data>
+  <data name="keymode_help" xml:space="preserve"><value>这张谱面的轨道符合多种键型。请按谱面作者的说明选择。</value></data>
+  <data name="return_to_notifications" xml:space="preserve"><value>返回通知</value></data>
+  <data name="retry_in_progress" xml:space="preserve"><value>正在导入上一张谱面，完成后可继续。</value></data>
+  <data name="imported_chart" xml:space="preserve"><value>已导入 {0}</value></data>
+  <data name="chart_import_failed" xml:space="preserve"><value>未能导入 {0}：{1}</value></data>
+  <data name="archive_pending_keymodes" xml:space="preserve"><value>已读取谱包，有 {0} 张谱面需要确认键型。</value></data>
+  <data name="refreshed_directory" xml:space="preserve"><value>已刷新 {0}</value></data>
+  <data name="refresh_directory_failed" xml:space="preserve"><value>未能刷新 {0}：{1}</value></data>
 </root>

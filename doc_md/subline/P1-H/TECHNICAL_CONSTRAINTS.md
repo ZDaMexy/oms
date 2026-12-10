@@ -5,7 +5,7 @@
 1. 不得破坏 `chartbms/`、`chartmania/`、`portable.ini -> data/` 与本地优先的数据根约束。
 2. 改变导入路径、数据根、外部谱库扫描或重扫策略时，同次同步本线实际受影响的状态、计划、约束和验证记录；涉及发行保存/更新行为时更新 `../../other/RELEASE.md`，只有影响全局优先级、release gate 或硬约束时才向 mainline 回写摘要与链接，不机械刷新四件套日期。
 3. `扫描外部谱库` 与 `扫描内部谱库` 必须保持职责分离：前者只处理已注册外部根，后者只重建当前数据根下 `chartbms/` / `chartmania/` 的 managed roots。
-4. 外部与内部两侧都必须显式保留 `重建` 与 `增量` 两种模式：`重建` 允许重走全部候选目录，`增量` 只允许补导当前没有本玩法 active `FilesystemStoragePath` 记录的目录；active 必须同时排除 `DeletePending` 与 `FilesystemUnavailable`，另一玩法的同路径记录不能代替本玩法。BMS 增量匹配继续保留注册根快照。
+4. 单曲刷新只重新登记当前歌曲目录，沿用扫描与解除注册共用的锁；操作开始时复核当前注册／托管根及目录链接，外部曲库仅更新索引。单个外部根可以单独重建。外部与内部两侧都必须显式保留 `重建` 与 `增量` 两种模式：`重建` 允许重走全部候选目录，`增量` 只允许补导当前没有本玩法 active `FilesystemStoragePath` 记录的目录；active 必须同时排除 `DeletePending` 与 `FilesystemUnavailable`，另一玩法的同路径记录不能代替本玩法。BMS 增量匹配继续保留注册根快照。
 5. `扫描内部谱库（重建）` 与 `扫描内部谱库（增量）` 必须继续停留在独立的 `内部谱库` subsection，不得重新与外部根管理混放。
 6. 托管根的父子目录判定必须先归一化尾部分隔符，再做同目录/父目录链比较；在 Windows 上需继续保持大小写不敏感语义，避免合法的 managed 子目录因路径表示差异被拒绝。
 7. `RegisterManagedDirectory()` 路径必须继续写入相对 `FilesystemStoragePath`（如 `chartbms/...`、`chartmania/...`），不得回退成外部绝对路径语义。

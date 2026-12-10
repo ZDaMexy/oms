@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
 using NUnit.Framework;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
@@ -60,6 +61,65 @@ namespace osu.Game.Tests.Beatmaps
             Assert.That(imports, Is.EqualTo(1));
             Assert.That(config.Roots, Is.Empty);
             Assert.That(Directory.Exists(rootPath), Is.True);
+        }
+
+        [Test]
+        public async Task TestSingleRefreshHonoursRecordedRootInLegacyOverlappingConfig()
+        {
+            using var storage = new TemporaryNativeStorage(nameof(TestSingleRefreshHonoursRecordedRootInLegacyOverlappingConfig));
+            string parent = createBmsRoot(storage, "outer", "inner");
+            string nested = Path.Combine(parent, "inner");
+            var legacy = new[] { parent, nested }.Select(path => new ExternalLibraryRoot { Path = path, Type = ExternalLibraryRootType.BMS, Enabled = true });
+            File.WriteAllText(storage.GetFullPath("library-roots.json"), JsonConvert.SerializeObject(legacy));
+            var config = new ExternalLibraryConfig(storage);
+            string? seen = null;
+            var scanner = new ExternalLibraryScanner(config)
+            {
+                BmsDirectoryImporter = (_, root, _) =>
+                {
+                    seen = root;
+                    return Task.CompletedTask;
+                },
+            };
+            var libraries = new ManagedLibraryScanner(scanner, Array.Empty<ExternalLibraryScanner.ScanRootDefinition>());
+            await libraries.RefreshDirectory(nested, ExternalLibraryRootType.BMS, true, registeredRoot: parent).ConfigureAwait(false);
+            Assert.That(seen, Is.EqualTo(parent));
+            config.RemoveRoot(parent);
+            await libraries.RefreshDirectory(nested, ExternalLibraryRootType.BMS, true, registeredRoot: parent).ConfigureAwait(false);
+            Assert.That(seen, Is.EqualTo(nested));
+        }
+
+        [Test]
+        public async Task TestRefreshSelectedFolderAndRegisteredRoot()
+        {
+            using var storage = new TemporaryNativeStorage(nameof(TestRefreshSelectedFolderAndRegisteredRoot));
+            string root = createBmsRoot(storage, "first", "a", "b");
+            string other = createBmsRoot(storage, "second", "c");
+            var config = new ExternalLibraryConfig(storage);
+            config.AddRoot(root, ExternalLibraryRootType.BMS);
+            config.AddRoot(other, ExternalLibraryRootType.BMS);
+            var seen = new List<(string Directory, string Root)>();
+            var scanner = new ExternalLibraryScanner(config)
+            {
+                BmsDirectoryImporter = (path, registered, _) =>
+                {
+                    seen.Add((path, registered));
+                    return Task.CompletedTask;
+                },
+            };
+            var libraries = new ManagedLibraryScanner(scanner, Array.Empty<ExternalLibraryScanner.ScanRootDefinition>());
+            string song = Path.Combine(root, "a");
+            await libraries.RefreshDirectory(song, ExternalLibraryRootType.BMS, true).ConfigureAwait(false);
+            Assert.That(seen, Is.EqualTo(new[] { (song, root) }));
+            seen.Clear();
+            var selected = config.Roots[0];
+            var result = await scanner.RescanRegisteredRoot(selected, null, CancellationToken.None).ConfigureAwait(false);
+            Assert.That(result.Imported, Is.EqualTo(2));
+            Assert.That(seen, Is.EquivalentTo(new[] { (song, root), (Path.Combine(root, "b"), root) }));
+            Assert.That(selected.LastScanTime, Is.Not.Null);
+            await scanner.RemoveRoot(selected).ConfigureAwait(false);
+            Assert.ThrowsAsync<IOException>(() => libraries.RefreshDirectory(song, ExternalLibraryRootType.BMS, true));
+            Assert.That((await scanner.RescanRegisteredRoot(selected, null, CancellationToken.None).ConfigureAwait(false)).Imported, Is.Zero);
         }
 
         [Test]
