@@ -140,7 +140,7 @@
 - PMS 专精 9 BUTTONS，**没有 scratch channel**。
 - ⚠️ **存在多套约定，必须以本仓库 K9 的 canonical lane contract 为准，不可照搬任一外部表**：
   - 一种常见约定（hitkey 记载的 BME 兼容型）：button 1–5 = 1P `11`–`15`，button 6/7/8/9 = `18`/`19`/`16`/`17`。
-  - 另有 beatoraja `.pms` 原生约定与之不同。
+  - 标准 PMS（BMS-DP 型）用 `11–15` 依次表示第 1–5 键，用 `22–25` 表示第 6–9 键。OMS 与官方 beatoraja 0.8.9 的原谱逐轨对照取 [P1-K 实谱记录](../subline/P1-K/CHANGELOG.md#标准-pms-原谱)。
 - 因此 PMS 9K 的列映射在审查时应被视为"需要被解析器/转换器显式钉死"的点，而不是"照抄某张表即可"。OMS 侧已在 [P1-K K9 约束](../subline/P1-K/TECHNICAL_CONSTRAINTS.md) 中要求 `9K_Pms` 走 canonical 顺序、不制造 fake scratch 列。
 
 ---

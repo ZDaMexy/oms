@@ -11,9 +11,11 @@
 
 ### 标准 PMS 原谱
 
-Ginger Rush 原包 `[sumomo]ankake_remix.7z` 为 12,186,824 B。旧 Windows 游戏测试宿主能在 PMS 9K 下点中 `ankake_remix_EX9.pms`，下载完整后，解码器将 EX9、Hyper9、Normal9 全部判作 `bms.keymode.extension-conflicts-with-channel-evidence`。EX9 的 MD5 是 `b3ee279b46dda702b2063e90998559f1`。原文件的 `11–15`、`22–25` 各有 171、109、139、145、132、155、125、97、89 个非零音符。用官方 beatoraja 0.8.9 发行包的 `BMSDecoder` 解同一原件，模式为 `POPN_9K`，九轨和总数 1,162 均一致。标准布局及派生通道见 [BMS command memo](https://nekokan.dyndns.info/~hitkey/cmds.htm)。
+Ginger Rush 原包 `[sumomo]ankake_remix.7z` 为 12,186,824 B。旧 Windows 游戏测试宿主能在 PMS 9K 下点中 `ankake_remix_EX9.pms`，下载完整后，解码器将 EX9、Hyper9、Normal9 全部判作 `bms.keymode.extension-conflicts-with-channel-evidence`。EX9 的 MD5 是 `b3ee279b46dda702b2063e90998559f1`。原文件的 `11–15`、`22–25` 各有 171、109、139、145、132、155、125、97、89 个非零通道事件。用官方 beatoraja 0.8.9 发行包的 `BMSDecoder` 解同一原件，模式为 `POPN_9K`，九轨和总事件数 1,162 均一致。其中 102 个是 `#LNOBJ FF` 长押尾，OMS 转换为 958 个单点、102 个长押，共 1,060 个可玩对象。标准布局及派生通道见 [BMS command memo](https://nekokan.dyndns.info/~hitkey/cmds.htm)。
 
 解码器按整张谱的通道证据选择 PMS 布局，转换器将标准排列的后四键映到第 6–9 轨。回归按原谱九条物理通道检验每条可玩轨、长押、不可见键音、地雷及无 scratch，并覆盖混用布局、其他第二侧通道的冲突拒绝。解码器及转换器测试 100 项全部通过。原谱字节与参考播放器的逐轨结果、旧宿主失败、修后实网首次下载和独立游戏窗口证据在本机 `artifacts/pms-ginger-ui-20261210/`。
+
+修正提交 `1e734a779b` 与隔离构建中的解码器、转换器逐字核对一致。Windows 渲染测试宿主从卡片点击首次下载后共入库 10 张，选歌及结算始终为上述 EX9 原 MD5。谱长 122.553 秒，Ctrl+Enter 启动 Autoplay，自然播放至结算共观察 126.097 秒；1,060 个 Perfect，0 Miss，最大连击 1,060，EX 2,120，准确率 100%。同包 BMS 7K Another 也从独立空库首次下载后完整播放，最大连击 1,581，EX 3,162。复测中保留了一次源站 TLS 握手中断，常规重试恢复。原始截图和运行数据分别在 `full-song-pms-fixed/`、`full-song-bms/`，另有 `decoder-verification/pms-decoder.trx`。本轮覆盖渲染宿主、实网原包和 Autoplay；实体控制器及真人听感按各自验收。
 
 ## 2026-10-03
 

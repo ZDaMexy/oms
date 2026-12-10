@@ -5,7 +5,7 @@
 
 ## 当前阶段
 
-2026-12-10，Ginger Rush 的 `Crisp Day` 原包在旧宿主下载完整后，三张标准 PMS 因第二侧通道被跳过。修正后 EX9 首次下载入库，选歌保留原 MD5。逐轨结果、固定 beatoraja 0.8.9 对照和窗口回执见[标准 PMS 原谱](CHANGELOG.md#标准-pms-原谱)。
+2026-12-10，Ginger Rush 的 `Crisp Day` 原包在旧宿主下载完整后，三张标准 PMS 因第二侧通道被跳过。修正后 EX9 首次下载入库，选歌与整曲 Autoplay 结算保留原 MD5，实际得到 1,060 连击、EX 2,120。逐轨结果、固定 beatoraja 0.8.9 对照和窗口回执见[标准 PMS 原谱](CHANGELOG.md#标准-pms-原谱)。
 
 2026-09-22 TOTAL 修正：作者值改为 nullable，未声明不再冒充200；非法值诊断并忽略，最后有效分支内合法值生效，clone/converter/cache保留状态。规则来源、具名失败与验证限制见[TOTAL报告](../../other/BMS_TOTAL_RULES_AUDIT_20260922.md)，玩法合同归P1-C。
 
