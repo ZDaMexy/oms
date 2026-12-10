@@ -171,11 +171,15 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("Ginger cards are ready", () => overlay.Cards.Count > 0 && !overlay.ChildrenOfType<LoadingLayer>().Single().IsPresent);
             AddStep("choose 616 with an unavailable source", () =>
             {
-                metadata.Response = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+                metadata.Response = (request, token) => request.RequestUri!.Host == "bms.alvorna.com"
+                    ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadGateway)) : defaultMetadata(request, token);
                 Game.BeatmapBrowserSource.Value = BeatmapBrowserSource.Alvorna;
             });
             AddUntilStep("616 failure offers retry", () => overlay.ChildrenOfType<ShowMoreButton>().Single().Text.ToString() == "Retry");
             AddAssert("616 failure never presents Ginger cards", () => header.Source.Value == BmsDownloadSource.Konmai && overlay.Cards.Count == 0);
+            AddAssert("failure points to the source selector", () => hasVisibleFallbackText("Retry or select another source above."));
+            AddStep("select the Ginger source tab", () => click(header.ChildrenOfType<FilterTabItem<BeatmapBrowserSource>>().Single(tab => tab.Value == BeatmapBrowserSource.Ginger)));
+            AddUntilStep("Ginger cards return after the player's choice", () => header.Source.Value == BmsDownloadSource.Ginger && overlay.Cards.Count > 0);
         }
 
         [TestCase(OmsPlayMode.Bms5K, "BEAT_5K", ".bms", 5)]

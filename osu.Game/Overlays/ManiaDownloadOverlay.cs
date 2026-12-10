@@ -237,7 +237,7 @@ namespace osu.Game.Overlays
                     searching = false;
                     paginationPaused = true;
                     Loading.Hide();
-                    status.Text = BmsDownloadStrings.SearchFailed;
+                    status.Text = Header.SearchFailureMessage;
                     more.Alpha = 1;
                     more.IsLoading = false;
                     more.Text = BmsDownloadStrings.Retry;

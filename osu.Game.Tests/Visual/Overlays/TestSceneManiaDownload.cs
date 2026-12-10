@@ -633,6 +633,8 @@ namespace osu.Game.Tests.Visual.Overlays
                 ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)) : catalogue(request, token));
             AddStep("open mania", showMania);
             AddUntilStep("source failure offers retry", () => overlay.ChildrenOfType<ShowMoreButton>().Single().Text.ToString() == "Retry");
+            AddAssert("single-source message asks the player to retry", () => overlay.ChildrenOfType<SpriteText>()
+                .Any(sprite => sprite.IsPresent && sprite.Text.ToString() == "Could not load this source. Please retry."));
             AddAssert("query failure stays in the browse page", () => !Game.Notifications.ChildrenOfType<SimpleErrorNotification>().Any(notification =>
                 notification.Text.ToString().Contains("Could not search the Sayobot mania catalogue.", StringComparison.Ordinal)));
             AddStep("record failed requests", () => failedRequests = metadata.SearchRequests);

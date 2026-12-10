@@ -22,6 +22,7 @@ namespace osu.Game.Overlays.BeatmapListing
     public abstract partial class BeatmapBrowserHeader : BeatmapListingHeader
     {
         private BrowserSearchTextBox search = null!;
+        private BeatmapBrowserSourceSelector sources = null!;
         private BeatmapListingCardSizeTabControl cardSize = null!;
         private Box searchBackground = null!;
         private Box layoutBackground = null!;
@@ -30,6 +31,7 @@ namespace osu.Game.Overlays.BeatmapListing
         private OsuGame? game { get; set; }
 
         public Bindable<string> Query => search.Current;
+        public LocalisableString SearchFailureMessage => sources.HasAlternative ? BmsDownloadStrings.SearchFailedWithAlternative : BmsDownloadStrings.SearchFailed;
         public Action? Retry { get; set; }
 
         protected virtual LocalisableString SearchPlaceholder => "搜索曲名、艺术家或谱面…";
@@ -52,7 +54,7 @@ namespace osu.Game.Overlays.BeatmapListing
                 Spacing = new Vector2(0, 5),
             };
             filters.Add(new BeatmapBrowserModeSelector());
-            filters.Add(new BeatmapBrowserSourceSelector(IsManiaBrowser));
+            filters.Add(sources = new BeatmapBrowserSourceSelector(IsManiaBrowser));
             filters.AddRange(CreateBrowserFilters());
 
             return new FillFlowContainer

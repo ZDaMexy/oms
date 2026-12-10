@@ -1,5 +1,6 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
+using System.Linq;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.UserInterface;
@@ -13,6 +14,8 @@ namespace osu.Game.Overlays.BeatmapListing
     {
         private readonly bool maniaBrowser;
         private SourceFilter filter = null!;
+
+        public bool HasAlternative => filter.Items.Any(source => source != Current.Value);
 
         public BeatmapBrowserSourceSelector(bool maniaBrowser) : base("来源")
         {

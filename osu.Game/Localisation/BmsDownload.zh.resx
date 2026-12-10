@@ -35,6 +35,7 @@
   <data name="unknown_keys" xml:space="preserve"><value>键数未标注</value></data>
   <data name="no_results_on_page" xml:space="preserve"><value>本页没有匹配的谱面，可以继续加载。</value></data>
   <data name="search_failed" xml:space="preserve"><value>暂时无法读取此来源，请重试。</value></data>
+  <data name="search_failed_with_alternative" xml:space="preserve"><value>暂时无法读取此来源。请重试，或在上方切换来源。</value></data>
   <data name="table_failed" xml:space="preserve"><value>难度表暂不可用，点搜索重试。</value></data>
   <data name="browse_more" xml:space="preserve"><value>加载更多</value></data>
   <data name="outside_gameplay" xml:space="preserve"><value>请在当前游玩结束后打开谱面。</value></data>

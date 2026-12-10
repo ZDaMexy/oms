@@ -35,6 +35,7 @@
   <data name="no_results"><value>No matching charts found.</value></data>
   <data name="no_results_on_page"><value>No matching charts on this page. Load more to continue.</value></data>
   <data name="search_failed"><value>Could not load this source. Please retry.</value></data>
+  <data name="search_failed_with_alternative"><value>Could not load this source. Retry or select another source above.</value></data>
   <data name="table_failed"><value>Tables unavailable. Click Search to retry.</value></data>
   <data name="browse_more"><value>Load more</value></data>
   <data name="outside_gameplay"><value>Open this chart after the current play finishes.</value></data>
