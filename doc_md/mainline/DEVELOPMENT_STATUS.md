@@ -13,7 +13,7 @@ Autoplay连续跳转、详细窗统计及独立Omni血条/33默认FC已修，具
 
 ## 产品与仓库基线
 
-[12 月 10 日候选](../subline/P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)包含[五个选歌模式](../other/OMS_PLAY_MODES_20261201.md)、静线、SimpleTou 以及本轮谱库和下载改动。已验标准解压、启动、六月升级及回退。公开下载仍为 [20260626](https://github.com/ZDaMexy/oms/releases/tag/delta)。
+[Windows 候选 20261211_2](../subline/P1-F/CHANGELOG.md#iidx-转盘-windows-候选)包含五个选歌模式、静线和 SimpleTou，并支持独立 IIDX 皮肤的盘贴正反转与回放。公开下载仍为 [20260626](https://github.com/ZDaMexy/oms/releases/tag/delta)。
 
 游玩判定/结果及性能取[10月19日深审](../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md)；设备入口、输入时间、轴用途、长皿与校准接续取[10月21日输入审查](../other/INPUT_SIGNAL_REVIEW_20261021.md)。前台帧时间与实体设备仍待验收。
 

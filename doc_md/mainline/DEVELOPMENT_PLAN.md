@@ -5,7 +5,7 @@
 
 ## 当前目标
 
-当前界面、五个选歌模式与双内置皮肤已进入[12 月 10 日候选](../subline/P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)。现场启动、非便携旧库、实体输入与正式发行沿 [P1-F](../subline/P1-F/DEVELOPMENT_PLAN.md#当前剩余验收) 接续。十一月框架、资源和界面来源见[底座接续](CHANGELOG.md#2026-11-25-osulazer-十一月底座接续)与[界面接续](CHANGELOG.md#2026-11-26-稳定版界面接续)。
+当前界面、五个选歌模式与双内置皮肤已进入[当前 Windows 候选](../subline/P1-F/CHANGELOG.md#iidx-转盘-windows-候选)。现场启动、非便携旧库、实体输入与正式发行沿 [P1-F](../subline/P1-F/DEVELOPMENT_PLAN.md#当前剩余验收) 接续。十一月框架、资源和界面来源见[底座接续](CHANGELOG.md#2026-11-25-osulazer-十一月底座接续)与[界面接续](CHANGELOG.md#2026-11-26-稳定版界面接续)。
 
 原生媒体最终配方已完成干净重编，候选的载荷、源码和许可旁带、真实视频与两款程序的库身份取[P1-F 验证](../subline/P1-F/CHANGELOG.md#2026-11-26-windows-候选及六月升级)。后续仅在相关依赖或发行内容改变时复验对应门。
 
