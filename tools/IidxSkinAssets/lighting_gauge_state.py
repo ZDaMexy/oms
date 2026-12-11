@@ -7,11 +7,10 @@ import itertools
 import json
 import string
 
-from lighting_gameplay_controls import SCALE, _node, _gate, _bind, walk, require
+from lighting_gameplay_controls import SCALE, _node, _gate, walk, require
 from lighting_start_options import _declarations
 
 PREFIX = "gx."
-PROPORTIONAL = ("normal", "easy", "assist-easy")
 
 
 def declarations(scene):
@@ -79,7 +78,7 @@ def compact_unreferenced_identities(scene, *, forbidden_ids, external_references
         "allNonFrameAlternativesExcluded": True}
 
 
-def add_semantics(scene, *, layout, host_size, line_resource):
+def add_semantics(scene, *, layout, host_size):
     require(layout in ("p1", "p2", "dp"), "Use an actual selected Frame layout")
     require(all(type(x) in (int, float) and x > 0 for x in host_size), "A measured native gauge host is required")
     result = copy.deepcopy(scene)
@@ -88,24 +87,9 @@ def add_semantics(scene, *, layout, host_size, line_resource):
     dark, = [child for child in owner["children"] if child["type"] == "sprite"
              and child["properties"].get("colour") == "#404040ff"
              and all(key in child["properties"] for key in ("x", "y", "width", "height"))]
-    reveal_ids = {binding["target"] for binding in result["bindings"]
-                  if binding["source"] == "gauge.value" and binding["property"] == "reveal-x"}
-    reveal, = [child for child in owner["children"] if child["id"] in reveal_ids]
-    reversed_fill = reveal["properties"].get("rotation", 0) == 180
-    require(reversed_fill == (layout == "p2"), "Use the actual existing P2 fill direction")
     prefix = PREFIX + layout
     rect = {key: dark["properties"][key] for key in ("x", "y", "width", "height")}
     bar_width, bar_height = rect["width"] * host_size[0], rect["height"] * host_size[1]
-    axis = _node(prefix + ".threshold", properties={"x": 0, "width": 1 / bar_width, "height": 1,
-                                                  "origin": "top-centre"})
-    axis["children"] = [_node(prefix + ".line", "sprite", {"y": -2 / bar_height, "height": 1 + 4 / bar_height},
-                              resource=line_resource)]
-    _bind(result, axis["id"], "x", "gauge.clear-threshold")
-    line_parent = axis
-    if reversed_fill:
-        line_parent = _node(prefix + ".reverse", properties={"x": 1, "y": 1, "rotation": 180}, children=[axis])
-    proportional = _gate(result, prefix + ".proportional", "gauge.type", PROPORTIONAL, children=[line_parent])
-    canvas = _node(prefix + ".fill", properties=rect, children=[proportional])
     status_y = rect["y"] + rect["height"] + 3 / host_size[1]
     status = {"x": rect["x"] + rect["width"] * .55, "y": status_y, "width": rect["width"] * .45,
               "height": 12 / host_size[1], "font-size": 11 * SCALE, "alignment": "right"}
@@ -117,12 +101,12 @@ def add_semantics(scene, *, layout, host_size, line_resource):
         "height": 12 / host_size[1], "font-size": 11 * SCALE, "alignment": "left", "text": "HAZARD / SURVIVAL"})
     hazard["properties"]["visible"] = False
     _gate(result, hazard["id"], "gauge.type", ("hazard",))
-    bms = _gate(result, prefix + ".bms", "layout.ruleset", ("bms",), children=[canvas, clear, unclear, hazard])
+    bms = _gate(result, prefix + ".bms", "layout.ruleset", ("bms",), children=[clear, unclear, hazard])
     owner["children"].append(bms)
     return result, {"layout": layout, "hostSizeAt1080": list(host_size), "originalFillRect": rect,
-        "actualBarPixelsAt1080": [bar_width, bar_height], "thresholdNode": axis["id"], "lineNode": prefix + ".line",
-        "hazardNode": hazard["id"], "threshold": "x binds true normalized gauge.clear-threshold; original P2 direction compensated on line parent only",
+        "actualBarPixelsAt1080": [bar_width, bar_height],
+        "hazardNode": hazard["id"],
         "clearState": "Static CLEAR/NOT CLEAR labels select real gauge.clear-state; unavailable selects neither",
-        "survival": "Hard/ExHard/Hazard have zero threshold and no percentage line; HAZARD / SURVIVAL follows live gauge.type",
+        "survival": "HAZARD / SURVIVAL follows live gauge.type",
         "mania": "Entire new subtree gated to layout.ruleset=bms", "fontsAdded": 0,
         "originalGaugePixelsAndProgramsUnchanged": True}

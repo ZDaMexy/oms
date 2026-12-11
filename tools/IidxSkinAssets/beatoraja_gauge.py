@@ -1,10 +1,9 @@
-"""Original Gauge border markers and boundary shade on public native state."""
+"""Original gauge boundary shading driven by native gauge state."""
 
 import math
 
-from beatoraja_author import walk_nodes
 from beatoraja_native import Lua, anchor, colour, native_colour, native_rect, node_rect, scene_properties
-from beatoraja_widgets import GAUGE_PALETTES, IMAGE_FIELDS, _gauge_host, _rect, _route, _pixels
+from beatoraja_widgets import GAUGE_PALETTES, IMAGE_FIELDS, _gauge_host, _rect, _pixels
 
 
 def _pulse_palette(image, track, sink, identifier):
@@ -37,62 +36,6 @@ def _pulse_palette(image, track, sink, identifier):
     callback = Lua(f"function() local phase=(main_state.time()/1000)%{keys[-1]['time']}; local value={keys[-1]['value']}; "
                    f"repeat {branches} until true; return math.max(0,math.min({high-low},math.floor(value*255+0.5)-{low})) end")
     return images, {"id": identifier, "images": [i["id"] for i in images], "value": callback}
-
-
-def compose_gauge_markers(recipe, contribution, gauge_stages, canvas_height):
-    # Official 0.8.9 seven-/fourteen-key GrooveGauge properties: ASSIST EASY
-    # border 60; EASY/NORMAL border 80; survival types do not show this marker.
-    borders = (0.6, 0.8, 0.8, 0, 0, 0, 0, 0, 0)
-    result = {"image": [], "destination": [], "gaps": [], "handled_nodes": []}
-    targets = {b["target"] for b in recipe["bindings"]
-               if b["source"] == "gauge.clear-threshold" and b["property"] == "x"}
-    images = {image["id"]: image for image in recipe["images"]}
-    stages = [_rect(stage) for stage in gauge_stages]
-    canvas = (0, 0, canvas_height * 16 / 9, canvas_height)
-    order = {node["id"]: i for i, node in enumerate(node for root in
-             [contribution.scene["root"], *contribution.templates.values()] for node in walk_nodes(root))}
-    def leaves(node, route):
-        if node["type"] == "sprite":
-            yield node, route
-        elif node["type"] == "container":
-            for child in sorted(node.get("children", []), key=lambda n: -n.get("properties", {}).get("z", 0)):
-                yield from leaves(child, [*route, child])
-        else:
-            raise ValueError("Gauge border requires its original sprite/container subtree")
-    for destination in sorted(recipe["destinations"], key=lambda d: order[d["node"]["id"]]):
-        node, route = destination["node"], destination["ancestors"]
-        if node["id"] not in targets:
-            continue
-        owners = [bar for bar in recipe["bars"] if bar["ancestors"][0]["id"] == route[0]["id"]]
-        if not owners or any(n["type"] == "clip" for n in route):
-            result["gaps"].append({"code": "gauge-border-owner-unqualified", "node": node["id"]})
-            continue
-        hosts = {_gauge_host(bar, stages, canvas) for bar in owners}
-        if len(hosts) != 1:
-            raise ValueError("Gauge border has multiple material owners")
-        host = hosts.pop()
-        for gauge_type, palette in enumerate(GAUGE_PALETTES):
-            for cleared in (False, True):
-                context = {**recipe.get("context", {}), "gauge.type": palette,
-                           "gauge.clear-threshold": borders[gauge_type],
-                           "gauge.clear-state": "clear" if cleared else "uncleared"}
-                for leaf, leaf_route in leaves(node, route):
-                    unresolved = [o for ancestor in leaf_route for o in scene_properties(ancestor, contribution.scene, context)[1]]
-                    if unresolved:
-                        raise ValueError("Gauge border has an unmapped ancestor binding")
-                    rect, rgba, visible = _route(leaf_route, host, contribution.scene, context)
-                    if not visible or rgba[3] == 0:
-                        continue
-                    properties, _ = scene_properties(leaf, contribution.scene, context)
-                    image = images[recipe["resource_images"][properties["resource"]]]
-                    identifier = f"{recipe['family']}.gauge.border.{leaf['id']}.{gauge_type}.{int(cleared)}"
-                    result["image"].append({**{k: v for k, v in image.items() if k in IMAGE_FIELDS}, "id": identifier})
-                    result["destination"].append({"id": identifier, "filter": 0, "blend": 1,
-                        "draw": Lua(f"function() return main_state.gauge_type() == {gauge_type} and "
-                                    + ("" if cleared else "not ") + "main_state.option(1240) end"),
-                        "dst": [{**native_rect(rect, canvas_height), **native_colour(rgba)}]})
-        result["handled_nodes"].append(node["id"])
-    return result
 
 
 def compose_gauge_shade(recipe, contribution, gauge_stages, canvas_height, sink=None):

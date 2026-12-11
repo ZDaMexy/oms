@@ -203,11 +203,10 @@ namespace osu.Game.Rulesets.Bms.UI
 
             float floorGauge = (float)((gaugeProcessor?.CurrentFloorGauge ?? BmsGaugeProcessor.GetFloorGauge(gaugeType)) / currentDisplayMaxGauge);
             bool survivalGauge = BmsGaugeProcessor.UsesSurvivalClear(gaugeType);
-            float clearGauge = (float)((gaugeProcessor?.CurrentClearThreshold ?? BmsGaugeProcessor.CLEAR_THRESHOLD) / currentDisplayMaxGauge);
             string label = getGaugeLabel(gaugeProcessor, gaugeType, gaugeRulesFamily);
 
             foreach (GaugeStageVisual stage in stageVisuals)
-                stage.UpdateStyle(label, barColour, accentColour, floorGauge, clearGauge, survivalGauge);
+                stage.UpdateStyle(label, barColour, accentColour, floorGauge, survivalGauge);
         }
 
         private static string getGaugeLabel(BmsGaugeProcessor? gaugeProcessor, BmsGaugeType gaugeType, BmsGaugeRulesFamily gaugeRulesFamily)
@@ -241,7 +240,6 @@ namespace osu.Game.Rulesets.Bms.UI
             private readonly Box fillBox;
             private readonly Box floorBand;
             private readonly Box floorMarker;
-            private readonly Box clearMarker;
             private readonly Box highlight;
             private readonly Box topAccent;
 
@@ -286,14 +284,6 @@ namespace osu.Game.Rulesets.Bms.UI
                         Alpha = 0.16f,
                     },
                     floorMarker = new Box
-                    {
-                        RelativePositionAxes = Axes.X,
-                        RelativeSizeAxes = Axes.Y,
-                        Width = 2,
-                        Height = 1,
-                        Alpha = 0,
-                    },
-                    clearMarker = new Box
                     {
                         RelativePositionAxes = Axes.X,
                         RelativeSizeAxes = Axes.Y,
@@ -353,7 +343,6 @@ namespace osu.Game.Rulesets.Bms.UI
                 Color4 barColour,
                 Color4 accentColour,
                 float floorGauge,
-                float clearGauge,
                 bool survivalGauge)
             {
                 gaugeLabel.Text = label;
@@ -367,9 +356,6 @@ namespace osu.Game.Rulesets.Bms.UI
                 floorMarker.X = floorGauge;
                 floorMarker.Colour = accentColour.Opacity(0.7f);
                 floorMarker.Alpha = survivalGauge || floorGauge <= 0 ? 0 : 1;
-                clearMarker.X = clearGauge;
-                clearMarker.Colour = BmsDefaultHudPalette.ThresholdMarker;
-                clearMarker.Alpha = survivalGauge ? 0 : 1;
             }
         }
 

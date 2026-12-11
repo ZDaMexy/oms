@@ -245,9 +245,6 @@ class Package:
         target.parent.mkdir(parents=True)
         Image.new('RGBA', (1, 1)).save(target)
         self.files[self.empty_path] = sha(target)
-        self.solid_path = 'standard/author-solid.png'
-        Image.new('RGBA', (1, 1), 'white').save(self.output / self.solid_path)
-        self.files[self.solid_path] = sha(self.output / self.solid_path)
 
     def copy(self, source, relative, expected=None):
         source = Path(source)
@@ -952,20 +949,7 @@ class Frame:
         self.variant(fill['id'],'resource','gauge.type',resource,modes)
         dark=node(prefix+'.dark','sprite',{'opacity':.2},resource)
         self.variant(dark['id'],'resource','gauge.type',resource,modes)
-        solid=self.resource({'id':'std.author-solid','type':'texture','path':self.owner.solid_path})
-        threshold=node(prefix+'.threshold','sprite',{'x':0,'y':-.10,'width':2/300,'height':1.2,
-                       'colour':'#999999ff'},solid)
-        self.bind(threshold['id'],'x','gauge.clear-threshold')
-        cleared=copy.deepcopy(threshold)
-        cleared['id']=prefix+'.cleared'
-        cleared['properties']['colour']='#ffcc33ff'
-        self.bind(cleared['id'],'x','gauge.clear-threshold')
-        self.variant(cleared['id'],'visible','gauge.clear-state',False,{'clear':True})
-        threshold_direction=node(prefix+'.threshold-direction',
-            properties={'x':1,'y':1,'rotation':180} if self.p2 else {},children=[threshold,cleared])
-        self.variant(threshold_direction['id'],'visible','gauge.type',False,
-                     {'normal':True,'easy':True,'assist-easy':True})
-        shown = node(prefix+'.shown', children=[reveal,threshold_direction])
+        shown = node(prefix+'.shown', children=[reveal])
         self.variant(shown['id'], 'visible', 'option.gauge-display', False, {'a':True})
         self.info.append(node(prefix+'.body',properties=rect(bounds),children=[dark,shown]))
         anchors=[self.draws(f'percent_{self.player}_{i}',self.side)[-1] for i in range(3)]

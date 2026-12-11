@@ -1,6 +1,6 @@
 # beatoraja IIDX 双作品适配记录
 
-本页记录 2026-11-07 开始的独立宿主工作。Lightning 与 Standard 的当前本地 ZIP 都为 [v26112500 无损重包](#2026-11-25-无损重包)。安装记录分别沿 11 月 8 日 Lightning `v26110800` 和 11 月 15 日 Standard `v26111500`。调度取[P1-A维护计划](../subline/P1-A/IIDX_SKIN_MAINTENANCE.md)，状态取[STATUS](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。
+本页记录 2026-11-07 开始的独立宿主工作。Lightning 与 Standard 的当前本地 ZIP 都是去掉[游玩血条 CLEAR 竖线](../subline/P1-A/CHANGELOG.md#游玩血条移除-clear-竖线)的 `v26121100`，上一版见[v26112500 无损重包](#2026-11-25-无损重包)。安装记录分别沿 11 月 8 日 Lightning `v26110800` 和 11 月 15 日 Standard `v26111500`。调度取[P1-A维护计划](../subline/P1-A/IIDX_SKIN_MAINTENANCE.md)，状态取[STATUS](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。
 
 20原版增量的来源、组成与OMS成品取[Standard独立记录](STANDARD_MODEL_SKIN_20261105.md#2026-11-09-20-原版来源接入)，本宿主的 20 来源交付及独立验收取[20来源交付](#20-来源-standard-增量)。原版20 tricoro、22 CUSTOM TRICORO，以及原版SPADA、22 CUSTOM与26 ARC SCORE同名主题保留各自身份，不合并素材。
 

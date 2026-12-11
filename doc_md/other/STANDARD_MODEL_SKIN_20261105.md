@@ -1,6 +1,6 @@
 # Standard Model Skin Omni Until 26：独立作品记录
 
-OMS 的现行独立包是 **Standard Model Skin Omni Until 26.v26121100**，22 款盘贴已接入待机、按键、方向轴和回放，见[两宿主转盘验证](../subline/P1-A/CHANGELOG.md#iidx-转盘的游玩与回放)。beatoraja 继续使用 **v26112500**，两宿主均为 19 个主题。下文的 OMS `v26111000` 与 beatoraja `v26111500` 记录 20 tricoro 当时的交付。19主题为20原版tricoro、21原版SPADA、22 PENDUAL PRESENT/FUTURE、22 CUSTOM LINCLE/TRICORO/SPADA、23保留、24、25保留、26，以及八款26 ARC SCORE复刻。这是来源分类，不是20～26或更早的连续原版覆盖。OMS证据见[20来源交付](#20-来源-oms-交付)，beatoraja取[宿主记录](BEATORAJA_IIDX_SKINS_20261107.md#20-来源-standard-增量)。未识别来源等缺口保留，不宣称整盘素材穷尽；当前状态由[P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md)引用，复跑工具入口为[IidxSkinAssets](../../tools/IidxSkinAssets/README.md)。
+OMS 的现行独立包是 **Standard Model Skin Omni Until 26.v26121101**，22 款盘贴已接入待机、按键、方向轴和回放，见[两宿主转盘验证](../subline/P1-A/CHANGELOG.md#iidx-转盘的游玩与回放)。beatoraja 当前为 **v26121100**，两宿主均为 19 个主题，已移除[游玩血条的 CLEAR 竖线](../subline/P1-A/CHANGELOG.md#游玩血条移除-clear-竖线)。下文的 OMS `v26111000` 与 beatoraja `v26111500` 记录 20 tricoro 当时的交付。19主题为20原版tricoro、21原版SPADA、22 PENDUAL PRESENT/FUTURE、22 CUSTOM LINCLE/TRICORO/SPADA、23保留、24、25保留、26，以及八款26 ARC SCORE复刻。这是来源分类，不是20～26或更早的连续原版覆盖。OMS证据见[20来源交付](#20-来源-oms-交付)，beatoraja取[宿主记录](BEATORAJA_IIDX_SKINS_20261107.md#20-来源-standard-增量)。未识别来源等缺口保留，不宣称整盘素材穷尽；当前状态由[P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md)引用，复跑工具入口为[IidxSkinAssets](../../tools/IidxSkinAssets/README.md)。
 
 六个22框体来源完整保留，其中五个可生成，裸`gmframe0`仅归档研究。原版20、22 CUSTOM TRICORO分别使用自身来源；原版21、22 CUSTOM SPADA和26 ARC SCORE SPADA也各自独立。两个宿主分别验收，旧成品与Lightning保持原身份。
 

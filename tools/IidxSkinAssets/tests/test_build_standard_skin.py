@@ -20,7 +20,6 @@ from customization_modules import material_contexts
 
 class SyntheticOwner:
     empty_path = "synthetic/empty.png"
-    solid_path = "synthetic/solid.png"
 
     def __init__(self, gauge_size):
         self.gauge_size = gauge_size
@@ -130,6 +129,16 @@ class StandardBuilderTests(unittest.TestCase):
         (directory / "skin-reference-map.json").write_text(json.dumps(mapping), encoding="utf-8")
         frame = Frame(SyntheticOwner(gauge_size), directory, style, layout, wide=wide)
         return frame, score_left, anchors
+
+    def test_gauge_body_draws_only_the_underlay_and_original_fill(self):
+        for layout in ("p1", "p2", "dp"):
+            with self.subTest(layout=layout), tempfile.TemporaryDirectory() as temporary:
+                frame, _, _ = self.frame(Path(temporary), layout)
+                frame.gauge()
+                body = next(n for n in descendants(frame.info) if n["id"].endswith(".gauge.body"))
+                self.assertEqual([n["id"].rsplit(".", 1)[-1] for n in descendants([body])],
+                                 ["body", "dark", "shown", "reveal", "fill"])
+                self.assertFalse(any(b["source"] == "gauge.clear-threshold" for b in frame.scene["bindings"]))
 
     def test_background_reuses_motion_at_the_original_static_time(self):
         with tempfile.TemporaryDirectory() as temporary:

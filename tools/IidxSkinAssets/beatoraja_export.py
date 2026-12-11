@@ -260,13 +260,12 @@ class Composer:
             judge = collect_judge_materials(self.author, self.options, self.keymode, self.presentation, self.sink.add_source)
             self.merge(compose_judges(judge, self.sink, stages, self.h))
         if include_gauge:
-            from beatoraja_gauge import compose_gauge_markers, compose_gauge_shade
+            from beatoraja_gauge import compose_gauge_shade
             gauge = collect_gauge_materials(self.author, self.options, self.keymode, self.presentation, self.sink.add_source)
             core = compose_gauges(gauge, self.sink, gauges, self.h)
             core["gaps"] = [g for g in core["gaps"] if g["code"] != "gauge-extra-widgets"]
             self.merge(core)
             self.merge(compose_gauge_shade(gauge, frame, gauges, self.h, self.sink))
-            self.merge(compose_gauge_markers(gauge, frame, gauges, self.h))
             from beatoraja_feedback import feedback_plan
             self.feedback(feedback_plan(self.author, self.options, self.keymode, self.presentation, self.canvas, "gauge"))
 

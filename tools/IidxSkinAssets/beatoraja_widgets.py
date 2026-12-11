@@ -358,7 +358,7 @@ def compose_gauges(recipe, sink, gauge_stages, canvas_height):
             result["destination"].append({"id": identifier, "draw": draw, "filter": 0, "blend": 1,
                                            "dst": [{**native_rect(rect, canvas_height), **native_colour(rgba)}]})
     result["gaps"].extend([
-        {"code": "gauge-extra-widgets", "detail": "Percent, clear threshold, dynamic boundary shade and recorded feedback remain separate HUD/bake work; original dependencies are retained in the materials recipe."},
+        {"code": "gauge-extra-widgets", "detail": "Percent, dynamic boundary shade and recorded feedback remain separate HUD/bake work; original dependencies are retained in the materials recipe."},
         {"code": "native-course-gauge-palette-adaptation", "palettes": {"6": "hard", "7": "hard", "8": "ex-hard"},
          "detail": "Native CLASS/EXCLASS/EXHARDCLASS use same-family survival-bar art. The fill reads the actual host gauge value; these are visual selections, not claims of equivalent source gauge rules."},
     ])

@@ -34,7 +34,7 @@ class Source21Frame(Frame):
         self.scene, self.info, self.evidence = document(self.prefix), [], []
         self.resources, self.fonts, self.calls = {}, {}, []
         self.empty = 'fixture.empty'
-        self.owner = SimpleNamespace(solid_path='synthetic/solid.png', index={})
+        self.owner = SimpleNamespace(index={})
         self.map = {'layouts': {self.side: {'draws': []}, self.centre: {'draws': []}}}
         side, centre = self.map['layouts'][self.side]['draws'], self.map['layouts'][self.centre]['draws']
         for name, texture, width, height in (

@@ -6,51 +6,42 @@ from unittest.mock import patch
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from beatoraja_gauge import compose_gauge_markers, compose_gauge_shade, _pulse_palette
+from beatoraja_export import Composer
+from beatoraja_gauge import compose_gauge_shade, _pulse_palette
 
 
-class GaugeBorderTests(unittest.TestCase):
-    def recipe(self):
-        grey = {"id": "z-grey", "type": "sprite", "resource": "line",
-                "properties": {"width": .01, "colour": "#999999ff"}}
-        gold = {"id": "a-gold", "type": "sprite", "resource": "line",
-                "properties": {"width": .01, "colour": "#ffcc33ff"}}
-        root = {"id": "root", "type": "container", "properties": {"visible": False}, "children": [grey, gold]}
-        bindings = [{"id": n["id"] + ".x", "target": n["id"], "property": "x", "source": "gauge.clear-threshold"}
-                    for n in (grey, gold)]
-        variants = [{"id": "ruleset", "target": "root", "property": "visible", "source": "layout.ruleset",
-                     "default": False, "cases": [{"key": "bms", "value": True}]},
-                    {"id": "clear", "target": "a-gold", "property": "visible", "source": "gauge.clear-state",
-                     "default": False, "cases": [{"key": "clear", "value": True}]}]
-        # Palette visibility belongs to each leaf for this small fixture.
-        variants.extend({"id": n["id"] + ".gauge", "target": n["id"], "property": "visible", "source": "gauge.type",
-                         "default": False, "cases": [{"key": k, "value": True} for k in ("normal", "easy", "assist-easy")]}
-                        for n in (grey,))
-        scene = {"root": root, "bindings": bindings, "variants": variants}
-        recipe = {"family": "standard", "context": {"layout.ruleset": "bms"},
-                  "bindings": bindings, "variants": variants[1:],
-                  "images": [{"id": "line-image", "src": "line-source", "x": 0, "y": 0, "w": 1, "h": 1}],
-                  "resource_images": {"line": "line-image"},
-                  "bars": [{"ancestors": [root], "hosts": [{"slot": "hud.gauge", "target": {"kind": "stage", "group-logical": 0}}]}],
-                  "destinations": [{"node": n, "ancestors": [root, n]} for n in (gold, grey)]}
-        return recipe, SimpleNamespace(scene=scene, templates={})
-
-    def test_native_border_positions_and_ruleset_ancestor(self):
-        recipe, source = self.recipe()
-        result = compose_gauge_markers(recipe, source, [(10, 20, 100, 10)], 720)
-        grey = [d for d in result["destination"] if "z-grey" in d["id"]]
-        self.assertEqual(len(grey), 6)
-        for d in grey:
-            gauge_type = int(d["id"].split(".")[-2])
-            self.assertEqual(d["dst"][0]["x"], 70 if gauge_type == 0 else 90)
-            self.assertIn("main_state.option(1240)", str(d["draw"]))
-
-    def test_source_order_wins_over_sorted_recipe_targets(self):
-        recipe, source = self.recipe()
-        result = compose_gauge_markers(recipe, source, [(10, 20, 100, 10)], 720)
-        ids = [d["id"] for d in result["destination"]]
-        self.assertLess(max(i for i, v in enumerate(ids) if "z-grey" in v),
-                        min(i for i, v in enumerate(ids) if "a-gold" in v))
+class GaugeTests(unittest.TestCase):
+    def test_export_keeps_original_fill_with_or_without_an_authored_threshold(self):
+        owner = {"id": "owner", "type": "container"}
+        clip = {"id": "clip", "type": "clip"}
+        fill = {"id": "fill", "type": "sprite", "resource": "bar"}
+        marker = {"id": "marker", "type": "sprite", "resource": "line", "properties": {"width": .01}}
+        states = {kind: "bar" for kind in ("normal", "easy", "assist-easy", "hard", "ex-hard", "hazard")}
+        layout = {"stages": [{"rect": (0, 0, .5, .5)}], "keyAreaHeight": .05, "gaugeHeight": .02}
+        author = SimpleNamespace(family="standard", name="Standard")
+        for has_marker in (True, False):
+            with self.subTest(has_marker=has_marker):
+                root = {**owner, "children": [clip, *([marker] if has_marker else [])]}
+                binding = {"target": "marker", "property": "x", "source": "gauge.clear-threshold"}
+                scene = {"root": root, "bindings": [binding] if has_marker else []}
+                frame = SimpleNamespace(scene=scene, templates={})
+                recipe = {
+                    "family": "standard", "context": {}, "bindings": scene["bindings"], "variants": [],
+                    "images": [{"id": key, "src": key, "x": 0, "y": 0, "w": 16, "h": 1} for key in ("bar", "line")],
+                    "resource_images": {"bar": "bar", "line": "line"},
+                    "bars": [{"ancestors": [root, clip], "sprite_node": fill, "states": states,
+                              "hosts": [{"slot": "hud.gauge", "target": {"kind": "stage", "group-logical": 0}}]}],
+                    "destinations": [{"node": marker, "ancestors": [root, marker]}] if has_marker else [],
+                }
+                composer = Composer(author, SimpleNamespace(add_source=None), {}, "p1", {})
+                with patch("beatoraja_export.layout_for", return_value=layout), \
+                     patch("beatoraja_materials.collect_gauge_materials", return_value=recipe), \
+                     patch("beatoraja_feedback.feedback_plan", return_value={"draws": []}):
+                    composer.widgets(frame, include_judge=False)
+                fills = {g["id"] for g in composer.skin["graph"] if g["src"] == "bar"}
+                self.assertEqual(len(fills), 9)
+                self.assertEqual([d["id"] for d in composer.skin["destination"]], [g["id"] for g in composer.skin["graph"]])
+                self.assertEqual(composer.skin["image"], [])
 
     def test_boundary_clip_preserves_fixed_art_and_original_tint(self):
         leaf = {"id": "shade", "type": "sprite", "resource": "bar", "properties": {"x": .1, "colour": "#40404080"}}

@@ -7,9 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import struct
 import uuid
-import zlib
 
 from build_lighting_details import store_json
 from build_lighting_gameplay_controls import audit_shared_root
@@ -23,13 +21,6 @@ import lighting_gauge_state as gauge
 def sha(path):
     with Path(path).open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def white_pixel():
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0)) + chunk(
-        b"IDAT", zlib.compress(b"\x00\xff\xff\xff\xff", 9)) + chunk(b"IEND", b"")
 
 
 def private_path_plan(manifests, root_manifest, hashes, ini_contents):
@@ -114,28 +105,19 @@ def upgrade(source, output, library, parent_sha256):
     for old, new in aliases["paths"].items():
         copy_exact(source / old, staging / new)
         gauge.require(sha(staging / new) == aliases["fullSha256"][new], "A media alias changed source bytes")
-    line_data = white_pixel()
-    line_path = "u/clear-line.png"
-    target = staging / line_path
-    gauge.require(not target.exists(), "The generated marker path is already occupied")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(line_data)
-    line = {"id": "gx.line", "type": "texture", "path": line_path, "filter": "nearest"}
-    changed_manifests["gameplay-skin.json"]["resources"].append(line)
     frame_changes = {}
     for choice in frame["choices"]:
         for part in (choice, *choice.get("variants", [])):
             key = (part["scene"], part["manifest"])
             if key not in frame_changes:
-                scene, manifest = scenes[key[0]], copy.deepcopy(changed_manifests[key[1]])
+                scene, manifest = scenes[key[0]], changed_manifests[key[1]]
                 layout = layout_of(scene)
                 expanded, semantics = gauge.add_semantics(scene, layout=layout,
-                    host_size=host_size(manifest, (source / part["ini"]).read_text("utf-8-sig")), line_resource=line["id"])
+                    host_size=host_size(manifest, (source / part["ini"]).read_text("utf-8-sig")))
                 compacted, compact_receipt = gauge.compact_unreferenced_identities(expanded,
                     forbidden_ids=nonframe_ids, external_references=external_references)
                 gauge.require(not {item["id"] for item in gauge.declarations(compacted)}.intersection(nonframe_ids),
                               "A Frame declaration collides with another selectable C2 module")
-                manifest["resources"].append(copy.deepcopy(line))
                 frame_changes[key] = {"scene": store_json(staging, "s", compacted), "manifest": store_json(staging, "m", manifest),
                                       "semantics": semantics, "identities": compact_receipt}
             changed = frame_changes[key]
@@ -167,7 +149,7 @@ def upgrade(source, output, library, parent_sha256):
         "sourceIdentity": identity, "sourceLibraryIndexSha256": index_identity, "gaugeState": {
             "hazardPolicy": "User-selected A: original per-frame pixels retained; live HAZARD / SURVIVAL label, no inferred legacy image or borrowed33 palette",
             "frames": [{"sourceScene": key[0], "sourceManifest": key[1], **value} for key, value in frame_changes.items()],
-            "pathAliases": aliases, "lineTextureSha256": hashlib.sha256(line_data).hexdigest()},
+            "pathAliases": aliases},
         "sourcePreservation": {"originalSourceClosureUnchanged": True, "originalArchiveUnchanged": True,
             "allExistingPngAndRecordedPayloadBytesUnchanged": True, "allOriginalIniAndNonFrameScenesUnchanged": True},
         "codecValidation": {"status": "pending"}, "runtimeValidation": {"status": "pending"},

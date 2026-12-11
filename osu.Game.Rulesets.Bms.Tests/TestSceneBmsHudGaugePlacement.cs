@@ -33,6 +33,7 @@ namespace osu.Game.Rulesets.Bms.Tests
         private BmsBeatmap beatmap = null!;
         private BmsRulesetConfigManager config = null!;
         private BmsGameplayLayoutProvider layoutProvider = null!;
+        private BmsGaugeProcessor gaugeProcessor = null!;
 
         [SetUp]
         public void SetUp() => Schedule(() =>
@@ -54,7 +55,7 @@ namespace osu.Game.Rulesets.Bms.Tests
                 Child = new Box { RelativeSizeAxes = Axes.X, Height = 28 },
             };
 
-            var gaugeProcessor = new BmsGaugeProcessor(0);
+            gaugeProcessor = new BmsGaugeProcessor(0);
             gaugeProcessor.ApplyBeatmap(beatmap);
 
             Child = new DependencyProvidingContainer
@@ -85,6 +86,28 @@ namespace osu.Game.Rulesets.Bms.Tests
 
             AddUntilStep("real gauge loaded", () => realGauge.IsLoaded);
             AddAssert("real gauge visible", () => realGauge.Alpha > 0 && realGauge.DrawWidth > 0 && realGauge.DrawHeight > 0);
+        }
+
+        [Test]
+        public void TestPassingClearLeavesOrdinaryGaugeDividers()
+        {
+            BmsGaugeBar realGauge = null!;
+            AddStep("show the native gauge", () => layout.SetComponents(null, realGauge = new BmsGaugeBar(), new TestComboCounter()));
+            AddUntilStep("gauge loaded", () => realGauge.IsLoaded);
+
+            foreach (double value in new[] { 0.78, 0.80, 0.82 })
+            {
+                AddStep($"set normal gauge to {value:P0}", () => gaugeProcessor.Health.Value = value);
+                AddStep("the clear boundary has the same single divider as the adjacent cell", () =>
+                {
+                    var dividers = realGauge.ChildrenOfType<Box>().Where(box => box.RelativePositionAxes == Axes.X && box.RelativeSizeAxes == Axes.Y && box.Alpha > 0);
+                    var neighbour = dividers.Single(box => box.X == 0.7f);
+                    var boundary = dividers.Single(box => box.X == (float)gaugeProcessor.CurrentClearThreshold);
+                    Assert.That(boundary.Width, Is.EqualTo(neighbour.Width));
+                    Assert.That(boundary.Colour, Is.EqualTo(neighbour.Colour));
+                    Assert.That(gaugeProcessor.IsClear, Is.EqualTo(value >= gaugeProcessor.CurrentClearThreshold));
+                });
+            }
         }
 
         [Test]

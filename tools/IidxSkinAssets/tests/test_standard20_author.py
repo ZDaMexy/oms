@@ -27,7 +27,7 @@ class Source20Frame(Frame):
         self.scene, self.info, self.evidence = document(self.prefix), [], []
         self.resources, self.fonts, self.calls = {}, {}, []
         self.empty = 'fixture.empty'
-        self.owner = SimpleNamespace(solid_path='synthetic/solid.png', index={})
+        self.owner = SimpleNamespace(index={})
         self.map = {'layouts': {self.side: {'draws': []}, self.centre: {'draws': []}}}
         side = self.map['layouts'][self.side]['draws']
         side.append(rectangle('s20/gameparts', 'playm_gauge_normal_1p', 'gg_bar_' + self.player, 300, 21))

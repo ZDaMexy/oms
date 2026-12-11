@@ -20,8 +20,10 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             var native = (BmsGaugeProcessor)player.GameplayState.HealthProcessor;
             GameplaySkinGaugeStateSnapshot snapshot = lightingState().Score.GaugeState;
             string layout = doublePlay ? "dp" : style == BmsPlayfieldStyle.P2 ? "p2" : "p1";
-            string prefix = "gx." + layout + ".";
-            GameplaySkinSceneRuntimeNode[] nodes = lightingNodes().Where(node => node.PreparedNode.Source.Id.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
+            var gaugeIds = runtime.PreparedScene.Roots.SelectMany(lightingTree)
+                                  .Where(root => ReferenceEquals(root.Slot, GameplaySkinSlotCatalog.GaugeVisual))
+                                  .SelectMany(lightingTree).Select(node => node.InstanceId).ToHashSet(StringComparer.Ordinal);
+            GameplaySkinSceneRuntimeNode[] nodes = lightingNodes().Where(node => gaugeIds.Contains(node.InstanceId)).ToArray();
             File.WriteAllText(Path.Combine(outputDirectory, filename + ".gauge-ready.json"), JsonSerializer.Serialize(new
             {
                 layout,
@@ -50,42 +52,33 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             string[] thresholdTargets = runtime.PreparedScene.Program.Bindings.Where(binding =>
                 binding.Source == GameplaySkinSceneBindingSource.GaugeClearThreshold && binding.Property == GameplaySkinSceneProperty.X)
                 .Select(binding => binding.TargetNodeId).ToArray();
-            GameplaySkinSceneRuntimeNode[] thresholds = nodes.Where(node => thresholdTargets.Contains(node.PreparedNode.Source.Id)).ToArray();
-            Assert.That(thresholds, Is.Not.Empty, "The final imported author must consume the actual clear threshold.");
+            Assert.That(thresholdTargets, Is.Empty, "The Omni gauge must not draw a clear-threshold marker.");
             Assert.That(runtime.RuntimeFaults, Is.Empty);
             Assert.That(snapshot.ClearThreshold, Is.EqualTo(native.CurrentClearThreshold).Within(0.000001));
-            bool proportional = native.GaugeType is BmsGaugeType.Normal or BmsGaugeType.Easy or BmsGaugeType.AssistEasy;
-            bool reverse = !doublePlay && style == BmsPlayfieldStyle.P2;
+            Assert.That(snapshot.IsClear, Is.EqualTo(native.IsClear));
 
-            var evidence = thresholds.Select(line =>
+            var visibility = runtime.PreparedScene.Program.Variants.Where(variant => variant.Property == GameplaySkinSceneProperty.Visible).ToArray();
+            var statusIds = visibility.Where(variant => variant.Source == GameplaySkinSceneBindingSource.GaugeClearState)
+                                      .Select(variant => variant.TargetNodeId).ToHashSet(StringComparer.Ordinal);
+            var hazardIds = visibility.Where(variant => variant.Source == GameplaySkinSceneBindingSource.GaugeType)
+                                      .Select(variant => variant.TargetNodeId).ToHashSet(StringComparer.Ordinal);
+            var scopes = nodes.Where(node => node.ContentDrawable is SpriteText && statusIds.Contains(node.PreparedNode.Source.Id))
+                              .GroupBy(node => node.RuntimeScopeId).ToArray();
+            Assert.That(scopes, Is.Not.Empty, "Expected BMS gauge status labels in the selected Frame.");
+            var evidence = scopes.Select(scope =>
             {
-                GameplaySkinSceneRuntimeNode canvas = nodes.Single(node => node.PreparedNode.Source.Id == prefix + "fill"
-                    && node.RuntimeScopeId == line.RuntimeScopeId);
-                Assert.That(line.TransformDrawable.X, Is.EqualTo(snapshot.ClearThreshold).Within(0.000001));
-                float alpha = lightingAlpha(line.ContentDrawable);
-                Assert.That(alpha > 0, Is.EqualTo(proportional), "Survival gauges must not display a misleading 0% clear line.");
-                double? expectedX = null;
-                double? actualX = null;
-                if (proportional)
-                {
-                    Assert.That(line.ContentDrawable.IsLoaded, Is.True);
-                    Assert.That(canvas.ContentDrawable.IsLoaded, Is.True);
-                    var bar = canvas.ContentDrawable.ScreenSpaceDrawQuad;
-                    expectedX = bar.TopLeft.X + (bar.TopRight.X - bar.TopLeft.X) * (reverse ? 1 - snapshot.ClearThreshold : snapshot.ClearThreshold);
-                    actualX = line.ContentDrawable.ScreenSpaceDrawQuad.Centre.X;
-                    Assert.That(actualX.Value, Is.EqualTo(expectedX.Value).Within(1), "P2 mirrors the marker inside the original gauge canvas.");
-                }
-
-                GameplaySkinSceneRuntimeNode[] statuses = nodes.Where(node => node.RuntimeScopeId == line.RuntimeScopeId
-                    && (node.PreparedNode.Source.Id == prefix + "clear" || node.PreparedNode.Source.Id == prefix + "unclear")).ToArray();
+                GameplaySkinSceneRuntimeNode[] statuses = scope.ToArray();
                 Assert.That(statuses, Has.Length.EqualTo(2));
+                Assert.That(statuses.Select(node => ((SpriteText)node.ContentDrawable).Text.ToString()),
+                    Is.EquivalentTo(new[] { "CLEAR", "NOT CLEAR" }));
                 GameplaySkinSceneRuntimeNode[] visible = statuses.Where(node => lightingAlpha(node.ContentDrawable) > 0).ToArray();
                 Assert.That(visible, Has.Length.EqualTo(1));
                 Assert.That(visible[0].ContentDrawable.IsLoaded, Is.True);
                 string text = ((SpriteText)visible[0].ContentDrawable).Text.ToString();
                 Assert.That(text, Is.EqualTo(snapshot.IsClear ? "CLEAR" : "NOT CLEAR"));
-                GameplaySkinSceneRuntimeNode hazard = nodes.Single(node => node.RuntimeScopeId == line.RuntimeScopeId
-                    && node.PreparedNode.Source.Id == prefix + "hazard");
+                GameplaySkinSceneRuntimeNode hazard = nodes.Single(node => node.RuntimeScopeId == scope.Key
+                    && hazardIds.Contains(node.PreparedNode.Source.Id) && node.ContentDrawable is SpriteText label
+                    && label.Text.ToString() == "HAZARD / SURVIVAL");
                 float hazardAlpha = lightingAlpha(hazard.ContentDrawable);
                 Assert.That(hazardAlpha > 0, Is.EqualTo(native.GaugeType == BmsGaugeType.Hazard));
                 string? hazardText = null;
@@ -97,17 +90,12 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 }
                 return new
                 {
-                    line.InstanceId,
-                    scope = line.RuntimeScopeId,
-                    localX = line.TransformDrawable.X,
-                    alpha,
-                    expectedX,
-                    actualX,
+                    visible[0].InstanceId,
+                    scope = scope.Key,
                     text,
                     hazardAlpha,
                     hazardText,
-                    canvas = lightingGeometry(canvas.ContentDrawable),
-                    marker = lightingGeometry(line.ContentDrawable),
+                    status = lightingGeometry(visible[0].ContentDrawable),
                 };
             }).ToArray();
 
@@ -116,7 +104,6 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 boundary = "Actual isolated Player, real Mods and natural autoplay results; no health/score injection or seek.",
                 time = renderer.GameplaySkinEventRuntime!.AuthoritativeGameplayTime,
                 layout,
-                reverse,
                 native = new
                 {
                     type = native.GaugeType.ToString(),
@@ -127,7 +114,8 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                     native.IsClear
                 },
                 snapshot,
-                markers = evidence,
+                thresholdTargets,
+                statuses = evidence,
                 faults = runtime.RuntimeFaults.Select(fault => fault.Code.ToString()).ToArray(),
             }));
         }

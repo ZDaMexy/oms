@@ -2,12 +2,11 @@
 from __future__ import annotations
 
 import copy
-import io
 import unittest
 
 from lighting_gameplay_controls import _node, empty_scene, walk
 from lighting_gauge_state import add_semantics, compact_unreferenced_identities, declarations
-from build_lighting_gauge_state import private_path_plan, white_pixel
+from build_lighting_gauge_state import private_path_plan
 
 
 def fixture(layout="p1"):
@@ -40,36 +39,28 @@ def visible_ids(scene, values):
 
 
 class GaugeSemanticsTest(unittest.TestCase):
-    def test_each_layout_uses_true_threshold_axis_and_existing_direction(self):
+    def test_each_layout_keeps_the_existing_gauge_and_adds_only_status_text(self):
         for layout in ("p1", "p2", "dp"):
-            original = fixture(layout)
-            saved = copy.deepcopy(original)
-            scene, receipt = add_semantics(original, layout=layout, host_size=(500, 100), line_resource="gx.line")
-            self.assertEqual(original, saved)
-            axis = next(n for t in scene["templates"] for n in walk(t["root"]) if n["id"] == "gx." + layout + ".threshold")
-            binding, = [x for x in scene["bindings"] if x["source"] == "gauge.clear-threshold"]
-            self.assertEqual((binding["target"], binding["property"]), (axis["id"], "x"))
-            self.assertEqual(axis["properties"]["width"], 1 / 400)
-            self.assertEqual(axis["properties"]["origin"], "top-centre")
-            self.assertEqual(receipt["actualBarPixelsAt1080"], [400, 25])
-            reverse = [n for t in scene["templates"] for n in walk(t["root"]) if n["id"].endswith(".reverse")]
-            self.assertEqual(len(reverse), int(layout == "p2"))
-            if reverse:
-                self.assertEqual(reverse[0]["properties"], {"x": 1, "y": 1, "rotation": 180})
-            self.assertTrue(all(x["id"].startswith("gx." + layout + ".") for x in declarations(scene) if x["id"].startswith("gx.")))
+            with self.subTest(layout=layout):
+                original = fixture(layout)
+                saved = copy.deepcopy(original)
+                scene, _ = add_semantics(original, layout=layout, host_size=(500, 100))
+                self.assertEqual(original, saved)
+                self.assertEqual(scene["bindings"], original["bindings"])
+                children = scene["templates"][0]["root"]["children"]
+                self.assertEqual(children[:-1], original["templates"][0]["root"]["children"])
+                labels = children[-1]["children"]
+                self.assertEqual([(n["type"], n["properties"]["text"]) for n in labels],
+                                 [("text", "CLEAR"), ("text", "NOT CLEAR"), ("text", "HAZARD / SURVIVAL")])
 
-    def test_non_eighty_thresholds_survival_clear_state_and_mania_are_independent(self):
-        scene, _ = add_semantics(fixture(), layout="p1", host_size=(500, 100), line_resource="gx.line")
-        for threshold in (.5, .6, .75, .8):
-            values = {"layout.ruleset": "bms", "gauge.type": "normal", "gauge.clear-state": "clear", "gauge.clear-threshold": threshold}
-            shown = visible_ids(scene, values)
-            self.assertIn("gx.p1.line", shown)
-            self.assertIn("gx.p1.clear", shown)
-            self.assertNotIn("gx.p1.unclear", shown)
+    def test_survival_clear_state_and_mania_are_independent(self):
+        scene, _ = add_semantics(fixture(), layout="p1", host_size=(500, 100))
+        shown = visible_ids(scene, {"layout.ruleset": "bms", "gauge.type": "normal", "gauge.clear-state": "clear"})
+        self.assertIn("gx.p1.clear", shown)
+        self.assertNotIn("gx.p1.unclear", shown)
         for mode in ("hard", "ex-hard", "hazard"):
-            values = {"layout.ruleset": "bms", "gauge.type": mode, "gauge.clear-state": "uncleared", "gauge.clear-threshold": 0}
+            values = {"layout.ruleset": "bms", "gauge.type": mode, "gauge.clear-state": "uncleared"}
             shown = visible_ids(scene, values)
-            self.assertNotIn("gx.p1.line", shown)
             self.assertIn("gx.p1.unclear", shown)
             self.assertEqual("gx.p1.hazard" in shown, mode == "hazard")
         for state in ("clear", "uncleared", "unavailable"):
@@ -81,7 +72,7 @@ class GaugeSemanticsTest(unittest.TestCase):
 
     def test_old_art_properties_bindings_and_materials_are_unchanged(self):
         source = fixture()
-        result, _ = add_semantics(source, layout="p1", host_size=(500, 100), line_resource="gx.line")
+        result, _ = add_semantics(source, layout="p1", host_size=(500, 100))
         restored = copy.deepcopy(result)
         restored["templates"][0]["root"]["children"].pop()
         for field in ("bindings", "variants"):
@@ -118,12 +109,6 @@ class GaugeIdentityTest(unittest.TestCase):
         self.assertEqual(changed["root"], changed["branch"])
         self.assertEqual(changed["root"]["bitmapFonts"], saved["root"]["bitmapFonts"])
         self.assertTrue(receipt["resourceFontMaterialIdsUnchanged"])
-
-    def test_generated_line_is_one_opaque_white_pixel(self):
-        from PIL import Image
-        image = Image.open(io.BytesIO(white_pixel())).convert("RGBA")
-        self.assertEqual(image.size, (1, 1))
-        self.assertEqual(image.getpixel((0, 0)), (255, 255, 255, 255))
 
 
 if __name__ == "__main__":
