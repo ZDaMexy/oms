@@ -144,12 +144,13 @@ namespace osu.Game.Rulesets.Bms.Tests
         public void TestDeleteVideosIgnoresExternalFilesystemBeatmap()
         {
             BeatmapSetInfo externalSet = null!;
-            string videoPath = null!;
+            string? videoPath = null;
 
             AddStep("create managed external beatmap with video", () =>
             {
                 (externalSet, _, videoPath) = createManagedExternalBmsBeatmapSet(includeVideo: true);
             });
+            AddAssert("external video initially exists", () => File.Exists(videoPath));
             AddStep("delete videos", () => beatmaps.DeleteVideos(new[] { externalSet }.ToList(), silent: true));
             AddAssert("external video still exists", () => File.Exists(videoPath));
             AddAssert("no internal files created", () => Realm.Run(r => r.Find<BeatmapSetInfo>(externalSet.ID)!.Files.Count == 0));

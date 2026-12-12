@@ -556,7 +556,7 @@ namespace osu.Game.Rulesets.Bms.Tests
             {
                 new CarouselItem(failedBeatmap),
                 new CarouselItem(fullComboBeatmap),
-            }, CancellationToken.None);
+            }, CancellationToken.None).ConfigureAwait(false);
 
             Assert.That(sorted.Select(item => ((BeatmapInfo)item.Model).Metadata.Title), Is.EqualTo(new[] { "Full Combo", "Failed" }));
         }

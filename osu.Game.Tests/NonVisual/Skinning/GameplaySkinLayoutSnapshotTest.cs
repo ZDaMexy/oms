@@ -1641,7 +1641,7 @@ namespace osu.Game.Tests.NonVisual.Skinning
             {
                 Assert.That(owner.TryCommit(prepared), Is.False);
                 Assert.That(owner.Current, Is.Null);
-                Assert.That(lateCommit, Is.Not.Null);
+                Assert.That(lateCommit is not null);
             });
 
             lateCommit!();

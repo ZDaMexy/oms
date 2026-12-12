@@ -127,38 +127,24 @@ namespace osu.Game.Tests.NonVisual.Filtering
             FilterQueryParser.ApplyQueries(filterCriteria, query);
             Assert.AreEqual("difficult", filterCriteria.SearchText.Trim());
             Assert.AreEqual(1, filterCriteria.SearchTerms.Length);
-            Assert.IsNotNull(filterCriteria.ApproachRate.Min);
-            Assert.Greater(filterCriteria.ApproachRate.Min, 8.9f);
-            Assert.Less(filterCriteria.ApproachRate.Min, 9.0f);
+            Assert.That(filterCriteria.ApproachRate.Min, Is.GreaterThan(8.9f).And.LessThan(9.0f));
             Assert.IsNull(filterCriteria.ApproachRate.Max);
         }
 
-        [Test]
-        public void TestApplyDrainRateQueriesByDrKeyword()
+        [TestCase("dr>2 quite specific dr<:6")]
+        [TestCase("hp>2 quite specific hp<=6")]
+        public void TestApplyDrainRateQueries(string query)
         {
-            const string query = "dr>2 quite specific dr<:6";
             var filterCriteria = new FilterCriteria();
             FilterQueryParser.ApplyQueries(filterCriteria, query);
             Assert.AreEqual("quite specific", filterCriteria.SearchText.Trim());
             Assert.AreEqual(2, filterCriteria.SearchTerms.Length);
-            Assert.Greater(filterCriteria.DrainRate.Min, 2.0f);
-            Assert.Less(filterCriteria.DrainRate.Min, 2.1f);
-            Assert.Greater(filterCriteria.DrainRate.Max, 6.0f);
-            Assert.Less(filterCriteria.DrainRate.Min, 6.1f);
-        }
-
-        [Test]
-        public void TestApplyDrainRateQueriesByHpKeyword()
-        {
-            const string query = "hp>2 quite specific hp<=6";
-            var filterCriteria = new FilterCriteria();
-            FilterQueryParser.ApplyQueries(filterCriteria, query);
-            Assert.AreEqual("quite specific", filterCriteria.SearchText.Trim());
-            Assert.AreEqual(2, filterCriteria.SearchTerms.Length);
-            Assert.Greater(filterCriteria.DrainRate.Min, 2.0f);
-            Assert.Less(filterCriteria.DrainRate.Min, 2.1f);
-            Assert.Greater(filterCriteria.DrainRate.Max, 6.0f);
-            Assert.Less(filterCriteria.DrainRate.Min, 6.1f);
+            Assert.That(filterCriteria.DrainRate.Min, Is.GreaterThan(2.0f).And.LessThan(2.1f));
+            Assert.That(filterCriteria.DrainRate.Max, Is.GreaterThan(6.0f).And.LessThan(6.1f));
+            Assert.That(filterCriteria.DrainRate.IsInRange(2.0f), Is.False);
+            Assert.That(filterCriteria.DrainRate.IsInRange(2.1f), Is.True);
+            Assert.That(filterCriteria.DrainRate.IsInRange(6.0f), Is.True);
+            Assert.That(filterCriteria.DrainRate.IsInRange(6.1f), Is.False);
         }
 
         [Test]
@@ -169,10 +155,8 @@ namespace osu.Game.Tests.NonVisual.Filtering
             FilterQueryParser.ApplyQueries(filterCriteria, query);
             Assert.AreEqual("easy", filterCriteria.SearchText.Trim());
             Assert.AreEqual(1, filterCriteria.SearchTerms.Length);
-            Assert.Greater(filterCriteria.OverallDifficulty.Min, 4.0);
-            Assert.Less(filterCriteria.OverallDifficulty.Min, 4.1);
-            Assert.Greater(filterCriteria.OverallDifficulty.Max, 7.9);
-            Assert.Less(filterCriteria.OverallDifficulty.Max, 8.0);
+            Assert.That(filterCriteria.OverallDifficulty.Min, Is.GreaterThan(4.0f).And.LessThan(4.1f));
+            Assert.That(filterCriteria.OverallDifficulty.Max, Is.GreaterThan(7.9f).And.LessThan(8.0f));
         }
 
         [Test]
