@@ -141,11 +141,18 @@ namespace osu.Game.Overlays
             Header.Query.BindValueChanged(_ => queueSearch());
             Header.Retry = () =>
             {
+                if (pendingBrowserFilters != null)
+                {
+                    // A successful directory read can still omit a saved table or level.
+                    if (Header.SelectedTable == null) loadTables();
+                    else loadLevels();
+                    return;
+                }
                 if (tablesFailed)
                     loadTables();
                 if (Header.SelectedTable != null && tableData == null)
                     loadLevels();
-                if (pendingBrowserFilters == null) search(reset: true);
+                search(reset: true);
             };
             downloads.TaskChanged += onTaskChanged;
             State.BindValueChanged(visibilityChanged, true);

@@ -37,6 +37,9 @@
   <data name="search_failed"><value>Could not load this source. Please retry.</value></data>
   <data name="search_failed_with_alternative"><value>Could not load this source. Retry or select another source above.</value></data>
   <data name="table_failed"><value>Tables unavailable. Click Search to retry.</value></data>
+  <data name="missing_table"><value>Table missing. Click Search to retry.</value></data>
+  <data name="missing_level"><value>Level missing. Click Search to retry.</value></data>
+  <data name="clear_missing_filter"><value>Clear unavailable filter</value></data>
   <data name="browse_more"><value>Load more</value></data>
   <data name="outside_gameplay"><value>Open this chart after the current play finishes.</value></data>
   <data name="no_longer_available"><value>This chart is no longer available in your library.</value></data>

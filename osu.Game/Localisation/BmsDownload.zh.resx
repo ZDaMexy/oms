@@ -37,6 +37,9 @@
   <data name="search_failed" xml:space="preserve"><value>暂时无法读取此来源，请重试。</value></data>
   <data name="search_failed_with_alternative" xml:space="preserve"><value>暂时无法读取此来源。请重试，或在上方切换来源。</value></data>
   <data name="table_failed" xml:space="preserve"><value>难度表暂不可用，点搜索重试。</value></data>
+  <data name="missing_table" xml:space="preserve"><value>找不到原难度表，点搜索重试。</value></data>
+  <data name="missing_level" xml:space="preserve"><value>找不到原等级，点搜索重试。</value></data>
+  <data name="clear_missing_filter" xml:space="preserve"><value>清除失效的筛选</value></data>
   <data name="browse_more" xml:space="preserve"><value>加载更多</value></data>
   <data name="outside_gameplay" xml:space="preserve"><value>请在当前游玩结束后打开谱面。</value></data>
   <data name="no_longer_available" xml:space="preserve"><value>这张谱面当前已不在可用谱库中。</value></data>

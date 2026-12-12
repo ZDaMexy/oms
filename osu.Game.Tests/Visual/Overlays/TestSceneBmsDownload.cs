@@ -162,6 +162,123 @@ namespace osu.Game.Tests.Visual.Overlays
                 && overlay.Cards.SingleOrDefault()?.Package.Charts.SingleOrDefault()?.Md5 == another_md5);
         }
 
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void TestSavedFilterReturnsAfterDirectoryChange(bool missingLevel, bool sameSource)
+        {
+            bool changed = false;
+            int directoryReads = 0;
+            int levelReads = 0;
+            int searches = 0;
+            BeatmapBrowserModeSelector mode() => header.ChildrenOfType<BeatmapBrowserModeSelector>().Single();
+
+            AddUntilStep("browser loaded", () => overlay.IsLoaded && Game.OmsPages.IsLoaded);
+            AddStep("open a BMS 7K table and grade", () =>
+            {
+                Game.Dependencies.Get<FrameworkConfigManager>().SetValue(FrameworkSetting.Locale, sameSource ? "zh" : "en");
+                overlay.RelativeSizeAxes = Axes.Y;
+                overlay.Width = 420;
+                metadata.Response = (request, token) =>
+                {
+                    string path = request.RequestUri!.AbsolutePath;
+                    if (path.EndsWith("selectHeaderListWithFullInfo", StringComparison.Ordinal))
+                    {
+                        Interlocked.Increment(ref directoryReads);
+                        if (Volatile.Read(ref changed) && !missingLevel)
+                            return Task.FromResult(json("[{\"id\":2,\"name\":\"Other Table\",\"originalURL\":\"\"}]"));
+                    }
+                    if (path.Contains("selectOneHeader/", StringComparison.Ordinal))
+                    {
+                        Interlocked.Increment(ref levelReads);
+                        if (Volatile.Read(ref changed) && missingLevel)
+                            return Task.FromResult(json("{\"id\":1,\"symbol\":\"★\",\"levelOrders\":\"1\"}"));
+                    }
+                    if (path.EndsWith("selectDataList", StringComparison.Ordinal) && Volatile.Read(ref changed) && missingLevel)
+                        return Task.FromResult(json(JsonSerializer.Serialize(new { page = 1, pageSize = 100, pageCount = 1, total = 1, data = tableEntries(1).Take(1) })));
+                    return tableMetadata(request, token);
+                };
+                Game.OpenOmsPage(new osu.Game.Online.IR.OmsPageRoute
+                {
+                    Kind = osu.Game.Online.IR.OmsPageKind.Library, Ruleset = "bms", Sources = "ginger",
+                    BrowserKeys = 7, BrowserTable = "1", BrowserLevel = "2", Query = "OMS",
+                });
+            });
+            AddUntilStep("grade two chart is visible", () => overlay.Cards.SingleOrDefault()?.Package.Charts.SingleOrDefault()?.Md5 == another_md5);
+            if (sameSource)
+            {
+                AddStep("change to 14K", () => mode().Current.Value = OmsPlayMode.Bms14K);
+                AddUntilStep("14K has no saved filters", () => overlay.CurrentOmsRoute.BrowserKeys == 14 && header.Table.Value.Length == 0);
+            }
+            AddStep("switch to 616", () => Game.BeatmapBrowserSource.Value = BeatmapBrowserSource.Alvorna);
+            AddUntilStep("616 is loaded", () => header.Source.Value == BmsDownloadSource.Konmai
+                && tableDropdown.Items.Contains(tableId(BmsDownloadSource.Konmai)) && !overlay.ChildrenOfType<LoadingLayer>().Single().IsPresent);
+            AddStep("return to a changed Ginger directory", () =>
+            {
+                Volatile.Write(ref changed, true);
+                searches = metadata.SearchRequests;
+                Game.BeatmapBrowserSource.Value = BeatmapBrowserSource.Ginger;
+            });
+            if (sameSource)
+            {
+                AddUntilStep("14K sees the changed directory", () => tableDropdown.Items.Contains("2") && tableDropdown.Items.Contains("1") == missingLevel
+                    && !overlay.ChildrenOfType<LoadingLayer>().Single().IsPresent);
+                AddStep("return to 7K on the same source", () =>
+                {
+                    searches = metadata.SearchRequests;
+                    mode().Current.Value = OmsPlayMode.Bms7K;
+                });
+            }
+            string warningText = missingLevel ? "Level missing" : "Table missing";
+            AddUntilStep("unavailable saved filter is explained", () => hasVisibleFallbackText(warningText));
+            AddAssert("explanation fits the browser", () =>
+            {
+                var warning = overlay.ChildrenOfType<OsuSpriteText>().Single(sprite => sprite.IsPresent && sprite.Text.ToString().StartsWith(warningText, StringComparison.Ordinal));
+                return warning.DrawWidth <= warning.Parent!.ChildSize.X;
+            });
+            AddAssert("the filter is retained without a broad search", () => overlay.CurrentOmsRoute is { BrowserLevel: "2", BrowserTable: "1" }
+                && metadata.SearchRequests == searches && overlay.Cards.Count == 0 && !overlay.ChildrenOfType<LoadingLayer>().Single().IsPresent);
+            if (sameSource)
+            {
+                var queries = new ConcurrentQueue<(string? Keyword, int? Table)>();
+                AddStep("clear only the unavailable filter", () =>
+                {
+                    metadata.Response = async (request, token) =>
+                    {
+                        if (!request.RequestUri!.AbsolutePath.EndsWith("selectList", StringComparison.Ordinal))
+                            return await tableMetadata(request, token).ConfigureAwait(false);
+                        using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token).ConfigureAwait(false));
+                        queries.Enqueue((body.RootElement.GetProperty("fuzzyKeyword").GetString(), body.RootElement.GetProperty("tableID").Deserialize<int?>()));
+                        return multiPackageResponse();
+                    };
+                    click(overlay.ChildrenOfType<ShowMoreButton>().Single());
+                });
+                AddUntilStep("selection is no longer pending", () => overlay.CurrentOmsRoute.BrowserLevel == null);
+                AddUntilStep("explicit search returns songs", () => overlay.Cards.Count > 0 && metadata.SearchRequests == searches + 1);
+                AddAssert("sent the exact remaining filters", () => queries.Single() == ("OMS", missingLevel ? 1 : (int?)null));
+                AddAssert("kept the query and any available table", () => overlay.CurrentOmsRoute is { BrowserLevel: null, Query: "OMS", BrowserKeys: 7 }
+                    && overlay.CurrentOmsRoute.BrowserTable == (missingLevel ? "1" : null));
+                return;
+            }
+
+            int reads = 0;
+            AddStep("restore the requested grade at the source", () =>
+            {
+                Volatile.Write(ref changed, false);
+                reads = missingLevel ? Volatile.Read(ref levelReads) : Volatile.Read(ref directoryReads);
+                if (missingLevel) header.FocusSearch();
+            });
+            AddStep("retry the original filter", () =>
+            {
+                if (missingLevel) InputManager.Key(Key.Enter);
+                else click(header.ChildrenOfType<IconButton>().Single(button => button.TooltipText.ToString() == "搜索"));
+            });
+            AddUntilStep("saved grade and exact chart return", () => header.Table.Value == "1" && header.Level.Value.Value == "2"
+                && overlay.Cards.SingleOrDefault()?.Package.Charts.SingleOrDefault()?.Md5 == another_md5);
+            AddAssert("retry read the relevant resource once", () => (missingLevel ? Volatile.Read(ref levelReads) : Volatile.Read(ref directoryReads)) == reads + 1);
+        }
+
         [Test]
         public void TestUnifiedSourceFailureDoesNotRetainPreviousSourceCards()
         {

@@ -3,6 +3,8 @@
 using System;
 using System.Linq;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Localisation;
+using osu.Game.Localisation;
 using osu.Game.Online.Bms;
 using osu.Game.Online.IR;
 using osu.Game.Rulesets;
@@ -98,7 +100,7 @@ namespace osu.Game.Overlays
             openingSearch = false;
             if (!selected)
             {
-                status.Text = "所选难度表已不在该来源中，请重新选择。";
+                showMissingFilter(BmsDownloadStrings.MissingTable);
                 return;
             }
             if (requested.BrowserLevel == null)
@@ -114,7 +116,7 @@ namespace osu.Game.Overlays
             if (pendingBrowserFilters is not { } requested || tableData == null) return;
             if (!tableData.Levels.Contains(requested.BrowserLevel!))
             {
-                status.Text = "所选等级已不在该难度表中，请重新选择。";
+                showMissingFilter(BmsDownloadStrings.MissingLevel);
                 return;
             }
             openingSearch = true;
@@ -122,6 +124,18 @@ namespace osu.Game.Overlays
             openingSearch = false;
             pendingBrowserFilters = null;
             search(true);
+        }
+
+        private void showMissingFilter(LocalisableString message)
+        {
+            searching = false;
+            Loading.Hide();
+            status.Text = message;
+            more.IsLoading = false;
+            more.Alpha = 1;
+            more.Text = BmsDownloadStrings.ClearMissingFilter;
+            // The selectors still contain the query and any table that was successfully restored.
+            more.Action = queueSearch;
         }
 
         private void restoreBrowserReadingPosition()

@@ -67,6 +67,9 @@ namespace osu.Game.Localisation
         public static LocalisableString SearchFailed => text("search_failed", "Could not load this source. Please retry.");
         public static LocalisableString SearchFailedWithAlternative => text("search_failed_with_alternative", "Could not load this source. Retry or select another source above.");
         public static LocalisableString TableFailed => text("table_failed", "Tables unavailable. Click Search to retry.");
+        public static LocalisableString MissingTable => text("missing_table", "Table missing. Click Search to retry.");
+        public static LocalisableString MissingLevel => text("missing_level", "Level missing. Click Search to retry.");
+        public static LocalisableString ClearMissingFilter => text("clear_missing_filter", "Clear unavailable filter");
         public static LocalisableString BrowseMore => text("browse_more", "Load more");
         public static LocalisableString OutsideGameplay => text("outside_gameplay", "Open this chart after the current play finishes.");
         public static LocalisableString NoLongerAvailable => text("no_longer_available", "This chart is no longer available in your library.");
