@@ -7,8 +7,8 @@ using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
+using osu.Game.Configuration;
 using osu.Game.Rulesets;
-using osu.Game.Rulesets.Osu;
 using osu.Game.Screens.Select;
 using osu.Game.Screens.Select.Filter;
 using osu.Game.Tests.Resources;
@@ -64,18 +64,9 @@ namespace osu.Game.Tests.Visual.SongSelect
         {
             AddStep("add mixed difficulty set", () =>
             {
-                var set = TestResources.CreateTestBeatmapSetInfo(1);
-                set.Beatmaps.Clear();
-
-                for (int i = 1; i <= 15; i++)
-                {
-                    set.Beatmaps.Add(new BeatmapInfo(new OsuRuleset().RulesetInfo, new BeatmapDifficulty(), new BeatmapMetadata())
-                    {
-                        BeatmapSet = set,
-                        DifficultyName = $"Stars: {i}",
-                        StarRating = i,
-                    });
-                }
+                var set = TestResources.CreateTestBeatmapSetInfo(15);
+                for (int i = 0; i < set.Beatmaps.Count; i++)
+                    set.Beatmaps[i].StarRating = i + 1;
 
                 BeatmapSets.Add(set);
             });
@@ -154,6 +145,35 @@ namespace osu.Game.Tests.Visual.SongSelect
             WaitForSetSelection(0, 0);
         }
 
+        [TestCase("bms")]
+        [TestCase("mania")]
+        public void TestChartLinkSelectsAnotherDifficultyInTheSameSet(string mode)
+        {
+            AddStep("add three difficulties", () =>
+            {
+                var ruleset = rulesets.AvailableRulesets.Single(r => r.ShortName == mode);
+                BeatmapSets.Add(TestResources.CreateTestBeatmapSetInfo(3, new[] { ruleset }));
+            });
+            WaitForDrawablePanels();
+            SelectNextSet();
+            WaitForSetSelection(0, 0);
+
+            ApplyToFilterAndWaitForFilter("search for the second difficulty", c =>
+            {
+                var set = BeatmapSets.Single();
+                var target = set.Beatmaps[1];
+                c.SearchText = mode == "bms"
+                    ? $"https://oms.zdamexy.work/beatmaps?ruleset=bms&md5={target.MD5Hash}"
+                    : $"https://oms.zdamexy.work/beatmaps?ruleset=mania&sid={set.OnlineID}&bid={target.OnlineID}";
+            });
+            CheckDisplayedBeatmapsCount(1);
+            WaitForSetSelection(0, 1);
+
+            ApplyToFilterAndWaitForFilter("clear the link", c => c.SearchText = string.Empty);
+            CheckDisplayedBeatmapsCount(3);
+            WaitForSetSelection(0, 1);
+        }
+
         [Test]
         public void TestCarouselChangesSelectionOnSingleMatch_FromNoSelection()
         {
@@ -214,55 +234,31 @@ namespace osu.Game.Tests.Visual.SongSelect
         [Test]
         public void TestExternalRulesetChange()
         {
-            ApplyToFilterAndWaitForFilter("allow converted beatmaps, filter to osu", c =>
+            var bms = rulesets.AvailableRulesets.Single(r => r.ShortName == "bms");
+            var mania = rulesets.AvailableRulesets.Single(r => r.ShortName == "mania");
+
+            ApplyToFilterAndWaitForFilter("show BMS", c =>
             {
-                c.AllowConvertedBeatmaps = true;
-                c.Ruleset = rulesets.AvailableRulesets.ElementAt(0);
+                c.Ruleset = bms;
+                c.ConvertedBeatmaps = ConvertedBeatmapsDisplay.Shown;
             });
 
-            AddStep("add mixed ruleset beatmapset", () =>
-            {
-                var testMixed = TestResources.CreateTestBeatmapSetInfo(3);
-
-                for (int i = 0; i <= 2; i++)
-                    testMixed.Beatmaps[i].Ruleset = rulesets.AvailableRulesets.ElementAt(i);
-
-                BeatmapSets.Add(testMixed);
-            });
+            AddStep("add both native difficulties", () => BeatmapSets.Add(TestResources.CreateTestBeatmapSetInfo(2, new[] { bms, mania })));
             WaitForDrawablePanels();
-
             SelectNextPanel();
             Select();
 
-            AddUntilStep("wait for filtered difficulties", () =>
-            {
-                var visibleBeatmapPanels = GetVisiblePanels<PanelBeatmap>();
+            checkVisible("only BMS", "bms");
+            ApplyToFilterAndWaitForFilter("switch to mania with converts", c => c.Ruleset = mania);
+            checkVisible("native mania and BMS convert", "mania", "bms");
+            ApplyToFilterAndWaitForFilter("hide converts", c => c.ConvertedBeatmaps = ConvertedBeatmapsDisplay.Hidden);
+            checkVisible("native mania only", "mania");
+            ApplyToFilterAndWaitForFilter("only converts", c => c.ConvertedBeatmaps = ConvertedBeatmapsDisplay.ConvertedOnly);
+            checkVisible("BMS convert only", "bms");
 
-                return visibleBeatmapPanels.Count() == 1
-                       && visibleBeatmapPanels.Count(p => ((GroupedBeatmap)p.Item!.Model).Beatmap.Ruleset.OnlineID == 0) == 1;
-            });
-
-            ApplyToFilterAndWaitForFilter("filter to taiko", c => c.Ruleset = rulesets.AvailableRulesets.ElementAt(1));
-
-            AddUntilStep("wait for filtered difficulties", () =>
-            {
-                var visibleBeatmapPanels = GetVisiblePanels<PanelBeatmap>();
-
-                return visibleBeatmapPanels.Count() == 2
-                       && visibleBeatmapPanels.Count(p => ((GroupedBeatmap)p.Item!.Model).Beatmap.Ruleset.OnlineID == 0) == 1
-                       && visibleBeatmapPanels.Count(p => ((GroupedBeatmap)p.Item!.Model).Beatmap.Ruleset.OnlineID == 1) == 1;
-            });
-
-            ApplyToFilterAndWaitForFilter("filter to catch", c => c.Ruleset = rulesets.AvailableRulesets.ElementAt(2));
-
-            AddUntilStep("wait for filtered difficulties", () =>
-            {
-                var visibleBeatmapPanels = GetVisiblePanels<PanelBeatmap>();
-
-                return visibleBeatmapPanels.Count() == 2
-                       && visibleBeatmapPanels.Count(p => ((GroupedBeatmap)p.Item!.Model).Beatmap.Ruleset.OnlineID == 0) == 1
-                       && visibleBeatmapPanels.Count(p => ((GroupedBeatmap)p.Item!.Model).Beatmap.Ruleset.OnlineID == 2) == 1;
-            });
+            void checkVisible(string description, params string[] expected) => AddUntilStep(description,
+                () => GetVisiblePanels<PanelBeatmap>().Select(p => ((GroupedBeatmap)p.Item!.Model).Beatmap.Ruleset.ShortName),
+                () => Is.EquivalentTo(expected));
         }
 
         [Test]

@@ -1,5 +1,13 @@
 # OMS IR 历史
 
+## 2026-12-13 从官网链接定位已入库难度
+
+开发提交 `4e2ceb6a92506219789313b55bbdc66c0c8768fe`，未更新公开 Windows 包。先在官网选定难度并复制该页网址，再从网页原站下载并导入。切回对应模式，把链接粘到选歌搜索框即可定位。搜索框为空时悬停可看到用法。保留筛选条件，清空搜索可恢复曲目。此操作只查本地，未导入时不会自动下载。
+
+- 用 Edge 在公网选择两个谱包的第二个难度。隔离 `TestOsuGame` 按桌面注册的处理顺序向 `OsuGame.Import` 提交下载文件的副本，进入 `SoloSongSelect` 后给实际搜索框赋值。旧版两个网址都返回 0 项。新版本用 `[sumomo]ankake_remix.7z` 在 PMS 9K 的 3 张中从默认 Another 49 选中 Hyper 46（`bf1c987a7d0f511d5d5ad8deea7844a1`）。用 Sayobot 无视频包 `2609797.osz` 在 32 张 mania 中从 Delete 选中 `Camellia - Night of Nights 1.14x ([Ska])`（bid 5843600，`469a38c33b2521b8eb86c502613e08ca`）。轮盘和当前谱面 MD5 均与官网目标一致。
+- 篡改 BMS SHA-256 或已知 mania sid，各得 0 项。清空后恢复 3 / 32 张。客户端自带链接无需在线编号，测试 HTTP 处理器记录到 0 次 OMS 调用。恢复原先排除的轮盘筛选测试后，常规筛选、原生服务及选歌页面 677 项通过，含 21 项轮盘筛选，桌面 Release 编译 0 警告、0 错误。证据在 `artifacts/catalog-recheck-20261212/` 的 `url-site-carousel-all.trx`、`url-site-desktop.log` 和 `handoff/import-web-*.ndjson`。
+- 测试不读系统剪贴板，未操作普通用户资料。普通窗口的实际粘贴、玩家导入和公开发行仍按[验收步骤](CLIENT_NATIVE_SERVICES_PLAN.md#真人验收顺序)核对。
+
 ## 2026-12-10 本账号逐局待交明细
 
 账号窗口按每局曲名、难度、时间及阻塞原因显示待交，较多时分页。成功回执点明谱名；工具栏和个人页仅将本账号条目计入本人数字。仍从原待交正文读取，旧正文缺少曲名时以本局 UUID 辨认。当前代码的隔离账号用例覆盖同时存在的断网待交与规则拒收、重试后只剩拒收局、退出及切换账号后详情隔离。结果在 artifacts/oms-improvements-20261210/library-queue.trx。

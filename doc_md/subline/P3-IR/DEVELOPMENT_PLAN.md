@@ -8,7 +8,7 @@
 
 按[共同接线合同](../../../../oms-server/dev_bridge_md/doc_md/subline/oms-player-site/constraints.md#客户端与网页入口)接续真人：从选歌 / 结算和谱集逐难度进入实际原谱，核 MD5、玩法 / 键型、来源 / 条件 / 页码，再返回原位置；mania 使用实际计分条件。固定 OMSIR 直接登录、原账号 / 待交与网页独立认证按当前合同验收，旧地址 / 开关 / 保存连接不作为步骤。
 
-官网已部署，按[线上路径](../../../../websites/oms-web/doc_md/production-maintenance.md#真人验收)在普通浏览器和窄屏核对公开功能。首次从网页选中难度交给桌面时，复核打开的原谱、难度和来源。端内的[三张原谱下载及自动结算](../../../../oms-server/oms_client_bridge_md/doc_md/other/oms-download-window-snapshot-20261210.md)与这个交接步骤分别验收。616 / Alvorna 的原包路径待服务可用时补验。
+官网已部署，按[线上路径](../../../../websites/oms-web/doc_md/production-maintenance.md#真人验收)在普通浏览器和窄屏核对公开功能。按[原生页面顺序](CLIENT_NATIVE_SERVICES_PLAN.md#真人验收顺序)在普通窗口复核网页原包导入和谱面链接粘贴，分别记录初始选中项与定位后的难度。端内的[三张原谱下载及自动结算](../../../../oms-server/oms_client_bridge_md/doc_md/other/oms-download-window-snapshot-20261210.md)与这个交接步骤分别验收。616 / Alvorna 的原包路径待服务可用时补验。
 
 维护固定helper、日备份 / F外取、增长与同库回退；反馈或来源 / 输入 / 规模变化触发对应修复和复验，未变已过门不重复。实际版本和适用证据取[当前状态](DEVELOPMENT_STATUS.md#原生在线服务)，批准两BMS源 / Sayobot原包获取沿既有网站专项；PP / 地力另议，不扩聊天、presence、多人与未采用的官网谱包，不生成发行物。
 

@@ -210,7 +210,6 @@
       Visual/Ranking/TestSceneUserTagControl.cs" />
 
     <Compile Remove="
-      Visual/SongSelect/TestSceneBeatmapCarouselFiltering.cs;
       Visual/SongSelect/TestSceneBeatmapLeaderboardScore.cs;
       Visual/SongSelect/TestSceneBeatmapLeaderboardSorting.cs;
       Visual/SongSelect/TestSceneBeatmapLeaderboardWedge.cs;

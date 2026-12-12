@@ -22,6 +22,8 @@
 
 选歌详情 / 复制、谱集逐难度与结算谱名使用实际原谱 MD5，不借正数 ppy OnlineID，不以首张 MD5 替代整个谱集。玩法 / 键型取已存真实元数据，不为链接重解谱或用当前 Mod 改基础键型。未知键型留给选择，PMS / BMS 9K 须有可证明来源。公开页面 / 谱面列表和网页分享职责取[共同入口](../../../../oms-server/dev_bridge_md/doc_md/subline/oms-player-site/constraints.md#客户端与网页入口)，浏览器分别登录，不接收桌面令牌。
 
+选歌框只把固定 OMS HTTPS 站点的 `/beatmaps` 单谱链接识别为本地定位。匹配原玩法和 MD5，网址带 SHA-256 时同时核对原文件散列。Sayobot 目录链接须同时提供正数 sid 和 bid，按 mania 难度编号查找并排除已知谱包编号冲突。原生目录导入没有谱包编号时只能核对 bid。不能用同包其他难度替代。查找遵守当前模式与筛选条件，不请求网络或改变导入流程。
+
 2026-10-05 后续用户明确扩展官网为基于 osu-web 的 BMS / mania 玩家网站；批准两 BMS 源 / Sayobot 的网页元数据查询与原包外链下载由[共同专项](../../../../oms-server/dev_bridge_md/doc_md/subline/oms-player-site/constraints.md)独立约束。此采用覆盖早先“官网谱包冻结”的这部分范围，不扩聊天、presence、多人、旧 API 或常驻在线。网站当前公开最佳 / 独立灯 / 分条件统计与游戏本人 UUID 全历史分开；没有稳定局 ID 的外部状态不造逐局，旧 LR2IR 同名身份不并入 OMS 个人页。2026-10-06 按用户取舍地力评级和 Walkure 后置，PP是后续优先方向但规则 / 范围 / 来源资格独立讨论后正式采用；当前积累指标不是PP，缺数据不造等级、国家、头像或游玩次数。mania 详情按六类真实判定展示，不套 BMS EMPTY POOR / 灯。
 
 - 使用独立固定 OMSIR origin、账号会话和请求消费者，`OnlineFeaturesEnabled=false` 及空旧 EndpointConfiguration 不改；不借旧 SoloPlayer legacy / 正数 OnlineID gate。
