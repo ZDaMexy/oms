@@ -42,7 +42,7 @@ osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键�
 | 皮肤布局与公共页面 | 作者声明stage/lane位置、留空槽和键区，不创建输入；BMS最多16个`BgaViewports`，逐窗fit/fill/stretch或none。通用选曲/Results接口共用真实数据及原操作，默认原界面 | 显式field不被旧BGA自适应挪动；冲突整组零窗并诊断，9K/PMS不套黑白比。BGA归[P1-L](../P1-L/DEVELOPMENT_STATUS.md)；Omni当前两页方案取消、保留OMS原界面 |
 | 作者制作与可选演出 | [完整套件](../../../skin-authoring/README.md)含制作、元素文件/尺寸/动画、INI/scene/script字段与预算、刷新打包；示例区分完整包与练习片段，手册/图片随套件发行 | 示例工具检查/打包和真实挂载已验证；历史实机图与素材示意分开。原编辑器可改既有组件并存独立副本，无完整scene/script可视化编辑器；不据手册代签视觉或旧三包演练 |
 | Lightning 与 BPL 第三方作品 | 默认33，27～33与八支BPL共15框体；1271款美术/539图，13模块/32项配置。BMS5/7/14、mania5/6/7/8/14/16与两侧/DP保持；当前行为和交付身份取上方作品记录 | 原机数学/变速谱、实体手感、转盘/Graph/外框时序、FAST/SLOW、PG、lane345、CUSTOM、默认/滤镜及DP末端仍有未验项，HCN不由教学代签。26属独立Standard，Until34不在范围；继续独立私下分享 |
-| 安装与发行 | [12 月 10 日候选](../P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)已验解压、四轮启动、六月升级回退及作者工具 | 独立账户非便携、真实设备与长期体验仍待，公开发行待签收 |
+| 安装与发行 | [当前候选与升级记录](../P1-F/DEVELOPMENT_STATUS.md#最近一次验证) | 独立账户非便携、真实设备、长期体验与公开发行待验 |
 
 装载和脚本见[技术约束](TECHNICAL_CONSTRAINTS.md)。
 
@@ -52,9 +52,9 @@ osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键�
 
 12 月 10 日 Ginger 实谱从首次下载至结算见[同谱实证](../P1-K/CHANGELOG.md#标准-pms-原谱)。原生 mania 也已[整曲结算](CHANGELOG.md#2026-12-10-首次向导到-sayobot-原难度结算)。大包与混合包见[12 月 10 日候选](../P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)；616 本次查询返回 HTTP 502。
 
-11 月 25 日，两款 beatoraja [无损重包](../../other/BEATORAJA_IIDX_SKINS_20261107.md#2026-11-25-无损重包)通过逐图、ZIP 回读和隔离回放。次日确认 MinIR 取表导致黑屏，恢复与 OMS-IR 接续见[启动现场](../../other/BEATORAJA_IIDX_SKINS_20261107.md#2026-11-26-minir-启动黑屏)。
+12 月 11 日的转盘与血条验证见[各宿主状态](#iidx-作品与平台维护状态)。beatoraja 的 MinIR 取表黑屏与 OMS-IR 接续见[启动现场](../../other/BEATORAJA_IIDX_SKINS_20261107.md#2026-11-26-minir-启动黑屏)。
 
-Lightning的10月29日候选、产品回归和Release保持[原记录](CHANGELOG.md#2026-10-29omni候选核验收尾与停止推进)；[.v26102902交付](CHANGELOG.md#2026-10-29omniv52私下交付)与候选同字节，Standard不刷新其验证日期。
+Lightning 自动推进的停止范围见[10 月 29 日决定](CHANGELOG.md#2026-10-29omni候选核验收尾与停止推进)。
 
 原版参照的精度、有限运动与退出/保全边界沿[10月29日原记录](CHANGELOG.md#2026-10-29原版demo自然运动标尺)；不代签新候选或完整原机行为。
 

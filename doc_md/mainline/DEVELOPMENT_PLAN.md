@@ -1,6 +1,6 @@
 # OMS 当前开发规划
 
-> 最后核对：2026-12-10（Windows 候选和现场验收分项记录）
+> 2026-12-12 核对候选、独立皮肤与暂缓的现场验收。
 > 本页维护全局顺序、跨线依赖和改动验收；当前事实见[STATUS](DEVELOPMENT_STATUS.md)，专项动作从[子线路由](../subline/README.md)进入，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 当前目标
@@ -11,17 +11,17 @@
 
 Autoplay跳转、统计及Omni血条/默认FC的既有修复与保留人工门取[P1-A状态](../subline/P1-A/DEVELOPMENT_STATUS.md)，不把原窗口待验列为恢复Omni自动开发的队列。其它设备、长条/键音/BGA和长期门仍沿下方P1-B/P1-E/P1-J/P1-L与P1-G。[既有游玩审查](../other/GAMEPLAY_REVIEW_20261019.md)只作输入，正常窗口、隔离宿主与发行证据分开。
 
-独立Standard Model Skin Omni Until 26以[P1-A已交付状态](../subline/P1-A/DEVELOPMENT_STATUS.md)为输入，后续按实际反馈或新来源继续，未解来源和更早HDD边界取[P1-A计划](../subline/P1-A/DEVELOPMENT_PLAN.md#iidx-历代皮肤作品)。Lightning仍按10月29日要求停止，两作品不混合素材或交付；SongSelect/Results 沿 OMS 界面和通用 PageAPI。两套内置皮肤的玩法表现由 P1-A 验收。
+独立 Standard 与 Lightning 的版本及宿主见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。按具体反馈或新来源维护各自交付包。Lightning 的 OMS 自动推进仍暂停。来源缺口见[作品计划](../subline/P1-A/DEVELOPMENT_PLAN.md#iidx-历代皮肤作品)，SongSelect 和 Results 沿用 OMS 界面。
 
-先按[P3-IR 原生页面接续计划](../subline/P3-IR/CLIENT_NATIVE_SERVICES_PLAN.md)在用户正常OMS窗口对标lazer，验已交付模式→所属来源、BMS来源恢复、加载中关闭与阅读体验。按已授权的独立IR与完整玩家网站范围，沿[P3-IR真人接续](../subline/P3-IR/DEVELOPMENT_PLAN.md#原版官网部署后的接续)验收原账号、保存后的新局 / 断网补交、网站公开最佳可见记录及同谱同来源 / 条件，先完成OMS＋全量历史＋ED7K的P，再完成指定宿主与玩法的C；继续维护备份、增长和同库回退，不重复未变已过门。日常开发沿用 VS Code 非调试入口；十二月候选与隔离安装见 P1-F；旧 osu! API endpoint 与下方Phase 1.x门不变。
+正常窗口先按[原生页面计划](../subline/P3-IR/CLIENT_NATIVE_SERVICES_PLAN.md)核对五模式的来源恢复、加载中关闭和阅读体验。可独立复核匿名查榜及官网选中难度交给桌面的路径。用户暂缓实体输入、听感和 OMSIR 原账号，恢复时按 [P3-IR](../subline/P3-IR/DEVELOPMENT_PLAN.md#真实环境验收与剩余门)验证保存后新局、断网补交和两端同谱同条件。先导 P 与完整 C 的先后顺序沿[跨端计划](../../../oms-server/dev_bridge_md/doc_md/subline/oms-player-site/dev-plan.md)。
 
 按 [P1-A 品牌正常窗口验收](../subline/P1-A/DEVELOPMENT_PLAN.md#客户端品牌正常窗口验收)观察共用徽章、启动字标、窗口标题 / 图标和用户主题 / DPI；软件与隔离截图作为输入，结果由 P1-G 汇总，后续实际候选由 P1-F 承接。
 
 下载已交付能力及修复作为后续输入，结果只在[P1-A状态](../subline/P1-A/DEVELOPMENT_STATUS.md)维护；改动归档、浏览或完成状态时的回归与具名旧检查维护见[P1-A计划](../subline/P1-A/DEVELOPMENT_PLAN.md#下载维护与回归)，不恢复旧入口或放宽输入失败语义。
 
-Ginger Rush与616/Alvorna后续真实窗口、首次完成、大包/网络/完整歌曲体验见[P1-A计划](../subline/P1-A/DEVELOPMENT_PLAN.md#第三方-bms-剩余体验验收)。不自动推进独立在线试听、整表下载或续传，既有皮肤/设备/发行门保留。
+Ginger Rush、616 / Alvorna 的[体验验收](../subline/P1-A/DEVELOPMENT_PLAN.md#第三方-bms-剩余体验验收)沿现有范围进行。独立在线试听、整表下载与续传继续暂缓。
 
-Sayobot 纯 mania 与混合小包已有[实包入库收据](../subline/P1-F/CHANGELOG.md#2026-11-26-windows-候选及六月升级)，当前窗口、大包及第三方网络体验见[P1-A计划](../subline/P1-A/DEVELOPMENT_PLAN.md#sayobot-mania-实网成功验收)。网络结论沿最近留存实测日期读取，不把素材或HEAD结果替代实际下载；下载不启用官网/旧在线链，独立 IR 只沿 P3-IR。
+Ginger Rush 与 Sayobot 的实网下载、首次入库和整曲自动演奏见 [P1-A 验证](../subline/P1-A/DEVELOPMENT_STATUS.md#最近一次验证)。按来源补验慢网络、后台完成、重试与大包。616 的上次失败沿当日记录复现，独立 IR 由 P3-IR 维护。
 
 以已有软件与桌面证据为输入，后续补齐 BGA/作者作品的设备、真实素材与长时验收，归 [P1-A](../subline/P1-A/DEVELOPMENT_PLAN.md) / [P1-L](../subline/P1-L/DEVELOPMENT_PLAN.md)。谱库、声音与单轨筛选的隔离根、大库、听感与交互验收归 [P1-H](../subline/P1-H/DEVELOPMENT_PLAN.md)、[P1-J](../subline/P1-J/DEVELOPMENT_PLAN.md)、[P1-I](../subline/P1-I/DEVELOPMENT_PLAN.md)。已交付实现与验证只在 STATUS/CHANGELOG 维护，不重复开发或据此关闭人工门。
 

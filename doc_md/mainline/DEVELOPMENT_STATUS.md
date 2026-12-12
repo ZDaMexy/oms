@@ -1,6 +1,6 @@
 # OMS 当前开发状态
 
-> 状态核对：2026-12-10。各项验证沿其原日期。
+> 2026-12-12 核对文档与取包入口。各项验证沿原日期。
 > 本页只保留全局状态与风险。执行顺序见[当前计划](DEVELOPMENT_PLAN.md)，专项事实从[子线路由](../subline/README.md)进入，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 一句话状态
@@ -17,9 +17,9 @@ Autoplay连续跳转、详细窗统计及独立Omni血条/33默认FC已修，具
 
 游玩判定/结果及性能取[10月19日深审](../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md)；设备入口、输入时间、轴用途、长皿与校准接续取[10月21日输入审查](../other/INPUT_SIGNAL_REVIEW_20261021.md)。前台帧时间与实体设备仍待验收。
 
-Standard20的OMS `v26111000`已交付，beatoraja `v26111500`已安装、保全并交付；本代在当前皮肤范围闭环，范围取[P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。新OMS皮肤须用含`b40ee0ce`或更新源码的客户端重编重启；Lightning的OMS停止边界、设备与发行门不变。
+两款独立 Omni 去线版可直接导入上述候选，按键数选择后重新进歌。客户端自绘血条的改动晚于该包。各宿主版本见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。
 
-首次设置可按模式打开内置找谱或接入已有谱库，下载失败会给出对应处理方式。玩家直接登录固定 OMSIR 后，新局保存即尝试上传；断网或服务退回的成绩可从个人菜单按谱查看，详见 [P3-IR](../subline/P3-IR/DEVELOPMENT_STATUS.md)。新闻、帮助、排行、玩家沿原生页面。谱面列表先选五个模式之一，再选可用来源。四个 BMS 系模式使用 Ginger Rush / 616，osu!mania 使用 Sayobot，筛选和阅读位置按模式与来源保存。正常窗口体验与剩余门见 [P3-IR 状态](../subline/P3-IR/DEVELOPMENT_STATUS.md)。
+首次设置可按模式打开内置找谱或接入已有谱库，下载失败会给出对应处理方式。玩家直接登录固定 OMSIR 后，新局保存即尝试上传；断网或服务退回的成绩可从个人菜单按谱查看，详见 [P3-IR](../subline/P3-IR/DEVELOPMENT_STATUS.md)。新闻、帮助、排行、玩家沿原生页面。谱面列表先选五个模式之一，再选可用来源。四个 BMS 系模式使用 Ginger Rush / 616，osu!mania 使用 Sayobot，筛选和阅读位置按模式与来源保存。
 
 - Windows-only，保留osu!mania与第一类BMS，Osu/Taiko/Catch已删除；离线优先，旧 osu! API endpoint 为空。固定 OMSIR 的直接登录与按需公开查榜沿 P3-IR，不扩大旧全套在线产品面。公共BMS难度表URL、用户指定Ginger Rush / 616 BMS与Sayobot原生mania镜像下载为窄例外，合同见 P1-A [BMS](../subline/P1-A/TECHNICAL_CONSTRAINTS.md#第三方-bms-浏览下载) / [mania](../subline/P1-A/TECHNICAL_CONSTRAINTS.md#sayobot-mania-浏览下载)。
 - BMS直读`chartbms/`，mania直读`chartmania/`；支持portable `data/`与自定义数据根。主要工程为`osu.Desktop.slnf`、`osu.Game.Rulesets.Bms`及`oms.Input`。
@@ -31,7 +31,7 @@ Standard20的OMS `v26111000`已交付，beatoraja `v26111500`已安装、保全�
 
 外置目录旧路径取[10月27日归并记录](CHANGELOG.md#2026-10-27oms外置开发目录归并)。
 
-10月31日[HDD副本退役](CHANGELOG.md#2026-10-31hdd本体开发与副本退役)：小文件已保全，重复游戏副本已删除。后续测查先核[P1-A来源现状](../other/STANDARD_MODEL_SKIN_20261105.md#本地来源现状)，现存本体按需只备份改动文件；Lightning的OMS自动推进仍停止。
+历史开发副本的保全与退役取[10 月 31 日记录](CHANGELOG.md#2026-10-31hdd本体开发与副本退役)。开展素材测查前先核对[来源现状](../other/STANDARD_MODEL_SKIN_20261105.md#本地来源现状)，仅备份实际涉及的原件。
 
 重跑旧展开包或取景宿主时，按[构建去重](CHANGELOG.md#2026-11-08工作区重复构建与候选资产清理)、[D 盘资料精简](CHANGELOG.md#2026-11-16d盘生成资料再精简)和[旧宿主回执](CHANGELOG.md#2026-11-22客户端存储清理与文档记忆复核)恢复同字节依赖，缺失的 `obj` 由对应工程重建。外置烘焙清单引用的来源沿原路径。
 
@@ -57,7 +57,7 @@ Standard20的OMS `v26111000`已交付，beatoraja `v26111500`已安装、保全�
 
 ## 最近一次验证
 
-Standard20分别完成11月10日OMS同包/原图/交付核验及11月15日beatoraja原生矩阵、安装保全与ZIP核验，范围取[P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md#最近一次验证)。旧宿主、产品宽测与Lightning保留各自原日期。
+12 月 11 日的[双盘回放](../subline/P1-A/CHANGELOG.md#iidx-转盘的游玩与回放)和[血条对照](../subline/P1-A/CHANGELOG.md#游玩血条移除-clear-竖线)覆盖独立皮肤。实体手台、反转惯性和延迟待现场核实。
 
 2026-10-11转谱补算、Debug读取及旧失败对照保留原日期，范围与未验项取[P1-H](../subline/P1-H/DEVELOPMENT_STATUS.md#最近一次验证)。
 
@@ -73,6 +73,6 @@ Ginger Rush 的 BMS 7K、PMS 9K 和 Sayobot 的[原生 mania](../subline/P1-A/CH
 
 ## 文档治理验证
 
-最近文档、诊断记忆及本机空间回收见[12 月 7 日回执](CHANGELOG.md#2026-12-07-本机空间与文档记忆复核)。旧框架测试输出取[11 月 25 日回执](CHANGELOG.md#2026-11-25-开发缓存清理与文档记忆复核)。旧取景恢复位置取[11 月 24 日回执](CHANGELOG.md#2026-11-24-本机清理与文档记忆同步)，皮肤交付摘要取[11 月 22 日成品复核](CHANGELOG.md#2026-11-22-本机存储续审与成品索引)。主线与专项剩余门按各自的产品证据接续。
+最近的[本机清理与文档复核](CHANGELOG.md#2026-12-12-本机清理与文档复核)含重跑隔离环境时的还原方法。历史回收沿[12 月 7 日回执](CHANGELOG.md#2026-12-07-追加清理与候选包定位)和[11 月 25 日旧框架记录](CHANGELOG.md#2026-11-25-开发缓存清理与文档记忆复核)查找。
 
 开发存储遵守[AGENTS](../../AGENTS.md#开发磁盘约束)，清理取上方工作区记录。Codex全局迁移未执行，不能声称系统盘零增长，接续边界见[PLAN](DEVELOPMENT_PLAN.md#改动验收矩阵)。

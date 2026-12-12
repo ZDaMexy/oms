@@ -46,6 +46,8 @@ Hi-Speed采样先核实际选曲、难度、BPM、CLASSIC/Display Area状态及�
 
 新增C5输入展示事件不能自动成为C6回调：旧消费入口按payload family与enum数值通发，会让没有新声明的脚本额外收到轴运动。须先完成引擎状态/授权/时钟折叠，再在作者回调边界过滤内部展示事件，并用真实输入→C5累计、旧key down/up→原C6回调对照；仅不增加snapshot字段不足以证明脚本ABI不变。
 
+核对最终导入的 Omni 血条时，压缩后的节点名可能已和作者源不同。按 `hud.gauge` 槽取实例，用 `gauge.clear-state` 和 `gauge.type` 的可见性目标分组，先确认组非空，再对照原生状态检查实际文字。只找 `gx.*` 会漏掉已压缩的实例，空集合也可能让检查通过。见[血条回放](../../doc_md/subline/P1-A/CHANGELOG.md#游玩血条移除-clear-竖线)和[取景断言](../../osu.Game.Rulesets.Bms.Tests/Skinning/TestSceneBmsAuthorSkinCapture.GaugeState.cs)。
+
 组合作者包的预算按最终选中贡献核对。隐藏其它框体的转盘仍会执行轨迹，宜在加载期选定当前框体；作者布局也只保留对应单双侧声明。原PNG可用短内容标识而不重绘，关键帧可缩短ID而不丢采样，但每个dot segment仍须字母开头，数字摘要与数组序号都要前缀。BPL catalog的`bpl-team`与原节点`bpl.team`是不同身份，不应改写原素材marker路径。
 
 血条闪烁前沿不能仅按gauge.type换三张固定dot：NORMAL过80变红、不同Frame的EX HARD/Hazard配色由原fill定义。复制当前完整fill及同一mode资源分支，保持完整UV并只裁末端窄条；P2沿原180度补偿。同图alpha叠在自身上不会闪烁，窄条须作中性明暗调制，不能凭opacity轨迹存在认定画面有变化。v15成品前沿实际8px（调用方覆盖helper默认6px），迁移须核原包，勿把默认参数当旧实物。FC的fcombo24角色原图明示33及果汁主题，可确定主题身份，但不能据此宣称已实测原机菜单默认ID；保留fc00通用款及全部旧选值。

@@ -1,5 +1,15 @@
 # OMS 更新日志
 
+## 2026-12-12 本机清理与文档复核
+
+按 154,662 个已移除路径逐项核算，NTFS 文件分配量减少 57,700,576,416 字节，约 53.74 GiB。F 盘 31,632,837,960 字节，E 盘 25,970,610,008 字节，C 盘 97,128,448 字节。两个 beatoraja 取景目录共用的硬链接在最后一条链接移除时计一次。D 盘当前保留的原始材料、烘焙输入与重建来源继续沿用。
+
+本机回执在 `E:/OMS-Development/evidence/workspace-cleanup-20261212/`。用 `verified.json` 查逐盘及分类核算。复跑旧验收前，在 `programs.json` 查隔离 Windows 演练目录，在 `skins.json` 查两轮皮肤展开目录，在 `dependencies.json` 查取景宿主。用 `rows[].path` 定位缺件，按 `copy` 取保留文件。带 `member` 时从该压缩包提取指定成员，写回原路径前核对 `sha256`。已复读 17 个保留包中 105,755 个不同成员和 97 份独立依赖。原程序备份、验收日志、截图、作者源、版本化成品、两套 WSL 和玩家保存根继续保全。调试入口仍通过 `storage.ini` 使用原 `net8.0/data`。
+
+模板和测试输出由对应工程重建。旧验证检出的依赖按原锁文件恢复。字体、着色器与单文件工具解包缓存会在需要时重新生成。清理后以 Release 重编并运行 BMS 转盘、血条和原包导入 88 项，以及 Core 的内置皮肤、两玩法下载和 OMSIR 149 项，全部通过。记录在 `artifacts/workspace-cleanup-20261212/`。
+
+已将主线、[子线索引](../subline/README.md)、[候选验收](../subline/P1-F/DEVELOPMENT_STATUS.md#最近一次验证)与[独立皮肤](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)对回各自版本。端内首次下载和网页选谱交接分开验收，原账号与真实游玩按[当前安排](../subline/P3-IR/DEVELOPMENT_PLAN.md#真实环境验收与剩余门)暂缓。来源与跨端采用情况见[两桥复核](../../../oms-server/dev_bridge_md/doc_md/mainline/changelog.md#2026-12-12-原包下载完整榜与原账号验收入口复核)。
+
 ## 2026-12-10 五模式候选与谱库、下载及演奏优化
 
 首次设置接入模式找谱和外部谱库；下载失败按原因提示。歌曲与单个外部根可独立刷新，稀疏 BMS 可逐谱纠正键型。个人菜单按谱显示本账号待交的成绩。Ginger Rush 的 BMS 7K、PMS 9K 和 Sayobot 的原生 mania 均从首次下载走到原难度整曲结算；Xecus 字号轨道和键音复用、Realm 扫描热路径分别有前后对照。Windows 现行候选已完成解压、启动、六月升级并回退，取包和现场待验见[P1-F 发行收据](../subline/P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)。
