@@ -246,6 +246,59 @@ namespace osu.Game.Rulesets.Bms.Tests
             AddAssert("numeric cap applied", () => control.RegularRow.UpperBound.Value == 15 && control.RegularRow.Enabled.Value);
         }
 
+        [TestCase("12", Key.Escape, 30, false)]
+        [TestCase("", Key.Enter, 30, false)]
+        [TestCase("NaN", Key.Enter, 30, false)]
+        [TestCase("-5", Key.Enter, 0, true)]
+        [TestCase("28", Key.Enter, 28, true)]
+        [TestCase("150", Key.Enter, 40, true)]
+        public void TestCompositionEditorKeepsDisplayedAndAppliedCapTogether(string edit, Key key, int cap, bool enabled)
+        {
+            SelectBmsRuleset();
+            LoadSongSelect();
+
+            FilterControl.BmsCompositionFilterControl control = null!;
+            OsuTextBox input = null!;
+            AddStep("narrow the composition filter", () =>
+            {
+                control = filter.ChildrenOfType<FilterControl.BmsCompositionFilterControl>().Single();
+                control.Width = 0.5f;
+            });
+            AddStep("open RC editor", () =>
+            {
+                InputManager.MoveMouseTo(control.GetSegmentButton(control.RegularRow));
+                InputManager.Click(MouseButton.Left);
+            });
+            AddUntilStep("editor visible", () => this.ChildrenOfType<OsuTextBox>().Any(t => t.IsPresent && t.Text == "30"));
+            AddStep("edit the upper bound", () =>
+            {
+                input = this.ChildrenOfType<OsuTextBox>().Single(t => t.IsPresent && t.Text == "30");
+                InputManager.MoveMouseTo(input);
+                InputManager.Click(MouseButton.Left);
+                input.Text = edit;
+                InputManager.Key(key);
+            });
+
+            AddAssert("editor shows the stored limit", () => !input.HasFocus && input.Text == cap.ToString() && control.RegularRow.UpperBound.Value == cap);
+            AddAssert("only a valid commit enables the filter", () => control.RegularRow.Enabled.Value == enabled);
+            AddStep("start another edit", () =>
+            {
+                InputManager.MoveMouseTo(input);
+                InputManager.Click(MouseButton.Left);
+                input.Text = "17";
+            });
+            AddStep("toggle without submitting", () =>
+            {
+                InputManager.MoveMouseTo(input.Parent!.ChildrenOfType<ShearedToggleButton>().Single());
+                InputManager.Click(MouseButton.Left);
+            });
+            AddAssert("toggle preserves the displayed limit", () => input.Text == cap.ToString() && control.RegularRow.UpperBound.Value == cap);
+            AddAssert("toggle works independently", () => control.RegularRow.Enabled.Value != enabled);
+            AddAssert("40 percent chart follows the active cap", () =>
+                BeatmapCarouselFilterMatching.CheckCriteriaMatch(createBeatmap(5, 4, 5, 1), filter.CreateCriteria())
+                == (!control.RegularRow.Enabled.Value || cap >= 40));
+        }
+
         [Test]
         public void TestLateCacheSubscriberStillReceivesRefresh()
         {

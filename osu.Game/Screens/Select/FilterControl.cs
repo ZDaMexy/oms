@@ -1155,20 +1155,27 @@ namespace osu.Game.Screens.Select
             {
                 public CompositionEditor(BmsCompositionFilterControl owner, BmsCompositionRow row)
                 {
-                    var input = new OsuTextBox { Width = 200, Height = 35, Text = row.UpperBound.Value.ToString("0", CultureInfo.InvariantCulture) };
+                    var input = new CapTextBox(row) { Width = 200, Height = 35, SelectAllOnFocus = true };
                     var enabled = new ShearedToggleButton(200) { Text = $"启用 {row.Label} 上限", Height = 30 };
                     enabled.Active.BindTo(row.Enabled);
-                    var message = new OsuSpriteText { Font = OsuFont.Default.With(size: 12) };
+                    var message = new OsuSpriteText { Font = OsuFont.Default.With(size: 12), Text = "按 Enter 应用，Esc 取消编辑" };
+                    enabled.Active.BindValueChanged(change =>
+                    {
+                        // The toggle keeps the textbox focused. Only Enter commits an edit.
+                        input.ShowStoredCap();
+                        message.Text = change.NewValue ? $"已启用 {row.UpperBound.Value:0}% 上限" : $"已停用，保留 {row.UpperBound.Value:0}%";
+                    });
                     input.OnCommit += (_, _) =>
                     {
                         if (!double.TryParse(input.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || !double.IsFinite(value))
                         {
-                            message.Text = "请输入 0–100 的数字";
+                            message.Text = $"请输入 0–100 的数字，仍为 {row.UpperBound.Value:0}%";
                             return;
                         }
                         owner.SetUpperBound(row, value);
-                        input.Text = row.UpperBound.Value.ToString("0", CultureInfo.InvariantCulture);
-                        message.Text = $"已设为 {row.UpperBound.Value:0}%（超出额度时自动限制）";
+                        message.Text = value < 0 || value > row.UpperBound.MaxValue
+                            ? $"超出可用范围，已设为 {row.UpperBound.Value:0}%"
+                            : $"已设为 {row.UpperBound.Value:0}%";
                     };
                     Child = new FillFlowContainer
                     {
@@ -1186,6 +1193,30 @@ namespace osu.Game.Screens.Select
                             new OsuSpriteText { Text = "合计 100% 只匹配精确配比。可关闭一项。", Font = OsuFont.Default.With(size: 12) },
                         },
                     };
+                }
+
+                private partial class CapTextBox : OsuTextBox
+                {
+                    private readonly BmsCompositionRow row;
+
+                    public CapTextBox(BmsCompositionRow row)
+                    {
+                        this.row = row;
+                        ShowStoredCap();
+                    }
+
+                    protected override void OnFocusLost(FocusLostEvent e)
+                    {
+                        base.OnFocusLost(e);
+                        // Enter releases focus before OnCommit reads the edited text.
+                        Schedule(() =>
+                        {
+                            if (!HasFocus)
+                                ShowStoredCap();
+                        });
+                    }
+
+                    public void ShowStoredCap() => Text = row.UpperBound.Value.ToString("0", CultureInfo.InvariantCulture);
                 }
             }
 
