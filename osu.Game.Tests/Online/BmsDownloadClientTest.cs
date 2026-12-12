@@ -71,6 +71,45 @@ namespace osu.Game.Tests.Online
             Assert.That(package.Charts.Single(), Is.EqualTo(new BmsDownloadChart(md5_a, "Track", "Author", "[NORMAL]", 7, "12", FileName: "normal.bms")));
         }
 
+        [TestCase("")]
+        [TestCase("  ")]
+        [TestCase(null)]
+        public async Task TestGingerChartWithoutFileNameKeepsItsTitleAndIdentity(string? fileName)
+        {
+            JsonNode package = JsonNode.Parse(ginger_package_json)!;
+            package["id"] = 18;
+            JsonNode chart = package["songs"]![0]!;
+            chart["fileName"] = fileName;
+            chart["md5"] = md5_b;
+            chart["title"] = "Track [HYPER]";
+            chart["subTitle"] = "";
+
+            using var http = new HttpClient(new StubHandler((request, _) => Task.FromResult(jsonResponse(request.Method == HttpMethod.Get
+                ? package.ToJsonString()
+                : gingerSearch(ginger_package_json + "," + package.ToJsonString(), total: 2)))));
+            using var client = new BmsDownloadClient(http);
+            var page = await client.SearchAsync(BmsDownloadSource.Ginger, "Track", 1, null, CancellationToken.None);
+            var resolved = await client.ResolveAsync(BmsDownloadSource.Ginger, md5_b, CancellationToken.None);
+
+            Assert.That(page.Packages.Select(p => p.Id), Is.EqualTo(new[] { "17", "18" }));
+            Assert.That(page.Packages[0].Charts.Single().FileName, Is.EqualTo("normal.bms"));
+            Assert.That(page.Packages[1].Charts.Single(), Is.EqualTo(new BmsDownloadChart(md5_b, "Track [HYPER]", "Author", "", 7, "12")));
+            Assert.That(resolved!.Charts.Single(), Is.EqualTo(page.Packages[1].Charts.Single()));
+        }
+
+        [TestCase("\"\"", "")]
+        [TestCase("123", "Track")]
+        public void TestGingerChartStillRequiresAUsableNameAndStringMetadata(string rawFileName, string title)
+        {
+            JsonNode package = JsonNode.Parse(ginger_package_json)!;
+            JsonNode chart = package["songs"]![0]!;
+            chart["fileName"] = JsonNode.Parse(rawFileName);
+            chart["title"] = title;
+            using var http = httpClientFor(gingerSearch(package.ToJsonString()));
+            using var client = new BmsDownloadClient(http);
+            Assert.ThrowsAsync<InvalidDataException>(() => client.SearchAsync(BmsDownloadSource.Ginger, "", 1, null, CancellationToken.None));
+        }
+
         [Test]
         public async Task TestGingerPackageRowsAndRepeatedHashesAreMerged()
         {
@@ -273,6 +312,7 @@ namespace osu.Game.Tests.Online
         }
 
         [TestCase("id", "-1")]
+        [TestCase("fileName", "\"\"")]
         [TestCase("fileSize", "-1")]
         [TestCase("fileSize", "9223372036854775808")]
         [TestCase("downloadURL", "\"ftp://files.example/package.7z\"")]

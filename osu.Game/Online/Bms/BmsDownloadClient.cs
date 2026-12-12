@@ -508,8 +508,12 @@ namespace osu.Game.Online.Bms
         private static BmsDownloadChart readGingerChart(JsonElement item)
         {
             JsonElement chart = requireObject(item, "chart");
-            string fileName = readString(chart, "fileName");
+            // Some Ginger archives list each chart by title and MD5 without exposing its internal path.
+            string? fileName = readOptionalString(chart, "fileName");
+            if (string.IsNullOrWhiteSpace(fileName)) fileName = null;
             string? title = readOptionalString(chart, "title");
+            if (string.IsNullOrWhiteSpace(title))
+                title = fileName ?? throw new InvalidDataException("The Ginger chart has neither a title nor a file name.");
             string? subtitle = readOptionalString(chart, "subTitle");
             string? mode = readOptionalString(chart, "mode");
             string? level = readOptionalString(chart, "playLevel");
@@ -525,8 +529,8 @@ namespace osu.Game.Online.Bms
                 _ => null
             };
 
-            return new BmsDownloadChart(readMd5(chart), string.IsNullOrWhiteSpace(title) ? fileName : title,
-                readOptionalString(chart, "artist") ?? "", string.IsNullOrWhiteSpace(subtitle) ? fileName : subtitle,
+            return new BmsDownloadChart(readMd5(chart), title,
+                readOptionalString(chart, "artist") ?? "", string.IsNullOrWhiteSpace(subtitle) ? fileName ?? "" : subtitle,
                 keyCount, string.IsNullOrWhiteSpace(level) ? null : level, FileName: fileName);
         }
 
