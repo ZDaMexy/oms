@@ -874,14 +874,36 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("clicked row selects original bid", () => overlay.Cards.Single().SelectedBeatmapId, () => Is.EqualTo(another_bid));
             AddStep("click download icon", () => click(cardButton(overlay.Cards.Single(), "Download")));
             AddUntilStep("download offers cancel", () => packages.Requests == 1 && hasCardAction("Cancel"));
-            AddStep("click cancel icon", () =>
+            WeakReference<ProgressNotification>? dismissed = null;
+            if (notification)
+                AddUntilStep("download progress is visible", () => Game.Notifications.AllNotifications.OfType<ProgressNotification>().Any(n => n.Ongoing));
+
+            AddStep(notification ? "cancel and immediately dismiss progress" : "click cancel icon", () =>
             {
                 cancelled = manager.GetTask(overlay.Cards.Single().Set.Key);
-                click(cardButton(overlay.Cards.Single(), "Cancel"));
+                if (notification)
+                {
+                    var active = Game.Notifications.AllNotifications.OfType<ProgressNotification>().Single(n => n.Ongoing);
+                    dismissed = new WeakReference<ProgressNotification>(active);
+                    active.Close(false);
+                    active.Close(false);
+                }
+                else
+                    click(cardButton(overlay.Cards.Single(), "Cancel"));
             });
             AddUntilStep("task is cancelled", () => cancelled!.Completion.IsCompleted);
             AddAssert("cancel did not install package", () => cancelled!.Progress.State, () => Is.EqualTo(ManiaDownloadState.Cancelled));
             AddUntilStep("cancelled card can retry", () => hasCardAction("Retry"));
+            if (notification)
+            {
+                AddUntilStep("dismissed progress is released before retry", () =>
+                {
+                    GC.Collect();
+                    return !dismissed!.TryGetTarget(out _);
+                });
+                AddAssert("late cancellation did not repost dismissed progress", () => !Game.Notifications.AllNotifications.OfType<ProgressNotification>().Any());
+            }
+
             AddStep("retry with service failure", () =>
             {
                 packages.Response = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));

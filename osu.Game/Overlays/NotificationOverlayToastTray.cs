@@ -109,29 +109,23 @@ namespace osu.Game.Overlays
 
             toastFlow.Insert(depth, notification);
 
-            scheduleDismissal();
-
-            void scheduleDismissal() => Scheduler.AddDelayed(() =>
-            {
-                // Notification dismissed by user.
-                if (notification.WasClosed)
-                    return;
-
-                // Notification forwarded away.
-                if (notification.Parent != toastFlow)
-                    return;
-
-                // Notification hovered; delay dismissal.
-                if (notification.IsHovered || notification.IsDragged)
-                {
-                    scheduleDismissal();
-                    return;
-                }
-
-                // All looks good, forward away!
-                forwardNotification(notification);
-            }, notification.IsImportant ? 12000 : 2500);
+            // An empty tray stops updating its scheduler. A pending timeout must not keep a dismissed toast alive.
+            scheduleDismissal(new WeakReference<Notification>(notification), notification.IsImportant ? 12000 : 2500);
         }
+
+        private void scheduleDismissal(WeakReference<Notification> target, double delay) => Scheduler.AddDelayed(() =>
+        {
+            if (!target.TryGetTarget(out var notification) || notification.WasClosed || notification.Parent != toastFlow)
+                return;
+
+            if (notification.IsHovered || notification.IsDragged)
+            {
+                scheduleDismissal(target, delay);
+                return;
+            }
+
+            forwardNotification(notification);
+        }, delay);
 
         private void forwardNotification(Notification notification)
         {

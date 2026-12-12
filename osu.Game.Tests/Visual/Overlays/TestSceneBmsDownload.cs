@@ -1237,6 +1237,20 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("task cancelled", () => cancelled!.Completion.IsCompleted);
             AddAssert("cancelled task never imported", () => cancelled!.Progress.State, () => Is.EqualTo(BmsDownloadState.Cancelled));
             AddUntilStep("cancelled card can retry", () => overlay.Cards.Single().ChildrenOfType<BeatmapDownloadCardButton>().Any(button => button.TooltipText.ToString() == "Retry"));
+            WeakReference<ProgressNotification>? oldNotification = null;
+            AddUntilStep("cancelled progress is visible", () => Game.Notifications.AllNotifications.OfType<ProgressNotification>()
+                .Any(n => n.State == ProgressNotificationState.Cancelled));
+            AddStep("dismiss cancelled progress", () =>
+            {
+                var notification = Game.Notifications.AllNotifications.OfType<ProgressNotification>().Single(n => n.State == ProgressNotificationState.Cancelled);
+                oldNotification = new WeakReference<ProgressNotification>(notification);
+                notification.Close(false);
+            });
+            AddUntilStep("dismissed progress is released while the task can still be retried", () =>
+            {
+                GC.Collect();
+                return !oldNotification!.TryGetTarget(out _);
+            });
             AddStep("retry with server failure", () =>
             {
                 packages.Response = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));

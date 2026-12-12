@@ -325,14 +325,42 @@ namespace osu.Game.Tests.Visual.UserInterface
         [Test]
         public void TestPresenceWithManualDismiss()
         {
+            WeakReference<Notification> dismissed = null!;
             AddAssert("tray not present", () => !notificationOverlay.ChildrenOfType<NotificationOverlayToastTray>().Single().IsPresent);
             AddAssert("overlay not present", () => !notificationOverlay.IsPresent);
 
             AddStep(@"post notification", sendBackgroundNotification);
-            AddStep("click notification", () => notificationOverlay.ChildrenOfType<Notification>().Single().TriggerClick());
+            AddStep("click notification", () =>
+            {
+                var notification = notificationOverlay.ChildrenOfType<Notification>().Single();
+                dismissed = new WeakReference<Notification>(notification);
+                notification.TriggerClick();
+            });
 
             AddUntilStep("wait tray not present", () => !notificationOverlay.ChildrenOfType<NotificationOverlayToastTray>().Single().IsPresent);
             AddUntilStep("wait overlay not present", () => !notificationOverlay.IsPresent);
+            AddUntilStep("idle tray releases dismissed notification", () =>
+            {
+                GC.Collect();
+                return !dismissed.TryGetTarget(out _);
+            });
+        }
+
+        [Test]
+        public void TestHoverDelaysForwarding()
+        {
+            double hoveredAt = 0;
+            AddStep("post notification", sendBackgroundNotification);
+            AddStep("hover over toast", () =>
+            {
+                InputManager.MoveMouseTo(notificationOverlay.AllNotifications.Single());
+                hoveredAt = Time.Current;
+            });
+            AddUntilStep("stay past first timeout", () => Time.Current - hoveredAt > 3000);
+            AddAssert("still in tray", () => notificationOverlay.AllNotifications.Single().IsInToastTray);
+            AddStep("move away", () => InputManager.MoveMouseTo(Vector2.Zero));
+            AddUntilStep("forwarded to history", () => !notificationOverlay.AllNotifications.Single().IsInToastTray);
+            checkDisplayedCount(1);
         }
 
         [Test]

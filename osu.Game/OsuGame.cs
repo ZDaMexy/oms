@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Humanizer;
@@ -160,12 +161,11 @@ namespace osu.Game
         };
 
         private BmsDownloadManager bmsDownloadManager;
-        private readonly Dictionary<BmsDownloadTask, ProgressNotification> bmsDownloadNotifications = new Dictionary<BmsDownloadTask, ProgressNotification>();
+        private readonly ConditionalWeakTable<object, ProgressNotification> downloadNotifications = new ConditionalWeakTable<object, ProgressNotification>();
 
         protected virtual BmsDownloadManager CreateBmsDownloadManager() => throw new InvalidOperationException("BMS downloads require an importer.");
 
         private ManiaDownloadManager maniaDownloadManager;
-        private readonly Dictionary<ManiaDownloadTask, ProgressNotification> maniaDownloadNotifications = new Dictionary<ManiaDownloadTask, ProgressNotification>();
 
         protected virtual ManiaDownloadManager CreateManiaDownloadManager() => throw new InvalidOperationException("Mania downloads require an importer.");
 
@@ -1406,25 +1406,33 @@ namespace osu.Game
                 Ruleset.Value = beatmap.Ruleset;
         }
 
+        private ProgressNotification getDownloadNotification(object task, string title, Action cancel)
+        {
+            if (downloadNotifications.TryGetValue(task, out var notification))
+                return notification;
+
+            notification = new ProgressNotification
+            {
+                Text = title,
+                CancelRequested = () => { cancel(); return true; },
+            };
+            downloadNotifications.Add(task, notification);
+            // Queued progress may arrive after dismissal. Remember the dismissal only for the lifetime of this task.
+            notification.Closed += () => downloadNotifications.AddOrUpdate(task, null);
+            Notifications.Post(notification);
+            return notification;
+        }
+
         private void onBmsDownloadChanged(BmsDownloadTask task) => Schedule(() =>
         {
             if (IsDisposed)
                 return;
 
-            if (!bmsDownloadNotifications.TryGetValue(task, out var notification))
-            {
-                notification = new ProgressNotification
-                {
-                    Text = task.Package.Name,
-                    CancelRequested = () => { task.Cancel(); return true; },
-                };
-                bmsDownloadNotifications.Add(task, notification);
-                Notifications.Post(notification);
-            }
+            var notification = getDownloadNotification(task, task.Package.Name, task.Cancel);
+            if (notification?.Ongoing != true)
+                return;
 
             var progress = task.Progress;
-            if (notification.State is ProgressNotificationState.Completed or ProgressNotificationState.Cancelled)
-                return;
             LocalisableString label = progress.State switch
             {
                 BmsDownloadState.Queued => BmsDownloadStrings.Queued,
@@ -1463,20 +1471,11 @@ namespace osu.Game
             if (IsDisposed)
                 return;
 
-            if (!maniaDownloadNotifications.TryGetValue(task, out var notification))
-            {
-                notification = new ProgressNotification
-                {
-                    Text = task.Set.Title,
-                    CancelRequested = () => { task.Cancel(); return true; },
-                };
-                maniaDownloadNotifications.Add(task, notification);
-                Notifications.Post(notification);
-            }
+            var notification = getDownloadNotification(task, task.Set.Title, task.Cancel);
+            if (notification?.Ongoing != true)
+                return;
 
             var progress = task.Progress;
-            if (notification.State is ProgressNotificationState.Completed or ProgressNotificationState.Cancelled)
-                return;
             LocalisableString label = progress.State switch
             {
                 ManiaDownloadState.Queued => BmsDownloadStrings.Queued,
