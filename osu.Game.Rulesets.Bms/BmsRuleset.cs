@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using oms.Input;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
@@ -23,6 +24,7 @@ using osu.Game.Overlays.Settings;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.Configuration;
 using osu.Game.Rulesets.Bms.Difficulty;
+using osu.Game.Rulesets.Bms.DifficultyTable;
 using osu.Game.Rulesets.Bms.Input;
 using osu.Game.Rulesets.Bms.Mods;
 using osu.Game.Rulesets.Bms.Replays;
@@ -46,7 +48,7 @@ using osu.Game.Skinning.Gameplay;
 
 namespace osu.Game.Rulesets.Bms
 {
-    public class BmsRuleset : Ruleset, IGameplaySkinLayoutPreparer
+    public class BmsRuleset : Ruleset, IGameplaySkinLayoutPreparer, IBmsDifficultyTableImporter
     {
         private static readonly OmsBindingStore default_binding_store = new OmsBindingStore();
 
@@ -57,6 +59,12 @@ namespace osu.Game.Rulesets.Bms
         public override string ShortName => SHORT_NAME;
 
         public override string PlayingVerb => "Playing BMS";
+
+        async Task IBmsDifficultyTableImporter.ImportDifficultyTableAsync(Storage storage, RealmAccess realm, string path)
+        {
+            var manager = await BmsDifficultyTableManager.GetSharedAsync(storage, realm).ConfigureAwait(false);
+            await manager.ImportFromPath(path).ConfigureAwait(false);
+        }
 
         // BMS gameplay audio is entirely keysound-driven (see BmsBeatmapConverter): every note/BGM event carries its own
         // sample, and the converter never references the beatmap track. The imported AudioFile is only a song-select

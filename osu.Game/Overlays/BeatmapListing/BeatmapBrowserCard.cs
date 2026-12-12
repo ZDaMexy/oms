@@ -198,7 +198,11 @@ namespace osu.Game.Overlays.BeatmapListing
         {
             base.LoadComplete();
             if (game != null) cardSize.BindTo(game.BeatmapBrowserCardSize);
-            cardSize.BindValueChanged(_ => updateLayout(), true);
+            cardSize.BindValueChanged(_ =>
+            {
+                updateLayout();
+                UpdateSummaryLayout();
+            }, true);
             expanded.BindValueChanged(state =>
             {
                 expand.ButtonIcon = state.NewValue ? FontAwesome.Solid.ChevronUp : FontAwesome.Solid.ChevronDown;
@@ -210,6 +214,10 @@ namespace osu.Game.Overlays.BeatmapListing
         {
             base.Update();
             if (lastWidth != Width) updateLayout();
+        }
+
+        protected void UpdateSummaryLayout()
+        {
             bool extra = cardSize.Value == BeatmapCardSize.Extra;
             CreatorText.Alpha = CreatorText.Text == string.Empty ? 0 : 1;
             SelectedText.Alpha = SelectedText.Text == string.Empty || (!extra && CreatorText.Alpha > 0) ? 0 : 1;

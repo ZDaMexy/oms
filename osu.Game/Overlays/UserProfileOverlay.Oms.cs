@@ -182,7 +182,7 @@ namespace osu.Game.Overlays
             if (omsPublicMode)
                 omsPublicContent?.CancelOperation();
             omsRecent.SetStatus(state.Account == null || state.RequiresLogin ? "请从右上角登录 OMS 账号。游玩记录仅本人可见。"
-                : !state.Enabled ? "IR 已关闭。请在连接设置中启用后查看。"
+                : !state.Enabled ? state.Message
                 : "刷新后查看已上传的游玩成绩。", false);
         }
 
@@ -261,29 +261,37 @@ namespace osu.Game.Overlays
             }
         }
 
-        private void showOmsScoreBoard(JObject score, bool comparable)
+        internal static OmsPageRoute ScoreBoardRoute(JObject score)
         {
-            Hide();
-            string md5 = requiredString((JObject)score["chart"]!, "md5");
-            string title = requiredString((JObject)score["chart"]!, "title");
-            bool isBms = requiredString(score, "ruleset") == "bms";
-            string group = requiredString(score, "group_id");
-            omsGame?.ShowOmsScoreBoard(md5, title, comparable && isBms ? group + ":" + requiredInteger(score, "max_ex_score").ToString(CultureInfo.InvariantCulture) : null,
-                isBms ? null : group);
-        }
-
-        private void showOmsScoreWebsite(JObject score)
-        {
-            if (omsIr!.State.ServiceAddress != omsDisplayedService)
-                return;
+            var chart = requiredObject(score, "chart");
             string ruleset = requiredString(score, "ruleset");
             string group = requiredString(score, "group_id");
-            string? url = OmsWebsite.ChartBoard(omsDisplayedService, requiredString(requiredObject(score, "chart"), "md5"), ruleset,
-                mode: ruleset == "bms" ? "comparable" : null,
-                condition: ruleset == "bms" ? group + ":" + requiredInteger(score, "max_ex_score").ToString(CultureInfo.InvariantCulture) : null,
-                group: ruleset == "mania" ? group : null);
-            if (url != null)
-                omsGame?.OpenUrlExternally(url);
+            var route = new OmsPageRoute
+            {
+                Kind = OmsPageKind.Board,
+                Md5 = requiredString(chart, "md5"),
+                Title = requiredString(chart, "title"),
+                Ruleset = ruleset,
+            };
+
+            return ruleset switch
+            {
+                "mania" => route with { Group = group },
+                "bms" => route with { Mode = "comparable", Condition = group + ":" + requiredInteger(score, "max_ex_score").ToString(CultureInfo.InvariantCulture) },
+                _ => throw new JsonSerializationException("Unknown OMS history ruleset."),
+            };
+        }
+
+        private void showOmsScoreBoard(OmsPageRoute route)
+        {
+            Hide();
+            omsGame?.OpenOmsPage(route);
+        }
+
+        private void showOmsScoreWebsite(OmsPageRoute route)
+        {
+            if (omsIr!.State.ServiceAddress == omsDisplayedService)
+                omsGame?.OpenUrlExternally(route.WebsiteUrl(omsDisplayedService));
         }
 
         private void cancelOmsRead()
@@ -404,7 +412,7 @@ namespace osu.Game.Overlays
                 pagination.CurrentPage.Value = page - 1;
             }
 
-            public void ShowRecords(IReadOnlyList<JObject> scores, Action<JObject, bool> openBoard, Action<JObject> openWebsite)
+            public void ShowRecords(IReadOnlyList<JObject> scores, Action<OmsPageRoute> openBoard, Action<OmsPageRoute> openWebsite)
             {
                 var items = new List<Drawable>();
                 if (scores.Count == 0)
@@ -418,10 +426,11 @@ namespace osu.Game.Overlays
                     var actions = new FillFlowContainer { RelativeSizeAxes = Axes.X, AutoSizeAxes = Axes.Y, Direction = FillDirection.Vertical };
                     if (score["public_board"]?.Type == JTokenType.Boolean && score["public_board"]!.Value<bool>())
                     {
-                        actions.Add(new SettingsButton { Text = "查看同条件榜", Action = () => openBoard(score, true) });
-                        actions.Add(new SettingsButton { Text = "在网页查看同条件榜", Action = () => openWebsite(score) });
+                        var board = ScoreBoardRoute(score);
+                        actions.Add(new SettingsButton { Text = "查看同条件榜", Action = () => openBoard(board) });
+                        actions.Add(new SettingsButton { Text = "在网页查看同条件榜", Action = () => openWebsite(board) });
                         if (isBms)
-                            actions.Add(new SettingsButton { Text = "查看参考混榜", Action = () => openBoard(score, false) });
+                            actions.Add(new SettingsButton { Text = "查看参考混榜", Action = () => openBoard(board with { Mode = "reference", Condition = null }) });
                     }
                     items.Add(new ProfileItemContainer
                     {

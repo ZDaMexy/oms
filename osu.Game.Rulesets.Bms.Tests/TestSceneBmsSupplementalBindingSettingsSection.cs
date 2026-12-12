@@ -372,6 +372,48 @@ namespace osu.Game.Rulesets.Bms.Tests
         }
 
         [Test]
+        public void TestSavingAndClearingUseTheSelectedDeviceWithoutRediscovery()
+        {
+            int scans = 0;
+            var device = new OmsHidDeviceInfo("dinput:instance_two", "Controller two", "hid:model");
+            BmsSupplementalBindingSettingsSection section = null!;
+            int variant = 0;
+            AddStep("open controller settings", () => Child = host(section = new BmsSupplementalBindingSettingsSection(new BmsRuleset(), () =>
+            {
+                Interlocked.Increment(ref scans);
+                return new[] { device };
+            })));
+            AddUntilStep("device listed", () => section.IsLoaded && section.DetectedDevicesSummary.Contains(device.DisplayName));
+            AddStep("add two bindings", () =>
+            {
+                variant = section.ChildrenOfType<FormDropdown<int>>().Single().Current.Value;
+                buttons(section, "添加 HID 按钮").Single().Action!.Invoke();
+                buttons(section, "添加 HID 按钮").Single().Action!.Invoke();
+            });
+            AddUntilStep("rows ready", () => rows().Count(row => row.IsLoaded) == 2);
+            AddStep("apply the same button twice", () =>
+            {
+                foreach (var row in rows())
+                {
+                    row.DeviceIdentifier.Value = device.Identifier;
+                    row.ButtonIndex.Value = "7";
+                }
+                buttons(section, "应用扩展绑定").Single().Action!.Invoke();
+            });
+            AddUntilStep("one saved row keeps the exact unit", () => rows().Count() == 1 && rows().Single().IsLoaded
+                && rows().Single().DeviceIdentifier.Value == device.Identifier && rows().Single().ButtonIndex.Value == "7");
+            AddAssert("one trigger stored", () => OmsBmsBindingSettingsStorage.GetSupplementalBindings(Realm, variant).Single().HidButtonTriggers.Single().ButtonIndex == 7);
+            AddStep("clear this key layout", () => buttons(section, "清空当前键数绑定").Single().Action!.Invoke());
+            AddUntilStep("empty editor and settings", () => !rows().Any() && OmsBmsBindingSettingsStorage.GetSupplementalBindings(Realm, variant).Count == 0);
+            AddAssert("only opening scanned devices", () => Volatile.Read(ref scans), () => Is.EqualTo(1));
+            AddStep("explicitly refresh devices", () => buttons(section, "刷新 HID 设备").Single().Action!.Invoke());
+            AddUntilStep("refresh discovers devices again", () => Volatile.Read(ref scans) == 2 && section.DetectedDevicesSummary.Contains(device.DisplayName));
+
+            IEnumerable<BmsSupplementalBindingSettingsSection.HidButtonBindingRow> rows()
+                => section.ChildrenOfType<BmsSupplementalBindingSettingsSection.HidButtonBindingRow>();
+        }
+
+        [Test]
         public void TestContinuousDeviceTestingCapturesMultipleSignalsAndReleasesEveryReplacedSession()
         {
             const string device_id = "dinput:instance_test";
@@ -595,7 +637,7 @@ namespace osu.Game.Rulesets.Bms.Tests
                 Child = host(section = new BmsSupplementalBindingSettingsSection(new BmsRuleset(), () => Array.Empty<OmsHidDeviceInfo>(),
                     configuredMouseHandler: testMouseHandler), hasRelativeSource ? new DiagnosticMouseSource() : null);
             });
-            AddUntilStep("the host limitation is explained", () => section.IsLoaded && rowText(section).Contains("当前宿主未提供可配置的相对鼠标输入"));
+            AddUntilStep("the host limitation is explained", () => section.IsLoaded && rowText(section).Contains("这里无法设置相对鼠标输入"));
             AddAssert("no disconnected precision setting is presented", () => !section.ChildrenOfType<FormCheckBox>().Any(check => check.Caption.ToString() == "高精度鼠标输入"));
         }
 

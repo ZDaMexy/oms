@@ -28,7 +28,9 @@ namespace osu.Game.Rulesets.Bms.Replays
 
         public BmsAutoplayReplayInputHandler(Replay replay)
         {
-            replay.Frames = replay.Frames.OrderBy(frame => frame.Time).ToList();
+            if (replay is not BmsGeneratedAutoplayReplay)
+                replay.Frames = replay.Frames.OrderBy(frame => frame.Time).ToList();
+
             this.replay = replay;
         }
 

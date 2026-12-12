@@ -43,7 +43,7 @@ namespace osu.Game.Overlays.FirstRunSetup
             {
                 new OsuTextFlowContainer(cp => cp.Font = OsuFont.Default.With(size: CONTENT_FONT_SIZE))
                 {
-                    Text = FirstRunSetupOverlayStrings.UIScaleDescription,
+                    Text = FirstRunSetupOverlayOmsStrings.UIScaleDescription,
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y
                 },

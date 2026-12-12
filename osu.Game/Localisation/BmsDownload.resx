@@ -49,6 +49,7 @@
   <data name="too_large" xml:space="preserve"><value>This package exceeds the size limit. Choose a smaller package.</value></data>
   <data name="incomplete" xml:space="preserve"><value>The download was incomplete. Retry the download.</value></data>
   <data name="source_failed" xml:space="preserve"><value>The source could not provide this package. Retry later or choose another source.</value></data>
+  <data name="sayobot_failed" xml:space="preserve"><value>Sayobot could not provide this package. Please retry later.</value></data>
   <data name="missing_package" xml:space="preserve"><value>The source no longer has this package. Choose another package.</value></data>
   <data name="transfer_failed" xml:space="preserve"><value>Download interrupted. Check the connection and available disk space before retrying.</value></data>
   <data name="access_failed" xml:space="preserve"><value>Cannot access the data folder. Check read and write permissions before retrying.</value></data>

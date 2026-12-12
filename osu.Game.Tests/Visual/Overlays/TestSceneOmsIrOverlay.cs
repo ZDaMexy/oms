@@ -100,6 +100,8 @@ namespace osu.Game.Tests.Visual.Overlays
                 }
                 else if (path.Contains("/scores/chart/", StringComparison.Ordinal))
                 {
+                    lastBoardMd5 = path.Split('/').Last();
+                    lastBoardQuery = request.RequestUri.Query;
                     JObject mania = score();
                     mania["ruleset"] = "mania";
                     mania["keymode"] = "mania_7k";
@@ -133,7 +135,9 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("default view makes no request", () => requests, () => Is.Zero);
             AddAssert("IR has no duplicate account form", () => !overlay.ChildrenOfType<OsuPasswordTextBox>().Any() && !buttonExists("本人记录"));
             AddAssert("no generic search or connection step", () => !buttonExists("查找谱面") && !buttonExists("账号与连接"));
-            AddStep("guest opens the chosen chart", () => overlay.ShowChartBoard(new string('a', 32), "合成 IR 谱面"));
+            AddAssert("BMS history keeps the EX maximum with its group", () => UserProfileOverlay.ScoreBoardRoute(score()).WebsiteUrl(service.State.ServiceAddress),
+                () => Is.EqualTo(OmsWebsite.ChartBoard(service.State.ServiceAddress, new string('a', 32), "bms", "comparable", new string('c', 64) + ":200")));
+            AddStep("guest opens the chosen chart", () => overlay.ShowRoute(new OmsPageRoute { Kind = OmsPageKind.Board, Md5 = new string('a', 32), Title = "合成 IR 谱面", Ruleset = "bms" }));
             AddUntilStep("guest can read public scores", () => hasText("共 3 位玩家") && hasText("EX 175 / 200") && button("刷新").Enabled.Value);
             AddAssert("public board does not log in or capture submissions", () => service.State.Account == null && service.CaptureSubmissionTarget() == null);
             AddStep("login existing account", () => service.LoginAsync("ir_ui_synthetic", "synthetic-password-123").GetAwaiter().GetResult());
@@ -189,13 +193,13 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("late old scope cannot overwrite the selection", () => hasText("共 2 位玩家") && !hasText("EX 199") && button("刷新").Enabled.Value);
             AddStep("return malformed server response", () => { malformed = true; click("刷新"); });
             AddUntilStep("bad response reports failure without breaking the overlay", () => hasText("列表格式不正确") && button("刷新").Enabled.Value);
-            AddStep("open the chosen mania chart", () => { malformed = false; overlay.ShowChartBoard(new string('f', 32), "合成 mania 原谱", ruleset: "mania"); });
+            AddStep("open the chosen mania chart", () => { malformed = false; overlay.ShowRoute(new OmsPageRoute { Kind = OmsPageKind.Board, Md5 = new string('f', 32), Title = "合成 mania 原谱", Ruleset = "mania" }); });
             AddUntilStep("mania original group available", () => buttonExists("mania · 原计分条件") && button("刷新").Enabled.Value);
             AddStep("open original mania board", () => click("mania · 原计分条件"));
             AddUntilStep("mania scoring remains v1", () => hasText("分数 900,000") && button("刷新").Enabled.Value);
             AddAssert("mania board does not claim a BMS best lamp", () => !hasText("点灯最佳") && !hasText("独立最佳灯"));
             AddStep("select a local original BMS", () => setCurrentBms(new string('d', 32)));
-            AddStep("open current original chart", () => overlay.ShowChartBoard(new string('d', 32), "当前 BMS 原谱"));
+            AddStep("open current original chart", () => overlay.ShowRoute(new OmsPageRoute { Kind = OmsPageKind.Board, Md5 = new string('d', 32), Title = "当前 BMS 原谱", Ruleset = "bms" }));
             AddUntilStep("current chart uses the actual original MD5", () => lastBoardMd5 == new string('d', 32) && hasText("共 3 位玩家") && button("刷新").Enabled.Value);
             AddStep("hold current chart read", () => { holdBoard = true; delayedBoard = null; click("刷新"); });
             AddUntilStep("chart response held", () => delayedBoard != null);
@@ -206,7 +210,7 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("late previous chart does not reappear", () => !hasText("EX 175") && !hasText("EX 199"));
             AddStep("logout existing account", () => service.LogoutAsync().GetAwaiter().GetResult());
             AddUntilStep("account scope is cleared", () => service.State.Account == null && !hasText("EX 175") && !hasText("EX 199"));
-            AddStep("reopen a specific chart", () => overlay.ShowChartBoard(new string('a', 32), "合成 IR 谱面"));
+            AddStep("reopen a specific chart", () => overlay.ShowRoute(new OmsPageRoute { Kind = OmsPageKind.Board, Md5 = new string('a', 32), Title = "合成 IR 谱面", Ruleset = "bms" }));
             AddAssert("overlay remains usable after completed operations", () => overlay.State.Value, () => Is.EqualTo(Visibility.Visible));
             AddUntilStep("reopened chart loaded", () => button("刷新").Enabled.Value && hasText("共 3 位玩家"));
             AddStep("hold a read before closing", () => { holdBoard = true; delayedBoard = null; click("刷新"); });
@@ -225,7 +229,7 @@ namespace osu.Game.Tests.Visual.Overlays
             AddStep("show IR", () => { Child = overlay = new OmsIrOverlay(); overlay.Show(); });
             AddUntilStep("controls loaded", () => overlay.IsLoaded);
             AddStep("select native mania", () => setCurrentChart("mania", new string('1', 32)));
-            AddStep("open selected mania conditions", () => overlay.ShowChartBoard(new string('1', 32), "原生 mania", ruleset: "mania"));
+            AddStep("open selected mania conditions", () => overlay.ShowRoute(new OmsPageRoute { Kind = OmsPageKind.Board, Md5 = new string('1', 32), Title = "原生 mania", Ruleset = "mania" }));
             AddUntilStep("actual conditions appear", () => hasText("选择计分条件") && buttonExists("mania · 原计分条件") && button("刷新").Enabled.Value);
             AddAssert("unselected mania group stays out of the URL", () => overlay.WebsiteUrl,
                 () => Is.EqualTo(OmsWebsite.ChartBoard(service.State.ServiceAddress, new string('1', 32), "mania")));
@@ -233,15 +237,31 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("selected mania board loads", () => hasText("分数 900,000") && button("刷新").Enabled.Value);
             AddAssert("website follows the exact mania group", () => overlay.WebsiteUrl,
                 () => Is.EqualTo(OmsWebsite.ChartBoard(service.State.ServiceAddress, new string('1', 32), "mania", group: new string('c', 64))));
+            int beforeHistory = 0;
+            AddStep("open the same conditions from a private mania score", () =>
+            {
+                beforeHistory = requests;
+                var play = score();
+                play["ruleset"] = "mania";
+                play["chart"]!["md5"] = new string('1', 32);
+                play["group_id"] = new string('d', 64);
+                play.Remove("max_ex_score");
+                overlay.ShowRoute(UserProfileOverlay.ScoreBoardRoute(play));
+            });
+            AddUntilStep("history goes straight to the recorded mania group", () => hasText("分数 900,000")
+                && button("刷新").Enabled.Value && lastBoardQuery.Contains("group=" + new string('d', 64), StringComparison.Ordinal));
+            AddAssert("one chart request without a BMS source lookup", () => requests == beforeHistory + 1 && lastBoardMd5 == new string('1', 32));
+            AddAssert("history website uses the same score group", () => overlay.WebsiteUrl,
+                () => Is.EqualTo(OmsWebsite.ChartBoard(service.State.ServiceAddress, new string('1', 32), "mania", group: new string('d', 64))));
             AddStep("change the original chart", () => setCurrentChart("mania", new string('2', 32)));
             AddUntilStep("old mania board is cleared", () => overlay.State.Value == Visibility.Hidden && !hasText("分数 900,000") && overlay.WebsiteUrl == null);
-            AddStep("open the second mania chart", () => overlay.ShowChartBoard(new string('2', 32), "第二张 mania", ruleset: "mania"));
+            AddStep("open the second mania chart", () => overlay.ShowRoute(new OmsPageRoute { Kind = OmsPageKind.Board, Md5 = new string('2', 32), Title = "第二张 mania", Ruleset = "mania" }));
             AddUntilStep("second chart conditions appear", () => buttonExists("mania · 原计分条件") && button("刷新").Enabled.Value);
             AddStep("select its actual group", () => click("mania · 原计分条件"));
             AddUntilStep("second mania board loads", () => hasText("分数 900,000") && button("刷新").Enabled.Value);
             AddStep("select a third mania chart", () => setCurrentChart("mania", new string('3', 32)));
             AddUntilStep("previous group is cleared", () => overlay.WebsiteUrl == null && !hasText("分数 900,000"));
-            AddStep("return a different chart for the next read", () => { wrongManiaChart = true; overlay.ShowChartBoard(new string('3', 32), "第三张 mania", ruleset: "mania"); });
+            AddStep("return a different chart for the next read", () => { wrongManiaChart = true; overlay.ShowRoute(new OmsPageRoute { Kind = OmsPageKind.Board, Md5 = new string('3', 32), Title = "第三张 mania", Ruleset = "mania" }); });
             AddUntilStep("wrong chart cannot provide a selectable condition", () => hasText("列表格式不正确") && !buttonExists("mania · 原计分条件") && button("刷新").Enabled.Value);
             AddStep("clear malformed fixture", () => wrongManiaChart = false);
         }

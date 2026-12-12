@@ -1,6 +1,6 @@
 # P1-A 当前状态：Skin V1、产品面与 release gate
 
-> 核对：2026-12-11（IIDX 转盘、游玩血条）。
+> 2026-12-12 核对首次设置与找谱。IIDX 转盘和游玩血条保留 12 月 11 日的结论。
 > 全局见[主线状态](../../mainline/DEVELOPMENT_STATUS.md)，后续见[PLAN](DEVELOPMENT_PLAN.md)，稳定合同见[TECHNICAL_CONSTRAINTS](TECHNICAL_CONSTRAINTS.md)，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 一句话状态
@@ -62,7 +62,7 @@ Lightning 自动推进的停止范围见[10 月 29 日决定](CHANGELOG.md#2026-
 
 10 月旧下载记录见[日志](CHANGELOG.md)，谱库见[扫描审查](../../other/LIBRARY_SCAN_REVIEW_20261010.md)。
 
-首次设置可直接选择模式进入下载，已有谱库从相邻入口注册。读取找谱目录失败时，BMS 玩家可以重试或从上方切换来源，只有 Sayobot 的 mania 页面提示重试。原包下载和入库失败由卡片与通知说明处理办法。软件验证取[12月10日向导及下载记录](CHANGELOG.md#2026-12-10-向导找谱与下载失败反馈)。
+首次设置可按模式找谱，也可注册已有谱库，见[12 月 10 日向导及下载记录](CHANGELOG.md#2026-12-10-向导找谱与下载失败反馈)。12 月 12 日补验同为 7K 时切换按键页、只重试导入失败的难度表，以及缺包和不支持的难度不能下载。来源不可用时，BMS 可重试或切换来源，osu!mania 只有 Sayobot，卡片和通知都提示稍后重试。见[操作与开销对照](../../mainline/CHANGELOG.md#2026-12-12-客户端操作与开销)。
 
 ## 当前风险与未完成项
 

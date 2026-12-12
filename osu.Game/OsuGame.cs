@@ -871,22 +871,15 @@ namespace osu.Game
             });
         }
 
-        public void ShowOmsScoreBoard(string md5, string title, string condition = null, string maniaGroup = null, string ruleset = "bms")
+        private static OmsPageRoute chartRoute(IBeatmapInfo beatmap, OmsPageKind kind) => new OmsPageRoute
         {
-            OpenOmsPage(new OmsPageRoute
-            {
-                Kind = OmsPageKind.Board,
-                Md5 = md5,
-                Title = title,
-                Ruleset = ruleset,
-                Condition = condition,
-                Mode = condition == null ? "reference" : "comparable",
-                Group = maniaGroup
-            });
-        }
+            Kind = kind,
+            Md5 = beatmap.MD5Hash.ToLowerInvariant(),
+            Title = beatmap.Metadata.Title,
+            Ruleset = beatmap.Ruleset.ShortName,
+        };
 
-        public void OpenOmsBeatmap(IBeatmapInfo beatmap) => OpenOmsPage(new OmsPageRoute
-        { Kind = OmsPageKind.Chart, Md5 = beatmap.MD5Hash.ToLowerInvariant(), Ruleset = beatmap.Ruleset.ShortName, Title = beatmap.Metadata.Title });
+        public void OpenOmsBeatmap(IBeatmapInfo beatmap) => OpenOmsPage(chartRoute(beatmap, OmsPageKind.Chart));
 
         public void OpenOmsRankings()
         {
@@ -1042,7 +1035,7 @@ namespace osu.Game
 
             yield return new OsuMenuItem(CommonStrings.Details, MenuItemType.Standard, () => OpenOmsBeatmap(beatmap));
             yield return new OsuMenuItem("谱面排行榜", MenuItemType.Standard,
-                () => ShowOmsScoreBoard(beatmap.MD5Hash.ToLowerInvariant(), beatmap.Metadata.Title, ruleset: beatmap.Ruleset.ShortName));
+                () => OpenOmsPage(chartRoute(beatmap, OmsPageKind.Board)));
             if (OmsWebsite.Chart(OmsIr.State.ServiceAddress, beatmap) != null)
                 yield return new OsuMenuItem(CommonStrings.CopyLink, MenuItemType.Standard, () =>
                 {
@@ -1504,7 +1497,7 @@ namespace osu.Game
 
                 case ManiaDownloadState.Failed:
                     notification.State = ProgressNotificationState.Cancelled;
-                    Notifications.Post(new SimpleErrorNotification { Text = LocalisableString.Format("{0} · {1}", task.Set.Title, BmsDownloadStrings.Failure(progress.Failure)) });
+                    Notifications.Post(new SimpleErrorNotification { Text = LocalisableString.Format("{0} · {1}", task.Set.Title, BmsDownloadStrings.ManiaFailure(progress.Failure)) });
                     break;
 
                 case ManiaDownloadState.Cancelled:

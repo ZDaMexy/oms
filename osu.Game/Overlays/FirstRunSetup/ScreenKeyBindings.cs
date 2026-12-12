@@ -26,43 +26,37 @@ namespace osu.Game.Overlays.FirstRunSetup
         private readonly Bindable<string> currentSubsection = new Bindable<string>();
         private readonly Dictionary<string, IReadOnlyList<KeyBindingSubsectionOption>> optionsByScope = new Dictionary<string, IReadOnlyList<KeyBindingSubsectionOption>>(StringComparer.Ordinal);
 
-        private readonly List<string> availableScopes = new List<string>();
-
-        private FormDropdown<string> scopeDropdown = null!;
         private FormDropdown<string> subsectionDropdown = null!;
         private Container subsectionContainer = null!;
 
         [BackgroundDependencyLoader]
         private void load(RulesetStore rulesets)
         {
-            var maniaRuleset = rulesets.AvailableRulesets.FirstOrDefault(r => r.ShortName == "mania");
-            var bmsRuleset = rulesets.AvailableRulesets.FirstOrDefault(r => r.ShortName == "bms");
+            optionsByScope.Add("全局设定", createGlobalOptions());
 
-            addScope("全局设定", createGlobalOptions());
+            if (rulesets.GetRuleset("mania") is { } mania)
+                optionsByScope.Add("osu!mania", createVariantOptions(mania));
 
-            if (maniaRuleset != null)
-                addScope("osu!mania", createVariantOptions(maniaRuleset));
-
-            if (bmsRuleset != null)
-                addScope("BMS", createVariantOptions(bmsRuleset));
+            if (rulesets.GetRuleset("bms") is { } bms)
+                optionsByScope.Add("BMS", createVariantOptions(bms));
 
             Content.Children = new Drawable[]
             {
                 new OsuTextFlowContainer(cp => cp.Font = OsuFont.Default.With(size: CONTENT_FONT_SIZE))
                 {
-                    Text = "选择一个按键绑定大分类和子分类，然后直接在这里修改对应绑定。",
+                    Text = "选择游玩模式和键数来改键。选「全局设定」可以修改选歌、回放等快捷键。",
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y,
                 },
-                new SettingsItemV2(scopeDropdown = new FormDropdown<string>
+                new SettingsItemV2(new FormDropdown<string>
                 {
-                    Caption = "大分类",
+                    Caption = "模式",
                     Current = currentScope,
-                    Items = availableScopes,
+                    Items = optionsByScope.Keys,
                 }),
                 new SettingsItemV2(subsectionDropdown = new FormDropdown<string>
                 {
-                    Caption = "子分类",
+                    Caption = "键数或操作",
                     Current = currentSubsection,
                     Items = Array.Empty<string>(),
                 }),
@@ -77,13 +71,7 @@ namespace osu.Game.Overlays.FirstRunSetup
             currentSubsection.BindValueChanged(_ => updateSubsectionContent(), true);
         }
 
-        private void addScope(string scope, IReadOnlyList<KeyBindingSubsectionOption> options)
-        {
-            optionsByScope[scope] = options;
-            availableScopes.Add(scope);
-        }
-
-        private IReadOnlyList<KeyBindingSubsectionOption> createGlobalOptions()
+        private static IReadOnlyList<KeyBindingSubsectionOption> createGlobalOptions()
             => new[]
             {
                 new KeyBindingSubsectionOption("全局设定", () => new GlobalKeyBindingsSubsection("全局设定", GlobalActionCategory.General)),
@@ -118,7 +106,10 @@ namespace osu.Game.Overlays.FirstRunSetup
 
             subsectionDropdown.Items = options.Select(option => option.DisplayName).ToArray();
 
-            if (!options.Any(option => option.DisplayName == currentSubsection.Value))
+            // Both rulesets have a "7K" option. A mode switch can leave the label unchanged.
+            if (options.Any(option => option.DisplayName == currentSubsection.Value))
+                updateSubsectionContent();
+            else
                 currentSubsection.Value = options[0].DisplayName;
         }
 

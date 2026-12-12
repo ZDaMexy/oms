@@ -92,13 +92,6 @@ namespace osu.Game.Overlays.FirstRunSetup
 
             Content.AddRange(new Drawable[]
             {
-                new OsuTextFlowContainer(cp => cp.Font = OsuFont.Default.With(size: CONTENT_FONT_SIZE))
-                {
-                    Colour = OverlayColourProvider.Content1,
-                    Text = FirstRunSetupBeatmapOmsStrings.Description,
-                    RelativeSizeAxes = Axes.X,
-                    AutoSizeAxes = Axes.Y
-                },
                 new Container
                 {
                     RelativeSizeAxes = Axes.X,
@@ -114,6 +107,13 @@ namespace osu.Game.Overlays.FirstRunSetup
                             AutoSizeAxes = Axes.Both,
                         },
                     }
+                },
+                new OsuTextFlowContainer(cp => cp.Font = OsuFont.Default.With(size: CONTENT_FONT_SIZE))
+                {
+                    Colour = OverlayColourProvider.Content1,
+                    Text = FirstRunSetupBeatmapOmsStrings.Description,
+                    RelativeSizeAxes = Axes.X,
+                    AutoSizeAxes = Axes.Y
                 },
                 createSectionHeader(FirstRunSetupBeatmapOmsStrings.ManiaHeader),
                 new FillFlowContainer

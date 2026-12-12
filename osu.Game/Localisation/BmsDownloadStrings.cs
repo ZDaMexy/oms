@@ -39,6 +39,11 @@ namespace osu.Game.Localisation
         public static LocalisableString Importing => text("importing", "Adding to library");
         public static LocalisableString Available => text("available", "Ready to play");
         public static LocalisableString Cancelled => text("cancelled", "Cancelled");
+
+        public static LocalisableString ManiaFailure(BeatmapDownloadFailure reason) => reason == BeatmapDownloadFailure.Source
+            ? text("sayobot_failed", "Sayobot could not provide this package. Please retry later.")
+            : Failure(reason);
+
         public static LocalisableString Failure(BeatmapDownloadFailure reason) => reason switch
         {
             BeatmapDownloadFailure.Timeout => text("timeout", "Download timed out. Retry when the connection is stable."),

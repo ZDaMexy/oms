@@ -50,18 +50,6 @@ namespace osu.Game.Overlays
 
         public IReadOnlyCollection<ManiaDownloadCard> Cards => cards.Values;
 
-        public void ShowWithSearch(string query)
-        {
-            browserRestoreScroll = 0;
-            browserRestorePage = 0;
-            loadedPages = 0;
-            openingSearch = true;
-            Header.Query.Value = query;
-            Show();
-            openingSearch = false;
-            search(true);
-        }
-
         public ManiaDownloadOverlay(BeatmapDownloadCoverResourceStore? coverSource = null)
             : base(OverlayColourScheme.Blue, requiresSignIn: false)
         {

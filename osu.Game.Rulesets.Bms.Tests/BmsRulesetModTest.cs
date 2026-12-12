@@ -5,9 +5,11 @@ using NUnit.Framework;
 using oms.Input;
 using osu.Framework.Input;
 using osu.Framework.Input.Bindings;
+using osu.Game.Replays;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.Input;
 using osu.Game.Rulesets.Bms.Mods;
+using osu.Game.Rulesets.Bms.Objects;
 using osu.Game.Rulesets.Bms.Replays;
 using osu.Game.Rulesets.Bms.UI;
 using osu.Game.Rulesets.Mods;
@@ -27,9 +29,38 @@ namespace osu.Game.Rulesets.Bms.Tests
             var chart = decoder.DecodeText("#TITLE All nine keys\n#BPM 120\n#WAV01 key.wav\n"
                                            + string.Join("\n", Enumerable.Range(11, 9).Select(channel => $"#001{channel}:01")), filename);
             var beatmap = (BmsBeatmap)new BmsBeatmapConverter(new BmsDecodedBeatmap(chart), new BmsRuleset()).Convert();
-            var replay = new BmsAutoGenerator(beatmap).Generate();
+            var replay = new BmsModAutoplay().CreateReplayData(beatmap, []).Replay;
             var chord = replay.Frames.Cast<BmsReplayFrame>().Single(frame => frame.Actions.Count > 0);
             Assert.That(chord.Actions, Is.EquivalentTo(Enumerable.Range(0, 9).Select(BmsActionExtensions.GetKeyAction)));
+        }
+
+        [Test]
+        public void TestAutoplayGroupsSimultaneousChangesAndReleasesBeforeRepeat()
+        {
+            var beatmap = new BmsBeatmap();
+            beatmap.HitObjects.Add(new BmsHoldNote { StartTime = 0, LaneIndex = 1, Duration = 100 });
+            beatmap.HitObjects.Add(new BmsHitObject { StartTime = 90, LaneIndex = 2 });
+            beatmap.HitObjects.Add(new BmsHitObject { StartTime = 100, LaneIndex = 2 });
+            beatmap.HitObjects.Add(new BmsHitObject { StartTime = 100, LaneIndex = 1 });
+            beatmap.HitObjects.Add(new BmsHoldNote { StartTime = 100, LaneIndex = 0, IsScratch = true, Duration = 0 });
+            var replay = new BmsModAutoplay().CreateReplayData(beatmap, []).Replay;
+            var frames = replay.Frames.Cast<BmsReplayFrame>().ToArray();
+            Assert.That(frames.Select(frame => frame.Time), Is.EqualTo(new double[] { 0, 90, 99, 100, 101, 120 }));
+            Assert.That(frames[2].Actions, Is.EqualTo(new[] { BmsAction.Key1 }));
+            Assert.That(frames[3].Actions, Is.EqualTo(new[] { BmsAction.Key2, BmsAction.Key1, BmsAction.Scratch1 }));
+            Assert.That(frames[4].Actions, Is.EqualTo(new[] { BmsAction.Key2, BmsAction.Key1 }));
+            Assert.That(frames[5].Actions, Is.Empty);
+        }
+
+        [Test]
+        public void TestSavedAutoplayStillOrdersFramesStably()
+        {
+            var first = new BmsReplayFrame(100, BmsAction.Key1);
+            var second = new BmsReplayFrame(100, BmsAction.Key2);
+            var release = new BmsReplayFrame(120);
+            var replay = new Replay { Frames = { release, first, second } };
+            _ = new BmsAutoplayReplayInputHandler(replay);
+            Assert.That(replay.Frames, Is.EqualTo(new[] { first, second, release }));
         }
 
         [Test]

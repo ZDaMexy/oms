@@ -56,20 +56,6 @@ namespace osu.Game.Overlays
 
         public IReadOnlyCollection<BmsDownloadCard> Cards => cards.Values;
 
-        public void ShowWithSearch(string query)
-        {
-            browserRestoreScroll = 0;
-            browserRestorePage = 0;
-            page = 0;
-            openingSearch = true;
-            Header.Table.Value = string.Empty;
-            Header.ClearLevels();
-            Header.Query.Value = query;
-            Show();
-            openingSearch = false;
-            search(reset: true);
-        }
-
         public BmsDownloadOverlay()
             : base(OverlayColourScheme.Blue, requiresSignIn: false)
         {

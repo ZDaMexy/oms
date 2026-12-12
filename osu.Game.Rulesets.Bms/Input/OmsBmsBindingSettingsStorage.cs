@@ -16,11 +16,8 @@ namespace osu.Game.Rulesets.Bms.Input
     {
         private const string setting_key = "OmsInputBindingsJson";
 
-        public static IReadOnlyList<OmsBinding> GetSupplementalBindings(RealmAccess? realmAccess, int variant)
+        public static IReadOnlyList<OmsBinding> GetSupplementalBindings(RealmAccess realmAccess, int variant)
         {
-            if (realmAccess == null)
-                return Array.Empty<OmsBinding>();
-
             variant = OmsBmsActionMap.NormalizeVariant(variant);
 
             string? json = realmAccess.Run(realm => realm.All<RealmRulesetSetting>()
@@ -34,7 +31,7 @@ namespace osu.Game.Rulesets.Bms.Input
             {
                 var persisted = JsonConvert.DeserializeObject<PersistedBindingCollection>(json);
 
-                if (persisted?.Bindings == null || persisted.Bindings.Any(binding => binding == null || binding.Triggers == null))
+                if (persisted?.Bindings == null)
                     throw new JsonSerializationException("The input binding collection is malformed.");
 
                 return persisted.Bindings.Select(toBinding)
@@ -49,11 +46,8 @@ namespace osu.Game.Rulesets.Bms.Input
             }
         }
 
-        public static void SaveSupplementalBindings(RealmAccess? realmAccess, int variant, IEnumerable<OmsBinding> bindings)
+        public static void SaveSupplementalBindings(RealmAccess realmAccess, int variant, IEnumerable<OmsBinding> bindings)
         {
-            if (realmAccess == null)
-                return;
-
             variant = OmsBmsActionMap.NormalizeVariant(variant);
 
             var persisted = bindings.Select(toPersistedBinding)
@@ -130,6 +124,9 @@ namespace osu.Game.Rulesets.Bms.Input
 
         private static OmsBinding? toBinding(PersistedBinding persistedBinding)
         {
+            if (persistedBinding?.Triggers == null)
+                throw new JsonSerializationException("Missing input binding or trigger list.");
+
             var triggers = persistedBinding.Triggers.Select(toTrigger)
                                                    .Where(trigger => trigger.HasValue)
                                                    .Select(trigger => trigger!.Value)
@@ -142,6 +139,9 @@ namespace osu.Game.Rulesets.Bms.Input
 
         private static OmsBindingTrigger? toTrigger(PersistedTrigger persistedTrigger)
         {
+            if (persistedTrigger == null)
+                throw new JsonSerializationException("Missing input trigger.");
+
             switch (persistedTrigger.Kind)
             {
                 case OmsBindingTriggerKind.HidButton:

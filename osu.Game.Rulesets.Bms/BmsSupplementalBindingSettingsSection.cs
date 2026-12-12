@@ -177,19 +177,19 @@ namespace osu.Game.Rulesets.Bms
                                 {
                                     RelativeSizeAxes = Axes.X,
                                     AutoSizeAxes = Axes.Y,
-                                    Text = "键盘和手柄按键在标准输入面板中配置；这里配置专用 HID 按钮、HID 轴和鼠标移动。每条绑定可单次捕获，也可持续测试原始信号及当前设置的效果。修改后按“应用扩展绑定”保存到当前变体。",
+                                    Text = "在这里绑定 HID 按钮、HID 轴或鼠标移动。用“开始捕获”录入一次动作，用“测试设备信号”连续查看效果。点击“应用扩展绑定”保存到所选键数。键盘和手柄按键请在标准输入面板设置。",
                                 },
                             }
                         }
                     },
                     new SettingsItemV2(new VariantDropdown(ruleset)
                     {
-                        Caption = "变体",
+                        Caption = "键数",
                         Current = { BindTarget = selectedVariant },
                     })
                     {
                         ShowRevertToDefaultButton = false,
-                        Keywords = new[] { "变体", "variant", "5k", "7k", "9k", "14k", "绑定", "bindings", "hid", "mouse", "鼠标" },
+                        Keywords = new[] { "键数", "变体", "variant", "5k", "7k", "9k", "14k", "绑定", "bindings", "hid", "mouse", "鼠标" },
                     },
                     new Container
                     {
@@ -205,9 +205,9 @@ namespace osu.Game.Rulesets.Bms
                             Children = new Drawable[]
                             {
                                 createActionButton("刷新 HID 设备", refreshDetectedDevices, 150),
-                                createActionButton("重新载入当前变体", reloadCurrentVariant, 150),
+                                createActionButton("重载当前键数绑定", reloadCurrentVariant, 150),
                                 createActionButton("应用扩展绑定", applyCurrentVariant, 190),
-                                createDangerousActionButton("清空当前变体", clearCurrentVariant, 150),
+                                createDangerousActionButton("清空当前键数绑定", clearCurrentVariant, 150),
                             }
                         }
                     },
@@ -231,7 +231,7 @@ namespace osu.Game.Rulesets.Bms
                         "HID 按钮",
                         "绑定专用 HID 设备的数字按钮。",
                         "添加 HID 按钮",
-                        addHidButtonRow,
+                        actions => addRow(hidButtonRows, new HidButtonBindingRow(actions, actions[0])),
                         out hidButtonRows,
                         out hidButtonEmptyState,
                         "尚未配置 HID 按钮绑定。"),
@@ -239,15 +239,15 @@ namespace osu.Game.Rulesets.Bms
                         "HID 轴",
                         "选择轴的实际用途：相对移动、循环转盘、位置按键或摇杆模拟转动，再用设备信号测试确认方向和阈值。",
                         "添加 HID 轴",
-                        addHidAxisRow,
+                        actions => addRow(hidAxisRows, new HidAxisBindingRow(actions, actions[0])),
                         out hidAxisRows,
                         out hidAxisEmptyState,
                         "尚未配置 HID 轴绑定。"),
                     createBindingSection(
                         "鼠标轴",
-                        "当你希望用鼠标移动本身来触发动作时，可在这里绑定鼠标移动方向。",
+                        "选择鼠标移动方向和要触发的动作。",
                         "添加鼠标轴",
-                        addMouseAxisRow,
+                        actions => addRow(mouseAxisRows, new MouseAxisBindingRow(actions, actions[0])),
                         out mouseAxisRows,
                         out mouseAxisEmptyState,
                         "尚未配置鼠标轴绑定。",
@@ -298,13 +298,13 @@ namespace osu.Game.Rulesets.Bms
                 {
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y,
-                    Text = "当前宿主未提供可配置的相对鼠标输入；已保存的鼠标绑定仍会保留。",
+                    Text = "这里无法设置相对鼠标输入。已保存的鼠标绑定仍会保留。",
                 };
 
             return new SettingsItemV2(new FormCheckBox
             {
                 Caption = "高精度鼠标输入",
-                HintText = "鼠标轴游玩、捕获和测试需要开启。此项复用客户端原有鼠标设置并自动保存；仅在游玩或主动测试期间请求临时鼠标捕获。",
+                HintText = "用鼠标轴游玩、捕获或测试前请先开启。此项会自动保存到鼠标设置，只有游玩或测试时才会临时锁定鼠标。",
                 Current = highPrecisionMouseInput,
             })
             {
@@ -313,7 +313,8 @@ namespace osu.Game.Rulesets.Bms
             };
         }
 
-        private Drawable createBindingSection(string title, string description, string addButtonText, Action addAction, out FillFlowContainer rowsContainer,
+        private Drawable createBindingSection(string title, string description, string addButtonText, Action<IReadOnlyList<BmsAction>> addAction,
+                                              out FillFlowContainer rowsContainer,
                                               out OsuSpriteText emptyStateText, string emptyText, Drawable? additionalControl = null)
         {
             rowsContainer = new FillFlowContainer
@@ -361,7 +362,7 @@ namespace osu.Game.Rulesets.Bms
                                         Text = title,
                                         Font = OsuFont.GetFont(size: 18, weight: FontWeight.Bold),
                                     },
-                                    createActionButton(addButtonText, addAction, 130),
+                                    createActionButton(addButtonText, () => addAction(getAvailableActions()), 130),
                                 }
                             }
                         },
@@ -470,28 +471,32 @@ namespace osu.Game.Rulesets.Bms
 
         private void reloadCurrentVariant()
         {
-            stopActiveCapture();
             refreshDetectedDevices();
+            showBindings(OmsBmsBindingSettingsStorage.GetSupplementalBindings(realm, selectedVariant.Value));
+        }
 
+        private void showBindings(IReadOnlyList<OmsBinding> bindings)
+        {
+            stopActiveCapture();
             hidButtonRows.Clear(true);
             hidAxisRows.Clear(true);
             mouseAxisRows.Clear(true);
 
             var actions = getAvailableActions();
 
-            foreach (var binding in OmsBmsBindingSettingsStorage.GetSupplementalBindings(realm, selectedVariant.Value))
+            foreach (var binding in bindings)
             {
                 if (!OmsBmsActionMap.TryMapToBmsAction(selectedVariant.Value, binding.Action, out var action))
                     continue;
 
                 foreach (var trigger in binding.HidButtonTriggers)
-                    addHidButtonRow(actions, action, trigger);
+                    addRow(hidButtonRows, new HidButtonBindingRow(actions, action, trigger));
 
                 foreach (var trigger in binding.HidAxisTriggers)
-                    addHidAxisRow(actions, action, trigger);
+                    addRow(hidAxisRows, new HidAxisBindingRow(actions, action, trigger));
 
                 foreach (var trigger in binding.MouseAxisTriggers)
-                    addMouseAxisRow(actions, action, trigger);
+                    addRow(mouseAxisRows, new MouseAxisBindingRow(actions, action, trigger));
             }
 
             updateEmptyStates();
@@ -499,16 +504,15 @@ namespace osu.Game.Rulesets.Bms
 
         private void clearCurrentVariant()
         {
-            OmsBmsBindingSettingsStorage.SaveSupplementalBindings(realm, selectedVariant.Value, Array.Empty<OmsBinding>());
-            reloadCurrentVariant();
-            postInfo("已清空当前 BMS 变体的扩展绑定。");
+            saveBindings(Array.Empty<OmsBinding>());
+            postInfo($"已清空 {ruleset.GetVariantName(selectedVariant.Value)} 的扩展绑定。");
         }
 
         private void applyCurrentVariant()
         {
             if (discoveryPending && hidButtonRows.Count + hidAxisRows.Count > 0)
             {
-                postWarning("请等待 HID 设备扫描完成后再应用，避免把有多台候选设备的旧绑定保存为已确认状态。");
+                postWarning("请等扫描结束后再保存。如果有多台同型号设备，请先选好要用的那一台。");
                 return;
             }
 
@@ -533,9 +537,14 @@ namespace osu.Game.Rulesets.Bms
                                            .OrderBy(binding => binding.Action)
                                            .ToArray();
 
+            saveBindings(bindings);
+            postInfo($"已保存 {ruleset.GetVariantName(selectedVariant.Value)} 的扩展绑定。");
+        }
+
+        private void saveBindings(IReadOnlyList<OmsBinding> bindings)
+        {
             OmsBmsBindingSettingsStorage.SaveSupplementalBindings(realm, selectedVariant.Value, bindings);
-            reloadCurrentVariant();
-            postInfo("已保存当前 BMS 变体的扩展绑定。");
+            showBindings(bindings);
         }
 
         private void collectBindings(IEnumerable<SupplementalBindingRow> rows, Dictionary<OmsAction, List<OmsBindingTrigger>> triggersByAction, List<string> errors)
@@ -575,90 +584,21 @@ namespace osu.Game.Rulesets.Bms
                       .Distinct()
                       .ToArray();
 
-        private void addHidButtonRow()
-            => addHidButtonRow(getAvailableActions(), getAvailableActions().First());
-
-        private void addHidButtonRow(IReadOnlyList<BmsAction> actions, BmsAction action)
-            => addHidButtonRow(actions, action, null);
-
-        private void addHidButtonRow(IReadOnlyList<BmsAction> actions, BmsAction action, OmsBindingTrigger? initialTrigger)
+        private void addRow(FillFlowContainer rows, SupplementalBindingRow row)
         {
-            var row = initialTrigger.HasValue
-                ? new HidButtonBindingRow(actions, action, initialTrigger.Value)
-                : new HidButtonBindingRow(actions, action);
-
             row.CaptureRequested = toggleCapture;
             row.DiagnosticsRequested = toggleDiagnostics;
             row.UpdateDevices(connectedDevices);
-
             row.RemoveRequested = () =>
             {
                 if (isActiveCaptureRow(row))
                     stopActiveCapture();
 
-                hidButtonRows.Remove(row, true);
+                rows.Remove(row, true);
                 updateEmptyStates();
             };
 
-            hidButtonRows.Add(row);
-            updateEmptyStates();
-        }
-
-        private void addHidAxisRow()
-            => addHidAxisRow(getAvailableActions(), getAvailableActions().First());
-
-        private void addHidAxisRow(IReadOnlyList<BmsAction> actions, BmsAction action)
-            => addHidAxisRow(actions, action, null);
-
-        private void addHidAxisRow(IReadOnlyList<BmsAction> actions, BmsAction action, OmsBindingTrigger? initialTrigger)
-        {
-            var row = initialTrigger.HasValue
-                ? new HidAxisBindingRow(actions, action, initialTrigger.Value)
-                : new HidAxisBindingRow(actions, action);
-
-            row.CaptureRequested = toggleCapture;
-            row.DiagnosticsRequested = toggleDiagnostics;
-            row.UpdateDevices(connectedDevices);
-
-            row.RemoveRequested = () =>
-            {
-                if (isActiveCaptureRow(row))
-                    stopActiveCapture();
-
-                hidAxisRows.Remove(row, true);
-                updateEmptyStates();
-            };
-
-            hidAxisRows.Add(row);
-            updateEmptyStates();
-        }
-
-        private void addMouseAxisRow()
-            => addMouseAxisRow(getAvailableActions(), getAvailableActions().First());
-
-        private void addMouseAxisRow(IReadOnlyList<BmsAction> actions, BmsAction action)
-            => addMouseAxisRow(actions, action, null);
-
-        private void addMouseAxisRow(IReadOnlyList<BmsAction> actions, BmsAction action, OmsBindingTrigger? initialTrigger)
-        {
-            var row = initialTrigger.HasValue
-                ? new MouseAxisBindingRow(actions, action, initialTrigger.Value)
-                : new MouseAxisBindingRow(actions, action);
-
-            row.CaptureRequested = toggleCapture;
-            row.DiagnosticsRequested = toggleDiagnostics;
-            row.UpdateDevices(connectedDevices);
-
-            row.RemoveRequested = () =>
-            {
-                if (isActiveCaptureRow(row))
-                    stopActiveCapture();
-
-                mouseAxisRows.Remove(row, true);
-                updateEmptyStates();
-            };
-
-            mouseAxisRows.Add(row);
+            rows.Add(row);
             updateEmptyStates();
         }
 
@@ -741,7 +681,7 @@ namespace osu.Game.Rulesets.Bms
         {
             if (mouseAxisSource == null)
             {
-                postWarning("当前宿主没有提供相对鼠标输入，鼠标轴捕获和测试不可用。");
+                postWarning("无法读取鼠标的相对移动，暂时不能捕获或测试鼠标轴。");
                 return;
             }
 
@@ -1231,7 +1171,7 @@ namespace osu.Game.Rulesets.Bms
                 if (!OmsBmsActionMap.TryMapToOmsAction(variant, SelectedAction.Value, out action))
                 {
                     trigger = default;
-                    validationError = $@"{RowTitle}：当前选中的动作不适用于当前变体。";
+                    validationError = $@"{RowTitle}：所选键数不支持这个动作。";
                     return false;
                 }
 

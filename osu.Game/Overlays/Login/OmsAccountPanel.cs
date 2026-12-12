@@ -31,7 +31,9 @@ namespace osu.Game.Overlays.Login
         private const int plays_per_page = 5;
         private SettingsButton nextPage = null!;
         private int page;
-        private readonly List<SettingsButton> buttons = new List<SettingsButton>();
+        private SettingsButton profile = null!;
+        private SettingsButton retry = null!;
+        private SettingsButton logout = null!;
         private CancellationTokenSource? operation;
 
         public OmsAccountPanel(OmsIrAccount account)
@@ -106,25 +108,25 @@ namespace osu.Game.Overlays.Login
                         applyState(ir.State);
                     },
                 },
-                button("个人资料", () => ShowProfile?.Invoke()),
-                button("重试上传", () => run(ir.RetryPendingAsync)),
-                button("退出账号", () => run(ir.LogoutAsync)),
+                profile = new SettingsButton { Text = "个人资料", Action = () => ShowProfile?.Invoke() },
+                retry = new SettingsButton { Text = "重试上传", Action = () => run(ir.RetryPendingAsync) },
+                logout = new SettingsButton { Text = "退出账号", Action = () => run(ir.LogoutAsync) },
             };
             ir.StateChanged += stateChanged;
             applyState(ir.State);
         }
 
-        private SettingsButton button(string label, Action action)
+        private void updateButtons(OmsIrState state)
         {
-            var result = new SettingsButton { Text = label, Action = action };
-            buttons.Add(result);
-            return result;
+            profile.Enabled.Value = logout.Enabled.Value = operation == null;
+            retry.Enabled.Value = operation == null && state.Enabled && state.Account?.Id == account.Id && state.CurrentAccountPendingCount > 0;
         }
 
         private void stateChanged(OmsIrState state) => Schedule(() => applyState(ir.State));
 
         private void applyState(OmsIrState state)
         {
+            updateButtons(state);
             var lines = new List<string>();
             var plays = ir.GetPendingPlays(account.Id);
             int pages = (plays.Count + plays_per_page - 1) / plays_per_page;
@@ -154,8 +156,7 @@ namespace osu.Game.Overlays.Login
             if (operation != null)
                 return;
             var cancellation = operation = new CancellationTokenSource();
-            foreach (var item in buttons)
-                item.Enabled.Value = false;
+            updateButtons(ir.State);
             try
             {
                 await action(cancellation.Token).ConfigureAwait(false);
@@ -172,8 +173,7 @@ namespace osu.Game.Overlays.Login
                     if (ReferenceEquals(operation, cancellation))
                     {
                         operation = null;
-                        foreach (var item in buttons)
-                            item.Enabled.Value = true;
+                        updateButtons(ir.State);
                     }
                     cancellation.Dispose();
                 });
@@ -182,10 +182,12 @@ namespace osu.Game.Overlays.Login
 
         public void CancelAccountOperation()
         {
-            operation?.Cancel();
+            if (operation == null)
+                return;
+
+            operation.Cancel();
             operation = null;
-            foreach (var item in buttons)
-                item.Enabled.Value = true;
+            updateButtons(ir.State);
         }
 
         protected override void Dispose(bool isDisposing)

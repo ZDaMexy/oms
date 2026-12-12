@@ -187,6 +187,7 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("account menu loaded", () => service.State.Account?.Id == 1 && login.ChildrenOfType<OmsAccountPanel>().Any(panel => panel.IsLoaded));
             AddAssert("login itself enables new score submission", () => service.State.Enabled && service.CaptureSubmissionTarget()?.UserId == 1);
             AddAssert("only OMSIR receives the login", () => loginRequests == 1 && lastLoginOrigin == "https://oms.zdamexy.work");
+            AddAssert("no upload retry without pending scores", () => !accountButton("重试上传").Enabled.Value);
             AddAssert("account menu has no connection settings", () => !login.ChildrenOfType<SettingsButton>().Any(button => button.Text.ToString() == "连接设置"));
             AddStep("logout using the account menu", () => accountButton("退出账号").TriggerClick());
             AddUntilStep("guest form restored", () => service.State.Account == null && login.ChildrenOfType<LoginForm>().Any(form => form.IsLoaded));

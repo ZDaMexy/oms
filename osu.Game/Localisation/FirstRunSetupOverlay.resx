@@ -2,12 +2,12 @@
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
-  <data name="welcome_description" xml:space="preserve"><value>Welcome to the first-run setup guide!
+  <data name="first_run_setup_description" xml:space="preserve"><value>Set up OMS</value></data>
+  <data name="welcome_description" xml:space="preserve"><value>OMS is based on osu!lazer. You can play osu!mania, BMS and PMS.
+Choose a language and adjust the interface size. Then find a chart in OMS or add a folder you already use.
 
-oms is a fork client based on osu!lazer. It adds direct support for the custom BMS ruleset and removes all modes except mania.
-This first-run setup guide helps you quickly configure a few important settings.
-Join our QQ group: 650530995
-Or find us on GitHub: ZDaMexy/oms
-Contact us to discuss, get a better gameplay experience, and share feedback and suggestions!
-welcome to oms!</value></data>
+Questions or feedback? Join QQ group 650530995 or visit ZDaMexy/oms on GitHub.</value></data>
+  <data name="ui_scale_description" xml:space="preserve"><value>Drag the slider to adjust the size of text and controls.</value></data>
+  <data name="difficulty_table_setup_title" xml:space="preserve"><value>Difficulty tables</value></data>
+  <data name="key_binding_setup_title" xml:space="preserve"><value>Key bindings</value></data>
 </root>

@@ -88,11 +88,8 @@ namespace osu.Game.Overlays
 
         private enum View { None, Board, ReferenceBoard, ManiaConditions }
 
-        public string? WebsiteUrl => service.State.ServiceAddress != displayedService ? null
-            : view == View.None ? null
-            : chartMd5 == null ? null
-            : view == View.ReferenceBoard ? OmsWebsite.ChartBoard(displayedService, chartMd5, "bms", boardMode, conditionId, selectedSources, page: page)
-            : OmsWebsite.ChartBoard(displayedService, chartMd5, "mania", group: view == View.Board ? group : null, page: page);
+        public string? WebsiteUrl => service.State.ServiceAddress == displayedService && view != View.None
+            ? CurrentRoute?.WebsiteUrl(displayedService) : null;
 
         [Resolved]
         private OsuGame? game { get; set; }
@@ -350,7 +347,7 @@ namespace osu.Game.Overlays
                 {
                     var condition = entry as JObject ?? throw new JsonSerializationException("Invalid IR group.");
                     string id = stringValue(condition, "id");
-                    rows.Add(new RoundedButton { RelativeSizeAxes = Axes.X, Height = 40, Text = stringValue(condition, "label"), Action = () => openBoard(chartMd5!, id, chartTitle!) });
+                    rows.Add(new RoundedButton { RelativeSizeAxes = Axes.X, Height = 40, Text = stringValue(condition, "label"), Action = () => openBoard(id) });
                 }
                 totalPages = 1;
                 pageText.Text = string.Empty;
@@ -392,29 +389,13 @@ namespace osu.Game.Overlays
             actionStatus.Text = string.Empty;
         }
 
-        private void openBoard(string md5, string id, string title)
+        private void openBoard(string id)
         {
             if (running)
                 return;
-            chartMd5 = md5;
-            group = id;
-            chartTitle = title;
-            navigate(View.Board);
-        }
 
-        public void ShowChartBoard(string md5, string title, string? condition = null, string? maniaGroup = null, string ruleset = "bms")
-        {
-            // Account notifications can stay scheduled while the overlay is hidden.
-            // Apply the latest owner before opening a new read so those notifications cannot cancel it.
-            applyState(service.State);
-            cancelOperation();
-            Show();
-            if (maniaGroup != null)
-                openBoard(md5, maniaGroup, title);
-            else if (ruleset == "mania")
-                openManiaConditions(md5, title);
-            else
-                openReferenceBoard(md5, title, condition);
+            group = id;
+            navigate(View.Board);
         }
 
         public void ShowRoute(OmsPageRoute route)
@@ -436,26 +417,6 @@ namespace osu.Game.Overlays
         {
             ReturnAction = null;
             Hide();
-        }
-
-        private void openManiaConditions(string md5, string title)
-        {
-            cancelOperation();
-            chartMd5 = md5;
-            chartTitle = title;
-            group = null;
-            navigate(View.ManiaConditions);
-        }
-
-        private void openReferenceBoard(string md5, string title, string? condition = null)
-        {
-            cancelOperation();
-            chartMd5 = md5;
-            chartTitle = title;
-            selectedSources = null;
-            boardMode = condition == null ? "reference" : "comparable";
-            conditionId = condition;
-            navigate(View.ReferenceBoard);
         }
 
         private void onBeatmapChanged(ValueChangedEvent<WorkingBeatmap> change) => Schedule(() =>

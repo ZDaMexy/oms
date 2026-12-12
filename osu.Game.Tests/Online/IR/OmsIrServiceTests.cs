@@ -308,6 +308,10 @@ namespace osu.Game.Tests.Online.IR
             Assert.That(service.State.CurrentAccountPendingCount, Is.Zero);
             Assert.That(service.GetPendingPlays(1), Is.Empty);
             Assert.That(service.GetPendingPlays(2), Is.Empty);
+            string beforeRetry = service.State.Message;
+            await service.RetryPendingAsync();
+            Assert.That(service.State.Message, Is.EqualTo(beforeRetry));
+            Assert.That(service.State.WaitingOtherAccountCount, Is.EqualTo(1));
         }
 
         [TestCase(HttpStatusCode.UnprocessableEntity, "unsupported_mod")]
@@ -679,7 +683,11 @@ namespace osu.Game.Tests.Online.IR
             await waitUntil(() => requests >= 1 && !service.State.Enabled && !service.State.Busy);
             await Task.Delay(100);
             Assert.That(requests, Is.EqualTo(1));
+            var failure = Assert.Throws<OmsIrException>(() => { _ = service.RetryPendingAsync(); });
+            Assert.That(failure!.Code, Is.EqualTo("storage_error"));
+            service.ReportLocalFailure("another local message");
             Assert.That(service.State.Message, Does.Contain("已暂停 IR"));
+            Assert.That(requests, Is.EqualTo(1));
             Assert.That(service.State.PendingCount, Is.EqualTo(3));
             Assert.That(Directory.EnumerateFiles(storage.GetFullPath("oms-ir/pending"), "*.json").Select(path => (string?)JObject.Parse(File.ReadAllText(path))["body"]),
                 Is.EquivalentTo(plays.Select(play => play.Payload.ToString(Formatting.None))));
@@ -934,6 +942,16 @@ namespace osu.Game.Tests.Online.IR
             Assert.That(service.State.Account?.Id, Is.EqualTo(1));
             Assert.That(service.CaptureSubmissionTarget()?.ServiceUri, Is.EqualTo(OmsIrService.ServiceOrigin));
             Assert.That(credentials.Values[legacyTarget].UserId, Is.EqualTo(99));
+        }
+
+        [Test]
+        public void PublicBoardNetworkErrorDoesNotClaimAScoreWasSaved()
+        {
+            using var http = new HttpClient(new Handler((_, _) => throw new HttpRequestException("offline")));
+            using var service = new OmsIrService(storage, http, credentials);
+            var failure = Assert.ThrowsAsync<OmsIrException>(async () => await service.GetChartScoresAsync(new string('a', 32), new string('b', 64)));
+            Assert.That(failure!.Code, Is.EqualTo("connection_failed"));
+            Assert.That(failure.Message, Does.Contain("网络").And.Not.Contain("成绩").And.Not.Contain("待交"));
         }
 
         [Test]

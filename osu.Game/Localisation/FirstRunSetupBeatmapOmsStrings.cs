@@ -10,49 +10,49 @@ namespace osu.Game.Localisation
         private const string prefix = @"osu.Game.Localisation.FirstRunSetupBeatmapScreen";
 
         /// <summary>
-        /// "获取谱面"
+        /// "Get beatmaps"
         /// </summary>
-        public static LocalisableString Header => new TranslatableString(getKey(@"header"), @"获取谱面");
+        public static LocalisableString Header => new TranslatableString(getKey("header"), "Get beatmaps");
 
         /// <summary>
-        /// "您可以从以下地址直接获取 mania 或 bms 谱面。"
+        /// "You can also download beatmaps from these websites."
         /// </summary>
-        public static LocalisableString Description => new TranslatableString(getKey(@"description"), @"您可以从以下地址直接获取 mania 或 bms 谱面。");
+        public static LocalisableString Description => new TranslatableString(getKey("description"), "You can also download beatmaps from these websites.");
 
         /// <summary>
-        /// "mania"
+        /// "osu!mania"
         /// </summary>
-        public static LocalisableString ManiaHeader => new TranslatableString(getKey(@"mania_header"), @"mania");
+        public static LocalisableString ManiaHeader => new TranslatableString(getKey("mania_header"), "osu!mania");
 
         /// <summary>
-        /// "打开 osu! 官方谱面站"
+        /// "Open the osu! beatmap listing"
         /// </summary>
-        public static LocalisableString ManiaOfficialButton => new TranslatableString(getKey(@"mania_official_button"), @"打开 osu! 官方谱面站");
+        public static LocalisableString ManiaOfficialButton => new TranslatableString(getKey("mania_official_button"), "Open the osu! beatmap listing");
 
         /// <summary>
-        /// "Open Sayobot beatmap mirror"
+        /// "Open the Sayobot mirror"
         /// </summary>
-        public static LocalisableString ManiaSayobotButton => new TranslatableString(getKey(@"mania_sayobot_button"), @"Open Sayobot beatmap mirror");
+        public static LocalisableString ManiaSayobotButton => new TranslatableString(getKey("mania_sayobot_button"), "Open the Sayobot mirror");
 
         /// <summary>
-        /// "bms"
+        /// "BMS / PMS"
         /// </summary>
-        public static LocalisableString BmsHeader => new TranslatableString(getKey(@"bms_header"), @"bms");
+        public static LocalisableString BmsHeader => new TranslatableString(getKey("bms_header"), "BMS / PMS");
 
         /// <summary>
-        /// "Open hakura bms"
+        /// "Open Hakula BMS"
         /// </summary>
-        public static LocalisableString BmsDownloadButton => new TranslatableString(getKey(@"bms_download_button"), @"Open hakura bms");
+        public static LocalisableString BmsDownloadButton => new TranslatableString(getKey("bms_download_button"), "Open Hakula BMS");
 
         /// <summary>
-        /// "下载到的谱面，请将 mania 或 bms 谱面文件解压至 oms 游戏目录的 /chartmania 或 /chartbms 下，后续请在 设置-维护-内部谱库-扫描内部谱库 选项进行扫描添加。"
+        /// "For manual downloads, extract osu!mania beatmaps to chartmania and BMS or PMS charts to chartbms in your OMS data folder. Under Settings → Maintenance → Internal Library, choose “Scan Internal Libraries (Incremental)”."
         /// </summary>
-        public static LocalisableString ImportInstructions => new TranslatableString(getKey(@"import_instructions"), @"下载到的谱面，请将 mania 或 bms 谱面文件解压至 oms 游戏目录的 /chartmania 或 /chartbms 下，后续请在 设置-维护-内部谱库-扫描内部谱库 选项进行扫描添加。");
+        public static LocalisableString ImportInstructions => new TranslatableString(getKey("import_instructions"), "For manual downloads, extract osu!mania beatmaps to chartmania and BMS or PMS charts to chartbms in your OMS data folder. Under Settings → Maintenance → Internal Library, choose “Scan Internal Libraries (Incremental)”.");
 
         /// <summary>
-        /// "The above pages link to external websites and are unrelated to the OMS project. If you manage one of the above sites and do not wish it to appear here, please contact the developers promptly. We sincerely apologise."
+        /// "These sites are independent of OMS. Site owners can contact the developers to remove a link."
         /// </summary>
-        public static LocalisableString ExternalLinkDisclaimer => new TranslatableString(getKey(@"external_link_disclaimer"), @"The above pages link to external websites and are unrelated to the OMS project. If you manage one of the above sites and do not wish it to appear here, please contact the developers promptly. We sincerely apologise.");
+        public static LocalisableString ExternalLinkDisclaimer => new TranslatableString(getKey("external_link_disclaimer"), "These sites are independent of OMS. Site owners can contact the developers to remove a link.");
 
         /// <summary>
         /// "Playable beatmap sets: {0}"

@@ -44,6 +44,8 @@ D01～D09 修订 3 已采纳，OMS M1 / M4 的实际保存 Mod 投射、来源�
 
 ## 最近一次验证
 
+12 月 12 日从个人记录进入谱面榜，核对原生页面、网页与计分条件。离线查榜只提示查询失败。当前账号没有待上传成绩时不能点重试，保存待上传记录失败时继续暂停上传。见[隔离验证](../../mainline/CHANGELOG.md#2026-12-12-客户端操作与开销)。
+
 12 月 10 日在隔离账号中验证了[逐局待交](CHANGELOG.md#2026-12-10-本账号逐局待交明细)、重试、退出和切换账号。Ginger Rush 两张原谱与 Sayobot 一张原谱已在隔离窗口完成[下载、入库与自动结算](../P1-A/DEVELOPMENT_STATUS.md#最近一次验证)。616 当次查询返回 HTTP 502。
 
 五模式见[12 月 1 日记录](../../other/OMS_PLAY_MODES_20261201.md)。10 月 12 日的四张图只覆盖控件和内容宽度，实际窗口缩放仍待验。见[原来源勘误](../../../../oms-server/oms_client_bridge_md/doc_md/other/oms-beatmap-browser-mode-snapshot-20261012.md#证据范围勘误)和[原布局来源](../../../../oms-server/oms_client_bridge_md/doc_md/other/oms-beatmap-browser-lazer-snapshot-20261012.md#证据范围勘误)。

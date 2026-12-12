@@ -44,7 +44,7 @@ namespace osu.Game.Overlays
             AddStep<ScreenKeyBindings>();
 
             Header.Title = FirstRunSetupOverlayStrings.FirstRunSetupTitle;
-            Header.Description = FirstRunSetupOverlayStrings.FirstRunSetupDescription;
+            Header.Description = FirstRunSetupOverlayOmsStrings.FirstRunSetupDescription;
         }
 
         protected override void LoadComplete()

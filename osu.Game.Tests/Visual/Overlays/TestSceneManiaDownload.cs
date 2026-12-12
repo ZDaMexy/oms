@@ -25,6 +25,7 @@ using osu.Framework.Testing;
 using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.Drawables.Cards;
 using osu.Game.Graphics.UserInterface;
+using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Localisation;
 using osu.Game.Online;
 using osu.Game.Online.API;
@@ -36,6 +37,7 @@ using osu.Game.Overlays.BeatmapListing;
 using osu.Game.Overlays.Notifications;
 using osu.Game.Overlays.FirstRunSetup;
 using osu.Game.Overlays.Settings;
+using osu.Game.Overlays.Settings.Sections.Input;
 using osu.Game.Overlays.Settings.Sections.Maintenance;
 using osu.Game.Overlays.Toolbar;
 using osu.Game.Rulesets;
@@ -103,6 +105,32 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("external folder settings are ready", () => Game.FirstRunOverlay.CurrentScreen is ScreenImportFromStable screen
                 && screen.ChildrenOfType<ExternalLibrarySettings>().SingleOrDefault()?.IsLoaded == true);
             AddAssert("external library flow stays offline", () => metadata.Requests == 0 && bmsMetadata.Requests == 0);
+        }
+
+        [Test]
+        public void TestFirstRunKeepsKeyCountButChangesBindingsWithMode()
+        {
+            openFirstRunChartStep();
+            AddStep("continue to folders", () => Game.FirstRunOverlay.NextButton!.TriggerClick());
+            AddUntilStep("folders loaded", () => Game.FirstRunOverlay.CurrentScreen is ScreenImportFromStable { IsLoaded: true });
+            AddStep("continue to difficulty tables", () => Game.FirstRunOverlay.NextButton!.TriggerClick());
+            AddUntilStep("tables ready", () => Game.FirstRunOverlay.CurrentScreen is ScreenBehaviour { IsLoaded: true });
+            AddStep("select a table without importing", () => Game.FirstRunOverlay.CurrentScreen!.ChildrenOfType<SettingsCheckbox>().First().Current.Value = true);
+            AddUntilStep("import available", () => Game.FirstRunOverlay.CurrentScreen!.ChildrenOfType<SettingsButtonV2>().Single().Enabled.Value);
+            AddStep("continue to key bindings", () => Game.FirstRunOverlay.NextButton!.TriggerClick());
+            AddUntilStep("bindings loaded", () => Game.FirstRunOverlay.CurrentScreen is ScreenKeyBindings { IsLoaded: true });
+            AddStep("choose osu!mania", () => scope().Value = "osu!mania");
+            AddStep("choose 7K", () => layout().Value = "7K");
+            AddUntilStep("mania bindings shown", () => displayedRuleset() == "mania");
+            AddStep("switch to BMS with the same key count", () => scope().Value = "BMS");
+            AddUntilStep("BMS 7K bindings replace mania", () => layout().Value == "7K" && displayedRuleset() == "bms");
+            AddStep("switch back to osu!mania", () => scope().Value = "osu!mania");
+            AddUntilStep("mania 7K bindings restored", () => layout().Value == "7K" && displayedRuleset() == "mania");
+
+            FormDropdown<string> selector(int index) => Game.FirstRunOverlay.CurrentScreen!.ChildrenOfType<FormDropdown<string>>().ElementAt(index);
+            osu.Framework.Bindables.Bindable<string> scope() => selector(0).Current;
+            osu.Framework.Bindables.Bindable<string> layout() => selector(1).Current;
+            string? displayedRuleset() => Game.FirstRunOverlay.CurrentScreen!.ChildrenOfType<VariantBindingsSubsection>().SingleOrDefault()?.Ruleset.ShortName;
         }
 
         private void openFirstRunChartStep()
@@ -863,9 +891,12 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("failed retry settles", () => failed!.Completion.IsCompleted);
             AddAssert("failed retry retains selected bid", () => failed!.RequestedBeatmapId == another_bid && failed.Progress.State == ManiaDownloadState.Failed);
             AddUntilStep("failed card can retry", () => hasCardAction("Retry"));
+            const string source_failure = "Sayobot could not provide this package. Please retry later.";
+            AddAssert("the card only offers the available source", () => overlay.Cards.Single().ChildrenOfType<SpriteText>()
+                .Any(sprite => sprite.IsPresent && sprite.Text.ToString() == source_failure));
             AddUntilStep("player-facing download failure explains retry", () => Game.Notifications.ChildrenOfType<SimpleErrorNotification>().Any(notification =>
                 notification.Text.ToString().Contains("OMS Mania Download", StringComparison.Ordinal)
-                && notification.Text.ToString().Contains("Download or import failed. Please retry.", StringComparison.Ordinal)));
+                && notification.Text.ToString().Contains(source_failure, StringComparison.Ordinal)));
             AddAssert("download failure has no duplicate source diagnostic", () => !Game.Notifications.ChildrenOfType<SimpleErrorNotification>().Any(notification =>
                 notification.Text.ToString().Contains("Sayobot mania package download or import failed.", StringComparison.Ordinal)));
             AddStep("retry original package again", () =>

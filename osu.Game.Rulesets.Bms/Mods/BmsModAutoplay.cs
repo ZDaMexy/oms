@@ -6,7 +6,6 @@ using System.Linq;
 using osu.Framework.Localisation;
 using osu.Game.Beatmaps;
 using osu.Game.Localisation;
-using osu.Game.Replays;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.Replays;
 using osu.Game.Rulesets.Mods;
@@ -26,7 +25,7 @@ namespace osu.Game.Rulesets.Bms.Mods
             if (beatmap is not BmsBeatmap bmsBeatmap)
                 throw new ArgumentException("BMS autoplay requires a BMS beatmap.", nameof(beatmap));
 
-            return new ModReplayData(new BmsGeneratedAutoplayReplay(new BmsAutoGenerator(bmsBeatmap).Generate()), new ModCreatedUser { Username = @"autoplay" });
+            return new ModReplayData(BmsAutoGenerator.Generate(bmsBeatmap), new ModCreatedUser { Username = @"autoplay" });
         }
     }
 }

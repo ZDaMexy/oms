@@ -3,9 +3,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
+using System.IO;
 using System.Linq;
-using System.Reflection;
+using System.Net.Http;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics;
@@ -13,14 +16,16 @@ using osu.Framework.Graphics.Containers;
 using osu.Framework.Localisation;
 using osu.Framework.Logging;
 using osu.Framework.Platform;
+using osu.Game.Beatmaps;
+using osu.Game.Database;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterfaceV2;
-using osu.Game.Database;
 using osu.Game.Localisation;
 using osu.Game.Overlays.Notifications;
 using osu.Game.Overlays.Settings;
+using osu.Game.Rulesets;
 using osu.Game.Utils;
 using osuTK;
 using osuTK.Graphics;
@@ -30,15 +35,12 @@ namespace osu.Game.Overlays.FirstRunSetup
     [LocalisableDescription(typeof(FirstRunSetupOverlayOmsStrings), nameof(FirstRunSetupOverlayOmsStrings.DifficultyTableSetupTitle))]
     public partial class ScreenBehaviour : WizardScreen
     {
-        private const string bmsDifficultyTableManagerTypeName = "osu.Game.Rulesets.Bms.DifficultyTable.BmsDifficultyTableManager";
-        private const string bmsRulesetAssemblyName = "osu.Game.Rulesets.Bms";
-
-        private readonly BindableBool importInProgress = new BindableBool();
+        private bool importing;
         private readonly List<PresetSelectionRow> presetRows = new List<PresetSelectionRow>();
 
         private SettingsButtonV2 importButton = null!;
-        private OsuSpriteText statusText = null!;
-        private DifficultyTableManagerAdapter? tableManager;
+        private OsuTextFlowContainer statusText = null!;
+        private IBmsDifficultyTableImporter? importer;
 
         [Resolved]
         private Storage storage { get; set; } = null!;
@@ -50,19 +52,20 @@ namespace osu.Game.Overlays.FirstRunSetup
         private INotificationOverlay? notificationOverlay { get; set; }
 
         [BackgroundDependencyLoader]
-        private void load()
+        private void load(RulesetStore rulesets)
         {
+            importer = rulesets.GetRuleset("bms")?.CreateInstance() as IBmsDifficultyTableImporter;
             Content.Children = new Drawable[]
             {
                 new OsuTextFlowContainer(cp => cp.Font = OsuFont.Default.With(size: CONTENT_FONT_SIZE))
                 {
-                    Text = "oms内置了一些难度表，你可以在此处选择启用。",
+                    Text = "勾选要用的难度表，再点击「导入所选难度表」。导入后可以按表内等级选歌。",
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y
                 },
                 new OsuTextFlowContainer(cp => cp.Font = OsuFont.Default.With(size: 12))
                 {
-                    Text = "以下难度表均来自 zris 先生主页的难度表镜像，zris的主页：zris.work",
+                    Text = "难度表由 zris.work 提供。点击导入时才会联网。",
                     Colour = OverlayColourProvider.Content2,
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y
@@ -76,15 +79,12 @@ namespace osu.Game.Overlays.FirstRunSetup
                     Text = "导入所选难度表",
                     Action = importSelectedPresets,
                 },
-                new Container
+                statusText = new OsuTextFlowContainer(cp => cp.Font = OsuFont.GetFont(size: 14, weight: FontWeight.SemiBold))
                 {
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y,
-                    Child = statusText = new OsuSpriteText
-                    {
-                        Font = OsuFont.GetFont(size: 14, weight: FontWeight.SemiBold),
-                        Colour = OverlayColourProvider.Content2,
-                    },
+                    Colour = OverlayColourProvider.Content2,
+                    Text = importer == null ? "无法加载 BMS，暂时不能导入难度表。" : string.Empty,
                 },
                 createPresetGroup("SP 7K", sp7kPresets),
                 createPresetGroup("DP 14K", dp14kPresets),
@@ -92,19 +92,10 @@ namespace osu.Game.Overlays.FirstRunSetup
                 createPresetGroup("PMS 9K", pms9kPresets),
             };
 
-            importInProgress.BindValueChanged(_ => updateActionState(), true);
-
             foreach (var row in presetRows)
                 row.Current.BindValueChanged(_ => updateActionState());
-        }
 
-        protected override void LoadComplete()
-        {
-            base.LoadComplete();
-
-            statusText.Text = "正在加载难度表管理器...";
-            importButton.Enabled.Value = false;
-            _ = initialiseTableManagerAsync();
+            updateActionState();
         }
 
         private Drawable createPresetGroup(string title, IEnumerable<DifficultyTablePreset> presets)
@@ -143,166 +134,63 @@ namespace osu.Game.Overlays.FirstRunSetup
             };
         }
 
-        private async Task initialiseTableManagerAsync()
-        {
-            try
-            {
-                tableManager = await DifficultyTableManagerAdapter.CreateAsync(storage, realm).ConfigureAwait(true);
-
-                if (IsDisposed)
-                    return;
-
-                statusText.Text = "勾选需要启用的难度表后，点击“导入所选难度表”。";
-                updateActionState();
-            }
-            catch (Exception ex)
-            {
-                Logger.Error(ex, "Failed to initialise difficulty table manager from the first-run setup overlay.");
-
-                if (IsDisposed)
-                    return;
-
-                statusText.Text = $"难度表管理器加载失败：{DifficultyTableImportErrorFormatter.Format(ex)}";
-                updateActionState();
-            }
-        }
-
         private void updateActionState()
-            => importButton.Enabled.Value = tableManager != null && !importInProgress.Value && presetRows.Any(row => row.Current.Value);
+            => importButton.Enabled.Value = importer != null && !importing && presetRows.Any(row => row.Current.Value);
 
         private async void importSelectedPresets()
         {
-            if (tableManager == null || importInProgress.Value)
+            if (!importButton.Enabled.Value)
                 return;
 
-            var selectedPresets = presetRows.Where(row => row.Current.Value)
-                                            .Select(row => row.Preset)
-                                            .ToList();
+            var selected = presetRows.Where(row => row.Current.Value).ToArray();
+            importing = true;
+            updateActionState();
 
-            if (selectedPresets.Count == 0)
+            var failures = new List<string>();
+            foreach (var row in selected)
+                row.Current.Disabled = true;
+
+            for (int i = 0; i < selected.Length; i++)
             {
-                notificationOverlay?.Post(new SimpleNotification
-                {
-                    Text = "请先勾选至少一个难度表。"
-                });
-                return;
-            }
-
-            importInProgress.Value = true;
-
-            int successCount = 0;
-            List<string> failures = new List<string>();
-
-            for (int i = 0; i < selectedPresets.Count; i++)
-            {
-                DifficultyTablePreset preset = selectedPresets[i];
-                statusText.Text = $"正在导入 {i + 1}/{selectedPresets.Count}：{preset.Name}";
+                var row = selected[i];
+                var preset = row.Preset;
+                string progress = $"正在导入 {preset.Name}（{i + 1}/{selected.Length}）";
+                Schedule(() => statusText.Text = progress);
 
                 try
                 {
-                    await tableManager.ImportFromPath(preset.Url).ConfigureAwait(true);
-                    successCount++;
+                    await importer!.ImportDifficultyTableAsync(storage, realm, preset.Url).ConfigureAwait(false);
+                    Schedule(() =>
+                    {
+                        row.Current.Disabled = false;
+                        row.Current.Value = false;
+                    });
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or HttpRequestException
+                                               or TaskCanceledException or InvalidOperationException or JsonException or DbException or FormatException)
                 {
-                    Logger.Error(ex, $"Failed to import difficulty table preset '{preset.Name}'.");
+                    Logger.Log($"Could not import difficulty table '{preset.Name}'.\n{ex}", LoggingTarget.Network);
                     failures.Add($"{preset.Name}：{DifficultyTableImportErrorFormatter.Format(ex)}");
+                    Schedule(() => row.Current.Disabled = false);
                 }
             }
 
-            if (IsDisposed)
-                return;
-
-            importInProgress.Value = false;
-            string completionSummary = failures.Count == 0
-                ? $"已完成导入，共 {successCount} 个难度表。"
-                : buildFailureSummary(successCount, failures);
-
-            statusText.Text = completionSummary;
-
-            if (failures.Count == 0)
+            Schedule(() =>
             {
-                notificationOverlay?.Post(new ProgressCompletionNotification
-                {
-                    Text = completionSummary,
-                });
-            }
-            else
-            {
-                notificationOverlay?.Post(new SimpleErrorNotification
-                {
-                    Text = completionSummary,
-                });
-            }
-        }
-
-        private static string buildFailureSummary(int successCount, IReadOnlyList<string> failures)
-        {
-            if (failures.Count == 0)
-                return $"已完成导入，共 {successCount} 个难度表。";
-
-            if (failures.Count == 1)
-                return failures[0];
-
-            string summary = $"导入完成：成功 {successCount} 个，失败 {failures.Count} 个。";
-            string details = string.Join("；", failures.Take(2));
-
-            return failures.Count > 2
-                ? $"{summary} {details}；另有 {failures.Count - 2} 个失败。"
-                : $"{summary} {details}";
+                importing = false;
+                updateActionState();
+                string summary = failures.Count == 0
+                    ? $"已导入 {selected.Length} 个难度表。"
+                    : $"已导入 {selected.Length - failures.Count} 个难度表，{failures.Count} 个失败。可直接重试已勾选的表。\n"
+                      + string.Join("\n", failures.Take(2));
+                statusText.Text = summary;
+                notificationOverlay?.Post(failures.Count == 0
+                    ? new ProgressCompletionNotification { Text = summary }
+                    : new SimpleErrorNotification { Text = summary });
+            });
         }
 
         private sealed record DifficultyTablePreset(string Name, string Url);
-
-        private sealed class DifficultyTableManagerAdapter
-        {
-            private readonly object manager;
-            private readonly MethodInfo importFromPathMethod;
-
-            private DifficultyTableManagerAdapter(object manager, MethodInfo importFromPathMethod)
-            {
-                this.manager = manager;
-                this.importFromPathMethod = importFromPathMethod;
-            }
-
-            public static async Task<DifficultyTableManagerAdapter> CreateAsync(Storage storage, RealmAccess realmAccess)
-            {
-                var managerType = resolveManagerType();
-
-                var getSharedAsyncMethod = managerType.GetMethod("GetSharedAsync", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Storage), typeof(RealmAccess), typeof(System.Threading.CancellationToken) }, null)
-                                           ?? throw new MissingMethodException(managerType.FullName, "GetSharedAsync");
-
-                var importFromPathMethod = managerType.GetMethod("ImportFromPath", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(string), typeof(Guid?), typeof(bool), typeof(System.Threading.CancellationToken) }, null)
-                                           ?? throw new MissingMethodException(managerType.FullName, "ImportFromPath");
-
-                var task = (Task)getSharedAsyncMethod.Invoke(null, new object?[] { storage, realmAccess, default(System.Threading.CancellationToken) })!;
-                await task.ConfigureAwait(false);
-
-                object manager = task.GetType().GetProperty("Result")?.GetValue(task)
-                                 ?? throw new InvalidOperationException("BMS 难度表管理器初始化失败。");
-
-                return new DifficultyTableManagerAdapter(manager, importFromPathMethod);
-            }
-
-            public async Task ImportFromPath(string path)
-            {
-                var task = (Task)importFromPathMethod.Invoke(manager, new object?[] { path, null, true, default(System.Threading.CancellationToken) })!;
-                await task.ConfigureAwait(false);
-            }
-
-            private static Type resolveManagerType()
-            {
-                var managerType = Type.GetType($"{bmsDifficultyTableManagerTypeName}, {bmsRulesetAssemblyName}", throwOnError: false);
-
-                if (managerType != null)
-                    return managerType;
-
-                var assembly = Assembly.Load(bmsRulesetAssemblyName);
-
-                return assembly.GetType(bmsDifficultyTableManagerTypeName, throwOnError: true)
-                       ?? throw new InvalidOperationException("未找到 BMS 难度表模块，请确认 BMS ruleset 已被加载。");
-            }
-        }
 
         private partial class PresetSelectionRow : CompositeDrawable
         {

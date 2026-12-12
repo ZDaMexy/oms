@@ -8,9 +8,5 @@ namespace osu.Game.Rulesets.Bms.Replays
     // Saved replays are deserialised as Replay; their score data owns the historical TOTAL rules.
     internal sealed class BmsGeneratedAutoplayReplay : Replay
     {
-        public BmsGeneratedAutoplayReplay(Replay generated)
-        {
-            Frames = generated.Frames;
-        }
     }
 }

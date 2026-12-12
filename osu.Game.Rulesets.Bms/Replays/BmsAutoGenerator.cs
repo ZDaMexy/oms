@@ -2,123 +2,61 @@
 
 using System.Collections.Generic;
 using System.Linq;
-using osu.Framework.Extensions.ObjectExtensions;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.Input;
 using osu.Game.Rulesets.Bms.Objects;
-using osu.Game.Rulesets.Objects;
-using osu.Game.Rulesets.Replays;
 
 namespace osu.Game.Rulesets.Bms.Replays
 {
-    internal class BmsAutoGenerator : AutoGenerator<BmsReplayFrame>
+    internal static class BmsAutoGenerator
     {
-        public const double RELEASE_DELAY = 20;
-
-        public new BmsBeatmap Beatmap => (BmsBeatmap)base.Beatmap;
-
-        private readonly List<BmsHitObject> playableObjects;
-
-        public BmsAutoGenerator(BmsBeatmap beatmap)
-            : base(beatmap)
+        public static BmsGeneratedAutoplayReplay Generate(BmsBeatmap beatmap)
         {
-            playableObjects = beatmap.HitObjects.OfType<BmsHitObject>().ToList();
-        }
+            var replay = new BmsGeneratedAutoplayReplay();
+            var notes = beatmap.HitObjects.OfType<BmsHitObject>().ToArray();
+            var points = new (double Time, BmsAction Action, bool Pressed)[notes.Length * 2];
+            var nextStarts = new Dictionary<(int Lane, bool Scratch), double>();
 
-        protected override void GenerateFrames()
-        {
-            if (playableObjects.Count == 0)
-                return;
+            // Work backwards to find the next press on each lane, keeping the original order for ties.
+            for (int i = notes.Length - 1; i >= 0; i--)
+            {
+                var note = notes[i];
+                var lane = (note.LaneIndex, note.IsScratch);
+                var action = BmsActionExtensions.GetLaneAction(beatmap.BmsInfo.Keymode, note.LaneIndex, note.IsScratch);
+                double nextStart = nextStarts.GetValueOrDefault(lane, double.PositiveInfinity);
+                points[2 * i] = (note.StartTime, action, true);
+                points[2 * i + 1] = (releaseTime(note, nextStart), action, false);
+                nextStarts[lane] = note.StartTime;
+            }
 
-            var pointGroups = generateActionPoints().GroupBy(point => point.Time).OrderBy(group => group.First().Time);
             var actions = new List<BmsAction>();
+            double? time = null;
 
-            foreach (var group in pointGroups)
+            foreach (var point in points.OrderBy(point => point.Time))
             {
-                foreach (var point in group)
-                {
-                    switch (point)
-                    {
-                        case HitPoint:
-                            actions.Add(point.Action);
-                            break;
+                if (time.HasValue && time.Value != point.Time)
+                    replay.Frames.Add(new BmsReplayFrame(time.Value, actions));
 
-                        case ReleasePoint:
-                            actions.Remove(point.Action);
-                            break;
-                    }
-                }
-
-                Frames.Add(new BmsReplayFrame(group.First().Time, actions.ToArray()));
-            }
-        }
-
-        private IEnumerable<IActionPoint> generateActionPoints()
-        {
-            for (int i = 0; i < playableObjects.Count; i++)
-            {
-                var currentObject = playableObjects[i];
-                var action = BmsActionExtensions.GetLaneAction(Beatmap.BmsInfo.Keymode, currentObject.LaneIndex, currentObject.IsScratch);
-                var nextObject = GetNextObject(i) as BmsHitObject;
-                double releaseTime = calculateReleaseTime(currentObject, nextObject);
-
-                yield return new HitPoint { Time = currentObject.StartTime, Action = action };
-                yield return new ReleasePoint { Time = releaseTime, Action = action };
-            }
-        }
-
-        private static double calculateReleaseTime(BmsHitObject currentObject, BmsHitObject? nextObject)
-        {
-            double endTime = currentObject.GetEndTime();
-            double releaseDelay = RELEASE_DELAY;
-
-            if (currentObject is BmsHoldNote holdNote)
-            {
-                if (holdNote.Duration > 0)
-                    return endTime;
-
-                releaseDelay = 1;
+                time = point.Time;
+                if (point.Pressed)
+                    actions.Add(point.Action);
+                else
+                    actions.Remove(point.Action);
             }
 
-            bool canDelayKeyUpFully = nextObject == null || nextObject.StartTime > endTime + releaseDelay;
+            if (time.HasValue)
+                replay.Frames.Add(new BmsReplayFrame(time.Value, actions));
 
-            return endTime + (canDelayKeyUpFully ? releaseDelay : (nextObject.AsNonNull().StartTime - endTime) * 0.9);
+            return replay;
         }
 
-        protected override HitObject? GetNextObject(int currentIndex)
+        private static double releaseTime(BmsHitObject note, double nextStart)
         {
-            var currentObject = playableObjects[currentIndex];
+            if (note is BmsHoldNote { Duration: > 0 } hold)
+                return hold.EndTime;
 
-            for (int i = currentIndex + 1; i < playableObjects.Count; i++)
-            {
-                var nextObject = playableObjects[i];
-
-                if (nextObject.LaneIndex == currentObject.LaneIndex && nextObject.IsScratch == currentObject.IsScratch)
-                    return nextObject;
-            }
-
-            return null;
-        }
-
-        private interface IActionPoint
-        {
-            double Time { get; set; }
-
-            BmsAction Action { get; set; }
-        }
-
-        private struct HitPoint : IActionPoint
-        {
-            public double Time { get; set; }
-
-            public BmsAction Action { get; set; }
-        }
-
-        private struct ReleasePoint : IActionPoint
-        {
-            public double Time { get; set; }
-
-            public BmsAction Action { get; set; }
+            double delay = note is BmsHoldNote ? 1 : 20;
+            return note.StartTime + (nextStart > note.StartTime + delay ? delay : (nextStart - note.StartTime) * 0.9);
         }
     }
 }

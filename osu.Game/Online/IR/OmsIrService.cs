@@ -107,7 +107,6 @@ namespace osu.Game.Online.IR
             catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 storageFailure = "待上传成绩无法读取，已暂停上传并保留原文件。本地游玩与保存照常。";
-                message = storageFailure;
             }
 
             if (storageFailure == null)
@@ -116,12 +115,12 @@ namespace osu.Game.Online.IR
                 {
                     session = credentials.Read(credentialTarget(ServiceOrigin));
                     if (session != null && queue?.RecoveryNotice == null)
-                        message = "已登录；原账号的待上传成绩会继续上传。";
+                        message = "已登录。待上传的成绩会自动续传。";
                 }
                 catch (Exception exception) when (exception is Win32Exception or IOException or InvalidDataException or PlatformNotSupportedException)
                 {
                     requiresLogin = true;
-                    message = "Windows 无法读取 IR 凭据，请重新登录；待交和本地成绩已保留。";
+                    message = "Windows 无法读取登录信息，请重新登录。本地成绩和待上传记录已保留。";
                 }
             }
 
@@ -166,7 +165,7 @@ namespace osu.Game.Online.IR
                 changedAccount = session?.UserId != loggedIn.UserId;
                 session = loggedIn;
                 requiresLogin = false;
-                message = "已登录；本局选定账号的成绩会在本地保存后补交。";
+                message = "已登录。新成绩会先保存在本地，再自动上传。";
             }
             wakeWorker(resetUploadBackoff: changedAccount);
             return true;
@@ -176,7 +175,7 @@ namespace osu.Game.Online.IR
         {
             Uri origin = ServiceOrigin;
             OmsIrSession? previous = session;
-            string resultMessage = "已退出登录；待交仍绑定原账号，本地游玩与保存照常。";
+            string resultMessage = "已退出登录。仍可在本地游玩和保存成绩，待上传的成绩会留在原账号下。";
             if (previous != null)
             {
                 try
@@ -186,8 +185,8 @@ namespace osu.Game.Online.IR
                 catch (OmsIrException exception)
                 {
                     resultMessage = exception.StatusCode == HttpStatusCode.Unauthorized
-                        ? "已退出登录；远端会话已失效，原账号待交保留。"
-                        : "已退出本机登录；未能确认远端会话撤销，原账号待交保留。";
+                        ? "已退出登录。待上传的成绩会留在原账号下。"
+                        : "本机已退出，无法确认服务器是否已注销本次登录。待上传的成绩会留在原账号下。";
                 }
                 deleteCredential(origin);
             }
@@ -214,7 +213,7 @@ namespace osu.Game.Online.IR
                     lock (queueLock)
                     {
                         if (queue == null || storageFailure != null)
-                            throw new OmsIrException("storage_error", storageFailure ?? "IR 待交存储不可用；本地成绩已保存。");
+                            throw new OmsIrException("storage_error", storageFailure ?? "本地成绩已保存，但无法写入待上传记录。");
                         try
                         {
                             DateTimeOffset nextAttempt = DateTimeOffset.UtcNow;
@@ -224,12 +223,12 @@ namespace osu.Game.Online.IR
                         }
                         catch (InvalidDataException exception)
                         {
-                            throw new OmsIrException("invalid_submission", "本局待交字段或大小不符合要求；本地成绩与原待交已保留。", innerException: exception);
+                            throw new OmsIrException("invalid_submission", "本局成绩的格式或大小不符合上传要求。本地成绩和原有待上传记录已保留。", innerException: exception);
                         }
                     }
                 }
             }, linked.Token).ConfigureAwait(false);
-            setMessage("本地成绩已保存，IR 待交已保全并绑定开局时的账号。");
+            setMessage("成绩已保存在本地，将用开局时的账号上传。");
             publish();
             wakeWorker();
         }
@@ -239,8 +238,6 @@ namespace osu.Game.Online.IR
             ObjectDisposedException.ThrowIf(disposed, this);
             cancellationToken.ThrowIfCancellationRequested();
             OmsIrState snapshot = State;
-            if (!snapshot.Enabled || snapshot.Account == null || snapshot.RequiresLogin)
-                throw new OmsIrException("login_required", "请登录原账号后重试。待上传成绩仍已保留。");
 
             try
             {
@@ -248,10 +245,15 @@ namespace osu.Game.Online.IR
                 {
                     lock (stateLock)
                     {
+                        Uri origin = requireOrigin();
+                        if (snapshot.Account == null || snapshot.RequiresLogin)
+                            throw new OmsIrException("login_required", "请登录原账号重试。待上传的成绩已保留。");
+
                         // A completed login can own the session before its updated UI snapshot is published.
                         if (session == null || requiresLogin || session.UserId != snapshot.Account.Id)
                             throw new OmsIrException("login_required", "账号已变化，请登录原账号后重试。待上传成绩仍已保留。");
-                        var target = new OmsIrSubmissionTarget(ServiceOrigin, session.UserId);
+
+                        var target = new OmsIrSubmissionTarget(origin, session.UserId);
                         DateTimeOffset nextAttempt = DateTimeOffset.UtcNow;
                         if (uploadBackoff is { } backoff && backoff.Target == target)
                         {
@@ -263,9 +265,11 @@ namespace osu.Game.Online.IR
                         }
                         lock (queueLock)
                         {
-                            if (queue == null || storageFailure != null)
-                                throw new OmsIrException("storage_error", storageFailure ?? "IR 待交存储不可用。");
-                            foreach (OmsIrQueueEntry entry in queue.Entries.Where(entry => matches(entry, target.ServiceUri, target.UserId)).ToArray())
+                            var pending = queue!.Entries.Where(entry => matches(entry, target.ServiceUri, target.UserId)).ToArray();
+                            if (pending.Length == 0)
+                                return Task.CompletedTask;
+
+                            foreach (OmsIrQueueEntry entry in pending)
                                 queue.Replace(entry with { Attempts = 0, NextAttempt = nextAttempt, BlockedReason = null });
                         }
                     }
@@ -285,7 +289,7 @@ namespace osu.Game.Online.IR
                 publish();
                 throw new OmsIrException("storage_error", State.Message, innerException: exception);
             }
-            setMessage("已安排原账号待交重试；其他账号的待交不会改归属。");
+            setMessage("本账号的待上传成绩会按服务器允许的时间重试。");
             publish();
             wakeWorker();
             return Task.CompletedTask;
@@ -423,7 +427,7 @@ namespace osu.Game.Online.IR
             return ServiceOrigin;
         }
 
-        private OmsIrSession requireSession() => session ?? throw new OmsIrException("login_required", "请登录原账号；待交仍已保留。");
+        private OmsIrSession requireSession() => session ?? throw new OmsIrException("login_required", "请登录原账号。");
 
         private async Task<JObject> authenticatedAsync(HttpMethod method, string path, string? body, CancellationToken token, string apiVersion = "v1")
         {
@@ -445,7 +449,7 @@ namespace osu.Game.Online.IR
                 catch (OmsIrException retryException) when (retryException.StatusCode == HttpStatusCode.Unauthorized)
                 {
                     invalidateSession(origin);
-                    throw new OmsIrException("login_required", "登录已失效，请重新登录原账号；待交仍已保留。", HttpStatusCode.Unauthorized);
+                    throw new OmsIrException("login_required", "登录已失效，请重新登录原账号。", HttpStatusCode.Unauthorized);
                 }
             }
         }
@@ -461,14 +465,14 @@ namespace osu.Game.Online.IR
             catch (OmsIrException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized)
             {
                 invalidateSession(origin);
-                throw new OmsIrException("login_required", "登录已失效，请重新登录原账号；待交仍已保留。", HttpStatusCode.Unauthorized);
+                throw new OmsIrException("login_required", "登录已失效，请重新登录原账号。", HttpStatusCode.Unauthorized);
             }
 
             OmsIrSession refreshed = decodeSession(response);
             if (refreshed.UserId != previous.UserId)
             {
                 invalidateSession(origin);
-                throw new OmsIrException("session_identity_changed", "服务返回了不同账号，会话已停止；请重新登录原账号，待交仍已保留。", HttpStatusCode.Unauthorized);
+                throw new OmsIrException("session_identity_changed", "服务器返回的账号不一致。已停止本次登录，请重新登录原账号。", HttpStatusCode.Unauthorized);
             }
             writeCredential(origin, refreshed);
             lock (stateLock)
@@ -514,7 +518,7 @@ namespace osu.Game.Online.IR
                     return new JObject();
                 int responseBudget = websiteContent ? 256 * 1024 : maximum_response_bytes;
                 if (response.Content.Headers.ContentLength > responseBudget)
-                    throw new OmsIrException("invalid_response", "IR 响应超过预算，待交会保留。", response.StatusCode);
+                    throw new OmsIrException("invalid_response", "服务器返回的内容过大，无法读取。", response.StatusCode);
 
                 using Stream input = await response.Content.ReadAsStreamAsync(requestToken).ConfigureAwait(false);
                 using var output = new MemoryStream();
@@ -523,7 +527,7 @@ namespace osu.Game.Online.IR
                 while ((read = await input.ReadAsync(buffer, requestToken).ConfigureAwait(false)) > 0)
                 {
                     if (output.Length + read > responseBudget)
-                        throw new OmsIrException("invalid_response", "IR 响应超过预算，待交会保留。", response.StatusCode);
+                        throw new OmsIrException("invalid_response", "服务器返回的内容过大，无法读取。", response.StatusCode);
                     output.Write(buffer, 0, read);
                 }
 
@@ -534,7 +538,7 @@ namespace osu.Game.Online.IR
                 }
                 catch (Exception exception) when (exception is InvalidDataException or DecoderFallbackException)
                 {
-                    throw new OmsIrException("invalid_response", "IR 返回内容无法读取，待交会保留。", response.StatusCode, innerException: exception);
+                    throw new OmsIrException("invalid_response", "无法读取服务器返回的内容。", response.StatusCode, innerException: exception);
                 }
 
                 if (!response.IsSuccessStatusCode)
@@ -558,16 +562,16 @@ namespace osu.Game.Online.IR
             catch (HttpRequestException exception)
             {
                 token.ThrowIfCancellationRequested();
-                throw new OmsIrException("connection_failed", "暂时连不上 IR；本地成绩与待交已保留。", innerException: exception);
+                throw new OmsIrException("connection_failed", "暂时连不上 OMSIR，请检查网络连接。", innerException: exception);
             }
             catch (IOException exception)
             {
                 token.ThrowIfCancellationRequested();
-                throw new OmsIrException("connection_failed", "IR 响应中途断开；本地成绩与待交已保留。", innerException: exception);
+                throw new OmsIrException("connection_failed", "与 OMSIR 的连接中途断开。", innerException: exception);
             }
             catch (OperationCanceledException exception) when (!token.IsCancellationRequested)
             {
-                throw new OmsIrException("request_timeout", "IR 请求超时；本地成绩与待交已保留。", innerException: exception);
+                throw new OmsIrException("request_timeout", "OMSIR 响应超时。", innerException: exception);
             }
         }
 
@@ -630,28 +634,28 @@ namespace osu.Game.Online.IR
 
         private static string errorMessage(string code, HttpStatusCode status) => code switch
         {
-            "invalid_credentials" => "账号名字或密码不正确。",
-            "username_taken" => "账号名字已被使用。",
-            "invalid_session" or "invalid_refresh" => "登录已失效，请重新登录原账号；待交仍已保留。",
+            "invalid_credentials" => "用户名或密码不正确。",
+            "username_taken" => "用户名已被使用。",
+            "invalid_session" or "invalid_refresh" => "登录已失效，请重新登录原账号。",
             "rate_limited" or "password_busy" => "IR 服务正忙，请稍后重试。",
-            "unsupported_mod" => "本局的 Mod 或参数暂不支持；本地成绩与待交已保留。",
-            "invalid_mod_conditions" => "本局的选项与保存后的实际规则不一致；本地成绩与待交已保留。",
-            "unsupported_rules_version" or "unsupported_score_version" or "unsupported_schema" => "本局的成绩版本暂不支持；本地成绩与待交已保留。",
-            "submission_conflict" => "同一局 ID 已有不同内容；本地成绩与待交已保留，请检查来源。",
-            "chart_identity_conflict" => "谱面 MD5 对应的内容或玩法不同；本地成绩与待交已保留。",
+            "unsupported_mod" => "本局的 Mod 或参数暂不支持。",
+            "invalid_mod_conditions" => "本局的选项与保存后的实际规则不一致。",
+            "unsupported_rules_version" or "unsupported_score_version" or "unsupported_schema" => "本局的成绩版本暂不支持。",
+            "submission_conflict" => "这局成绩与服务器上同一局的记录不一致。",
+            "chart_identity_conflict" => "谱面 MD5 对应的内容或玩法不同。",
             "history_private" => "完整记录仅账号本人可查看。",
             "community_post_not_found" or "community_reply_not_found" => "这份社区内容不存在，请返回列表刷新。",
             "community_owner_required" => "只能修改或删除自己的社区内容。",
             "community_post_deleted" or "community_reply_deleted" => "作者已删除这份内容，无法继续编辑或回复。",
             "content_unavailable" => "新闻与帮助暂时无法读取，请稍后刷新。",
             "board_not_found" => "这个游玩条件还没有公开榜单。",
-            "chart_not_found" => "这个谱面还没有成绩或历史目录。",
+            "chart_not_found" => "找不到这张谱面的成绩或历史记录。",
             "unsupported_source" => "所选来源未知或尚未开放，请重新读取来源列表。",
-            "condition_required" or "unexpected_condition" => "请主动选择已证明的同条件组，或返回参考混榜。",
-            "bms_reference_only" => "参考混榜用于 BMS；mania 请使用原计分条件榜。",
-            "archive_unavailable" or "archive_version" => "历史榜暂时无法安全读取，请联系维护者；这不是成功的空榜。",
-            _ => status == HttpStatusCode.UnprocessableEntity ? "成绩字段未通过服务检查；本地成绩与待交已保留。"
-                : "IR 请求失败（HTTP " + ((int)status).ToString(CultureInfo.InvariantCulture) + "）；本地成绩与待交已保留。",
+            "condition_required" or "unexpected_condition" => "请重新选择计分条件，或返回参考混榜。",
+            "bms_reference_only" => "参考混榜仅适用于 BMS。osu!mania 请先选择计分条件。",
+            "archive_unavailable" or "archive_version" => "无法读取历史榜，请联系维护者。",
+            _ => status == HttpStatusCode.UnprocessableEntity ? "提交的内容不符合要求。"
+                : "IR 请求失败（HTTP " + ((int)status).ToString(CultureInfo.InvariantCulture) + "）。",
         };
 
         private void setMessage(string value)
@@ -674,13 +678,27 @@ namespace osu.Game.Online.IR
             {
                 lock (queueLock)
                 {
-                    OmsIrQueueEntry[] entries = queue?.Entries.ToArray() ?? Array.Empty<OmsIrQueueEntry>();
+                    var entries = queue?.Entries ?? Array.Empty<OmsIrQueueEntry>();
+                    int blocked = 0, otherAccounts = 0, ownBlocked = 0;
+                    foreach (var entry in entries)
+                    {
+                        bool own = session != null && matches(entry, ServiceOrigin, session.UserId);
+                        if (!own)
+                            otherAccounts++;
+
+                        if (entry.BlockedReason != null)
+                        {
+                            blocked++;
+                            if (own)
+                                ownBlocked++;
+                        }
+                    }
+
                     snapshot = new OmsIrState(ServiceOrigin.AbsoluteUri, session != null && !requiresLogin && storageFailure == null,
                         session == null ? null : new OmsIrAccount(session.UserId, session.Username),
-                        entries.Length, entries.Count(entry => entry.BlockedReason != null),
-                        entries.Count(entry => session == null || !matches(entry, ServiceOrigin, session.UserId)), requiresLogin, busy, message)
+                        entries.Count, blocked, otherAccounts, requiresLogin, busy, storageFailure ?? message)
                     {
-                        CurrentAccountBlockedCount = entries.Count(entry => entry.BlockedReason != null && session != null && matches(entry, ServiceOrigin, session.UserId)),
+                        CurrentAccountBlockedCount = ownBlocked,
                     };
                 }
                 Volatile.Write(ref state, snapshot);
@@ -796,7 +814,7 @@ namespace osu.Game.Online.IR
                             if (entry == null || uploadReadyAt(entry) > DateTimeOffset.UtcNow)
                                 continue;
                         }
-                        setMessage("正在补交已保存的成绩……");
+                        setMessage($"正在上传 {entry.ChartLabel} 的成绩…");
                         setBusy(true);
                         try
                         {
@@ -808,7 +826,7 @@ namespace osu.Game.Online.IR
                         }
                         catch (OmsIrException exception)
                         {
-                            setMessage(exception.Message);
+                            setMessage($"{exception.Message} 本地成绩和待上传记录已保留。");
                             if (exception.StatusCode != HttpStatusCode.Unauthorized)
                             {
                                 bool permanent = (int?)exception.StatusCode is >= 400 and < 500
@@ -891,17 +909,14 @@ namespace osu.Game.Online.IR
             }
             catch (InvalidDataException exception)
             {
-                throw new OmsIrException("invalid_response", "IR 收据与本局不一致；待交保留，仍用原 ID 重试。", innerException: exception);
+                throw new OmsIrException("invalid_response", "服务器返回的收据与本局不符。重试时会沿用本局 ID。", innerException: exception);
             }
         }
 
         private void stopForStorageFailure()
         {
             lock (stateLock)
-            {
-                storageFailure = "IR 待交无法安全写入，已暂停 IR 并保留原文件；本地成绩不受影响。";
-                message = storageFailure;
-            }
+                storageFailure = "无法保存待上传记录，已暂停 IR。原文件和本地成绩已保留。请检查磁盘空间和保存目录的写入权限。";
         }
 
         public void Dispose()

@@ -10,26 +10,32 @@ namespace osu.Game.Localisation
         private const string prefix = @"osu.Game.Localisation.FirstRunSetupOverlay";
 
         /// <summary>
-        /// "Welcome to the first-run setup guide!
+        /// "Set up OMS"
+        /// </summary>
+        public static LocalisableString FirstRunSetupDescription => new TranslatableString(getKey("first_run_setup_description"), "Set up OMS");
+
+        /// <summary>
+        /// "OMS is based on osu!lazer. You can play osu!mania, BMS and PMS.
+        /// Choose a language and adjust the interface size. Then find a chart in OMS or add a folder you already use.
         ///
-        /// oms is a fork client based on osu!lazer. It adds direct support for the custom BMS ruleset and removes all modes except mania.
-        /// This first-run setup guide helps you quickly configure a few important settings.
-        /// Join our QQ group: 650530995
-        /// Or find us on GitHub: ZDaMexy/oms
-        /// Contact us to discuss, get a better gameplay experience, and share feedback and suggestions!
-        /// welcome to oms!"
+        /// Questions or feedback? Join QQ group 650530995 or visit ZDaMexy/oms on GitHub."
         /// </summary>
-        public static LocalisableString WelcomeDescription => new TranslatableString(getKey(@"welcome_description"), "Welcome to the first-run setup guide!\r\n\r\noms is a fork client based on osu!lazer. It adds direct support for the custom BMS ruleset and removes all modes except mania.\r\nThis first-run setup guide helps you quickly configure a few important settings.\r\nJoin our QQ group: 650530995\r\nOr find us on GitHub: ZDaMexy/oms\r\nContact us to discuss, get a better gameplay experience, and share feedback and suggestions!\r\nwelcome to oms!");
+        public static LocalisableString WelcomeDescription => new TranslatableString(getKey("welcome_description"), "OMS is based on osu!lazer. You can play osu!mania, BMS and PMS.\r\nChoose a language and adjust the interface size. Then find a chart in OMS or add a folder you already use.\r\n\r\nQuestions or feedback? Join QQ group 650530995 or visit ZDaMexy/oms on GitHub.");
 
         /// <summary>
-        /// "难度表设置"
+        /// "Drag the slider to adjust the size of text and controls."
         /// </summary>
-        public static LocalisableString DifficultyTableSetupTitle => new TranslatableString(getKey(@"difficulty_table_setup_title"), @"难度表设置");
+        public static LocalisableString UIScaleDescription => new TranslatableString(getKey("ui_scale_description"), "Drag the slider to adjust the size of text and controls.");
 
         /// <summary>
-        /// "按键绑定"
+        /// "Difficulty tables"
         /// </summary>
-        public static LocalisableString KeyBindingSetupTitle => new TranslatableString(getKey(@"key_binding_setup_title"), @"按键绑定");
+        public static LocalisableString DifficultyTableSetupTitle => new TranslatableString(getKey("difficulty_table_setup_title"), "Difficulty tables");
+
+        /// <summary>
+        /// "Key bindings"
+        /// </summary>
+        public static LocalisableString KeyBindingSetupTitle => new TranslatableString(getKey("key_binding_setup_title"), "Key bindings");
 
         private static string getKey(string key) => $@"{prefix}:{key}";
     }

@@ -49,6 +49,7 @@
   <data name="too_large" xml:space="preserve"><value>谱包超过下载大小上限，请选较小的谱包。</value></data>
   <data name="incomplete" xml:space="preserve"><value>谱包未下载完整，请重试。</value></data>
   <data name="source_failed" xml:space="preserve"><value>来源暂时无法提供此谱包，请稍后重试或更换来源。</value></data>
+  <data name="sayobot_failed" xml:space="preserve"><value>Sayobot 暂时无法提供此谱包，请稍后重试。</value></data>
   <data name="missing_package" xml:space="preserve"><value>来源已找不到此谱包，请选择其他谱包。</value></data>
   <data name="transfer_failed" xml:space="preserve"><value>下载中断，请检查网络和磁盘剩余空间后重试。</value></data>
   <data name="access_failed" xml:space="preserve"><value>无法读写数据目录，请检查权限后重试。</value></data>

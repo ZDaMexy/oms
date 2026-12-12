@@ -215,7 +215,7 @@ namespace osu.Game.Tests.Visual.Overlays
                 AddAssert("PMS layout is shown alongside the advertised keys", () =>
                     BmsDownloadCard.GetChartDetails(overlay.Cards.Single().Package.Charts.Single()).ToString().Contains(details, StringComparison.Ordinal));
             }
-            AddStep("search for the exact 7K MD5 from the other mode", () => overlay.ShowWithSearch(another_md5));
+            AddStep("search for the exact 7K MD5 from the other mode", () => overlay.ShowOmsPage(overlay.CurrentOmsRoute with { Query = another_md5 }));
             AddUntilStep("exact original difficulty remains reachable", () => overlay.Cards.SingleOrDefault()?.SelectedMd5 == another_md5);
             AddAssert("exact search retains the active browsing mode", () => overlay.CurrentOmsRoute.BrowserKeys == mode.GetKeyCount());
 
@@ -245,7 +245,7 @@ namespace osu.Game.Tests.Visual.Overlays
                     return await defaultMetadata(request, token).ConfigureAwait(false);
                 };
                 header.Source.Value = source;
-                overlay.ShowWithSearch(another_md5.ToUpperInvariant());
+                overlay.ShowOmsPage(overlay.CurrentOmsRoute with { Query = another_md5.ToUpperInvariant() });
             });
             AddUntilStep("resolved card is ready", () => overlay.Cards.Count == 1 && overlay.Cards.Single().IsLoaded && !overlay.ChildrenOfType<LoadingLayer>().Single().IsPresent);
             AddAssert("only one GET uses the source's MD5 endpoint", () => resolved.Count == 1 && resolved.Single().Method == HttpMethod.Get
@@ -283,7 +283,7 @@ namespace osu.Game.Tests.Visual.Overlays
                     return defaultMetadata(request, token);
                 };
                 header.Source.Value = source;
-                overlay.ShowWithSearch(another_md5);
+                overlay.ShowOmsPage(overlay.CurrentOmsRoute with { Query = another_md5 });
             });
             AddUntilStep("missing chart finishes loading", () => Volatile.Read(ref resolves) == 1 && !overlay.ChildrenOfType<LoadingLayer>().Single().IsPresent);
             AddStep("attempt another page", () => overlay.ChildrenOfType<ShowMoreButton>().Single().Action!());
@@ -315,7 +315,7 @@ namespace osu.Game.Tests.Visual.Overlays
                         return await tableMetadata(request, token).ConfigureAwait(false);
                     return await defaultMetadata(request, token).ConfigureAwait(false);
                 };
-                overlay.ShowWithSearch(another_md5);
+                overlay.ShowOmsPage(overlay.CurrentOmsRoute with { Query = another_md5 });
             });
             AddUntilStep("original MD5 read is pending", () => oldTokens.Count == 1);
             AddStep(changeSource ? "choose 616 while resolving" : "close while resolving", () =>
@@ -360,7 +360,7 @@ namespace osu.Game.Tests.Visual.Overlays
                     if (request.RequestUri.AbsolutePath.Contains("files/package/", StringComparison.Ordinal)) Interlocked.Increment(ref resolves);
                     return await defaultMetadata(request, token).ConfigureAwait(false);
                 };
-                overlay.ShowWithSearch(query);
+                overlay.ShowOmsPage(overlay.CurrentOmsRoute with { Query = query });
             });
             AddUntilStep("normal catalog results are displayed", () => overlay.Cards.Count == 1 && !overlay.ChildrenOfType<LoadingLayer>().Single().IsPresent);
             AddAssert("original name query is preserved", () => !queries.IsEmpty && queries.All(value => value == query));
@@ -972,7 +972,7 @@ namespace osu.Game.Tests.Visual.Overlays
                     break;
 
                 case "search":
-                    AddUntilStep("query failure is explained in Chinese", () => hasVisibleLocalisedText("暂时无法读取此来源，请重试。"));
+                    AddUntilStep("query failure is explained in Chinese", () => hasVisibleLocalisedText("暂时无法读取此来源。请重试，或在上方切换来源。"));
                     break;
 
                 case "levels":
@@ -1102,7 +1102,7 @@ namespace osu.Game.Tests.Visual.Overlays
                     }),
                 }));
             });
-            AddStep("open a 7K search", () => overlay.ShowWithSearch(query));
+            AddStep("open a 7K search", () => overlay.ShowOmsPage(overlay.CurrentOmsRoute with { Query = query }));
             AddUntilStep("first page has scrollable results", () => overlay.Cards.Count == 20 && scroll().ScrollableExtent > 400);
             AddStep("remember first page and load page two", () =>
             {
@@ -1422,7 +1422,7 @@ namespace osu.Game.Tests.Visual.Overlays
             AddStep("make the unsupported difficulty available through exact MD5 lookup", () => metadata.Response = (request, token) =>
                 request.RequestUri!.AbsolutePath.Contains("files/package/", StringComparison.Ordinal)
                     ? Task.FromResult(gingerResolvedPackage(extension, mode)) : defaultMetadata(request, token));
-            AddStep("find the unsupported difficulty by its MD5", () => overlay.ShowWithSearch(normal_md5));
+            AddStep("find the unsupported difficulty by its MD5", () => overlay.ShowOmsPage(overlay.CurrentOmsRoute with { Query = normal_md5 }));
             AddUntilStep("package loaded", () => overlay.Cards.SingleOrDefault()?.Package.Charts.Count == 2);
             AddAssert("unsupported difficulty cannot download", () => !cardButton(overlay.Cards.Single(), "Download").Enabled.Value);
             AddAssert("unsupported reason is visible", () => overlay.Cards.Single().ChildrenOfType<OsuSpriteText>().Any(t => t.Text.ToString().Contains("not supported", StringComparison.OrdinalIgnoreCase)));

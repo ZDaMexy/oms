@@ -24,26 +24,24 @@ namespace osu.Game.Overlays
     {
         private readonly ManiaDownloadManager downloads;
         private readonly Func<int, Guid?> findLocal;
-        private readonly Action<Guid> open;
         private SayobotBeatmap selected;
 
         public SayobotBeatmapSet Set { get; private set; }
         public int SelectedBeatmapId => selected.Id;
 
         public ManiaDownloadCard(SayobotBeatmapSet set, ManiaDownloadManager downloads, BeatmapDownloadCoverStore covers, Func<int, Guid?> findLocal, Action<Guid> open)
-            : base(covers, set.CoverUrl)
+            : base(covers, set.CoverUrl, open)
         {
             Set = set;
             selected = set.Beatmaps[0];
             this.downloads = downloads;
             this.findLocal = findLocal;
-            this.open = open;
         }
 
         public void SelectBeatmap(int id)
         {
             selected = Set.Beatmaps.Single(beatmap => beatmap.Id == id);
-            Refresh();
+            RefreshSelection();
         }
 
         public void Merge(SayobotBeatmapSet incoming)
@@ -52,7 +50,7 @@ namespace osu.Game.Overlays
             if (IsLoaded)
             {
                 RebuildCharts();
-                Refresh();
+                RefreshSelection();
             }
         }
 
@@ -63,65 +61,45 @@ namespace osu.Game.Overlays
                 ChartList.Add(new ManiaDownloadDifficultyRow(beatmap) { Action = () => SelectBeatmap(beatmap.Id) });
         }
 
-        public override void Refresh()
+        protected override void UpdateDetails()
         {
-            if (!IsLoaded)
-                return;
-
-            var task = downloads.GetTask(Set.Key);
-            var local = findLocal(selected.Id);
             TitleText.Text = Set.Title;
             ArtistText.Text = Set.Artist;
             CreatorText.Text = BmsDownloadStrings.CreatedBy(Set.Creator);
-            SelectedText.Text = GetBeatmapDetails(selected);
+            string details = GetBeatmapDetails(selected);
+            SelectedText.Text = details;
             DifficultyText.Text = LocalisableString.Interpolate($"{statusLabel(Set.Status)} · {selected.KeyCount}K · ★{selected.StarRating.ToString("0.##", CultureInfo.InvariantCulture)} · {BmsDownloadStrings.MatchingChartsCount(Set.Beatmaps.Count)}");
             ExtraText.Text = BmsDownloadStrings.OriginalIds(Set.Id, selected.Id);
-            TooltipText = LocalisableString.Interpolate($"{Set.Title}\n{Set.Artist}\n{BmsDownloadStrings.CreatedBy(Set.Creator)}\n{GetBeatmapDetails(selected)}\n{BmsDownloadStrings.MatchingChartsCount(Set.Beatmaps.Count)}");
+            TooltipText = LocalisableString.Interpolate($"{Set.Title}\n{Set.Artist}\n{BmsDownloadStrings.CreatedBy(Set.Creator)}\n{details}\n{BmsDownloadStrings.MatchingChartsCount(Set.Beatmaps.Count)}");
             ExternalButton.Alpha = 0;
             foreach (var row in ChartList.OfType<ManiaDownloadDifficultyRow>())
                 row.SetSelected(row.Beatmap.Id == selected.Id);
+        }
 
-            ProgressBar.Alpha = 0;
-            ActionButton.Enabled.Value = true;
-            if (local.HasValue)
+        protected override void UpdateDownload()
+        {
+            if (findLocal(selected.Id) is Guid local)
             {
-                StatusText.Text = BmsDownloadStrings.Available;
-                ActionButton.ButtonIcon = FontAwesome.Solid.Play;
-                ActionButton.TooltipText = BmsDownloadStrings.Open;
-                ActionButton.Action = () => open(local.Value);
+                ShowAvailable(local);
                 return;
             }
 
-            if (task != null && task.Progress.State is ManiaDownloadState.Queued or ManiaDownloadState.Downloading or ManiaDownloadState.Importing)
+            var task = downloads.GetTask(Set.Key);
+            var progress = task?.Progress;
+            if (progress?.State is ManiaDownloadState.Queued or ManiaDownloadState.Downloading or ManiaDownloadState.Importing)
             {
-                var current = task.Progress;
-                StatusText.Text = current.State switch
-                {
-                    ManiaDownloadState.Queued => BmsDownloadStrings.Queued,
-                    ManiaDownloadState.Importing => BmsDownloadStrings.Importing,
-                    _ => current.TotalBytes > 0
-                        ? BmsDownloadStrings.DownloadProgress((int)Math.Clamp(100.0 * current.Bytes / current.TotalBytes.Value, 0, 100))
-                        : BmsDownloadStrings.Downloading,
-                };
-                ProgressState.Value = current.State == ManiaDownloadState.Importing ? DownloadState.Importing : DownloadState.Downloading;
-                Progress.Value = current.State == ManiaDownloadState.Importing ? 1
-                    : current.TotalBytes > 0 ? Math.Clamp((double)current.Bytes / current.TotalBytes.Value, 0, 1) : 0;
-                ProgressBar.Alpha = 1;
-                ActionButton.ButtonIcon = FontAwesome.Solid.Times;
-                ActionButton.TooltipText = BmsDownloadStrings.Cancel;
-                ActionButton.Action = task.Cancel;
+                ShowTransfer(task!.Cancel, progress.Bytes, progress.TotalBytes,
+                    queued: progress.State == ManiaDownloadState.Queued, importing: progress.State == ManiaDownloadState.Importing);
                 return;
             }
 
-            StatusText.Text = task?.Progress.State switch
+            StatusText.Text = progress?.State switch
             {
-                ManiaDownloadState.Failed => BmsDownloadStrings.Failure(task.Progress.Failure),
+                ManiaDownloadState.Failed => BmsDownloadStrings.ManiaFailure(progress.Failure),
                 ManiaDownloadState.Cancelled => BmsDownloadStrings.Cancelled,
                 _ => string.Empty,
             };
-            ActionButton.ButtonIcon = task == null ? FontAwesome.Solid.Download : FontAwesome.Solid.RedoAlt;
-            ActionButton.TooltipText = task == null ? BmsDownloadStrings.Download : BmsDownloadStrings.Retry;
-            ActionButton.Action = () => downloads.Download(Set, selected.Id);
+            ShowDownload(() => downloads.Download(Set, selected.Id), retry: task != null);
         }
 
         internal static string GetBeatmapDetails(SayobotBeatmap beatmap) => $"{beatmap.DifficultyName} · {beatmap.KeyCount}K · ★{beatmap.StarRating.ToString("0.##", CultureInfo.InvariantCulture)}";

@@ -24,6 +24,19 @@ namespace osu.Game.Rulesets.Bms.Tests
     public class BmsDifficultyTableManagerTest
     {
         [Test]
+        public async Task TestSetupImportsThroughTheSharedManager()
+        {
+            using var storage = new TemporaryNativeStorage($"bms-setup-{Guid.NewGuid():N}");
+            using var realm = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME);
+            string table = createTableMirror(storage, "setup", "Setup table", new TableEntry("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "7"));
+            var manager = BmsDifficultyTableManager.GetShared(storage, realm);
+            IBmsDifficultyTableImporter importer = new BmsRuleset();
+
+            await importer.ImportDifficultyTableAsync(storage, realm, table).ConfigureAwait(false);
+            Assert.That(manager.GetEntriesForMd5("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").Single().LevelLabel, Is.EqualTo("★7"));
+        }
+
+        [Test]
         public void TestBundledPresetsAreSeeded()
         {
             using var storage = new TemporaryNativeStorage($"bms-table-presets-{Guid.NewGuid():N}");

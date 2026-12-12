@@ -284,6 +284,27 @@ namespace osu.Game.Rulesets.Bms.Tests
             });
         }
 
+        [TestCase("""[null]""")]
+        [TestCase("""[{"Action":"Key1P_Scratch","Triggers":null}]""")]
+        [TestCase("""[{"Action":"Key1P_Scratch","Triggers":[null]}]""")]
+        public void TestMalformedSupplementalEntriesPreserveSettingsAndStandardInput(string bindings)
+        {
+            using var storage = new TemporaryNativeStorage($"oms-invalid-binding-{Guid.NewGuid():N}");
+            using var realm = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME);
+            string json = $$"""{"Bindings":{{bindings}}}""";
+            realm.Write(r => r.Add(new RealmRulesetSetting
+            {
+                RulesetName = BmsRuleset.SHORT_NAME,
+                Variant = 8,
+                Key = "OmsInputBindingsJson",
+                Value = json,
+            }));
+
+            Assert.That(OmsBmsBindingSettingsStorage.GetSupplementalBindings(realm, 8), Is.Empty);
+            Assert.That(OmsBmsBindingResolver.GetBindingsOrDefault(realm, 8), Is.Not.Empty);
+            Assert.That(realm.Run(r => r.All<RealmRulesetSetting>().Single().Value), Is.EqualTo(json));
+        }
+
         [Test]
         public void TestExistingAxisBindingKeepsItsOriginalInterpretation()
         {

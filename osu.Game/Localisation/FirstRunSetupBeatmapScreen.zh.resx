@@ -2,9 +2,15 @@
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
-  <data name="mania_sayobot_button" xml:space="preserve"><value>打开sayobot谱面镜像站</value></data>
-  <data name="bms_download_button" xml:space="preserve"><value>打开hakura bms</value></data>
-  <data name="external_link_disclaimer" xml:space="preserve"><value>上述页面为对外部页面的引用，与oms项目无关，若您为上述站点的管理人员且不希望站点出现在此，请及时与开发者联系，万分抱歉。</value></data>
+  <data name="header" xml:space="preserve"><value>获取谱面</value></data>
+  <data name="description" xml:space="preserve"><value>也可以从以下网站手动下载谱面。</value></data>
+  <data name="mania_header" xml:space="preserve"><value>osu!mania</value></data>
+  <data name="mania_official_button" xml:space="preserve"><value>打开 osu! 官方谱面站</value></data>
+  <data name="mania_sayobot_button" xml:space="preserve"><value>打开 Sayobot 谱面镜像站</value></data>
+  <data name="bms_header" xml:space="preserve"><value>BMS / PMS</value></data>
+  <data name="bms_download_button" xml:space="preserve"><value>打开 Hakula BMS</value></data>
+  <data name="import_instructions" xml:space="preserve"><value>从网站下载后，在 OMS 数据目录里把 osu!mania 谱面解压到 chartmania，把 BMS 或 PMS 谱面解压到 chartbms。再到「设置 → 维护 → 内部谱库」，点击「扫描内部谱库（增量）」。</value></data>
+  <data name="external_link_disclaimer" xml:space="preserve"><value>以上网站由第三方运营。站点管理员如需移除链接，请联系 OMS 开发者。</value></data>
   <data name="browse_in_oms" xml:space="preserve"><value>在 OMS 里找谱</value></data>
   <data name="use_library" xml:space="preserve"><value>使用已有谱库</value></data>
   <data name="currently_loaded_beatmaps" xml:space="preserve"><value>可玩的谱集：{0}</value></data>
