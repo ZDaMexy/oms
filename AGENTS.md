@@ -41,7 +41,7 @@ OMS 是基于 osu!lazer 的 Windows-only 音游客户端：只保留 osu!mania�
 
 - 能独立推进的检索、实现和审查按需委派；写任务明确文件负责人，禁止多个 agent 同时改同一文件。简单任务不为凑并行度拆分。
 - 共享工作区的 build/test/formatter 由一个执行者串行调度；检查期间暂停相关源文件写入。只有输出目录真正隔离时才并行构建。主 agent 统一审查、暂存与提交。
-- `--no-build` 仅用于对应项目、配置和当前改动已成功编译的产物；formatter 修改代码后也须重新编译。记录命令、配置和失败身份，不能只凭失败数量认定既有基线；锁冲突或旧产物的结果不算有效 gate。
+- `--no-build` 仅用于同一工程、配置、输出目录和当前代码已成功编译的产物。格式化修改代码后也要重编。确认预期用例实际执行，空日志或没有用例的成功退出不能算通过。记录命令、配置和失败身份，按实际错误区分旧问题、锁冲突和旧产物。
 - 已授权的常规选择自行完成。仅当产品取舍或信息缺口确需用户决定时才问，说明受影响的操作和依据。
 
 ## 常用工程与命令
@@ -65,8 +65,10 @@ OMS 是基于 osu!lazer 的 Windows-only 音游客户端：只保留 osu!mania�
 . .\UseDevelopmentStorage.ps1
 dotnet build osu.Desktop.slnf -p:Configuration=Release -p:GenerateFullPaths=true -m -verbosity:m
 dotnet run --project osu.Desktop
-dotnet test osu.Game.Rulesets.Bms.Tests/osu.Game.Rulesets.Bms.Tests.csproj --no-restore
+dotnet test osu.Game.Rulesets.Bms.Tests/osu.Game.Rulesets.Bms.Tests.csproj -c Release
 ```
+
+按验收范围选命令。桌面解决方案包含 BMS 和 mania 测试工程。验证首次设置、下载、OMSIR 等 Core 行为时，单独运行 `dotnet test osu.Game.Tests/osu.Game.Tests.csproj -c Release` 加对应的 `--filter`。清理产物或切换输出目录后，首次测试保留还原和编译。
 
 ## 红线
 

@@ -12,12 +12,12 @@ metadata:
 
 - Framework `ToggleVisibility()` 直接改变 `State`，不会经过 `Show()/Hide()` 重写。网络启动、隐藏取消与 revision 必须订阅 State，并在 LoadComplete replay 当前值；只重写 Show 会出现主菜单打开空页、没有来源请求。
 - MainMenu 比异步下载 overlay 更早注入；可选 overlay 参数可能永远缓存 null。三个入口通过游戏当前实例的 `waitForReady`，不能捕获早期空值。
-- `Button.Action` 赋值会更新 Enabled。不可下载按钮先赋 Action，最后设置 Enabled；顺序反过来会把缺包和 bmson/24K/48K 按钮重新启用。
+- 下载按钮绑定 `Action` 会改变 `Enabled`。先禁用再赋下载动作，会让缺包、.bmson 和不支持的键数重新可点。`ShowDownload` 对不可下载项传 `null`，改选后重新赋实际动作。用 `TestKnownUnsupportedChartExplainsAvailability` 核对禁用时点击无请求、同卡切回可用难度后能下载，再核本地谱和进行中任务各自能打开或取消。
 - 全屏 Loading 层只用于清空结果的初次查询。追加页保留卡片操作，只禁用加载更多；单测在下一页回应挂起时点击实际下载按钮，避免已有结果仍被等待层吞掉输入。
 - `OsuGameTestScene`的步骤执行时才创建新Game；看似依赖注入错误也可能是注册步骤时捕获了旧overlay，统一按[步骤捕获诊断](reference_build_and_test.md#测试宿主与产物)核对实例。
 - 旧 Toolbar 在 Children 后用 Concat 追加下载按钮，曾把入口放到通知右侧；诊断应核实际子节点顺序及坐标。当前只核唯一谱面列表按钮在音乐、时钟、通知之前，不据旧修复再次新增下载入口。
 - BeatmapCardContent展开区超出主卡，父级masking / 后续卡片 / 末排空间会裁切并吞输入；大卡外层Height、BodyHeight和dropdown起点须同步。BMS末卡复现还来自两个overlay的initializer重设Margin，只保留Bottom而抹掉共享网格Top=15默认值；Update仅计算横向Padding。保留共同边距，并用跨行 / 末卡真实坐标核输入。BeatmapCardIconButton加载强制RelativeSizeAxes=Both，需固定动作槽；显示行为取[P1-A合同](../../doc_md/subline/P1-A/TECHNICAL_CONSTRAINTS.md#谱面列表展示与来源能力)。
-- OsuAnimatedButton构造器在Content放入hover层，子类再用Children赋值会清除并dispose它；追加难度行用AddRange保留。图标Action不是设置式Button的同一个启用合同，从不支持难度切到local/活动任务时必须恢复Enabled=true，避免Open/Cancel继承禁用。
+- `OsuAnimatedButton` 构造器在 Content 放入悬停层，子类再赋值 Children 会清除并释放它。追加难度行用 AddRange 保留。
 - 两种玩法共用封面读取与owner；慢图筛选重建、同URL未完成查询、单卡取消和退出清理的独有诊断见[共享封面记忆](reference_mania_sayobot_download.md#共享封面读取与退出)，不在两份叶子复制。
 - BasicSearchTextBox继承SearchTextBox的AllowCommit=false；只订阅OnCommit不会触发回车重试。拥有提交动作的子类显式开启AllowCommit，保留原IME处理。ShowMoreButton的文字在加载时才创建，设置Text要等LoadComplete；其点击会开启IsLoading，查询成功/失败须主动结束。
 - 真鼠标Click可在下一次update才触发下载动作，同一探针step立即捕获GetTask可能得到旧null；等待任务实际登记再读取，不把探针捕获时序错误当成按钮失效。桌面两源以源页签、表/等级菜单和动作的真实鼠标输入核对。

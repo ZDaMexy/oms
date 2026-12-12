@@ -48,12 +48,13 @@
 | --- | --- | --- | --- |
 | BMS | Ginger Rush | 稳定原包身份 / 文件名 / 大小、可选 stage / banner、逐 MD5 曲名 / 艺术家 / 难度名 / 键数 / 作者标级；关键词 / MD5、表 / 原等级、后台下载与精确打开 | 独立音乐试听、官网星级 / 收藏 / 游玩统计、未提供的 creator / 分类与全目录排序 |
 | BMS | 616 / Alvorna | 稳定 song_name、实际包地址、逐 MD5 曲名 / 艺术家 / chart_name、可选外部看谱；关键词 / MD5、表 / 原等级、后台下载与精确打开 | 当前读取没有封面 / 键数 / 标级 / 星级 / creator / 统计，不从曲名推测字段 |
-| osu!mania | Sayobot | 谱面集曲名 / 艺术家 / creator / 收录状态 / 封面、逐 bid 难度名 / 键数 / 镜像星级；关键词 / sid、键数 / 星级 / 状态、后台下载与精确打开 | 原 .osu MD5 远端反查、独立音乐试听、官网统计与全目录排序；实网原包成功门保留 |
+| osu!mania | Sayobot | 谱面集曲名 / 艺术家 / creator / 收录状态 / 封面、逐 bid 难度名 / 键数 / 镜像星级；关键词 / sid、键数 / 星级 / 状态、后台下载与精确打开 | 原 .osu MD5 远端反查、独立音乐试听、官网统计与全目录排序。慢网验收见[剩余计划](DEVELOPMENT_PLAN.md#sayobot-mania-实网成功验收) |
 
 - 共用原生搜索、紧凑筛选与排序 / 显示栏。BMS 表 / 等级用紧凑下拉，宽度受当前内容区限制；Sayobot 用可换行原生选项，只呈现实际 query 能执行的过滤。当前沿来源默认顺序，不能将局部已读页排序冒充全目录排序。
 - 普通卡 `345×80`，大卡 `345×112`，两者宽度一致、信息布局不同。按当前可用宽度自动排布；内容区变窄时收窄卡片文字区，固定字号 / 图标，不整卡缩放成“大卡”，也不固定普通三列 / 大卡两列。真实封面共用一次安全纹理，在缩略图与低透明文字背景使用；无图采用中性占位，不伪造封面或新增无界网络读取。
 - 主标题保持来源的稳定原包 / 谱面集名称，选择具体难度不改名。普通卡显示真实艺术家、可用谱师及独立难度摘要；大卡增加实际所选原谱资料、包大小或原编号。谱数仅指当前条件已读取并合并的匹配原谱，不称整包所有难度。作者标级、表内原等级和 Sayobot 镜像星级各保原义，Sayobot 收录状态独立于下载状态。
 - 下载 / 入库 / 已可玩 / 失败反馈使用独立状态行，不能抹掉匹配谱数或真实难度信息。难度摘要悬停 / 点击展开原列表，按钮悬停显露下载 / 取消 / 重试 / 选歌及实际外部看谱动作；只有真实可用动作能执行。大卡正文与展开起点同步，展开保留原生覆盖行为、跨排输入和末排留白，实际状态与下载所有权沿下方管理器合同。
+- 下载来源暂不可用时，卡片和通知给出相同的处理方法。BMS 可重试或手动切换来源，osu!mania 只有 Sayobot，只提示稍后重试。
 
 玩家体验以正常 OMS 窗口对照 lazer 的实际操作为验收依据；测试中人为收窄覆盖层只作布局边界检查，不新增玩家场景或代签真实窗口 / DPI与视觉设计。
 
@@ -182,8 +183,8 @@ Omni当前SongSelect/Results扩展方案已按用户拟真硬门取消，保留O
 7a. `reading_calculation_version`独立于计分版本；缺值/null及0使用legacy，新局/GeneratedAutoplay明确记录1。真实Replay只接受0/1，未知版本或版本1缺初始快照/任一已解析Normal倍率须在应用状态前拒绝；不得静默改版本或重写历史。计分版本、IR与成绩比较不变。
 8. 冷启动不得在 `RulesetConfigCache` ready 前调用 `GetConfigFor()` 构建 BMS mod persistence；先允许无 config 首轮 apply，再在 cache ready 后 replay 当前 ruleset restore。
 9. 实现 `IPreserveSettingsWhenDisabled` 的 configurable BMS mod 停用只表示 inactive；除显式 reset/迁移外，不得清空最后配置。
-10. `首次启动向导`、`Run setup wizard` 与无谱面引导归 P1-A；复用的存储/输入语义仍归 P1-H/P1-B。
-11. 共享 onboarding 调用 BMS-only 能力时，`osu.Game` 不得直接引用 BMS ruleset；模块缺失须优雅退化。
+10. `首次启动向导`、`Run setup wizard` 与无谱面引导归 P1-A，复用的存储和输入语义仍归 P1-H、P1-B。切换模式时，即使键数同为 7K，编辑区也要显示新玩法的绑定，往返切换都要核对实际所属玩法。
+11. 向导通过 `IBmsDifficultyTableImporter` 使用[共享难度表管理器](../P1-H/TECHNICAL_CONSTRAINTS.md)。`osu.Game` 不直接依赖 BMS 实现。模块不可用时说明原因并停用导入。只在点击后导入所选表，成功项取消勾选，失败项保留供重试。
 12. 首次启动向导 OMS 文案必须使用 OMS-owned localisation namespace + `.resx`；只改 `*Strings.cs` fallback 不足以覆盖非英文资源。
 13. desktop settings 隐藏 upstream tablet/touch/mouse subsection 只能在 `OsuGameDesktop` 等 desktop host 完成，不得下移为 `OsuGameBase` 全宿主行为。
 14. mania settings 的滚动速度毫秒只代表标准车道几何参考下落时间，不是跨皮肤/跨 ruleset 体感合同。

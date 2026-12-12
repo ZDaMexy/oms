@@ -1,6 +1,6 @@
 # OMS 当前开发状态
 
-> 2026-12-12 核对文档与取包入口。各项验证沿原日期。
+> 2026-12-12 核对开发客户端、候选包与重建入口。发行和真人验收沿各自的证据日期。
 > 本页只保留全局状态与风险。执行顺序见[当前计划](DEVELOPMENT_PLAN.md)，专项事实从[子线路由](../subline/README.md)进入，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 一句话状态
@@ -35,7 +35,7 @@ Autoplay连续跳转、详细窗统计及独立Omni血条/33默认FC已修，具
 
 重跑旧展开包或取景宿主时，按[构建去重](CHANGELOG.md#2026-11-08工作区重复构建与候选资产清理)、[D 盘资料精简](CHANGELOG.md#2026-11-16d盘生成资料再精简)和[旧宿主回执](CHANGELOG.md#2026-11-22客户端存储清理与文档记忆复核)恢复同字节依赖，缺失的 `obj` 由对应工程重建。外置烘焙清单引用的来源沿原路径。
 
-当前 Debug 从 `osu.Desktop/bin/Debug/net10.0` 启动，其 `data/storage.ini` 仍指向原 `net8.0/data`。旧目录中的便携数据仍在使用。开发测试从各 owning 工程构建 `net10.0`，本次移除的旧测试输出及缓存见[11 月 25 日回执](CHANGELOG.md#2026-11-25-开发缓存清理与文档记忆复核)。
+当前 Debug 从 `osu.Desktop/bin/Debug/net10.0` 启动，其 `data/storage.ini` 仍指向原 `net8.0/data`，旧目录中的便携数据仍在使用。开发测试按[对应工程](../../AGENTS.md#常用工程与命令)重新编译。重跑十一月、十二月的隔离演练前，先查[展开目录与旧宿主](CHANGELOG.md#2026-12-12-本机清理与文档复核)及[工具和运行库副本](CHANGELOG.md#2026-12-12-追加清理与隔离重建)两份恢复清单。
 
 ## 当前执行门与全局风险
 
@@ -57,11 +57,13 @@ Autoplay连续跳转、详细窗统计及独立Omni血条/33默认FC已修，具
 
 ## 最近一次验证
 
+12 月 12 日开发版修复了同为 7K 时切换玩法的按键显示、部分难度表导入失败后的重试和从本人记录进入 mania 计分组。回放与找谱开销见[同条件对照](CHANGELOG.md#2026-12-12-客户端操作与开销)，本人查榜与选歌查榜的区别见[来源记录](../../../oms-server/oms_client_bridge_md/doc_md/other/oms-history-board-snapshot-20261212.md)。这些改动晚于 `20261211_2` 候选。
+
 12 月 11 日的[双盘回放](../subline/P1-A/CHANGELOG.md#iidx-转盘的游玩与回放)和[血条对照](../subline/P1-A/CHANGELOG.md#游玩血条移除-clear-竖线)覆盖独立皮肤。实体手台、反转惯性和延迟待现场核实。
 
 2026-10-11转谱补算、Debug读取及旧失败对照保留原日期，范围与未验项取[P1-H](../subline/P1-H/DEVELOPMENT_STATUS.md#最近一次验证)。
 
-Ginger Rush 的 BMS 7K、PMS 9K 和 Sayobot 的[原生 mania](../subline/P1-A/CHANGELOG.md#2026-12-10-首次向导到-sayobot-原难度结算)均已从空库下载原难度并整曲结算。Ginger 大包、Sayobot 两种包型及 616 当前外部故障见[12 月 10 日候选](../subline/P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)。原谱与结算见[P1-K](../subline/P1-K/CHANGELOG.md#标准-pms-原谱)。
+Ginger Rush 的 BMS 7K、PMS 9K 和 Sayobot 的[原生 mania](../subline/P1-A/CHANGELOG.md#2026-12-10-首次向导到-sayobot-原难度结算)均已从空库下载原难度并整曲结算。Ginger 大包、Sayobot 两种包型及 616 当次请求失败见[12 月 10 日候选](../subline/P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)。原谱与结算见[P1-K](../subline/P1-K/CHANGELOG.md#标准-pms-原谱)。
 
 2026-09-30 的 BGA 作者窗口 / 共享会话、完整手册及原生 / 转谱性能软件证据分别见 [作者能力验证](../other/BGA_SKIN_AUTHORING_20260930.md)与 [性能记录](../other/GAMEPLAY_PERFORMANCE_20260930.md)。真实素材、设备 / 听感、静线外观和发行门保留。
 
@@ -73,6 +75,6 @@ Ginger Rush 的 BMS 7K、PMS 9K 和 Sayobot 的[原生 mania](../subline/P1-A/CH
 
 ## 文档治理验证
 
-最近的[本机清理与文档复核](CHANGELOG.md#2026-12-12-本机清理与文档复核)含重跑隔离环境时的还原方法。历史回收沿[12 月 7 日回执](CHANGELOG.md#2026-12-07-追加清理与候选包定位)和[11 月 25 日旧框架记录](CHANGELOG.md#2026-11-25-开发缓存清理与文档记忆复核)查找。
+近期恢复清单见[工作区与开发环境](#工作区与开发环境)。更早的回收沿[12 月 7 日回执](CHANGELOG.md#2026-12-07-追加清理与候选包定位)和[11 月 25 日旧框架记录](CHANGELOG.md#2026-11-25-开发缓存清理与文档记忆复核)查找。
 
 开发存储遵守[AGENTS](../../AGENTS.md#开发磁盘约束)，清理取上方工作区记录。Codex全局迁移未执行，不能声称系统盘零增长，接续边界见[PLAN](DEVELOPMENT_PLAN.md#改动验收矩阵)。

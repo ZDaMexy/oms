@@ -14,7 +14,7 @@ metadata:
 
 - NUnit 4.6.1 在非游戏线程也安装 `SafeSynchronizationContext`。临时 Realm 若在这里登记原生调度器，关闭后队列仍可能进入 `scheduler_invoke_function`，直接使测试宿主以 `0xC0000005` 中止。注册订阅的游戏 Update 线程保留自身调度器，短生命周期后台 Realm 创建时暂时清除环境上下文。首次失败可用 `dotnet test --blame` 定位最后启动的夹具，逐项从实际 Realm 与测试宿主验证。见[十一月接续](../../doc_md/mainline/CHANGELOG.md#2026-11-25-osulazer-十一月底座接续)。
 
-- 当前 `osu.sln` 不包含 Core 测试工程。首次运行用 `dotnet test osu.Game.Tests/osu.Game.Tests.csproj -c Release` 或先显式 build 同工程。确认 TRX 有本轮新增用例后再引用结果，避免 `--no-build` 静默使用上次 DLL。以同一配置重建依赖后，可只重建测试工程再验收测试源修改。
+- `osu.sln` 和 `osu.Desktop.slnf` 都不含 Core 测试工程。新建 `--artifacts-path` 后，桌面编译能产出两套玩法测试，但 Core 用 `--no-build` 可能退出 0、日志为空且没有 TRX。已有输出目录还可能静默复用旧 DLL。先查本次构建日志中是否有 `osu.Game.Tests ->`，缺少时按[独立工程入口](../../AGENTS.md#常用工程与命令)重跑，确认指定用例出现在本次结果中。
 
 - 跨目标框架升级后，同一个 `bin` 可并存历史测试产物、现行产物和仍在使用的旧便携资料。判定清理范围前，先读取正常启动入口及 `data/storage.ini` 的实际指向，再用测试工程的目标框架和现行产物定位可再生输出。十一月切换实例见[开发环境](../../doc_md/mainline/DEVELOPMENT_STATUS.md#工作区与开发环境)。
 
@@ -29,7 +29,6 @@ metadata:
 
 - `ClockBackedTestWorkingBeatmap.TrackVirtualManual`挂在真实AudioManager时，即使Rate=0，音频Update仍会读改写`accumulated`。Update线程直接Seek可被该旧值覆写，使一次跳时后的整个主时钟停在0；`SeekAsync`也是同步包装。测试先捕获source/offset，再经公开`GameHost.AudioThread.Scheduler`串行跳时，保留真实`OnSeek`区别与业务断言；`IAudioChannel.EnqueueAction`是framework内部成员，不可外调。日志未含source快照时，不宣称已唯一重放历史交错。见[P1-A取证](../../doc_md/subline/P1-A/CHANGELOG.md#2026-10-20选曲与皮肤遗留软件问题收尾)。
 
-- `osu.Desktop.slnf` 包含 BMS/mania tests，core `osu.Game.Tests` 须单独编译；只有相同项目/配置的当前代码成功编译后才能用 `--no-build`。
 - ruleset测试中的`osu.Game.Tests.Visual`基础类型来自Game内共享测试支撑，不表示它们引用Core测试程序集。跨两玩法共用取景代码应显式link同一internal测试源码，不为此新增生产依赖；Core单独编译成功不能证明BMS/mania能引用该helper。
 - `osu.Game` 是library，历史曾因NUnit test scene被C# Dev Kit误认作test project，缺runtimeconfig、当时的AutoMapper及测试平台程序集。诊断须使用真实core/BMS/mania测试工程，不为这个红节点复制依赖或改library身份；旧错误里的包名不代表当前仍依赖该库。
 - 第三方程序集可通过 deps/runtimeconfig 从 NuGet cache 加载，输出目录没有单独 DLL 不足以证明依赖缺失。
