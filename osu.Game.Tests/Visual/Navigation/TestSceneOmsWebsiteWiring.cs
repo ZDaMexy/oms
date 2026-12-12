@@ -44,6 +44,8 @@ namespace osu.Game.Tests.Visual.Navigation
         private const string chart_md5 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         private readonly ConcurrentQueue<string> requests = new ConcurrentQueue<string>();
         private HttpClient? http;
+        private TaskCompletionSource? waitForSources;
+        private bool rateLimitSources;
 
         public override void SetUpSteps()
         {
@@ -62,9 +64,22 @@ namespace osu.Game.Tests.Visual.Navigation
         {
             http?.Dispose();
             requests.Clear();
-            http = new HttpClient(new Handler(request =>
+            waitForSources = null;
+            rateLimitSources = false;
+            http = new HttpClient(new Handler(async (request, token) =>
             {
                 requests.Enqueue(request.RequestUri!.AbsolutePath);
+                if (request.RequestUri.AbsolutePath == "/api/ir/v2/sources")
+                {
+                    if (waitForSources != null) await waitForSources.Task.WaitAsync(token);
+                    if (rateLimitSources)
+                    {
+                        var busy = json(new JObject { ["error"] = new JObject { ["code"] = "rate_limited" } });
+                        busy.StatusCode = HttpStatusCode.TooManyRequests;
+                        busy.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromMinutes(1));
+                        return busy;
+                    }
+                }
                 return json(response(request));
             }));
             return new NativePageTestGame(LocalStorage, API, http);
@@ -215,6 +230,82 @@ namespace osu.Game.Tests.Visual.Navigation
             AddStep("back beyond retained history closes the native page", () => Game.OmsPages.Back());
             AddUntilStep("native content page is hidden", () => Game.ChildrenOfType<NewsOverlay>().Single().State.Value == Visibility.Hidden);
             AddAssert("history reuse does not prefetch or poll", () => requests.Count, () => Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TestInvalidRankingMetricAndBackToCachedRanking()
+        {
+            RankingsOverlay rankings = null!;
+            int requestCount = 0;
+            AddStep("open BMS 7K rankings", () =>
+            {
+                rankings = Game.ChildrenOfType<RankingsOverlay>().Single();
+                Game.OpenOmsPage(new OmsPageRoute { Kind = OmsPageKind.Rankings, Ruleset = "bms", Keymode = "bms_7k" });
+            });
+            AddUntilStep("a player is visible", () => hasText(rankings, "真实公开玩家"));
+            AddStep("open mania link with a BMS metric", () =>
+            {
+                requestCount = requests.Count;
+                Game.OpenRelatedOmsPage(new OmsPageRoute { Kind = OmsPageKind.Rankings, Ruleset = "mania", Keymode = "mania_4k", Metric = "cleared_charts" });
+            });
+            AddUntilStep("invalid metric remains an error", () => hasText(rankings, "请选择当前玩法提供的排行指标")
+                && rankings.Header.Ruleset.Value?.ShortName == "mania" && !hasText(rankings.Header, "同条件通关谱面"));
+            AddStep("back to cached BMS page", () => Game.OmsPages.Back());
+            AddUntilStep("player and BMS controls restored", () => rankings.CurrentOmsRoute is { Ruleset: "bms", Keymode: "bms_7k", Metric: "coverage" }
+                && rankings.Header.Ruleset.Value?.ShortName == "bms" && hasText(rankings.Header, "同条件通关谱面") && hasText(rankings, "真实公开玩家"));
+            AddAssert("invalid route and back made no requests", () => requests.Count == requestCount);
+        }
+
+        [Test]
+        public void TestRankingsSelectionDuringRetryAfter()
+        {
+            RankingsOverlay rankings = null!;
+            AddStep("open rate-limited BMS page", () =>
+            {
+                rateLimitSources = true;
+                rankings = Game.ChildrenOfType<RankingsOverlay>().Single();
+                Game.OpenOmsPage(new OmsPageRoute { Kind = OmsPageKind.Rankings, Ruleset = "bms", Keymode = "bms_7k" });
+            });
+            AddUntilStep("BMS source lookup was rate-limited", () => hasText(rankings, "IR 服务正忙") && hasText(rankings.Header, "同条件通关谱面"));
+            AddStep("choose mania", () => click(rankings.Header.ChildrenOfType<OverlayRulesetTabItem>()
+                .Single(item => item.TooltipText.ToString().Contains("mania", StringComparison.OrdinalIgnoreCase))));
+            AddUntilStep("retry delay respected", () => rankings.CurrentOmsRoute is { Ruleset: "mania", Keymode: null }
+                && hasText(rankings, "服务要求稍后重试"));
+            AddAssert("only mania metrics are offered", () => !hasText(rankings.Header, "同条件通关谱面") && hasText(rankings.Header, "累计公开最佳分"));
+            AddAssert("no extra source requests", () => requests.Count == 1);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TestInitialRankingsSelectionWhileSourcesArePending(bool switchWhileLoading)
+        {
+            RankingsOverlay rankings = null!;
+            AddStep("open BMS rankings with sources pending", () =>
+            {
+                waitForSources = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                rankings = Game.ChildrenOfType<RankingsOverlay>().Single();
+                Game.OpenOmsPage(new OmsPageRoute { Kind = OmsPageKind.Rankings, Ruleset = "bms", Keymode = "bms_7k", Sources = "oms", Metric = "coverage" });
+            });
+            AddUntilStep("both rulesets available before first response", () => !requests.IsEmpty
+                && rankings.Header.ChildrenOfType<OverlayRulesetTabItem>().Count(item => item.IsLoaded) == 2);
+            AddAssert("initial tab cannot replace the requested mode and keys", () => rankings.CurrentOmsRoute is { Ruleset: "bms", Keymode: "bms_7k" }
+                && rankings.Header.Ruleset.Value?.ShortName == "bms" && requests.Count == 1);
+            if (!switchWhileLoading)
+            {
+                AddStep("release BMS sources", () => waitForSources!.TrySetResult());
+                AddUntilStep("BMS 7K rows and filters are displayed", () => hasText(rankings, "真实公开玩家") && hasText(rankings.Header, "同条件通关谱面"));
+                AddAssert("one source lookup for the requested page", () => requests.Count(path => path == "/api/ir/v2/sources") == 1);
+                AddStep("hold next lookup", () => waitForSources = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+            }
+            AddStep("choose mania", () => click(rankings.Header.ChildrenOfType<OverlayRulesetTabItem>()
+                .Single(item => item.TooltipText.ToString().Contains("mania", StringComparison.OrdinalIgnoreCase))));
+            AddUntilStep("manual choice clears BMS keys", () => rankings.CurrentOmsRoute is { Ruleset: "mania", Keymode: null });
+            AddAssert("old BMS metric is unavailable during the read", () => !hasText(rankings.Header, "同条件通关谱面"));
+            AddStep("release mania sources", () => waitForSources!.TrySetResult());
+            AddUntilStep("only the selected ruleset remains", () => hasText(rankings, "请选择实际键型后查看排行") && hasText(rankings.Header, "累计公开最佳分")
+                && rankings.Header.Ruleset.Value?.ShortName == "mania");
+            if (switchWhileLoading)
+                AddAssert("no BMS rankings requested", () => requests.All(path => path == "/api/ir/v2/sources"));
         }
 
         [Test]
@@ -424,9 +515,9 @@ namespace osu.Game.Tests.Visual.Navigation
 
         private sealed class Handler : HttpMessageHandler
         {
-            private readonly Func<HttpRequestMessage, HttpResponseMessage> respond;
-            public Handler(Func<HttpRequestMessage, HttpResponseMessage> respond) => this.respond = respond;
-            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(respond(request));
+            private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond;
+            public Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) => this.respond = respond;
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => respond(request, cancellationToken);
         }
 
         private sealed class Credentials : IOmsIrCredentialStore

@@ -35,7 +35,6 @@ namespace osu.Game.Overlays
         private readonly OmsPlayerPageContent omsContent;
         private bool omsPageRequested;
         private bool resumeOmsPage;
-        private bool synchronisingOmsHeader;
         private float omsRestoreScroll;
 
         [Resolved(canBeNull: true)]
@@ -72,14 +71,18 @@ namespace osu.Game.Overlays
                     ScrollFlow.ScrollTo(omsRestoreScroll, false);
                     omsRestoreScroll = 0;
                 });
-                omsContent.RouteLoaded += route =>
+                omsContent.RouteSelected += route =>
                 {
-                    synchronisingOmsHeader = true;
+                    if (route.Ruleset is not ("bms" or "mania")) return;
                     Header.SetOmsRoute(route);
                     Header.Ruleset.Value = rulesets.GetRuleset(route.Ruleset);
-                    synchronisingOmsHeader = false;
                 };
                 Header.OmsMetricChanged += omsContent.SelectMetric;
+                Header.OmsRulesetChanged += name =>
+                {
+                    if (name != omsContent.Route.Ruleset)
+                        omsContent.SelectRuleset(name);
+                };
             }
         }
 
@@ -90,11 +93,6 @@ namespace osu.Game.Overlays
             if (useOmsService)
             {
                 Loading.Hide();
-                Header.Ruleset.BindValueChanged(change =>
-                {
-                    if (!synchronisingOmsHeader && change.NewValue != null && change.NewValue.ShortName != omsContent.Route.Ruleset)
-                        omsContent.SelectRuleset(change.NewValue.ShortName);
-                });
                 return;
             }
 

@@ -38,6 +38,7 @@ namespace osu.Game.Overlays
         private long? owner;
         private bool loginRequired;
         public OmsPageRoute Route => route;
+        public event Action<OmsPageRoute>? RouteSelected;
         public bool IsLoading { get; protected set; }
         public Action? Rendered { get; set; }
 
@@ -70,19 +71,21 @@ namespace osu.Game.Overlays
             service.StateChanged += onStateChanged;
         }
 
-        public void Open(OmsPageRoute requested)
-        {
-            synchronizeAccount();
-            route = requested;
-            Reload();
-        }
+        public void Open(OmsPageRoute requested) => open(requested, false);
 
-        public void Resume(OmsPageRoute requested)
+        public void Resume(OmsPageRoute requested) => open(requested, true);
+
+        private void open(OmsPageRoute requested, bool resume)
         {
             synchronizeAccount();
-            CancelOperation();
             route = requested;
-            if (cachedPages.TryGetValue(requested, out Action? render)) Render(render);
+            // A header stays interactive even when a request is delayed or blocked by Retry-After.
+            RouteSelected?.Invoke(requested);
+            if (resume && cachedPages.TryGetValue(requested, out Action? render))
+            {
+                CancelOperation();
+                Render(render);
+            }
             else Reload();
         }
 

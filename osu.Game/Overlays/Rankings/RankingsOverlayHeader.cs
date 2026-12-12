@@ -27,6 +27,7 @@ namespace osu.Game.Overlays.Rankings
         private OmsMetricTabs? omsMetrics;
         private bool updatingOmsMetric;
         public event Action<string>? OmsMetricChanged;
+        public event Action<string>? OmsRulesetChanged;
 
         public void EnableOms()
         {
@@ -39,6 +40,11 @@ namespace osu.Game.Overlays.Rankings
                 Anchor = Anchor.CentreRight,
                 Origin = Anchor.CentreRight,
             });
+            // TabControl selects its first item during LoadComplete. It is not a player action.
+            rulesetSelector.OnLoadComplete += _ => Ruleset.BindValueChanged(change =>
+            {
+                if (change.NewValue != null) OmsRulesetChanged?.Invoke(change.NewValue.ShortName);
+            });
             omsMetrics.Current.BindValueChanged(change =>
             {
                 if (!updatingOmsMetric) OmsMetricChanged?.Invoke(omsMetrics.MetricFor(change.NewValue));
@@ -49,7 +55,8 @@ namespace osu.Game.Overlays.Rankings
         {
             if (omsMetrics == null) return;
             updatingOmsMetric = true;
-            omsMetrics.SetMetrics(OmsPlayerPageContent.PlayerMetrics(route.Ruleset), route.Metric!);
+            omsMetrics.SetMetrics(OmsPlayerPageContent.PlayerMetrics(route.Ruleset),
+                route.Metric ?? OmsPlayerPageContent.DefaultPlayerMetric(route.Ruleset));
             updatingOmsMetric = false;
         }
 
@@ -124,7 +131,8 @@ namespace osu.Game.Overlays.Rankings
                     metrics = next;
                     foreach (var metric in metrics) AddItem(metric.Label);
                 }
-                Current.Value = metrics.Single(metric => metric.Code == selected).Label;
+                // Invalid links are reported by the page loader. Keep the local selector usable.
+                Current.Value = metrics.FirstOrDefault(metric => metric.Code == selected, metrics[0]).Label;
             }
 
             public string MetricFor(LocalisableString label) => metrics.Single(metric => label == metric.Label).Code;

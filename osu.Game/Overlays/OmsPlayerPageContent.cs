@@ -104,7 +104,6 @@ namespace osu.Game.Overlays
             return () =>
             {
                 UpdateRoute(current);
-                RouteLoaded?.Invoke(current);
                 addPlayerFilters(current, sources, true);
                 if (current.Keymode == null) { AddText("请选择实际键型后查看排行。", 16); return; }
                 if (current.Sources!.Length == 0) { AddText("请选择一个可用来源。", 16); return; }
@@ -428,7 +427,7 @@ namespace osu.Game.Overlays
                 || requested.Keymode != null && !playerKeymodes(requested.Ruleset).Any(mode => mode.Code == requested.Keymode)
                 || requested.Condition != null && !playerDigest(requested.Condition, 64))
                 throw new OmsIrException("invalid_scope", "请选择实际玩法、键型和已公布的公开条件。");
-            string metric = requested.Metric ?? (requested.Ruleset == "mania" ? "best_total_score" : "coverage");
+            string metric = requested.Metric ?? DefaultPlayerMetric(requested.Ruleset);
             if (ranking && !PlayerMetrics(requested.Ruleset).Any(option => option.Code == metric))
                 throw new OmsIrException("invalid_metric", "请选择当前玩法提供的排行指标。");
             return requested with { Sources = requested.Sources ?? "oms", Metric = metric };
@@ -437,6 +436,8 @@ namespace osu.Game.Overlays
         private static IEnumerable<(string Code, string Label)> playerKeymodes(string ruleset) => ruleset == "mania"
             ? Enumerable.Range(1, 18).Select(keys => ($"mania_{keys}k", $"{keys}K"))
             : new[] { ("bms_5k", "BMS 5K"), ("bms_7k", "BMS 7K"), ("bms_9k", "BMS 9K"), ("pms_9k", "PMS 9K"), ("bms_14k", "BMS 14K") };
+
+        internal static string DefaultPlayerMetric(string ruleset) => ruleset == "mania" ? "best_total_score" : "coverage";
 
         internal static IEnumerable<(string Code, string Label)> PlayerMetrics(string ruleset) => ruleset == "mania"
             ? new[] { ("best_total_score", "累计公开最佳分"), ("coverage", "公开谱面覆盖") }
