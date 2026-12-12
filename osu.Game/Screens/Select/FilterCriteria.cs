@@ -8,6 +8,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using osu.Game.Beatmaps;
 using osu.Game.Configuration;
+using osu.Game.Online.IR;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Filter;
 using osu.Game.Rulesets.Mods;
@@ -95,12 +96,21 @@ namespace osu.Game.Screens.Select
         /// </summary>
         public int? SearchNumber { get; private set; }
 
+        internal Predicate<BeatmapInfo>? ChartFilter { get; private set; }
+
         public string SearchText
         {
             get => searchText;
             set
             {
                 searchText = value;
+                SearchNumber = null;
+                ChartFilter = OmsWebsite.ChartFilter(value.Trim());
+                if (ChartFilter != null)
+                {
+                    SearchTerms = Array.Empty<OptionalTextFilter>();
+                    return;
+                }
 
                 List<OptionalTextFilter> terms = new List<OptionalTextFilter>();
 
@@ -135,8 +145,6 @@ namespace osu.Game.Screens.Select
                 }));
 
                 SearchTerms = terms.ToArray();
-
-                SearchNumber = null;
 
                 if (SearchTerms.Length == 1 && int.TryParse(SearchTerms[0].SearchTerm, out int parsed))
                     SearchNumber = parsed;

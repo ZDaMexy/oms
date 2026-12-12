@@ -19,6 +19,96 @@ namespace osu.Game.Tests.NonVisual.Filtering
     [TestFixture]
     public class FilterMatchingTest
     {
+        private const string web_chart = "https://oms.zdamexy.work/beatmaps?";
+        private const string chart_md5 = "0123456789abcdef0123456789abcdef";
+        private const string chart_sha256 = chart_md5 + chart_md5;
+
+        [Test]
+        public void TestOmsBmsLinkUsesBothHashesWithinTheSelectedModeAndSet()
+        {
+            var chart = bmsConvertBeatmap();
+            chart.MD5Hash = chart_md5;
+            chart.Hash = chart_sha256;
+            chart.Difficulty = new BeatmapDifficulty { CircleSize = 9 };
+            chart.LocalFilePath = "hyper.pms";
+            chart.BeatmapSet = new BeatmapSetInfo();
+
+            var criteria = new FilterCriteria { BmsPlayMode = OmsPlayMode.Pms9K };
+            FilterQueryParser.ApplyQueries(criteria, $"  {web_chart}ruleset=bms&md5={chart_md5.ToUpperInvariant()}&sha256={chart_sha256}  ");
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.True);
+            criteria.BmsPlayMode = OmsPlayMode.Bms7K;
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.False);
+            criteria.BmsPlayMode = OmsPlayMode.Pms9K;
+            criteria.SelectedBeatmapSet = chart.BeatmapSet;
+            chart.Hash = new string('f', 64);
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.False);
+            chart.Hash = chart_sha256;
+            chart.MD5Hash = new string('e', 32);
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.False);
+        }
+
+        [TestCase(2609797, 5843600, true)]
+        [TestCase(-1, 5843600, true)] // The native folder importer keeps the difficulty ID only.
+        [TestCase(2609798, 5843600, false)]
+        [TestCase(2609797, 5843601, false)]
+        [TestCase(2609797, -1, false)]
+        public void TestOmsManiaLinkSelectsOneDifficulty(int sid, int bid, bool matches)
+        {
+            var chart = nativeManiaBeatmap();
+            chart.BeatmapSet = new BeatmapSetInfo { OnlineID = sid };
+            chart.OnlineID = bid;
+            var criteria = new FilterCriteria();
+            FilterQueryParser.ApplyQueries(criteria, web_chart + "ruleset=mania&sid=2609797&bid=5843600");
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.EqualTo(matches));
+        }
+
+        [Test]
+        public void TestOmsBoardLinkRespectsOtherFiltersAndClearsOnNewSearch()
+        {
+            var chart = nativeManiaBeatmap();
+            chart.MD5Hash = chart_md5;
+            chart.OnlineID = 123;
+            chart.BPM = 140;
+            var criteria = new FilterCriteria { SearchText = "456" };
+            const string url = web_chart + "ruleset=mania&md5=" + chart_md5 + "&group=original%2B4k&page=2";
+            FilterQueryParser.ApplyQueries(criteria, url + " bpm>=160");
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.False);
+            chart.BPM = 160;
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.True);
+            criteria.SearchText = "123";
+            chart.MD5Hash = string.Empty;
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.True);
+            criteria.SearchText = "different";
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.False);
+            criteria.SearchText = string.Empty;
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.True);
+        }
+
+        [TestCase("https://oms.zdamexy.work.example/beatmaps?ruleset=mania&sid=2&bid=3")]
+        [TestCase("http://oms.zdamexy.work/beatmaps?ruleset=mania&sid=2&bid=3")]
+        [TestCase("https://oms.zdamexy.work:8443/beatmaps?ruleset=mania&sid=2&bid=3")]
+        [TestCase("https://someone@oms.zdamexy.work/beatmaps?ruleset=mania&sid=2&bid=3")]
+        [TestCase("https://oms.zdamexy.work/beatmapsets?ruleset=mania&sid=2&bid=3")]
+        [TestCase(web_chart + "ruleset=mania&sid=2&bid=3&%62id=3")]
+        [TestCase(web_chart + "ruleset=mania&sid=2")]
+        [TestCase(web_chart + "ruleset=mania&bid=3")]
+        [TestCase(web_chart + "ruleset=mania&sid=0&bid=3")]
+        [TestCase(web_chart + "ruleset=mania&sid=2&bid=3&md5=" + chart_md5)]
+        [TestCase(web_chart + "ruleset=mania&md5=" + chart_md5 + "&sha256=bad")]
+        [TestCase(web_chart + "ruleset=bms&md5=" + chart_md5)]
+        [TestCase(web_chart + "ruleset=bms&sid=2&bid=3")]
+        public void TestUnrelatedOrAmbiguousLinkDoesNotSelectDifficulty(string query)
+        {
+            var chart = nativeManiaBeatmap();
+            chart.OnlineID = 3;
+            chart.MD5Hash = chart_md5;
+            chart.Hash = chart_sha256;
+            chart.BeatmapSet = new BeatmapSetInfo { OnlineID = 2 };
+            var criteria = new FilterCriteria();
+            FilterQueryParser.ApplyQueries(criteria, query);
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.False);
+        }
+
         [TestCase("song (Extended Mix)", "\"Extended Mix\"", true)]
         [TestCase("song Extended Mixer", "\"Extended Mix\"", false)]
         [TestCase("song (+PLUS) mix", "\"+PLUS\"", true)]

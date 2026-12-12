@@ -72,6 +72,9 @@ namespace osu.Game.Screens.Select
             if (!MatchesBmsPlayMode(beatmap, criteria.BmsPlayMode) || !matchesConvertedBeatmapsDisplay(beatmap, criteria))
                 return false;
 
+            if (criteria.ChartFilter != null && !criteria.ChartFilter(beatmap))
+                return false;
+
             if (criteria.SelectedBeatmapSet != null)
                 return beatmap.BeatmapSet?.Equals(criteria.SelectedBeatmapSet) == true;
 

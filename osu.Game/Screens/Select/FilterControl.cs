@@ -867,6 +867,12 @@ namespace osu.Game.Screens.Select
                                 Font = OsuFont.Torus.With(size: 13f, weight: FontWeight.Bold),
                                 Colour = colourProvider.Content1,
                             },
+                            new OsuSpriteText
+                            {
+                                Text = "粘贴 OMS 官网谱面链接，在当前模式查找已导入的难度。",
+                                Font = OsuFont.Torus.With(size: 12f),
+                                Colour = colourProvider.Content2,
+                            },
                             createSection(colourProvider, "数字字段  ( = != < > <= >= )",
                                 ("stars / sr", "星级"),
                                 ("bpm", "BPM"),

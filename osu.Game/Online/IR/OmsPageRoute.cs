@@ -78,16 +78,9 @@ namespace osu.Game.Online.IR
         public static bool TryParse(string origin, string url, out OmsPageRoute route)
         {
             route = new OmsPageRoute();
-            if (!Uri.TryCreate(new Uri(origin), url, out Uri? uri) || uri.GetLeftPart(UriPartial.Authority) != new Uri(origin).GetLeftPart(UriPartial.Authority)
-                || uri.UserInfo.Length != 0 || url.Length > 4096)
+            if (OmsWebsite.ParseLink(new Uri(origin), url) is not (Uri uri, var query))
                 return false;
-            var query = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (string value in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
-            {
-                string[] pair = value.Split('=', 2);
-                if (!query.TryAdd(Uri.UnescapeDataString(pair[0]), pair.Length == 2 ? Uri.UnescapeDataString(pair[1].Replace('+', ' ')) : string.Empty))
-                    return false;
-            }
+
             string? read(string name) => query.GetValueOrDefault(name);
             string ruleset = read("ruleset") ?? "bms";
             if (ruleset is not ("bms" or "mania") || (read("page") is string pageText

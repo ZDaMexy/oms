@@ -13,6 +13,55 @@ namespace osu.Game.Online.IR
     /// <summary>Public pages on the configured OMS origin. Web authentication stays in the browser.</summary>
     public static class OmsWebsite
     {
+        internal static (Uri Url, Dictionary<string, string> Query)? ParseLink(Uri origin, string url)
+        {
+            if (url.Length > 4096 || !Uri.TryCreate(origin, url, out Uri? uri) || uri.UserInfo.Length != 0
+                                  || uri.GetLeftPart(UriPartial.Authority) != origin.GetLeftPart(UriPartial.Authority))
+                return null;
+
+            var query = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string value in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] pair = value.Split('=', 2);
+                if (!query.TryAdd(Uri.UnescapeDataString(pair[0]), pair.Length == 2 ? Uri.UnescapeDataString(pair[1].Replace('+', ' ')) : string.Empty))
+                    return null;
+            }
+
+            return (uri, query);
+        }
+
+        /// <summary>Match a pasted public chart or catalogue URL using only the imported chart's identity.</summary>
+        internal static Predicate<BeatmapInfo>? ChartFilter(string text)
+        {
+            if (!text.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || text.Any(char.IsWhiteSpace)
+                || ParseLink(OmsIrService.ServiceOrigin, text) is not (Uri uri, var query)
+                || uri.AbsolutePath is not ("/beatmaps" or "/beatmaps/"))
+                return null;
+
+            string? ruleset = query.GetValueOrDefault("ruleset");
+            if (ruleset is not ("bms" or "mania")) return null;
+
+            string? sha256 = query.GetValueOrDefault("sha256");
+            if (query.TryGetValue("md5", out string? md5))
+            {
+                if (query.ContainsKey("sid") || query.ContainsKey("bid") || md5.Length != 32 || !md5.All(Uri.IsHexDigit)
+                    || (sha256 != null && (sha256.Length != 64 || !sha256.All(Uri.IsHexDigit))))
+                    return null;
+
+                return chart => chart.Ruleset.ShortName == ruleset && string.Equals(chart.MD5Hash, md5, StringComparison.OrdinalIgnoreCase)
+                                && (sha256 == null || string.Equals(chart.Hash, sha256, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (ruleset != "mania" || sha256 != null
+                || !int.TryParse(query.GetValueOrDefault("sid"), NumberStyles.None, CultureInfo.InvariantCulture, out int sid) || sid <= 0
+                || !int.TryParse(query.GetValueOrDefault("bid"), NumberStyles.None, CultureInfo.InvariantCulture, out int bid) || bid <= 0)
+                return null;
+
+            // ManiaFolderImporter keeps the difficulty ID but leaves the set ID unknown.
+            return chart => chart.Ruleset.ShortName == "mania" && chart.OnlineID == bid
+                            && chart.BeatmapSet is { OnlineID: var localSid } && (localSid <= 0 || localSid == sid);
+        }
+
         public static bool HasChart(IBeatmapInfo beatmap) => beatmap.Ruleset.ShortName is "bms" or "mania"
                                                            && beatmap.MD5Hash.Length == 32 && beatmap.MD5Hash.All(Uri.IsHexDigit);
 
