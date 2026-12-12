@@ -74,7 +74,7 @@ Lightning 自动推进的停止范围见[10 月 29 日决定](CHANGELOG.md#2026-
 
 - 原生媒体干净重编结果与剩余门取[P1-L](../P1-L/DEVELOPMENT_STATUS.md)，正常窗口/设备和发行门保持。测试、作者工具与取景宿主须匹配当前构建，沿[开发约束](../../../AGENTS.md#开发磁盘约束)；旧日志/TRX只作历史证据。
 
-- [实网验收](DEVELOPMENT_PLAN.md#sayobot-mania-实网成功验收)待常用窗口、自然弱网、Sayobot 大包与听感。入库后可试听，bmson、24K/48K 沿用导入器限制。
+- [实网验收](DEVELOPMENT_PLAN.md#sayobot-mania-实网成功验收)待常用窗口、自然弱网与听感。[Sayobot 大包](CHANGELOG.md#2026-12-13-sayobot-大包与官网原包逐谱比对)32 谱均与官网原包一致。入库后可试听，bmson、24K/48K 沿用导入器限制。
 
 - V-005 的外部注册及工作区行级入口已退出设置，当前可操作项见[集中清单 V-005](../../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md#v-005c6-可选脚本与双规则集-momentum-候选)。
 - OmsSkin只保留历史证据与人工对照，源码物理移除仍待原实机门；安装故障不得重新启用它。

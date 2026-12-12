@@ -1,5 +1,11 @@
 # P1-A 变动日志
 
+## 2026-12-13 Sayobot 大包与官网原包逐谱比对
+
+客户端 `ce9278534925e60bb7d8fda25c76075723d285b1`，隔离空库、默认 TLS，无人工限速。03:54 在工具栏的 osu!mania 列表搜 `2609797`，从 32 张 4K 谱中先点第一张，再选[官网同一谱包的第二张](https://oms.zdamexy.work/beatmaps?ruleset=mania&sid=2609797&bid=5843600)《Camellia - Night of Nights 1.14x ([Ska])》。下载 3,809 B 时关页，后台一次收完 98,592,127 B。完成后仍在菜单，点击通知才进入选歌。选歌列表、当前谱与入库回执的本地 Guid 相同，原 bid 为 `5843600`，MD5 为 `469a38c33b2521b8eb86c502613e08ca`。
+
+从本地曲库回读 32 张 .osu 的 bid、MD5 和 SHA-256，全部与此前经官网取得的原包清单一致。本地集合 OnlineID 保持 -1。见 `artifacts/catalog-recheck-20261212/` 中的 `large-mania-v1.trx`、`large/mania-32-v1.ndjson` 和 `handoff/mania-web-index.json`。本轮核到精确选歌，常用窗口、自然弱网与实际听感待验。
+
 ## 2026-12-13 Ginger Rush 空文件名与大包入库
 
 开发提交 `52b1eda4352e58010c547118fa8e306f12a8a391`。Ginger 搜索 `BMS` 的第一页里，两个包的 25 张谱没有包内文件名。原先缺失一项会让整页和对应 MD5 查询失败。现在保留来源曲名、标级和身份，不编造路径或扩展名。包名为空、原谱标题和文件名都为空、字段类型或 MD5 错误仍拒绝。
