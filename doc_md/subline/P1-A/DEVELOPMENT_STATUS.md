@@ -52,7 +52,7 @@ osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键�
 
 12 月 10 日实网整曲结算见 [Ginger PMS](../P1-K/CHANGELOG.md#标准-pms-原谱) 与 [Sayobot mania](CHANGELOG.md#2026-12-10-首次向导到-sayobot-原难度结算)，大包和混合包见[候选](../P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)。
 
-12 月 13 日 [Ginger 与 Sayobot 实包限速重试](CHANGELOG.md#2026-12-13-关闭下载通知及慢网重试)通过，关页后仍能精确选歌，旧进度可释放。616 12 月 12 日晚三项查询仍为 HTTP 502。
+12 月 13 日 [Ginger 与 Sayobot 限速重试](CHANGELOG.md#2026-12-13-关闭下载通知及慢网重试)通过，关页可精确选歌，旧进度可释放。[混合包初选](CHANGELOG.md#2026-12-13-混合谱包的初选难度)优先匹配当前模式。12 月 12 日晚 616 三项查询仍为 HTTP 502。
 
 12 月 11 日的转盘与血条验证见[各宿主状态](#iidx-作品与平台维护状态)。beatoraja 的 MinIR 取表黑屏与 OMS-IR 接续见[启动现场](../../other/BEATORAJA_IIDX_SKINS_20261107.md#2026-11-26-minir-启动黑屏)。
 

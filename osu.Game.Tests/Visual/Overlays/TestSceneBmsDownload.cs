@@ -1426,6 +1426,48 @@ namespace osu.Game.Tests.Visual.Overlays
                 <= card.ChildrenOfType<SpriteText>().Single(text => text.Text.ToString().Contains("2 matching charts", StringComparison.Ordinal)).ScreenSpaceDrawQuad.TopLeft.Y);
         }
 
+        [TestCase(OmsPlayMode.Bms7K)]
+        [TestCase(OmsPlayMode.Pms9K)]
+        public void TestMixedPackageDefaultsToMatchingChartWithoutReordering(OmsPlayMode mode)
+        {
+            const string pms_md5 = "cccccccccccccccccccccccccccccccc";
+            AddUntilStep("browser loaded", () => overlay.IsLoaded);
+            AddStep("provide a mixed package with missing key counts", () => metadata.Response = (request, token) =>
+                !request.RequestUri!.AbsolutePath.EndsWith("selectList", StringComparison.Ordinal) ? defaultMetadata(request, token)
+                : Task.FromResult(json(JsonSerializer.Serialize(new
+                {
+                    page = 1, pageSize = 20, pageCount = 1, total = 1,
+                    data = new[]
+                    {
+                        new
+                        {
+                            id = 17, fileName = "Mixed.7z", downloadURL = "https://gingerrush.com/packages/song.7z",
+                            songs = new[]
+                            {
+                                new { md5 = normal_md5, fileName = "first.bmson", mode = "" },
+                                new { md5 = another_md5, fileName = "unknown.bme", mode = "" },
+                                new { md5 = pms_md5, fileName = "hyper.pms", mode = "" },
+                            },
+                        },
+                    },
+                }))));
+            AddStep("open 7K", () => overlay.Show());
+            AddUntilStep("7K results", () => overlay.Cards.SingleOrDefault()?.Package.Charts.Count == 2);
+            if (mode == OmsPlayMode.Pms9K)
+            {
+                AddStep("switch to PMS", () => click(header.ChildrenOfType<FilterTabItem<OmsPlayMode>>().Single(tab => tab.Value == mode)));
+                AddUntilStep("PMS results", () => overlay.Cards.SingleOrDefault()?.Package.Charts.Count == 3);
+            }
+
+            AddAssert("first source row stays first", () => overlay.Cards.Single().Package.Charts[0].Md5, () => Is.EqualTo(normal_md5));
+            AddAssert("prefer known layout, otherwise allow unknown keys", () => overlay.Cards.Single().SelectedMd5,
+                () => Is.EqualTo(mode == OmsPlayMode.Pms9K ? pms_md5 : another_md5));
+            AddAssert("download offered immediately", () => cardButton(overlay.Cards.Single(), "Download").Enabled.Value);
+            AddStep("explicitly select unsupported original", () => overlay.Cards.Single().SelectChart(normal_md5));
+            AddAssert("explicit choice is respected", () => overlay.Cards.Single().SelectedMd5, () => Is.EqualTo(normal_md5));
+            AddAssert("unsupported choice cannot download", () => !cardButton(overlay.Cards.Single(), "Download").Enabled.Value);
+        }
+
         [TestCase(".bmson", "BEAT_7K")]
         [TestCase(".bme", "BEAT_10K")]
         [TestCase(".bme", "KEYBOARD_24K")]

@@ -1,5 +1,11 @@
 # P1-A 变动日志
 
+## 2026-12-13 混合谱包的初选难度
+
+Ginger Rush 的《Crisp Day》同包返回 11 项，原站没有标键数，首项为不支持的 `ankake_remix_24.bmson`。原先卡片初选首项，PMS 9K 已有匹配谱却显示无法下载。现按来源原顺序优先选择已知匹配且支持的难度，其次是可尝试的未知键数谱。全都不支持时仍显示原首项及原因。未重排难度，也未从标题推断键数。
+
+隔离游戏测试从工具栏进入 PMS 9K，实网搜索后初选 `ankake_remix_EX9.pms` 并可下载。点回首项会禁用下载，滚动选中 `ankake_remix_hyper9.pms` 后关页重开仍保留手选项，全程零谱包请求。原先失败的 7K 和 PMS 两例通过。BMS 下载相关 207 项通过，含精确 MD5、翻页及不支持的难度，Desktop Release 编译通过。本机记录在 `artifacts/catalog-recheck-20261212/` 的 `mixed-baseline.trx`、`mixed-regular.trx`、`ginger-default.trx` 和 `slow/activity.ndjson`。
+
 ## 2026-12-13 关闭下载通知及慢网重试
 
 BMS 与 osu!mania 的下载任务可继续重试，关闭的进度通知不再随游戏长期保留。通知上先取消再立即关闭，稍后到达的进度也不会重新发出提示。浮动通知栏空闲时暂停更新，等待收起的回调现只弱引用原通知。鼠标悬停时仍可继续阅读，移开后照常转入通知中心。

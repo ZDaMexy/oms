@@ -37,7 +37,10 @@ namespace osu.Game.Overlays
             : base(covers, package.CoverUrl, open)
         {
             Package = package;
-            selected = package.Charts[0];
+            // The browser retains unknown key counts alongside matches. Keep source order and prefer a confirmed match.
+            selected = package.Charts.FirstOrDefault(chart => chart.BrowseKeyCount.HasValue && !isUnsupported(chart))
+                       ?? package.Charts.FirstOrDefault(chart => !isUnsupported(chart))
+                       ?? package.Charts[0];
             this.downloads = downloads;
             this.findLocal = findLocal;
         }
@@ -98,8 +101,7 @@ namespace osu.Game.Overlays
                 return;
             }
 
-            bool unsupported = selected.KeyCount.HasValue && OmsPlayModeExtensions.FromBmsKeyCount(selected.KeyCount.Value) == null
-                               || string.Equals(Path.GetExtension(selected.FileName), ".bmson", StringComparison.OrdinalIgnoreCase);
+            bool unsupported = isUnsupported(selected);
             StatusText.Text = unsupported ? BmsDownloadStrings.UnsupportedChart : !Package.CanDownload ? BmsDownloadStrings.NoPackage : progress?.State switch
             {
                 BmsDownloadState.Failed => BmsDownloadStrings.Failure(progress.Failure),
@@ -108,6 +110,10 @@ namespace osu.Game.Overlays
             };
             ShowDownload(Package.CanDownload && !unsupported ? () => downloads.Download(Package, selected.Md5) : null, retry: task != null);
         }
+
+        private static bool isUnsupported(BmsDownloadChart chart) =>
+            chart.KeyCount.HasValue && OmsPlayModeExtensions.FromBmsKeyCount(chart.KeyCount.Value) == null
+                                    || string.Equals(Path.GetExtension(chart.FileName), ".bmson", StringComparison.OrdinalIgnoreCase);
 
         internal static LocalisableString GetChartDetails(BmsDownloadChart chart)
         {
