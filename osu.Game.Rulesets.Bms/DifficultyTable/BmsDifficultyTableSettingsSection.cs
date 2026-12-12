@@ -16,6 +16,7 @@ using osu.Framework.Localisation;
 using osu.Framework.Logging;
 using osu.Framework.Platform;
 using osu.Framework.Screens;
+using osu.Game.Beatmaps;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
@@ -41,6 +42,10 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
         private SettingsButtonV2 browseButton = null!;
         private SettingsButtonV2 importButton = null!;
         private SettingsButtonV2 refreshAllButton = null!;
+        private SettingsButtonV2 checkButton = null!;
+        private OsuTextFlowContainer checkResult = null!;
+        private bool checking;
+        private bool sourcesLoaded;
         private OsuSpriteText summaryText = null!;
         private FillFlowContainer sourcesContainer = null!;
         private ProgressNotification? refreshAllNotification;
@@ -64,6 +69,9 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
 
         [Resolved(canBeNull: true)]
         private IPerformFromScreenRunner? performer { get; set; }
+
+        [Resolved(canBeNull: true)]
+        private IBindable<WorkingBeatmap>? currentBeatmap { get; set; }
 
         [BackgroundDependencyLoader]
         private void load()
@@ -124,7 +132,15 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
                             browseButton = createActionButton("浏览文件夹", openDirectoryPicker, 150),
                             importButton = createActionButton("导入路径", startImport, 130),
                             refreshAllButton = createActionButton("全部刷新", startRefreshAll, 130),
+                            checkButton = createActionButton("核对当前 BMS 谱面", checkCurrentChart, 190),
                         }
+                    },
+                    checkResult = new OsuTextFlowContainer(text => text.Font = OsuFont.GetFont(size: 14))
+                    {
+                        RelativeSizeAxes = Axes.X,
+                        AutoSizeAxes = Axes.Y,
+                        Padding = SettingsPanel.CONTENT_PADDING,
+                        Alpha = 0,
                     },
                     new Container
                     {
@@ -154,6 +170,9 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
         {
             base.LoadComplete();
 
+            if (currentBeatmap != null)
+                currentBeatmap.ValueChanged += selectionChanged;
+
             importPath.BindValueChanged(_ => updateActionStates(), true);
             operationInProgress.BindValueChanged(_ =>
             {
@@ -171,6 +190,8 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
             {
                 Interlocked.Increment(ref managerLoadSequence);
                 Interlocked.Increment(ref sourcesRefreshSequence);
+                if (currentBeatmap != null)
+                    currentBeatmap.ValueChanged -= selectionChanged;
 
                 if (tableManager != null)
                     tableManager.TableDataChanged -= handleTableDataChanged;
@@ -200,6 +221,55 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
             browseButton.Enabled.Value = performer != null && ready && !busy;
             importButton.Enabled.Value = ready && hasImportPath && !busy;
             refreshAllButton.Enabled.Value = ready && hasRefreshableSources && !busy;
+            checkButton.Enabled.Value = sourcesLoaded && !busy && !checking && currentBeatmap?.Value.BeatmapInfo.Ruleset.ShortName == BmsRuleset.SHORT_NAME;
+        }
+
+        private void selectionChanged(ValueChangedEvent<WorkingBeatmap> change)
+        {
+            checkResult.Hide();
+            updateActionStates();
+        }
+
+        private async void checkCurrentChart()
+        {
+            if (!checkButton.Enabled.Value || currentBeatmap?.Value is not WorkingBeatmap selected)
+                return;
+
+            var sources = visibleSources;
+            int sequence = sourcesRefreshSequence;
+            // The preview can retain older metadata even after the carousel has refreshed.
+            Guid id = selected.BeatmapInfo.ID;
+            checking = true;
+            updateActionStates();
+            checkResult.Text = "正在核对当前谱面…";
+            checkResult.Show();
+
+            string message;
+            try
+            {
+                message = await Task.Run(() => BmsDifficultyTableCheck.Check(id, storage, realm, sources)).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Logger.Log($"BMS chart check failed ({ex.GetType().Name}).", level: LogLevel.Important);
+                message = "暂时无法核对当前谱面，请稍后再试。";
+            }
+
+            Schedule(() =>
+            {
+                if (IsDisposed)
+                    return;
+
+                checking = false;
+                updateActionStates();
+                if (sequence != sourcesRefreshSequence || !ReferenceEquals(visibleSources, sources) || !ReferenceEquals(currentBeatmap?.Value, selected))
+                {
+                    checkResult.Hide();
+                    return;
+                }
+
+                checkResult.Text = message;
+            });
         }
 
         private void refreshSources()
@@ -271,6 +341,8 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
                         return;
 
                     visibleSources = filteredSources;
+                    sourcesLoaded = true;
+                    checkResult.Hide();
                     applyVisibleSources(filteredSources, enabledSources, enabledEntries);
                     updateActionStates();
                 });
@@ -285,6 +357,8 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
                         return;
 
                     visibleSources = Array.Empty<BmsDifficultyTableSourceInfo>();
+                    sourcesLoaded = false;
+                    checkResult.Hide();
                     summaryText.Text = "难度表功能当前不可用。";
                     sourcesContainer.Clear();
                     sourcesContainer.Add(new OsuTextFlowContainer(text => text.Font = OsuFont.GetFont(size: 13))
@@ -316,7 +390,7 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
                 return;
             }
 
-            sourcesContainer.AddRange(sources.Select(source => new DifficultyTableSourceCard(source, operationInProgress)
+            sourcesContainer.AddRange(sources.Select((source, index) => new DifficultyTableSourceCard(source, index + 1, operationInProgress)
             {
                 ToggleEnabled = () => toggleSourceEnabled(source),
                 Refresh = string.IsNullOrWhiteSpace(source.LocalPath) ? null : () => startRefresh(source),
@@ -664,6 +738,7 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
         private partial class DifficultyTableSourceCard : CompositeDrawable
         {
             private readonly BmsDifficultyTableSourceInfo source;
+            private readonly int number;
             private readonly IBindable<bool> operationInProgress;
 
             public Action? ToggleEnabled { get; init; }
@@ -679,9 +754,10 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
             [Resolved]
             private OverlayColourProvider colourProvider { get; set; } = null!;
 
-            public DifficultyTableSourceCard(BmsDifficultyTableSourceInfo source, BindableBool operationInProgress)
+            public DifficultyTableSourceCard(BmsDifficultyTableSourceInfo source, int number, BindableBool operationInProgress)
             {
                 this.source = source;
+                this.number = number;
                 this.operationInProgress = operationInProgress.GetBoundCopy();
             }
 
@@ -725,7 +801,7 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
                                 },
                                 new OsuSpriteText
                                 {
-                                    Text = $"{sourceType}来源 · {enabledState} · {entryCount} · 导入于 {source.ImportedAt.LocalDateTime:g}",
+                                    Text = $"#{number} · {sourceType}来源 · {enabledState} · {entryCount} · 导入于 {source.ImportedAt.LocalDateTime:g}",
                                     Font = OsuFont.GetFont(size: 13),
                                     Colour = colourProvider.Content2,
                                 },

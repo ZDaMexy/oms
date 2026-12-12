@@ -16,6 +16,7 @@ using osu.Game;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
 using osu.Game.Rulesets;
+using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.DifficultyTable;
 
 namespace osu.Game.Rulesets.Bms.Tests
@@ -23,6 +24,75 @@ namespace osu.Game.Rulesets.Bms.Tests
     [TestFixture]
     public class BmsDifficultyTableManagerTest
     {
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task TestCheckOneChartKeepsSourceAndMetadataUnchanged(bool external)
+        {
+            using var storage = new TemporaryNativeStorage($"bms-diagnose-{Guid.NewGuid():N}");
+            using var realm = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME);
+            using var rulesets = new RealmRulesetStore(realm, storage);
+            string root = storage.GetFullPath(external ? "external" : "chartbms");
+            string folder = Path.Combine(root, "sensitive-directory");
+            Directory.CreateDirectory(folder);
+            string file = Path.Combine(folder, "sensitive-name.bms");
+            File.WriteAllText(file, "#TITLE Filesystem Test\n#ARTIST OMS\n#BPM 150\n#PLAYLEVEL 12\n#00111:AA00\n#00132:AA00\n#00133:AA00\n#00134:AA00\n#00135:AA00\n");
+            byte[] original = File.ReadAllBytes(file);
+            string md5 = Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(original));
+            var importer = new BmsFolderImporter(storage, realm);
+            if (external)
+                await importer.RegisterExternalDirectory(folder, root).ConfigureAwait(false);
+            else
+                await importer.RegisterManagedDirectory(folder).ConfigureAwait(false);
+
+            var manager = importer.DifficultyTableManager;
+            Guid id = realm.Run(r => r.All<BeatmapInfo>().Single().ID);
+            string data() => realm.Run(r => r.Find<BeatmapInfo>(id)!.Metadata.RulesetDataJson);
+
+            string check()
+            {
+                string before = data();
+                string result = BmsDifficultyTableCheck.Check(id, storage, realm, manager.GetSources());
+                Assert.That(data(), Is.EqualTo(before));
+                Assert.That(result, Does.Not.Contain("sensitive"));
+                Assert.That(result, Does.Not.Contain(root));
+                return result;
+            }
+
+            Assert.That(check(), Does.Contain("没有收录"));
+            string stale = data();
+            string table = createTableMirror(storage, "diagnose", "Local test table", new TableEntry(md5.ToUpperInvariant(), "7"));
+            var source = await manager.ImportFromPath(table).ConfigureAwait(false);
+            Assert.That(check(), Does.Contain("与已启用的难度表一致").And.Contain(md5[..12]));
+            var diagnosticSources = new[]
+            {
+                source with { Entries = Array.Empty<BmsDifficultyTableEntry>() },
+                source with { DisplayName = file, LocalPath = folder },
+                source with { Enabled = false, DisplayName = root },
+            };
+            string positions = BmsDifficultyTableCheck.Check(id, storage, realm, diagnosticSources);
+            Assert.That(positions, Does.Contain("#2、#3（未启用）").And.Not.Contain("#1").And.Not.Contain("sensitive"));
+            Assert.That(File.ReadAllBytes(file), Is.EqualTo(original));
+
+            File.AppendAllText(file, "\n");
+            Assert.That(check(), Does.Contain("完整 MD5 不一致"));
+            File.WriteAllBytes(file, original);
+            await manager.SetSourceEnabledAsync(source.ID, false).ConfigureAwait(false);
+            Assert.That(check(), Does.Contain("请启用"));
+            await manager.SetSourceEnabledAsync(source.ID, true).ConfigureAwait(false);
+            realm.Write(r => r.Find<BeatmapInfo>(id)!.Metadata.RulesetDataJson = "{");
+            Assert.That(check(), Does.Contain("无法读取谱面保存的难度表资料"));
+            realm.Write(r => r.Find<BeatmapInfo>(id)!.Metadata.RulesetDataJson = stale);
+            Assert.That(check(), Does.Contain("谱库保存的表级不同"));
+            realm.Write(r => r.Find<BeatmapInfo>(id)!.LocalFilePath = "../sensitive-name.bms");
+            Assert.That(check(), Does.Contain("未读取文件"));
+            realm.Write(r => r.Find<BeatmapInfo>(id)!.LocalFilePath = Path.GetFileName(file));
+            File.Move(file, file + ".held");
+            Assert.That(check(), Does.Contain("无法读取原谱"));
+            Assert.That(File.Exists(file), Is.False);
+            Assert.That(realm.Run(r => r.All<BeatmapSetInfo>().Single().FilesystemUnavailable), Is.False);
+            Assert.That(File.ReadAllBytes(file + ".held"), Is.EqualTo(original));
+        }
+
         [Test]
         public async Task TestSetupImportsThroughTheSharedManager()
         {

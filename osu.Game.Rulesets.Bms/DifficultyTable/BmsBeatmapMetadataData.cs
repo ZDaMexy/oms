@@ -322,17 +322,19 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
             return true;
         }
 
+        internal static IEnumerable<BmsDifficultyTableEntry> OrderTableEntries(IEnumerable<BmsDifficultyTableEntry> entries)
+            => entries.OrderBy(entry => entry.TableSortOrder)
+                      .ThenBy(entry => entry.TableName, StringComparer.Ordinal)
+                      .ThenBy(entry => entry.Level)
+                      .ThenBy(entry => entry.LevelLabel, StringComparer.Ordinal)
+                      .ThenBy(entry => entry.Md5, StringComparer.Ordinal);
+
         public static bool SetDifficultyTableEntries(this BeatmapMetadata metadata, IReadOnlyList<BmsDifficultyTableEntry> entries)
         {
             ArgumentNullException.ThrowIfNull(metadata);
             ArgumentNullException.ThrowIfNull(entries);
 
-            var orderedEntries = entries.OrderBy(entry => entry.TableSortOrder)
-                                      .ThenBy(entry => entry.TableName, StringComparer.Ordinal)
-                                      .ThenBy(entry => entry.Level)
-                                      .ThenBy(entry => entry.LevelLabel, StringComparer.Ordinal)
-                                      .ThenBy(entry => entry.Md5, StringComparer.Ordinal)
-                                      .ToArray();
+            var orderedEntries = OrderTableEntries(entries).ToArray();
 
             if (metadata.GetDifficultyTableEntries().SequenceEqual(orderedEntries))
                 return false;

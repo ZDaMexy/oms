@@ -20,6 +20,7 @@
 16. correctness 未收口前，不得把异步化、分批执行或 busy/progress UI 当作替代方案；响应性优化只能后置到 metadata 同步与 refresh 结果合同都稳定之后。
 17. `BmsFolderImporter` 的 reuse path（包括 internal / external rebuild 与 re-register 命中已有 beatmap set）也必须重新按当前 `BmsTableMd5Index` 套用 difficulty table metadata；不得沿用历史 persisted metadata 直接返回。
 18. 当前难度表 chart identity 仍严格绑定原始 `.bms` / `.bme` / `.bml` / `.pms` 文件字节的 MD5；在没有明确迁移方案前，不得因为现场 `Unrated` 反馈就临时放宽匹配口径、改用模糊 fallback 或在 consumer 侧补 live lookup。
+    - 设置页只在玩家主动核对时后台读取选中原谱，按当前可见来源编号解释结果。比较完整 MD5 与已启用表的持久化条目，输出不含绝对路径、文件名或自定义来源名。核对不写库、不联网、不触发扫描，换谱或来源变化时舍弃迟到结果。预览持有的元数据不能用来判断谱卡有无刷新。
 19. `BmsBeatmapLoader` / `BmsImportedBeatmapFactory` 返回给 `WorkingBeatmap.Beatmap` 的 BMS raw wrapper，必须继续复用首次 ruleset conversion 得到的 `ControlPointInfo` / `HitObjects` / `Breaks`；`SongSelect`、`BeatmapTitleWedge` 等 raw working beatmap consumer 必须能直接读取正确 BPM / 时长 / 时序统计，不得回退到默认 `60 BPM`，也不得要求显示层为此再做一次额外 conversion。
 20. 难度表 metadata 回写必须经**注入的全局 `RealmAccess`**（与 game 共用同一实例），不得再 `new` 第二个 `RealmAccess` 做回写：第二实例的构造会触发 `cleanupPendingDeletions` 越权物删待删谱面集目录，并与全局实例的写事务/删除时序竞争。`BmsDifficultyTableManager.GetShared` 因此必须携带 `RealmAccess` 参数，由 settings / first-run / importer 传入全局实例。
 21. 难度表整批持久化事务完成后，经全局 `RealmAccess` 发一次谱面 ID 通知；当前列表合并待处理通知并读取最新已提交 `RulesetDataJson`，更新现有快照后只做一次重新筛选/分组及可见谱卡重绑，保留仍可选的当前谱面身份。订阅必须早于初始列表快照，不能遗漏初始化期间的批次。不得恢复 per-set `DifficultyTableRevision` bump 或在新增通知路径逐 set re-detach；原生 Realm 写通知仍可能产生集合更新，本轮不宣称阻止所有原生通知。历史大库卡死证据见 [CHANGELOG](CHANGELOG.md) 2026-05-31。这里只消费已持久化 metadata，不改为实时难度表 lookup；真实大库响应仍须单独验收。
