@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -314,18 +315,24 @@ namespace osu.Game.Tests.Visual.Navigation
             RankingsOverlay rankings = null!;
             UserProfileOverlay profile = null!;
             float readingPosition = 0;
+            float rankingPosition = 0;
             int readsBeforeBack = 0;
             AddStep("open actual BMS coverage rankings", () => Game.OpenOmsPage(new OmsPageRoute
             { Kind = OmsPageKind.Rankings, Ruleset = "bms", Keymode = "bms_7k", Sources = "oms", Metric = "coverage" }));
             AddUntilStep("real native table row has loaded", () => (rankings = Game.ChildrenOfType<RankingsOverlay>().Single()).State.Value == Visibility.Visible
                 && rankings.ChildrenOfType<OmsPlayerRankingsTable>().SingleOrDefault()?.IsLoaded == true && hasText(rankings, "真实公开玩家"));
             AddAssert("native table uses public ranks and counts", () => rankings.ChildrenOfType<OmsPlayerRankingsTable>().Single().Columns.Length == 5
-                && hasText(rankings, "#1") && !hasText(rankings, "表现分"));
-            AddStep("bring the actual ranking row into view", () => rankings.OmsScroll = 100000);
+                && hasText(rankings, "#1") && hasText(rankings, "#20") && !hasText(rankings, "表现分"));
+            AddStep("scroll to the last ranking row", () => rankings.OmsScroll = (float)rankings.ChildrenOfType<OverlayScrollContainer>().Single().ScrollableExtent);
             AddUntilStep("ranking row is inside the native viewport", () => rankings.ChildrenOfType<OmsPlayerRankingsTable>().Single()
                 .ChildrenOfType<LinkFlowContainer>().Single(flow => hasText(flow, "真实公开玩家")).ChildrenOfType<SpriteText>().First().ScreenSpaceDrawQuad.Centre.Y < Game.ScreenSpaceDrawQuad.BottomLeft.Y - 20);
-            AddStep("click the native player row", () => click(rankings.ChildrenOfType<OmsPlayerRankingsTable>().Single()
-                .ChildrenOfType<LinkFlowContainer>().Single(flow => hasText(flow, "真实公开玩家")).ChildrenOfType<SpriteText>().First()));
+            AddAssert("the player is below the initial viewport", () => rankings.OmsScroll > 20);
+            AddStep("click the native player row", () =>
+            {
+                rankingPosition = rankings.OmsScroll;
+                click(rankings.ChildrenOfType<OmsPlayerRankingsTable>().Single()
+                              .ChildrenOfType<LinkFlowContainer>().Single(flow => hasText(flow, "真实公开玩家")).ChildrenOfType<SpriteText>().First());
+            });
             AddUntilStep("native profile statistics and best card have loaded", () => (profile = Game.ChildrenOfType<UserProfileOverlay>().Single()).State.Value == Visibility.Visible
                 && Game.OmsPages.Route.UserId == 31 && profile.ChildrenOfType<ProfileItemContainer>().Count(item => item.IsPresent) == 2
                 && hasText(profile, "EX：175/200"));
@@ -349,6 +356,12 @@ namespace osu.Game.Tests.Visual.Navigation
             AddUntilStep("native record page and reading position restored", () => profile.State.Value == Visibility.Visible
                 && Game.OmsPages.Route.Kind == OmsPageKind.Profile && Math.Abs(profile.OmsScroll - readingPosition) < 2 && hasText(profile, "EX：175/200"));
             AddAssert("return performs no duplicate profile request", () => requests.Count, () => Is.EqualTo(readsBeforeBack));
+            AddStep("return to the original ranking", () => Game.OmsPages.Back());
+            AddUntilStep("ranking scope and reading position restored", () => rankings.State.Value == Visibility.Visible
+                && Game.OmsPages.Route.Kind == OmsPageKind.Rankings && Game.OmsPages.Route.Metric == "coverage"
+                && Game.OmsPages.Route.Keymode == "bms_7k" && Game.OmsPages.Route.Sources == "oms"
+                && Math.Abs(rankings.OmsScroll - rankingPosition) < 2);
+            AddAssert("return reuses the loaded ranking", () => requests.Count, () => Is.EqualTo(readsBeforeBack));
         }
 
         private void click(Drawable target)
@@ -439,7 +452,20 @@ namespace osu.Game.Tests.Visual.Navigation
                 scope["source"] = "oms"; scope["metric"] = "coverage"; scope["condition_scope"] = JValue.CreateNull();
                 scope["basis"] = "current-public-bests"; scope["rating"] = false;
                 result["me"] = JValue.CreateNull();
-                result["items"] = new JArray(new JObject { ["rank"] = 1, ["user"] = user, ["value"] = "1", ["public_chart_count"] = 1, ["public_best_count"] = 1 });
+                const int players = 20;
+                result["total"] = players;
+                result["items"] = new JArray(Enumerable.Range(1, players).Select(rank =>
+                {
+                    int charts = players - rank + 1;
+                    return new JObject
+                    {
+                        ["rank"] = rank,
+                        ["user"] = rank == players ? user : new JObject { ["id"] = 100 + rank, ["username"] = $"排行玩家{rank}" },
+                        ["value"] = charts.ToString(CultureInfo.InvariantCulture),
+                        ["public_chart_count"] = charts,
+                        ["public_best_count"] = charts,
+                    };
+                }));
             }
             else
             {
