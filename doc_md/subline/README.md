@@ -1,6 +1,6 @@
 # Phase 1.x 子线路由
 
-每条子线维护 `PLAN / STATUS / CHANGELOG / TECHNICAL_CONSTRAINTS` 四件套。日常先读 `STATUS`；只有准备实施时才读 `PLAN` 和任务相关约束；历史用 `CHANGELOG` 搜索。
+从下表进入所属子线的 `STATUS`，按操作查 `TECHNICAL_CONSTRAINTS`。涉及实施顺序、冻结项或待验条件时读 `PLAN` 对应章节，历史按日期或关键词查 `CHANGELOG`。
 
 | 子线 | 负责范围 | 当前判定 | 下一道门 |
 | --- | --- | --- | --- |

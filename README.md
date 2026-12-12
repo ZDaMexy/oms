@@ -114,7 +114,7 @@ dotnet test osu.Game.Rulesets.Bms.Tests/osu.Game.Rulesets.Bms.Tests.csproj --no-
 - [当前状态与遗留问题](doc_md/mainline/DEVELOPMENT_STATUS.md)
 - [变更日志](doc_md/mainline/CHANGELOG.md)
 
-仓库导航与「改代码必须同步改文档」的联动约定见 [AGENTS.md](AGENTS.md)；`CLAUDE.md` 仅是兼容跳转。
+开发入口见 [AGENTS.md](AGENTS.md)。`CLAUDE.md` 仅作兼容跳转。
 
 ## 项目状态
 
@@ -126,9 +126,8 @@ OMS 处于 **Phase 1.x**（本地 BMS / mania 与皮肤）收尾阶段。当前�
 
 欢迎通过 [Issue](https://github.com/ZDaMexy/oms/issues) 反馈问题，或提交 Pull Request。提交代码前请注意：
 
-- 优先打开 `osu.Desktop.slnf` 构建，确保 Release 零错误且不新增未归因告警；当前已知告警基线见 [DEVELOPMENT_STATUS.md](doc_md/mainline/DEVELOPMENT_STATUS.md)。
-- 改动 BMS 相关逻辑时请运行 `osu.Game.Rulesets.Bms.Tests`。
-- 任何改变计划、状态、约束或验证结论的改动，必须在**同一次提交**中同步更新 [`doc_md/`](doc_md/README.md) 中对应的治理文档，并运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\CheckDocumentation.ps1` 与 `git diff --check`（详见 [AGENTS.md](AGENTS.md)）。
+- 按[改动验收矩阵](doc_md/mainline/DEVELOPMENT_PLAN.md#改动验收矩阵)选择测试和构建。Release 构建使用 `osu.Desktop.slnf`，应零错误且不新增未归因告警。
+- 计划、状态、约束或验证结论改变时，在同一提交更新相关文档。检查命令见[联动规则](doc_md/README.md#联动规则)。
 
 ## 许可证
 

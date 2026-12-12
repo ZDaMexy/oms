@@ -114,7 +114,7 @@ The full product boundaries, development plan, current status and technical cons
 - [Current status & open issues](doc_md/mainline/DEVELOPMENT_STATUS.md)
 - [Changelog](doc_md/mainline/CHANGELOG.md)
 
-Repository navigation and the "code changes must update the docs" discipline are described in [AGENTS.md](AGENTS.md); `CLAUDE.md` is only a compatibility redirect.
+See [AGENTS.md](AGENTS.md) for the development workflow. `CLAUDE.md` is a compatibility redirect.
 
 ## Project status
 
@@ -126,9 +126,8 @@ Visual, hardware and long-session acceptance are still pending. Independent IR i
 
 Feedback via [Issues](https://github.com/ZDaMexy/oms/issues) and Pull Requests are welcome. Before submitting code, please note:
 
-- Prefer building with `osu.Desktop.slnf`; Release must be error-free and introduce no unexplained warnings. See [DEVELOPMENT_STATUS.md](doc_md/mainline/DEVELOPMENT_STATUS.md) for the current known-warning baseline.
-- Run `osu.Game.Rulesets.Bms.Tests` when changing BMS-related logic.
-- Any change that alters a plan, status, constraint or verification conclusion must update the corresponding governance doc under [`doc_md/`](doc_md/README.md) **in the same commit**, then run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\CheckDocumentation.ps1` and `git diff --check` (see [AGENTS.md](AGENTS.md)).
+- Select tests and builds using the [verification matrix](doc_md/mainline/DEVELOPMENT_PLAN.md#改动验收矩阵). Use `osu.Desktop.slnf` for Release builds, with no errors or new unexplained warnings.
+- If a change affects a plan, status, constraint or verification result, update the relevant docs in the same commit. See the [documentation checks](doc_md/README.md#联动规则).
 
 ## License
 

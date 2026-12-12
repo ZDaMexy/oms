@@ -88,18 +88,21 @@ P1-F结合P1-G统一复核：
 
 ## 改动验收矩阵
 
-当前工作区已获非调试进入Autoplay的现场证据，完整谱库 / 旧待交 / IR账号仍待核实。已完成回收与保留项沿[当前工作区](DEVELOPMENT_STATUS.md#工作区与开发环境)登记，关闭清单不重复执行。后续按实核对闲置生成物、同字节保留件和现行输入引用，外置烘焙清单引用的本地来源进入保留范围。每次新shell遵守[开发磁盘约束](../../AGENTS.md#开发磁盘约束)，工程变更或产物缺失后先重编，不直接使用`--no-build`。被去重的历史展开包、验收宿主和临时候选须按回执的同字节保留件或ZIP成员映射还原。原游戏重测先查[来源现状](../other/STANDARD_MODEL_SKIN_20261105.md#本地来源现状)，退役本体须重新取得。11月8日复核C盘登记副本未新增占用；Codex全局迁移未执行，仍须等待其它活动任务结束并核对聊天、数据库、工作副本与重启恢复。
+按实际改动选择下表对应行，合并重叠覆盖。调试阶段先跑能暴露问题的用例。最终同一构建、配置和输入下，完整测试报告若已显示这些用例实际执行，无需再过滤重跑。不同宿主、配置、真实数据或人工观察各有用途，按所属子线合同补齐。日常 Release 编译不生成发行包。
 
 | 改动面 | 最低自动验证 | 额外人工验证 |
 | --- | --- | --- |
-| BMS parser/gameplay | BMS focused + BMS full | 命中特殊谱时逐谱验收 |
+| 局部界面文案、独立视图或定向测试，未改变底层规则或跨模块行为 | 受影响工程编译及对应行为测试。改文案核对显示与占位参数，改测试确认实际执行 | 影响显示时查对应页面和布局 |
+| BMS parser/gameplay | BMS full，核对受影响用例的执行与结果 | 命中特殊谱时逐谱验收 |
 | 仅 BMS ruleset 内皮肤组件且不改 shared/mania/fallback authority | BMS skin focused + BMS relevant/full + Release | 对应 keymode、选择/回落与新增视觉实机 |
 | shared skin、mania compatibility、scene/event 或 fallback authority | core skin focused + mania/BMS relevant + 所属子线要求的 full + Release | 受影响 keymode/style/选择/fallback；静线与 canonical 恢复按 C7 合同复验 |
 | 输入 | `oms.Input`/bridge focused + BMS relevant | 真实控制器 edge/hold/轴 |
 | 存储/Realm | importer/scanner focused + Release | 备份数据根上的升级/重扫/恢复 |
 | 音频/BGA | 对应 player/store/cache focused + BMS full | pause/seek、长样本、逐谱视听 |
-| 发行 | Release build/publish | 冷启动、portable/custom root、覆盖更新 |
+| 获授权的发行打包 | Release build/publish 及 [R6 发行门](#r6公开发行门) | 冷启动、portable/custom root、覆盖更新 |
 | 仅文档/协作规则 | 文档检查 + diff 检查；审阅状态、合同与引用一致性 | 不复用或刷新产品/实机验证日期 |
 | 开发检查脚本 | 对应 runtime 的真实正反 fixture + 文档/diff 检查 | 涉及产品打包/启动时追加对应发行门 |
 
-`--no-build` 的当前产物前提、并发协调及重复验证条件见 [AGENTS](../../AGENTS.md#并行与验证协调)。新失败按具体测试身份和错误归因；通过所需门后，不因习惯扩大测试。
+按[开发磁盘约束](../../AGENTS.md#开发磁盘约束)在新 shell 加载存储。工程变更或产物缺失先重编，`--no-build` 和并发条件见[验证协调](../../AGENTS.md#并行与验证协调)。失败按测试身份和具体错误归因。
+
+复跑历史宿主时查[工作区还原记录](DEVELOPMENT_STATUS.md#工作区与开发环境)，用同字节保留件或 ZIP 成员映射还原。已关闭清单不重做，外置烘焙清单引用的本地来源继续保留。原游戏重测先查[来源现状](../other/STANDARD_MODEL_SKIN_20261105.md#本地来源现状)，退役本体须重新取得。Codex 全局迁移仍须等其它任务结束并核对聊天、数据库、工作副本与重启恢复。

@@ -23,6 +23,8 @@ $cases = @(
     @{ Name = 'explicit anchors do not number headings'; Target = '<a name="Repeat"></a><a id="repeat"></a><a name=''custom-point''></a><a id=plain-point></a>' + "`n## Repeat`n## Repeat"; Readme = '[case](target.md#Repeat) [heading](target.md#repeat-1) [name](target.md#custom-point) [id](target.md#plain-point)' },
     @{ Name = 'ATX indent and closing hashes'; Target = '   ### 保留合同 ###'; Readme = '[合同](target.md#保留合同)' },
     @{ Name = 'fenced and inline source examples'; Readme = (@('# 入口', '```markdown', '[example](#absent)', '```', '~~~md', '[example](#absent)', '~~~', '`[example](#absent)`', '[入口](#入口)') -join "`n") },
+    @{ Name = 'example paths are not links'; Readme = (@('```md', '[sample](missing.md)', '```', '`[sample](absent.md)`', '<!-- [sample](unused.md) -->', '[`real`](target.md#保留合同)') -join "`n") },
+    @{ Name = 'real link after example'; Readme = '`[sample](missing.md)` [`real`](missing-real.md)'; Exit = 1; Contains = 'README.md:1 断链：missing-real.md' },
     @{ Name = 'fence length and character'; Target = (@('````powershell', '### 假标题', '```', '~~~', '### 仍是假标题', '`````', '## 保留合同') -join "`n") },
     @{ Name = 'tilde fence longer close'; Target = "~~~ code`n## 假标题`n~~~~`n## 保留合同" },
     @{ Name = 'invalid backtick info is not a fence'; Target = '``` bad`info' + "`n## 保留合同" },
@@ -37,6 +39,7 @@ $cases = @(
     @{ Name = 'original missing-file check'; Readme = '[bad](missing.md#entry)'; Exit = 1; Contains = '断链：missing.md#entry' },
     @{ Name = 'original root-link rejection'; Readme = '[bad](/target.md#保留合同)'; Exit = 1; Contains = '使用仓库根链接' },
     @{ Name = 'Windows drive link is not a URI'; Readme = '[bad](F:/workspace/target.md#保留合同)'; Exit = 1; Contains = 'README.md:1 使用本机绝对链接' },
+    @{ Name = 'encoded Windows drive is not a relative path'; Readme = '[bad](F%3A%2Fworkspace%2Ftarget.md)'; Exit = 1; Contains = '使用仓库根链接' },
     @{ Name = 'Windows angle path with spaces'; Readme = '[bad](<F:\workspace\with space\target.md#保留合同>)'; Exit = 1; Contains = '使用本机绝对链接' },
     @{ Name = 'non-Markdown fragments and remote links'; Readme = '[asset](asset.txt#unknown) [web](https://example.org/page#unknown)' },
     @{ Name = 'unsupported Setext warns'; Target = "Setext`n======"; Readme = '[manual](target.md#setext)'; Contains = '无法确认锚点' },
@@ -47,7 +50,10 @@ $cases = @(
     @{ Name = 'nested validation rejected'; Status = "# 状态`n## 最近一次验证`n### 第二次测试"; Exit = 1; Contains = '内不设下级标题' },
     @{ Name = 'validation headings in fences ignored'; Status = (@('# 状态', '## 最近一次验证', '```powershell', '### Run focused validation', '## 最近一次验证', '```', '~~~', '### Another example', '~~~') -join "`n") },
     @{ Name = 'validation heading after fence rejected'; Status = (@('# 状态', '## 最近一次验证', '````powershell', '### Example', '```', '~~~', '`````', '### 真实子标题') -join "`n"); Exit = 1; Contains = 'DEVELOPMENT_STATUS.md:8 「最近一次验证」内不设下级标题' },
-    @{ Name = 'public checksum warning retained'; Target = "# 目标`n## 保留合同`nPublic checksum: " + ('a' * 64); Contains = '含 64 位指纹' }
+    @{ Name = 'public checksum summary'; Target = "# 目标`n## 保留合同`nPublic checksum: " + ('a' * 64); Contains = '含 64 位指纹 1 处' },
+    @{ Name = 'private fingerprint in example rejected'; Target = "## 保留合同`n" + '`client.realm ' + ('b' * 64) + '`'; Exit = 1; Contains = '含生产/用户数据精确指纹' },
+    @{ Name = 'long status warns without blocking'; Status = $defaultStatus + ("- 合同`n" * 120); Contains = '建议检查是否夹带历史记录' },
+    @{ Name = 'unlisted mini rejected'; Mini = '# 未收录'; Exit = 1; Contains = 'doc_md/mini/README.md 未索引 issue.md' }
 )
 
 try
@@ -61,7 +67,7 @@ try
 
     $files = @{
         'doc_md/mainline/DEVELOPMENT_PLAN.md' = '# 计划';
-        'doc_md/mini/README.md' = '# mini';
+        'doc_md/mini/issue.md' = '# 专项';
         'doc_md/other/README.md' = '# other';
         '.Codex/memory/MEMORY.md' = '# memory';
         'target name.md' = $defaultTarget;
@@ -75,15 +81,18 @@ try
 
     foreach ($case in $cases)
     {
+        $mini = if ($case.ContainsKey('Mini')) { $case.Mini } else { '[专项](issue.md)' }
         $readme = if ($case.ContainsKey('Readme')) { $case.Readme } else { $defaultReadme }
         $target = if ($case.ContainsKey('Target')) { $case.Target } else { $defaultTarget }
         $status = if ($case.ContainsKey('Status')) { $case.Status } else { $defaultStatus }
         [System.IO.File]::WriteAllText((Join-Path $fixtureRoot 'README.md'), $readme, $utf8)
+        [System.IO.File]::WriteAllText((Join-Path $fixtureRoot 'doc_md/mini/README.md'), $mini, $utf8)
         [System.IO.File]::WriteAllText((Join-Path $fixtureRoot 'target.md'), $target, $utf8)
         [System.IO.File]::WriteAllText((Join-Path $fixtureRoot 'doc_md/mainline/DEVELOPMENT_STATUS.md'), $status, $utf8)
 
         $expectedExit = if ($case.ContainsKey('Exit')) { $case.Exit } else { 0 }
-        $output = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $fixtureRoot 'CheckDocumentation.ps1') 2>&1) -join "`n"
+        # 用当前 PowerShell 的独立脚本作用域，每个用例都重新读取文件和建立锚点缓存。
+        $output = (& (Join-Path $fixtureRoot 'CheckDocumentation.ps1') *>&1) -join "`n"
 
         if ($LASTEXITCODE -ne $expectedExit -or ($case.ContainsKey('Contains') -and -not $output.Contains($case.Contains)))
         {

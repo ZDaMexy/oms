@@ -19,7 +19,7 @@
 
 - [机台底板与跨拓扑 scene](reference_skin_cabinet_surfaces.md) — Global/Stage继承、目录结构与归档配置的独立预算、冻结ID与跨拓扑几何；原字形/字体、横排行宽和透明padding；原生Preview生命周期、挡板/LIFT、失败前景、Gauge、压缩后按槽位定位状态文字与真实PB；Spice时钟、Time Freeze历史范围、教学页资格、实际子进程退出、Hi-Speed/Classic与Demo取景；0/1来源查漏、原名称字节、ARC SCORE复刻/残留美术/组成别名的资格、来源路由、独立DP四窗、数字填零/满分fit与颜色setter、派生clock默认恢复及分场景停表，旧源缺专用预览与原生能力的区别；named底板遗漏与动态实例资格、BGA透明孔/镜像及四框双视频漏检、长条计分诊断预算、静帧program/固定clock复用与组合三路径去重、共像素异动画/双owner路径与state.set压缩引用。
 
-- [2026-07-10 皮肤恢复](reference_skin_recovery_20260710.md) — 恢复锚点、归档与重新准入；**皮肤任务先读**。
+- [2026-07-10 皮肤恢复](reference_skin_recovery_20260710.md) — 异常期归档、旧数据处置与重新准入。
 - [2026-07-13 schema 56 皮肤清点](reference_skin_schema56_inventory_20260713.md) — 只读取证、失效类型与 Realm mtime 误判。
 - [skin folder authority/path preflight](reference_skin_filesystem_authority_preflight.md) — 声明/path preflight 不等于安全打开或写入授权。
 - [skin package immutable revision capsule](reference_skin_package_revision_capsule.md) — 内容身份、物理捕获、catalog引用保活、页面同源读取与终结器清零陷阱。

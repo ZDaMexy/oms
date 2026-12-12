@@ -114,7 +114,7 @@ dotnet test osu.Game.Rulesets.Bms.Tests/osu.Game.Rulesets.Bms.Tests.csproj --no-
 - [現状と未解決の課題](doc_md/mainline/DEVELOPMENT_STATUS.md)
 - [変更履歴](doc_md/mainline/CHANGELOG.md)
 
-リポジトリの案内と「コードを変更したらドキュメントも更新する」という規律は [AGENTS.md](AGENTS.md) に記載されています。`CLAUDE.md` は互換用の案内に限られます。
+開発手順は [AGENTS.md](AGENTS.md) を参照してください。`CLAUDE.md` は互換用の案内です。
 
 ## プロジェクトの状況
 
@@ -126,9 +126,8 @@ OMS は **Phase 1.x**（ローカルの BMS / osu!mania とスキン）の仕上
 
 [Issue](https://github.com/ZDaMexy/oms/issues) でのフィードバックや Pull Request を歓迎します。コードを提出する前に、以下にご注意ください。
 
-- `osu.Desktop.slnf` でのビルドを推奨します。Release はエラーゼロかつ未説明の警告を増やさないことが必要です。既知の警告基準は [DEVELOPMENT_STATUS.md](doc_md/mainline/DEVELOPMENT_STATUS.md) を参照してください。
-- BMS 関連のロジックを変更する場合は `osu.Game.Rulesets.Bms.Tests` を実行してください。
-- 計画・状況・制約・検証結論を変える変更は、**同じコミット内で** [`doc_md/`](doc_md/README.md) の対応するガバナンスドキュメントを更新し、`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\CheckDocumentation.ps1` と `git diff --check` を実行してください（[AGENTS.md](AGENTS.md) を参照）。
+- [変更内容別の検証表](doc_md/mainline/DEVELOPMENT_PLAN.md#改动验收矩阵)に従ってテストとビルドを選びます。Release ビルドには `osu.Desktop.slnf` を使い、エラーがなく、原因不明の警告が増えていないことを確認してください。
+- 計画・状況・制約・検証結果が変わる場合は、同じコミットで該当する文書を更新してください。確認手順は[文書の更新規則](doc_md/README.md#联动规则)を参照してください。
 
 ## ライセンス
 

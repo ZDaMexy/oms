@@ -1,6 +1,6 @@
 # OMS — 产品与架构约束索引
 
-> **读取与维护规则**：跨 Agent 协作规则唯一来源是仓库根 [AGENTS.md](../../AGENTS.md)。本文件只作为产品/架构硬约束索引，不作为当前状态页；默认先读 [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) 与 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)，再用 `rg -n "关键词" OMS_COPILOT.md` 定点读取相关章节。当前能力、进度和验证只以 STATUS 为准。
+> 协作规则见 [AGENTS.md](../../AGENTS.md)。按关键词定位本页产品与架构约束。当前能力、进度和验证查[所属子线](../subline/README.md)的 STATUS，全局安排见[主线入口](README.md)。
 
 > **OMS** is a Windows-only rhythm game client forked from osu!lazer.  
 > It removes all game modes except osu!mania, and adds a new first-class **BMS mode**  

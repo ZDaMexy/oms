@@ -4,14 +4,14 @@
 
 ## 三分钟阅读路径
 
-先按 [AGENTS.md](../AGENTS.md#开始工作)核对 Git 基线，再读：
+从 [AGENTS](../AGENTS.md#开始工作) 开始，按问题选一行。状态、合同、计划只读相关章节。
 
-1. [主线 STATUS](mainline/DEVELOPMENT_STATUS.md)：当前阶段、阻塞和最新验证。
-2. [主线 PLAN](mainline/DEVELOPMENT_PLAN.md)：当前 gate、顺序与验收条件。
-3. [子线路由](subline/README.md)：进入所属 STATUS 和相关 CONSTRAINTS。
-4. 按需检索 [OMS_COPILOT](mainline/OMS_COPILOT.md) 的产品红线、所属 CHANGELOG 的日期/关键词，或 [memory 索引](../.Codex/memory/MEMORY.md) 的诊断主题。
-
-[AGENTS](../AGENTS.md) 是唯一协作规则源，[CLAUDE](../CLAUDE.md) 只作兼容跳转。不要默认加载整篇大合同、历史版本或 CHANGELOG。
+| 问题 | 从哪里查 |
+| --- | --- |
+| 复现或修复某个操作 | [子线](subline/README.md)的 STATUS、相关 CONSTRAINTS 和实际入口。皮肤可直达 [P1-A 任务表](subline/P1-A/TECHNICAL_CONSTRAINTS.md#按任务定位) |
+| 选择下一项、处理跨线依赖或发行 | [主线 STATUS](mainline/DEVELOPMENT_STATUS.md) 与 [PLAN](mainline/DEVELOPMENT_PLAN.md)，再看所属子线的安排 |
+| 核对产品边界、旧决定或已知故障 | 按关键词查 [OMS_COPILOT](mainline/OMS_COPILOT.md)、所属 CHANGELOG 或 [memory 索引](../.Codex/memory/MEMORY.md) |
+| 确定改后验证范围 | [改动验收矩阵](mainline/DEVELOPMENT_PLAN.md#改动验收矩阵)与子线专项要求。仅文档改动按[联动规则](#联动规则) |
 
 ## 分层与唯一职责
 
@@ -35,21 +35,26 @@
 
 ## 低噪声预算
 
-- STATUS 最多 120 行，建议不超过 6000 字符；PLAN 建议不超过 180 行、10000 字符。两者单行超过 800 字符时复核是否塞入重复段落；不靠断行或合并长行凑预算。
+- 检查器的篇幅提示用于发现重复内容。保留影响判断的依据与限制，不因行数压成长段、拆分文件或删减证据。
 - 产品验证只写在唯一 `## 最近一次验证`；纯文档结果可另设一个 `## 文档治理验证`。两章不设轮次子标题；没有产品验证时可省略产品章，治理不得刷新产品/实机日期。
-- 测试数字集中于 owning STATUS 最新验证和当次 CHANGELOG；主线只摘要、链接。跨线审查报告可保存本次矩阵，避免向每条子线再复制整表。
-- 治理 README 最多 80 行，只做路由；memory 单行最多 800 字符。记忆增长时先检查是否重复合同/其它叶子，不凭体积拆成更多文件。
+- 详细结果只在所属 CHANGELOG 或专项报告保存一次，STATUS 写有效结论、日期和依据链接。跨线审查不向每条子线复制整表。
+- 治理 README 只做路由。记忆增长时先检查是否重复合同或已有诊断。
 - CHANGELOG 允许增长，通过 `rg -n "日期|P1-X|关键词"` 查找。旧决定和不再影响当前工作的日期化事实退出 STATUS/PLAN，不为减少体积抹除恢复证据。
 - 合同就地更新，保留具体输入边界、失败条件和理由；不叠加“以后文为准”。标题改名或拆分时同步修正链接及片段锚点。
-- 任务 prompt、会话话术和临时交接不入库。已有主线/子线归属的小修只更新相应文件，不另外生成审计报告或 mini 四件套。
+- 任务 prompt、会话话术和临时交接不入库。已有归属的小修沿原文件维护，避免另写审计报告。
 - 仓库内及总工作区跨项目 Markdown 链接使用相对当前文件的标准路径；含空格路径用 `<...>`，不使用本机盘符目标。历史命令和证据位置保留原路径，导航链接随目录或标题迁移更新。当前入口与记忆保留稳定文件名，合并节点须同步全部引用。
 - 生产/用户数据精确 hash、mtime、byte size、会话 ID、个人 home 路径不入文档；保留脱敏结论和仓库外证据位置。通用路径示例和明确的公开制品 checksum 可保留。
 
 ## 联动规则
 
-1. 先归属主线、子线或 mini；跨线指定一个主归属。只同步本次实际改变的状态、计划、合同和验证结论，不机械刷新全部文件日期。
-2. 子线影响全局优先级、release gate 或产品红线时，向 mainline 回写一句摘要和链接；新增地雷写 owning memory，并更新索引描述。
-3. 完成前运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\CheckDocumentation.ps1` 和 `git diff --check`。脚本检查结构、文件/片段链接、索引和约定的隐私残片；本地锚点覆盖普通 ATX 标题、行内 code、重复标题和显式 `<a name/id>`，复杂标题只提示人工核对，不猜结果。通过不证明代码、文档语义或人工验收正确。
-4. 修改检查脚本时另运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\TestCheckDocumentation.ps1`，用临时小仓库验证正反案例；只改文档无需重复跑该脚本或产品测试。
+- 计划、状态、合同或验证结论改变时，在同一提交更新对应文件及受影响的使用说明。跨线指定一个主归属。全局优先级、发行条件或产品红线改变才同步主线摘要和链接。
+- 新的诊断经验写到相关 memory。新增、合并、改名或检索主题变化时再更新索引。无需为已有主题的每次补充重写索引。
+- 改到文档、检查器或被链接的路径时，在仓库根目录执行下面的检查。仅改文档无需跑产品测试。修改检查器时同一环境再跑 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\TestCheckDocumentation.ps1`。
 
-当前入口：[皮肤恢复边界](other/SKIN_SYSTEM_RECOVERY_20260710.md) · [P1-A 状态](subline/P1-A/DEVELOPMENT_STATUS.md) · [构建与验证地雷](../.Codex/memory/reference_build_and_test.md)。
+```powershell
+. .\UseDevelopmentStorage.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\CheckDocumentation.ps1
+git diff --check
+```
+
+脚本检查结构、文件与片段链接、索引和约定的隐私残片。通用路径与指纹只汇总，查具体位置可加 `-Verbose`。复杂标题按提示人工核对。另从改动入口走到所引证据，检查读者获得的操作与结论。

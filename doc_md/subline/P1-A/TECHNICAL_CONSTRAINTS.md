@@ -616,7 +616,7 @@ BMS选定包`BlackLaneWidth`是与NormalLaneWidth同单位的0.25..4横向权重
 3. layout最低矩阵：P1-K decode/override→converter→manager/layout owner→真实renderer；5K/7K × P1/P2/CenterP1/CenterP2、9K BMS、9K PMS、14K及mania single/dual。每格覆盖stable identity、explicit logical/visual/global/group-local index、lane order/bounds/scratch/deck/centre gap、BGA viewport、gauge/combo/HUD safe slot、aspect/DPI/safe-area、逐字段fallback、mod后LaneId与时序不变，并证明全部production consumer持同一snapshot reference。
 4. sandbox 最低矩阵：权限拒绝、无限循环、内存/节点超限、异常熔断、replay determinism、seek/retry/pause/reload 和 profiler。
 5. V1 release 以普通 `oms-simple.osk` 覆盖 mania/BMS，并验证第三方公开作者路径；不得补出已显式 suppress 的可选件，不得使用私有作者接口。历史 complex 不再是 release gate。
-6. 每次记录本次实际运行的 BMS/mania/core/Release 与人工视觉/性能结果；按上条未要求重跑的套件也要明确写“未运行及原因”。已知失败必须稳定归因，不得把既有失败写成新回归。
+6. 记录实际验证的入口、范围和结果，以及会改变交付判断的未验项与原因。无关套件无需逐项列为空白。已知失败按第 12 条归因。
 7. 文档不得把“代码 provider 可替换”“ini 可配置”“scene 可声明”“script 可编程”混成一个完成状态；能力矩阵必须分列。
 8. OMS皮肤引擎不得宣称 LR2/beatoraja/IIDX 文件格式兼容；独立beatoraja导出以该宿主实际格式和同包验证为准。“接近 IIDX 表现上限”只描述公开接口表达力。
 9. 已导入 `.osk` 的BMS普通短键编号帧动画与长条head/body/tail静态图/编号帧动画必须分别进入集中用户视觉验收清单，并在Skin V1/release宣称完成前取得确认；2026-07-14的静态恢复验收只能证明`SV1-0`基线，不得复用。待签收本身不阻塞后续自动可验证切片，但未签收不得称产品交付、`SV1-1`完成或release gate通过。

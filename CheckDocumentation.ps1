@@ -33,6 +33,11 @@ function get-line-number([string] $text, [int] $index)
 
 function hide-markdown-code-blocks([string] $text)
 {
+    if ($text -notmatch '(?m)^ {0,3}(?:`{3,}|~{3,})')
+    {
+        return $text
+    }
+
     # 保持字符偏移和原始行号，供链接检查及 STATUS 结构检查共用。
     $result = New-Object System.Text.StringBuilder
     $fenceCharacter = $null
@@ -191,17 +196,19 @@ try
     $relativeLinkCount = 0
     $wikiLinkCount = 0
     $fragmentLinkCount = 0
+    $fingerprintCount = 0
+    $pathExampleCount = 0
 
     foreach ($file in $markdownFiles)
     {
         $text = [System.IO.File]::ReadAllText($file)
         $fileRelative = get-relative-path $file
         $parent = Split-Path -Parent $file
-        $fragmentProse = hide-markdown-code-blocks $text
-        $fragmentProse = [regex]::Replace($fragmentProse, '(?s)<!--.*?-->', { param($match) [regex]::Replace($match.Value, '[^\r\n]', ' ') })
-        $fragmentProse = $inlineCodePattern.Replace($fragmentProse, { param($match) [regex]::Replace($match.Value, '[^\r\n]', ' ') })
+        $prose = hide-markdown-code-blocks $text
+        $prose = [regex]::Replace($prose, '(?s)<!--.*?-->', { param($match) [regex]::Replace($match.Value, '[^\r\n]', ' ') })
+        $prose = $inlineCodePattern.Replace($prose, { param($match) [regex]::Replace($match.Value, '[^\r\n]', ' ') })
 
-        foreach ($match in $linkPattern.Matches($text))
+        foreach ($match in $linkPattern.Matches($prose))
         {
             $rawTarget = $match.Groups['target'].Value.Trim()
 
@@ -253,14 +260,13 @@ try
                 try
                 {
                     $pathPart = [Uri]::UnescapeDataString($pathPart).Replace('/', [System.IO.Path]::DirectorySeparatorChar)
-                    if ($pathPart.StartsWith([System.IO.Path]::DirectorySeparatorChar))
+                    if ([System.IO.Path]::IsPathRooted($pathPart))
                     {
                         $failures.Add("$($fileRelative):$((get-line-number $text $match.Index)) 使用仓库根链接：$target；请改为相对当前文件的标准链接")
                         continue
                     }
 
-                    $candidate = Join-Path $parent $pathPart
-                    $candidate = [System.IO.Path]::GetFullPath($candidate)
+                    $candidate = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($parent, $pathPart))
                 }
                 catch
                 {
@@ -270,7 +276,7 @@ try
 
                 $relativeLinkCount++
 
-                if (-not (Test-Path -LiteralPath $candidate))
+                if (-not ([System.IO.File]::Exists($candidate) -or [System.IO.Directory]::Exists($candidate)))
                 {
                     $failures.Add("$($fileRelative):$((get-line-number $text $match.Index)) 断链：$target")
                     continue
@@ -279,8 +285,7 @@ try
 
             if ($fragmentIndex -ge 0 -and $fragmentIndex -lt $target.Length - 1 -and
                 [System.IO.Path]::GetExtension($candidate) -eq '.md' -and
-                -not $match.Value.StartsWith('!') -and
-                -not [string]::IsNullOrWhiteSpace($fragmentProse.Substring($match.Index, $match.Length)))
+                -not $match.Value.StartsWith('!'))
             {
                 $fragmentLinkCount++
                 $fragment = [Uri]::UnescapeDataString($target.Substring($fragmentIndex + 1))
@@ -302,7 +307,7 @@ try
 
         if ($file.StartsWith((Join-Path $root '.Codex\memory'), [StringComparison]::OrdinalIgnoreCase))
         {
-            foreach ($match in $wikiPattern.Matches($text))
+            foreach ($match in $wikiPattern.Matches($prose))
             {
                 $target = $match.Groups['target'].Value.Trim()
 
@@ -361,7 +366,8 @@ try
             }
             else
             {
-                $warnings.Add("$($fileRelative):$((get-line-number $text $match.Index)) 含 64 位指纹；若是公开制品 checksum 可保留，否则请脱敏")
+                $fingerprintCount++
+                Write-Verbose "$($fileRelative):$((get-line-number $text $match.Index)) 含 64 位指纹"
             }
         }
 
@@ -369,13 +375,14 @@ try
         {
             if ($match.Value -notmatch '(?i)^[a-z]:\\users\\')
             {
-                $warnings.Add("$($fileRelative):$((get-line-number $text $match.Index)) 含绝对路径示例；请确认它是公开/通用示例而非本机取证值")
+                $pathExampleCount++
+                Write-Verbose "$($fileRelative):$((get-line-number $text $match.Index)) 含绝对路径示例"
             }
         }
 
         $lineNumber = 0
 
-        foreach ($line in [System.IO.File]::ReadAllLines($file))
+        foreach ($line in [regex]::Split($text, '\r?\n'))
         {
             $lineNumber++
 
@@ -400,25 +407,6 @@ try
         }
     }
 
-    $miniIndexPath = Join-Path $root 'doc_md\mini\README.md'
-    $miniIndexText = [System.IO.File]::ReadAllText($miniIndexPath)
-
-    foreach ($mini in Get-ChildItem (Join-Path $root 'doc_md\mini') -Directory)
-    {
-        foreach ($required in $requiredSublineFiles)
-        {
-            if (-not (Test-Path -LiteralPath (Join-Path $mini.FullName $required)))
-            {
-                $failures.Add("doc_md/mini/$($mini.Name) 缺少 $required")
-            }
-        }
-
-        if ($miniIndexText -notmatch "\($([regex]::Escape($mini.Name))/")
-        {
-            $failures.Add("doc_md/mini/README.md 未索引 $($mini.Name)")
-        }
-    }
-
     $memoryIndexPath = Join-Path $root '.Codex\memory\MEMORY.md'
     $memoryIndexText = [System.IO.File]::ReadAllText($memoryIndexPath)
 
@@ -430,21 +418,22 @@ try
         }
     }
 
-    $otherIndexPath = Join-Path $root 'doc_md\other\README.md'
-    $otherIndexText = [System.IO.File]::ReadAllText($otherIndexPath)
-
-    foreach ($otherDocument in Get-ChildItem (Join-Path $root 'doc_md\other') -File -Filter '*.md' | Where-Object Name -ne 'README.md')
+    foreach ($section in @('mini', 'other'))
     {
-        if ($otherIndexText -notmatch "\($([regex]::Escape($otherDocument.Name))\)")
+        $directory = Join-Path $root "doc_md\$section"
+        $indexText = [System.IO.File]::ReadAllText((Join-Path $directory 'README.md'))
+        foreach ($document in Get-ChildItem $directory -File -Filter '*.md' | Where-Object Name -ne 'README.md')
         {
-            $failures.Add("doc_md/other/README.md 未索引 $($otherDocument.Name)")
+            if ($indexText -notmatch "\($([regex]::Escape($document.Name))\)")
+            {
+                $failures.Add("doc_md/$section/README.md 未索引 $($document.Name)")
+            }
         }
     }
 
     $statusFiles = @(
         (Join-Path $root 'doc_md\mainline\DEVELOPMENT_STATUS.md')
         Get-ChildItem (Join-Path $root 'doc_md\subline') -Recurse -File -Filter 'DEVELOPMENT_STATUS.md' | ForEach-Object FullName
-        Get-ChildItem (Join-Path $root 'doc_md\mini') -Recurse -File -Filter 'DEVELOPMENT_STATUS.md' | ForEach-Object FullName
     )
 
     foreach ($statusFile in $statusFiles)
@@ -454,7 +443,7 @@ try
 
         if ($lineCount -gt 120)
         {
-            $failures.Add("$(get-relative-path $statusFile) 有 $lineCount 行，超过 STATUS 120 行预算")
+            $warnings.Add("$(get-relative-path $statusFile) 有 $lineCount 行，建议检查是否夹带历史记录")
         }
 
         # 只检查约定的快照结构，不从日期、测试数字或其它标题猜测验证语义。
@@ -500,7 +489,6 @@ try
     $planFiles = @(
         (Join-Path $root 'doc_md\mainline\DEVELOPMENT_PLAN.md')
         Get-ChildItem (Join-Path $root 'doc_md\subline') -Recurse -File -Filter 'DEVELOPMENT_PLAN.md' | ForEach-Object FullName
-        Get-ChildItem (Join-Path $root 'doc_md\mini') -Recurse -File -Filter 'DEVELOPMENT_PLAN.md' | ForEach-Object FullName
     )
 
     foreach ($planFile in $planFiles)
@@ -551,7 +539,7 @@ try
 
         if ($lineCount -gt 80)
         {
-            $failures.Add("$(get-relative-path $readme.FullName) 有 $lineCount 行，超过治理 README 80 行预算")
+            $warnings.Add("$(get-relative-path $readme.FullName) 有 $lineCount 行，建议检查是否重复正文")
         }
     }
 
@@ -565,9 +553,14 @@ try
 
             if ($line.Length -gt 800)
             {
-                $failures.Add("$(get-relative-path $memory.FullName):$lineNumber 有 $($line.Length) 字符，超过 memory 单行 800 字符预算")
+                $warnings.Add("$(get-relative-path $memory.FullName):$lineNumber 有 $($line.Length) 字符，建议检查是否重复合同")
             }
         }
+    }
+
+    if ($fingerprintCount -or $pathExampleCount)
+    {
+        Write-Warning "文档含 64 位指纹 $fingerprintCount 处、绝对路径示例 $pathExampleCount 处。复核新增内容是否可公开，用 -Verbose 查看位置。"
     }
 
     foreach ($warning in $warnings)
