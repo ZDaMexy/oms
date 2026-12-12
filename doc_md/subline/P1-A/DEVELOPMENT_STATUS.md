@@ -1,7 +1,7 @@
 # P1-A 当前状态：Skin V1、产品面与 release gate
 
-> 2026-12-12 核对首次设置与找谱。IIDX 转盘和游玩血条保留 12 月 11 日的结论。
-> 全局见[主线状态](../../mainline/DEVELOPMENT_STATUS.md)，后续见[PLAN](DEVELOPMENT_PLAN.md)，稳定合同见[TECHNICAL_CONSTRAINTS](TECHNICAL_CONSTRAINTS.md)，历史见[CHANGELOG](CHANGELOG.md)。
+> 2026-12-13 更新找谱与下载。
+> [主线状态](../../mainline/DEVELOPMENT_STATUS.md) · [计划](DEVELOPMENT_PLAN.md) · [技术约束](TECHNICAL_CONSTRAINTS.md) · [日志](CHANGELOG.md)
 
 ## 一句话状态
 
@@ -30,8 +30,8 @@ osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键�
 | 产品面 | 当前可用结果 | 必须保持的边界与未完成项 |
 | --- | --- | --- |
 | 客户端品牌 | 主菜单、选歌/加载及节拍残影、普通/节日启动、窗口标题与应用图标共用圆润 OMS 字标；启动/退出男声已移除，退出短淡出 | 同源稿见[品牌资源](../../../assets/branding/README.md)；正常窗口、用户主题/曲库与 DPI 待观察，不代签 gameplay 或发行 |
-| 公共 BMS 浏览下载 | Ginger BMS 7K、PMS 9K 均已首次下载并从原难度整曲结算 | 首次打开才联网，原包直读 chartbms。慢网、缩放与听感待验 |
-| Sayobot mania 镜像 | 可按编号、关键词和键数筛选。向导首下 Easy 后整曲结算，混合包已核 MD5 | 首次进入才联网。慢网与常用窗口待验 |
+| 公共 BMS 浏览下载 | Ginger BMS 7K、PMS 9K 已从首下原谱走到结算 | 进入才联网，chartbms 直读。缩放待验 |
+| Sayobot mania 镜像 | 支持编号、关键词、键数。向导首下 Easy 并结算，混合包已核 MD5 | 进入才联网 |
 | 导入、选择与管理 | 普通.osk、固定chartskin目录；单一卡片按BMS/mania→模式默认或键数设置，未指定键数继承默认；可用的重命名、导出、删除与编辑直接显示并指向卡片皮肤 | 浏览不切模式/谱面/current；失效键数指定依次取模式默认/静线，原ID保留。旧external只读；手动刷新发现目录，编辑需兼容当前谱面 |
 | 皮肤配置项 | 作者下拉/开关/数值按皮肤、模式和键数保存并逐层继承；预览整行/箭头可浏览、搜索分页，点图才保存。美术预览按包提供，无预览保留文字 | 下次游玩/重开预览冻结同一选项/INI/布局/美术publication，无进行中换包。图卡可见才解码，每页最多12款，换页/收起释放旧卡；普通包原几何保持 |
 | 更新与失败保护 | 设置“刷新皮肤”重新发现固定目录并重载当前整包，失败保留此前外观；开局布局未准备完成时提示重试并回原页，回收未挂资源 | 游玩/预览期间不可 reload；无 watcher 或游玩中替换，不将半载规则集当作成功 |
@@ -48,11 +48,13 @@ osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键�
 
 ## 最近一次验证
 
-12 月 7 日复跑内置皮肤的选择、普通皮肤回退与素材挂载，见[回归记录](CHANGELOG.md#2026-12-07-内置皮肤回归断言更新)。正常窗口和实体设备沿原验收门。
+12 月 7 日[内置皮肤选择、回退和挂载](CHANGELOG.md#2026-12-07-内置皮肤回归断言更新)通过。
 
-12 月 10 日实网整曲结算见 [Ginger PMS](../P1-K/CHANGELOG.md#标准-pms-原谱) 与 [Sayobot mania](CHANGELOG.md#2026-12-10-首次向导到-sayobot-原难度结算)，大包和混合包见[候选](../P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)。
+12 月 10 日 [Ginger PMS](../P1-K/CHANGELOG.md#标准-pms-原谱) 与 [Sayobot mania](CHANGELOG.md#2026-12-10-首次向导到-sayobot-原难度结算) 实网结算，[候选](../P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)另验大包和混合包。
 
-12 月 13 日 [Ginger 与 Sayobot 限速重试](CHANGELOG.md#2026-12-13-关闭下载通知及慢网重试)通过，关页可精确选歌，旧进度可释放。[混合包初选](CHANGELOG.md#2026-12-13-混合谱包的初选难度)优先匹配当前模式。12 月 12 日晚 616 三项查询仍为 HTTP 502。
+12 月 13 日两源[限速重试](CHANGELOG.md#2026-12-13-关闭下载通知及慢网重试)通过。[混合包](CHANGELOG.md#2026-12-13-混合谱包的初选难度)优先匹配当前模式。[《浄華》](CHANGELOG.md#2026-12-13-ginger-rush-空文件名与大包入库)关页后完成下载，6 谱摘要一致。同名同级可看短 MD5。
+
+[原表或等级缺失](CHANGELOG.md#2026-12-13-恢复暂时缺失的难度表和等级)可重试或清除失效项。03:10 直查 616 返回 502，03:27 官网同源查询失败。
 
 12 月 11 日的转盘与血条验证见[各宿主状态](#iidx-作品与平台维护状态)。beatoraja 的 MinIR 取表黑屏与 OMS-IR 接续见[启动现场](../../other/BEATORAJA_IIDX_SKINS_20261107.md#2026-11-26-minir-启动黑屏)。
 
@@ -62,9 +64,9 @@ Lightning 自动推进的停止范围见[10 月 29 日决定](CHANGELOG.md#2026-
 
 依赖及旧索引告警取[10 月 22 日记录](CHANGELOG.md#2026-10-22客户端依赖安全修复接入)，BMS 补验取[10 月 24 日记录](CHANGELOG.md#2026-10-24omni持续背景与原版参照边界)。正常窗口、前台性能、长期内存和原机时序待验。原生重编取[P1-L](../P1-L/DEVELOPMENT_STATUS.md)。
 
-10 月旧下载记录见[日志](CHANGELOG.md)，谱库见[扫描审查](../../other/LIBRARY_SCAN_REVIEW_20261010.md)。
+谱库见[扫描审查](../../other/LIBRARY_SCAN_REVIEW_20261010.md)。
 
-[首次设置](CHANGELOG.md#2026-12-10-向导找谱与下载失败反馈)可按模式找谱或注册旧库。12 月 12 日补验 7K 按键页切换、失败表单独重试、缺包和不支持的难度禁用下载。来源不可用时 BMS 可切换，mania 只提示重试，见[操作对照](../../mainline/CHANGELOG.md#2026-12-12-客户端操作与开销)。
+[首次设置](CHANGELOG.md#2026-12-10-向导找谱与下载失败反馈)可找谱或注册旧库。12 月 12 日[复验](../../mainline/CHANGELOG.md#2026-12-12-客户端操作与开销) 7K 按键切换、失败表重试及禁用下载。来源失败时 BMS 可换源，mania 可重试。
 
 ## 当前风险与未完成项
 
@@ -72,7 +74,7 @@ Lightning 自动推进的停止范围见[10 月 29 日决定](CHANGELOG.md#2026-
 
 - 原生媒体干净重编结果与剩余门取[P1-L](../P1-L/DEVELOPMENT_STATUS.md)，正常窗口/设备和发行门保持。测试、作者工具与取景宿主须匹配当前构建，沿[开发约束](../../../AGENTS.md#开发磁盘约束)；旧日志/TRX只作历史证据。
 
-- [实网验收](DEVELOPMENT_PLAN.md#sayobot-mania-实网成功验收)接续正常窗口、慢网络／代理、大包与整曲听感。试听走入库后的本地选歌，bmson、24K/48K 等不支持的谱面仍由原导入器处理。
+- [实网验收](DEVELOPMENT_PLAN.md#sayobot-mania-实网成功验收)待常用窗口、自然弱网、Sayobot 大包与听感。入库后可试听，bmson、24K/48K 沿用导入器限制。
 
 - V-005 的外部注册及工作区行级入口已退出设置，当前可操作项见[集中清单 V-005](../../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md#v-005c6-可选脚本与双规则集-momentum-候选)。
 - OmsSkin只保留历史证据与人工对照，源码物理移除仍待原实机门；安装故障不得重新启用它。
