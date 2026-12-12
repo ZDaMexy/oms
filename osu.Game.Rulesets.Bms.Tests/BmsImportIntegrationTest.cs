@@ -1199,6 +1199,17 @@ SliderTickRate: 1
                 Directory.Move(offline, rootPath);
             }
 
+            // A failed configuration write must roll back the index change as well.
+            string filename = storage.GetFullPath("library-roots.json");
+            using (File.Open(filename, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Assert.CatchAsync<IOException>(() => scanner.RemoveRoot(root));
+                Assert.That(config.Roots.Single(), Is.SameAs(root));
+                Assert.That(new ExternalLibraryConfig(storage).Roots.Single().Path, Is.EqualTo(root.Path));
+                Assert.That(realm.Run(r => r.Find<BeatmapSetInfo>(id)!.FilesystemUnavailable), Is.False);
+                Assert.That(File.Exists(chart), Is.True);
+            }
+
             await scanner.RemoveRoot(root).ConfigureAwait(false);
             Assert.That(config.Roots, Is.Empty);
             Assert.That(realm.Run(r => r.Find<BeatmapSetInfo>(id)!.FilesystemUnavailable), Is.True);

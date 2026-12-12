@@ -17,7 +17,7 @@ namespace osu.Game.Tests.Beatmaps
     public class ExternalLibraryScannerTest
     {
         [Test]
-        public void TestRootRegistrationNormalisesSeparatorsAndRejectsOverlap()
+        public async Task TestRootRegistrationNormalisesSeparatorsAndRejectsOverlap()
         {
             using var storage = new TemporaryNativeStorage(nameof(TestRootRegistrationNormalisesSeparatorsAndRejectsOverlap));
             string root = createBmsRoot(storage, "library", "set");
@@ -26,8 +26,103 @@ namespace osu.Game.Tests.Beatmaps
             Assert.That(config.AddRoot(root.ToUpperInvariant(), ExternalLibraryRootType.BMS), Is.False);
             Assert.That(config.AddRoot(Path.Combine(root, "set"), ExternalLibraryRootType.BMS), Is.False);
             Assert.That(config.AddRoot(Path.GetDirectoryName(root)!, ExternalLibraryRootType.BMS), Is.False);
-            Assert.That(config.RemoveRoot(root), Is.True);
+            await new ExternalLibraryScanner(config).RemoveRoot(config.Roots.Single()).ConfigureAwait(false);
             Assert.That(config.Roots, Is.Empty);
+        }
+
+        [Test]
+        public async Task TestLockedConfigurationKeepsRootsAndScanTimesUntilRetry()
+        {
+            using var storage = new TemporaryNativeStorage($"{nameof(TestLockedConfigurationKeepsRootsAndScanTimesUntilRetry)}-{Guid.NewGuid():N}");
+            string first = createBmsRoot(storage, "first", "one");
+            string second = createBmsRoot(storage, "second", "two");
+            string other = createBmsRoot(storage, "other", "three");
+            var config = new ExternalLibraryConfig(storage);
+            config.AddRoot(first, ExternalLibraryRootType.BMS);
+            config.AddRoot(second, ExternalLibraryRootType.BMS);
+            var scanner = new ExternalLibraryScanner(config) { BmsDirectoryImporter = (_, _, _) => Task.CompletedTask };
+            var root = config.Roots.First();
+            string filename = storage.GetFullPath("library-roots.json");
+            byte[] original = File.ReadAllBytes(filename);
+
+            using (File.Open(filename, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Assert.That(() => config.AddRoot(other, ExternalLibraryRootType.Mania), Throws.InstanceOf<IOException>());
+                Assert.That(config.Roots.Select(r => r.Path), Is.EqualTo(new[] { first, second }));
+                Assert.CatchAsync<IOException>(() => scanner.RemoveRoot(root));
+                Assert.That(config.Roots.First(), Is.SameAs(root));
+
+                var result = await scanner.ScanAllRoots().ConfigureAwait(false);
+                Assert.That(result.Imported, Is.EqualTo(2));
+                Assert.That(result.Errors, Is.EqualTo(2));
+                Assert.That(config.Roots.All(r => r.LastScanTime == null), Is.True);
+                Assert.That(File.ReadAllBytes(filename), Is.EqualTo(original));
+                Assert.That(new ExternalLibraryConfig(storage).Roots.Select(r => r.Path), Is.EqualTo(new[] { first, second }));
+            }
+
+            Assert.That(config.AddRoot(other, ExternalLibraryRootType.Mania), Is.True);
+            await scanner.RemoveRoot(root).ConfigureAwait(false);
+            await scanner.RescanRegisteredRoot(config.Roots.First(), null, CancellationToken.None).ConfigureAwait(false);
+            var reopened = new ExternalLibraryConfig(storage);
+            Assert.That(reopened.Roots.Select(r => r.Path), Is.EqualTo(new[] { second, other }));
+            Assert.That(reopened.Roots.First().LastScanTime, Is.Not.Null);
+            Assert.That(reopened.Roots.Last().LastScanTime, Is.Null);
+            Assert.That(reopened.Roots.Last().Type, Is.EqualTo(ExternalLibraryRootType.Mania));
+        }
+
+        [TestCase("[{\"Path\":")]
+        [TestCase("null")]
+        [TestCase("[null]")]
+        [TestCase("[{\"Path\":null}]")]
+        [TestCase("[{\"Path\":\"relative\"}]")]
+        public void TestInvalidConfigurationIsPreserved(string json)
+        {
+            using var storage = new TemporaryNativeStorage($"{nameof(TestInvalidConfigurationIsPreserved)}-{Guid.NewGuid():N}");
+            string path = createBmsRoot(storage, "available", "song");
+            string filename = storage.GetFullPath("library-roots.json");
+            File.WriteAllText(filename, json);
+            var config = new ExternalLibraryConfig(storage);
+            Assert.That(config.Roots, Is.Empty);
+            Assert.That(() => config.AddRoot(path, ExternalLibraryRootType.Mania), Throws.InstanceOf<InvalidDataException>());
+            Assert.That(File.ReadAllText(filename), Is.EqualTo(json));
+
+            File.WriteAllText(filename, "[]");
+            Assert.That(new ExternalLibraryConfig(storage).AddRoot(path, ExternalLibraryRootType.Mania), Is.True);
+        }
+
+        [Test]
+        public async Task TestOldRowCannotChangeANewRegistrationAtTheSamePath()
+        {
+            using var storage = new TemporaryNativeStorage($"{nameof(TestOldRowCannotChangeANewRegistrationAtTheSamePath)}-{Guid.NewGuid():N}");
+            string path = createBmsRoot(storage, "library", "song");
+            var config = new ExternalLibraryConfig(storage);
+            var scanner = new ExternalLibraryScanner(config) { BmsDirectoryImporter = (_, _, _) => Task.CompletedTask };
+            config.AddRoot(path, ExternalLibraryRootType.BMS);
+            var old = config.Roots.Single();
+            await scanner.RemoveRoot(old).ConfigureAwait(false);
+            config.AddRoot(path, ExternalLibraryRootType.BMS);
+            var current = config.Roots.Single();
+
+            var result = await scanner.RescanRegisteredRoot(old, null, CancellationToken.None).ConfigureAwait(false);
+            Assert.That(result.Imported, Is.Zero);
+            await scanner.RemoveRoot(old).ConfigureAwait(false);
+            Assert.That(config.Roots.Single(), Is.SameAs(current));
+            Assert.That(new ExternalLibraryConfig(storage).Roots.Single().Path, Is.EqualTo(path));
+            Assert.That(current.LastScanTime, Is.Null);
+        }
+
+        [Test]
+        public async Task TestRemovingOneLegacyRegistrationAtTheSamePathKeepsTheOtherRuleset()
+        {
+            using var storage = new TemporaryNativeStorage($"{nameof(TestRemovingOneLegacyRegistrationAtTheSamePathKeepsTheOtherRuleset)}-{Guid.NewGuid():N}");
+            string path = createBmsRoot(storage, "shared", "song");
+            var roots = new[] { ExternalLibraryRootType.BMS, ExternalLibraryRootType.Mania }.Select(type => new ExternalLibraryRoot { Path = path, Type = type });
+            File.WriteAllText(storage.GetFullPath("library-roots.json"), JsonConvert.SerializeObject(roots));
+            var config = new ExternalLibraryConfig(storage);
+
+            await new ExternalLibraryScanner(config).RemoveRoot(config.Roots.First()).ConfigureAwait(false);
+            Assert.That(config.Roots.Single().Type, Is.EqualTo(ExternalLibraryRootType.Mania));
+            Assert.That(new ExternalLibraryConfig(storage).Roots.Single().Type, Is.EqualTo(ExternalLibraryRootType.Mania));
         }
 
         [Test]
@@ -84,7 +179,7 @@ namespace osu.Game.Tests.Beatmaps
             var libraries = new ManagedLibraryScanner(scanner, Array.Empty<ExternalLibraryScanner.ScanRootDefinition>());
             await libraries.RefreshDirectory(nested, ExternalLibraryRootType.BMS, true, registeredRoot: parent).ConfigureAwait(false);
             Assert.That(seen, Is.EqualTo(parent));
-            config.RemoveRoot(parent);
+            await scanner.RemoveRoot(config.Roots.First()).ConfigureAwait(false);
             await libraries.RefreshDirectory(nested, ExternalLibraryRootType.BMS, true, registeredRoot: parent).ConfigureAwait(false);
             Assert.That(seen, Is.EqualTo(nested));
         }

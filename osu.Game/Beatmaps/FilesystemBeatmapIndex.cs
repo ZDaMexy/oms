@@ -40,13 +40,13 @@ namespace osu.Game.Beatmaps
             setUnavailable(root, type, external, set => !present.Contains(resolvePath(set)));
         }
 
-        public void Unregister(string root, ExternalLibraryRootType type, IReadOnlyCollection<string> remainingRoots)
-            => setUnavailable(root, type, true, set => !remainingRoots.Any(remaining => ContainsPath(remaining, resolvePath(set))));
+        public void Unregister(string root, ExternalLibraryRootType type, IReadOnlyCollection<string> remainingRoots, Action saveRemoval)
+            => setUnavailable(root, type, true, set => !remainingRoots.Any(remaining => ContainsPath(remaining, resolvePath(set))), beforeCommit: saveRemoval);
 
         public void SetDirectoryUnavailable(string directory, ExternalLibraryRootType type, bool external)
             => setUnavailable(directory, type, external, _ => true, includeChildren: false);
 
-        private void setUnavailable(string root, ExternalLibraryRootType type, bool external, Func<BeatmapSetInfo, bool> missing, bool includeChildren = true)
+        private void setUnavailable(string root, ExternalLibraryRootType type, bool external, Func<BeatmapSetInfo, bool> missing, bool includeChildren = true, Action? beforeCommit = null)
         {
             string ruleset = type == ExternalLibraryRootType.BMS ? "bms" : "mania";
             string storedRoot = external ? NormalisePath(root) : Path.GetRelativePath(storage.GetFullPath(string.Empty), NormalisePath(root)).Replace(Path.DirectorySeparatorChar, '/');
@@ -68,6 +68,9 @@ namespace osu.Game.Beatmaps
                     if (set.Beatmaps.Any(b => b.Ruleset.ShortName == ruleset) && missing(set))
                         set.FilesystemUnavailable = true;
                 }
+
+                // A failed configuration write must leave the indexed songs visible.
+                beforeCommit?.Invoke();
             });
         }
 

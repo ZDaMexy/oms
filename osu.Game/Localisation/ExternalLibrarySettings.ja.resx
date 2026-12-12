@@ -8,8 +8,11 @@
   <data name="add_mania_library_folder" xml:space="preserve"><value>Maniaライブラリフォルダを追加</value></data>
   <data name="scan_all_libraries" xml:space="preserve"><value>すべてのライブラリをスキャン</value></data>
   <data name="added_library" xml:space="preserve"><value>{0}ライブラリを追加しました：{1}</value></data>
-  <data name="folder_already_registered" xml:space="preserve"><value>このフォルダはすでに登録されています。</value></data>
+  <data name="folder_already_registered" xml:space="preserve"><value>このフォルダー、親フォルダー、またはサブフォルダーがすでに登録されています。</value></data>
   <data name="directory_not_found" xml:space="preserve"><value>ディレクトリが見つかりません：{0}</value></data>
+  <data name="library_config_unreadable" xml:space="preserve"><value>library-roots.json を読み込めません。ファイルまたは読み取り権限を復元し、OMS を再起動してください。</value></data>
+  <data name="library_config_write_failed" xml:space="preserve"><value>ライブラリ一覧は変更されていません。library-roots.json の書き込み権限とディスクの空き容量を確認し、もう一度お試しください。</value></data>
+  <data name="library_folder_unreadable" xml:space="preserve"><value>このライブラリを読み込めません。アクセス権限を確認し、ディレクトリリンクを含まないフォルダーを選択してください。</value></data>
   <data name="scanning_external_libraries" xml:space="preserve"><value>外部ライブラリをスキャン中...</value></data>
   <data name="scanning_progress" xml:space="preserve"><value>スキャン中：{0}（{1}/{2}）</value></data>
   <data name="scanning_root_progress" xml:space="preserve"><value>{0} をスキャン中 ({1}/{2}) · {3} フォルダ · インデックス済み {4}、スキップ {5}、エラー {6}</value></data>

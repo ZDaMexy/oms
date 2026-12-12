@@ -74,14 +74,29 @@ namespace osu.Game.Localisation
         public static LocalisableString AddedLibrary(string type, string path) => new TranslatableString(getKey(@"added_library"), @"Added {0} library: {1}", type, path);
 
         /// <summary>
-        /// "This folder is already registered."
+        /// "This folder is already registered or overlaps a registered parent or subfolder."
         /// </summary>
-        public static LocalisableString FolderAlreadyRegistered => new TranslatableString(getKey(@"folder_already_registered"), @"This folder is already registered.");
+        public static LocalisableString FolderAlreadyRegistered => new TranslatableString(getKey(@"folder_already_registered"), @"This folder is already registered or overlaps a registered parent or subfolder.");
 
         /// <summary>
         /// "Directory not found: {0}"
         /// </summary>
         public static LocalisableString DirectoryNotFound(string path) => new TranslatableString(getKey(@"directory_not_found"), @"Directory not found: {0}", path);
+
+        /// <summary>
+        /// "Could not read library-roots.json. Restore the file or its read permissions, then restart OMS."
+        /// </summary>
+        public static LocalisableString LibraryConfigUnreadable => new TranslatableString(getKey(@"library_config_unreadable"), @"Could not read library-roots.json. Restore the file or its read permissions, then restart OMS.");
+
+        /// <summary>
+        /// "The library list was not changed. Check write access to library-roots.json and free disk space, then try again."
+        /// </summary>
+        public static LocalisableString LibraryConfigWriteFailed => new TranslatableString(getKey(@"library_config_write_failed"), @"The library list was not changed. Check write access to library-roots.json and free disk space, then try again.");
+
+        /// <summary>
+        /// "Cannot read this library. Check permissions and choose a folder without directory links."
+        /// </summary>
+        public static LocalisableString LibraryFolderUnreadable => new TranslatableString(getKey(@"library_folder_unreadable"), @"Cannot read this library. Check permissions and choose a folder without directory links.");
 
         /// <summary>
         /// "Scanning external libraries..."

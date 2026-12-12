@@ -50,6 +50,16 @@ namespace osu.Game.Overlays.Settings.Sections.Maintenance
             if (libraryConfig == null)
                 return;
 
+            if (libraryConfig.LoadFailed)
+            {
+                Add(new SettingsNote
+                {
+                    RelativeSizeAxes = Axes.X,
+                    Current = { Value = new SettingsNote.Data(ExternalLibrarySettingsStrings.LibraryConfigUnreadable, SettingsNote.Type.Warning) },
+                });
+                return;
+            }
+
             rootsList = new FillFlowContainer
             {
                 RelativeSizeAxes = Axes.X,
@@ -129,11 +139,15 @@ namespace osu.Game.Overlays.Settings.Sections.Maintenance
                             Text = ExternalLibrarySettingsStrings.DirectoryNotFound(directory.FullName),
                         }));
                     }
-                    catch (IOException)
+                    catch (ExternalLibraryConfig.SaveException ex)
+                    {
+                        reportSaveFailure(ex);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
                         Schedule(() => notificationOverlay?.Post(new SimpleErrorNotification
                         {
-                            Text = "无法读取此谱库，请检查访问权限并选择未使用目录链接的文件夹。",
+                            Text = ExternalLibrarySettingsStrings.LibraryFolderUnreadable,
                         }));
                     }
                 };
@@ -146,8 +160,24 @@ namespace osu.Game.Overlays.Settings.Sections.Maintenance
         {
             if (libraryScanner == null) return;
 
-            await libraryScanner.RemoveRoot(root).ConfigureAwait(false);
-            Schedule(refreshRootsList);
+            try
+            {
+                await libraryScanner.RemoveRoot(root).ConfigureAwait(false);
+                Schedule(refreshRootsList);
+            }
+            catch (ExternalLibraryConfig.SaveException ex)
+            {
+                reportSaveFailure(ex);
+            }
+        }
+
+        private void reportSaveFailure(ExternalLibraryConfig.SaveException error)
+        {
+            Logger.Error(error, "Failed to update the external library list.");
+            Schedule(() => notificationOverlay?.Post(new SimpleErrorNotification
+            {
+                Text = ExternalLibrarySettingsStrings.LibraryConfigWriteFailed,
+            }));
         }
 
         private void scanExternalLibraries(ExternalLibraryScanner.ScanMode mode)

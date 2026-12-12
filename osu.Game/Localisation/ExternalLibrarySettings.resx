@@ -15,8 +15,11 @@
   <data name="scan_internal_libraries_rebuild" xml:space="preserve"><value>Scan Internal Libraries (Rebuild)</value></data>
   <data name="scan_internal_libraries_incremental" xml:space="preserve"><value>Scan Internal Libraries (Incremental)</value></data>
   <data name="added_library" xml:space="preserve"><value>Added {0} library: {1}</value></data>
-  <data name="folder_already_registered" xml:space="preserve"><value>This folder is already registered.</value></data>
+  <data name="folder_already_registered" xml:space="preserve"><value>This folder is already registered or overlaps a registered parent or subfolder.</value></data>
   <data name="directory_not_found" xml:space="preserve"><value>Directory not found: {0}</value></data>
+  <data name="library_config_unreadable" xml:space="preserve"><value>Could not read library-roots.json. Restore the file or its read permissions, then restart OMS.</value></data>
+  <data name="library_config_write_failed" xml:space="preserve"><value>The library list was not changed. Check write access to library-roots.json and free disk space, then try again.</value></data>
+  <data name="library_folder_unreadable" xml:space="preserve"><value>Cannot read this library. Check permissions and choose a folder without directory links.</value></data>
   <data name="scanning_external_libraries" xml:space="preserve"><value>Scanning external libraries...</value></data>
   <data name="scanning_external_libraries_rebuild" xml:space="preserve"><value>Scanning external libraries (rebuild)...</value></data>
   <data name="scanning_external_libraries_incremental" xml:space="preserve"><value>Scanning external libraries (incremental)...</value></data>
