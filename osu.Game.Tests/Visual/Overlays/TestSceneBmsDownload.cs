@@ -1585,6 +1585,46 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("unsupported choice cannot download", () => !cardButton(overlay.Cards.Single(), "Download").Enabled.Value);
         }
 
+        [Test]
+        public void TestSameNameAndLevelCanBeDistinguishedBeforeSelection()
+        {
+            const string easier = "cccccccccccccccccccccccccccccccc";
+            BmsDownloadChartRow row(string md5) => overlay.Cards.Single().ChildrenOfType<BmsDownloadChartRow>().Single(item => item.Chart.Md5 == md5);
+            string label(string md5) => row(md5).ChildrenOfType<TruncatingSpriteText>().Single().Text.ToString();
+
+            AddUntilStep("browser loaded", () => overlay.IsLoaded);
+            AddStep("provide two indistinguishable HYPER charts and one lower level", () =>
+            {
+                metadata.Response = (request, token) =>
+                {
+                    if (!request.RequestUri!.AbsolutePath.EndsWith("selectList", StringComparison.Ordinal))
+                        return defaultMetadata(request, token);
+
+                    var songs = new[] { normal_md5, another_md5, easier }.Select(md5 => new
+                    {
+                        md5, fileName = "", title = "Song [HYPER]", mode = "BEAT_7K", playLevel = md5 == easier ? "8" : "10",
+                    });
+                    return Task.FromResult(json(JsonSerializer.Serialize(new
+                    {
+                        page = 1, pageSize = 20, pageCount = 1, total = 1,
+                        data = new[] { new { id = 17, fileName = "Song.7z", downloadURL = "https://gingerrush.com/packages/song.7z", songs } },
+                    })));
+                };
+                overlay.RelativeSizeAxes = Axes.Y;
+                overlay.Width = 420;
+                overlay.Show();
+            });
+            AddUntilStep("three charts available", () => overlay.Cards.SingleOrDefault()?.Package.Charts.Count == 3 && !overlay.ChildrenOfType<LoadingLayer>().Single().IsPresent);
+            AddStep("show charts", () => click(cardButton(overlay.Cards.Single(), "Charts")));
+            AddUntilStep("all rows visible", () => row(easier).IsPresent);
+            AddAssert("duplicate labels carry their own short MD5", () => label(normal_md5).Contains(normal_md5[..8], StringComparison.Ordinal)
+                && label(another_md5).Contains(another_md5[..8], StringComparison.Ordinal));
+            AddAssert("no extra text on a distinct level", () => !label(easier).Contains(easier[..8], StringComparison.Ordinal));
+            AddAssert("the tooltip has the full digest", () => row(another_md5).TooltipText.ToString().Contains(another_md5, StringComparison.Ordinal));
+            AddStep("choose the second chart", () => click(row(another_md5)));
+            AddUntilStep("the exact chart is selected", () => overlay.Cards.Single().SelectedMd5 == another_md5);
+        }
+
         [TestCase(".bmson", "BEAT_7K")]
         [TestCase(".bme", "BEAT_10K")]
         [TestCase(".bme", "KEYBOARD_24K")]

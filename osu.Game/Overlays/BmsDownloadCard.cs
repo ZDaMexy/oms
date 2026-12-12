@@ -64,8 +64,10 @@ namespace osu.Game.Overlays
         protected override void RebuildCharts()
         {
             ChartList.Clear();
+            var ambiguous = Package.Charts.GroupBy(c => (c.Title, c.DifficultyName, c.KeyCount, c.BrowseKeyCount, c.Level))
+                                   .Where(group => group.Count() > 1).SelectMany(group => group).ToHashSet();
             foreach (var chart in Package.Charts)
-                ChartList.Add(new BmsDownloadChartRow(chart) { Action = () => SelectChart(chart.Md5) });
+                ChartList.Add(new BmsDownloadChartRow(chart, ambiguous.Contains(chart)) { Action = () => SelectChart(chart.Md5) });
         }
 
         protected override void UpdateDetails()
@@ -138,12 +140,13 @@ namespace osu.Game.Overlays
         public readonly BmsDownloadChart Chart;
         private readonly Box selection;
 
-        public BmsDownloadChartRow(BmsDownloadChart chart)
+        public BmsDownloadChartRow(BmsDownloadChart chart, bool showIdentity)
         {
             Chart = chart;
             RelativeSizeAxes = Axes.X;
             Height = 26;
-            TooltipText = LocalisableString.Interpolate($"{chart.Title} {BmsDownloadCard.GetChartDetails(chart)}");
+            var label = LocalisableString.Interpolate($"{chart.Title} {BmsDownloadCard.GetChartDetails(chart)}");
+            TooltipText = showIdentity ? LocalisableString.Interpolate($"{label}\nMD5 · {chart.Md5}") : label;
             AddRange(new Drawable[]
             {
                 selection = new Box { RelativeSizeAxes = Axes.Both, Alpha = 0 },
@@ -157,7 +160,7 @@ namespace osu.Game.Overlays
                         RelativeSizeAxes = Axes.X,
                         Anchor = Anchor.CentreLeft,
                         Origin = Anchor.CentreLeft,
-                        Text = TooltipText,
+                        Text = showIdentity ? LocalisableString.Interpolate($"{chart.Md5[..8]}… · {label}") : label,
                         Font = OsuFont.Default.With(size: 14, weight: FontWeight.SemiBold),
                     },
                 },
