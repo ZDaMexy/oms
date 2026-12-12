@@ -1,6 +1,6 @@
 # P1-I 当前状态：BMS 选歌筛选与搜索
 
-> 最后更新：2026-11-25（收藏接续、本地最佳与选歌更新）
+> 最后更新于 2026-12-13，补充谱面构成编辑与取消。
 > 全局状态见 [../../mainline/DEVELOPMENT_STATUS.md](../../mainline/DEVELOPMENT_STATUS.md)。
 
 ## 当前阶段
@@ -23,6 +23,8 @@ I1/I2 与 I5–I7 主链存在；**I3 单轨产品面与 I4 单轨/搜索自动�
 实现边界统一见 [TECHNICAL_CONSTRAINTS](TECHNICAL_CONSTRAINTS.md)，包括互斥计数、旧库 backfill、缺统计 fail-open 与文本范围能力。
 
 ## 最近一次验证
+
+2026-12-13 [构成上限编辑](CHANGELOG.md#2026-12-13-谱面构成上限编辑与取消)在隔离窗口验证。Enter 应用并启用当前项，Esc、无效输入及切换开关后都显示已保存值。36 项通过，桌面 Release 编译通过。
 
 2026-10-23：BMS `TestSceneBmsFilterControl` 15项、Core转谱分组4项、mania分组3项Release通过；覆盖初始旧配置、BMS→mania、Shown/ConvertedOnly→Hidden及恢复、保留其它分组与BMS入口。Desktop Debug/Release编译通过，详情见[本轮记录](CHANGELOG.md#2026-10-23mania隐藏转谱时收起难度表分组)。只改可用分组与失效选择，不改匹配、表数据或大库统计。
 
