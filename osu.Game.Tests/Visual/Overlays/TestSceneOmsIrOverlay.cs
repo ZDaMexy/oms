@@ -32,6 +32,7 @@ namespace osu.Game.Tests.Visual.Overlays
         private int requests;
         private bool malformed;
         private bool wrongManiaChart;
+        private Action<JObject>? editNextBoard;
         private bool holdBoard;
         private TaskCompletionSource<JObject>? delayedBoard;
         private string lastBoardMd5 = string.Empty;
@@ -79,8 +80,10 @@ namespace osu.Game.Tests.Visual.Overlays
                         holdBoard = false;
                         delayedBoard = new TaskCompletionSource<JObject>(TaskCreationOptions.RunContinuationsAsynchronously);
                         // Deliberately ignore cancellation here to exercise a genuinely late HTTP completion.
-                        return await delayedBoard.Task;
+                        result = await delayedBoard.Task;
                     }
+                    result["chart"]!["md5"] = path.Split('/').Last();
+                    Interlocked.Exchange(ref editNextBoard, null)?.Invoke(result);
                     return result;
                 }
                 JObject response = new JObject { ["page"] = 1, ["limit"] = 20, ["total"] = 1 };
@@ -102,17 +105,24 @@ namespace osu.Game.Tests.Visual.Overlays
                 {
                     lastBoardMd5 = path.Split('/').Last();
                     lastBoardQuery = request.RequestUri.Query;
+                    string? group = System.Web.HttpUtility.ParseQueryString(lastBoardQuery)["group"];
                     JObject mania = score();
+                    mania["chart"]!["md5"] = lastBoardMd5;
+                    mania["group_id"] = group;
                     mania["ruleset"] = "mania";
                     mania["keymode"] = "mania_7k";
                     mania["total_score"] = 900000;
                     mania["ruleset_data"] = JValue.CreateNull();
+                    response["chart"] = mania["chart"]!.DeepClone();
+                    response["ruleset"] = "mania";
+                    response["group"] = new JObject { ["id"] = group };
                     response["items"] = new JArray(new JObject
                     {
                         ["rank"] = 1,
                         ["user"] = new JObject { ["id"] = 1, ["username"] = "ir_ui_synthetic" },
                         ["score"] = mania,
                     });
+                    Interlocked.Exchange(ref editNextBoard, null)?.Invoke(response);
                 }
                 else
                     response["items"] = new JArray(score());
@@ -124,15 +134,17 @@ namespace osu.Game.Tests.Visual.Overlays
         [Test]
         public void TestSourceBoardsAndMalformedResponse()
         {
+            int beforeShow = 0;
             AddStep("show IR", () =>
             {
+                beforeShow = requests;
                 Child = overlay = new OmsIrOverlay();
                 overlay.Show();
             });
             AddUntilStep("IR controls loaded", () => overlay.IsLoaded);
             AddAssert("default service is OMSIR", () => service.State.ServiceAddress, () => Is.EqualTo(OmsIrService.ServiceOrigin.AbsoluteUri));
             AddAssert("offline startup has no website fallback", () => overlay.WebsiteUrl, () => Is.Null);
-            AddAssert("default view makes no request", () => requests, () => Is.Zero);
+            AddAssert("default view makes no request", () => requests - beforeShow, () => Is.Zero);
             AddAssert("IR has no duplicate account form", () => !overlay.ChildrenOfType<OsuPasswordTextBox>().Any() && !buttonExists("本人记录"));
             AddAssert("no generic search or connection step", () => !buttonExists("查找谱面") && !buttonExists("账号与连接"));
             AddAssert("BMS history keeps the EX maximum with its group", () => UserProfileOverlay.ScoreBoardRoute(score()).WebsiteUrl(service.State.ServiceAddress),
@@ -224,6 +236,40 @@ namespace osu.Game.Tests.Visual.Overlays
             testSelectedManiaChartChoosesItsActualConditions();
         }
 
+        [Test]
+        public void TestBoardResponseMustMatchRoute()
+        {
+            var mania = new OmsPageRoute { Kind = OmsPageKind.Board, Md5 = new string('1', 32), Ruleset = "mania", Group = new string('d', 64) };
+            var bms = new OmsPageRoute { Kind = OmsPageKind.Board, Md5 = new string('a', 32), Ruleset = "bms" };
+            AddStep("show IR", () => Child = overlay = new OmsIrOverlay());
+            AddUntilStep("controls loaded", () => overlay.IsLoaded);
+
+            reject("BMS board on a mania link", mania, value => value["ruleset"] = "bms");
+            reject("another chart on a direct link", mania, value => value["chart"]!["md5"] = new string('2', 32));
+            reject("another mania group", mania, value => value["group"]!["id"] = new string('e', 64));
+            reject("individual play for another group", mania, value => value["items"]![0]!["score"]!["group_id"] = new string('e', 64));
+            reject("BMS play inside mania response", mania, value => value["items"]![0]!["score"]!["ruleset"] = "bms");
+            AddStep("retry recorded mania group", () => click("刷新"));
+            AddUntilStep("correct group can still be opened", () => hasText("分数 900,000") && button("刷新").Enabled.Value);
+            reject("another reference chart", bms, value => value["chart"]!["md5"] = new string('b', 32));
+            reject("comparable instead of reference", bms, value => value["mode"] = "comparable");
+            AddStep("open a removed condition", () => overlay.ShowRoute(bms with { Mode = "comparable", Condition = new string('e', 64) + ":200" }));
+            AddUntilStep("removed condition cannot show a misleading rank", () => hasText("比较条件不可用") && !hasText("EX 175") && button("刷新").Enabled.Value);
+            AddStep("choose a listed condition", () => click("同条件 · 7K · 普通 · 合成条件"));
+            AddUntilStep("can recover without closing", () => hasText("同条件榜") && hasText("EX 175") && button("刷新").Enabled.Value);
+
+            void reject(string description, OmsPageRoute route, Action<JObject> change)
+            {
+                AddStep(description, () =>
+                {
+                    editNextBoard = change;
+                    overlay.ShowRoute(route);
+                });
+                AddUntilStep("reject mismatched data", () => button("刷新").Enabled.Value && hasText("不符")
+                    && !hasText("分数 900,000") && !hasText("EX 175") && !hasText("位玩家"));
+            }
+        }
+
         private void testSelectedManiaChartChoosesItsActualConditions()
         {
             AddStep("show IR", () => { Child = overlay = new OmsIrOverlay(); overlay.Show(); });
@@ -262,7 +308,7 @@ namespace osu.Game.Tests.Visual.Overlays
             AddStep("select a third mania chart", () => setCurrentChart("mania", new string('3', 32)));
             AddUntilStep("previous group is cleared", () => overlay.WebsiteUrl == null && !hasText("分数 900,000"));
             AddStep("return a different chart for the next read", () => { wrongManiaChart = true; overlay.ShowRoute(new OmsPageRoute { Kind = OmsPageKind.Board, Md5 = new string('3', 32), Title = "第三张 mania", Ruleset = "mania" }); });
-            AddUntilStep("wrong chart cannot provide a selectable condition", () => hasText("列表格式不正确") && !buttonExists("mania · 原计分条件") && button("刷新").Enabled.Value);
+            AddUntilStep("wrong chart cannot provide a selectable condition", () => hasText("不符") && !buttonExists("mania · 原计分条件") && button("刷新").Enabled.Value);
             AddStep("clear malformed fixture", () => wrongManiaChart = false);
         }
 

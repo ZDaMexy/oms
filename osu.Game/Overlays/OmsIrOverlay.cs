@@ -336,11 +336,16 @@ namespace osu.Game.Overlays
 
         private void showResponse(JObject response)
         {
+            // Score history links already carry a group and skip the mania condition picker.
+            if (!matchesChart(response, view == View.ReferenceBoard ? "bms" : "mania")
+                || (view == View.Board && stringValue(required<JObject>(response, "group"), "id") != group)
+                || (view == View.ReferenceBoard && stringValue(response, "mode") != boardMode))
+            {
+                actionStatus.Text = "返回的榜单与所选谱面、玩法或计分条件不符，请核对链接。";
+                return;
+            }
             if (view == View.ManiaConditions)
             {
-                JObject chart = required<JObject>(response, "chart");
-                if (stringValue(response, "ruleset") != "mania" || stringValue(chart, "md5") != chartMd5)
-                    throw new JsonSerializationException("The IR chart does not match the selected mania chart.");
                 var groups = required<JArray>(response, "groups");
                 rows.Clear();
                 foreach (JToken entry in groups)
@@ -371,23 +376,28 @@ namespace osu.Game.Overlays
             {
                 var item = entry as JObject ?? throw new JsonSerializationException("Invalid IR record.");
                 JObject score = required<JObject>(item, "score");
-                bool isBms = stringValue(score, "ruleset") == "bms";
-                string value = isBms
-                    ? $"EX {integer(score, "ex_score")} / {integer(score, "max_ex_score")}" : $"分数 {integer(score, "total_score"):N0}";
+                if (!matchesChart(score, "mania") || stringValue(score, "group_id") != group)
+                {
+                    actionStatus.Text = "成绩与所选谱面、玩法或计分条件不符，无法显示。";
+                    return;
+                }
+                string value = $"分数 {integer(score, "total_score"):N0}";
                 string heading = $"#{integer(item, "rank")} · {stringValue(required<JObject>(item, "user"), "username")}";
-                string lamp = isBms ? lampName(integer(item, "best_lamp")) : boolean(score, "passed") ? "通过" : "未通过";
-                string source = isBms && integer(item, "best_lamp_score_id") != integer(score, "id") ? " · 最佳灯来自另一局" : string.Empty;
+                string lamp = boolean(score, "passed") ? "通过" : "未通过";
                 string detail = ScoreDetails(score);
-                content.Add(flow($"{heading}\n{value} · {number(score, "accuracy"):P2} · {integer(score, "max_combo")} COMBO · {lamp}{source}"));
+                content.Add(flow($"{heading}\n{value} · {number(score, "accuracy"):P2} · {integer(score, "max_combo")} COMBO · {lamp}"));
                 addProfileLink(content, integer(required<JObject>(item, "user"), "id"), "mania", stringValue(score, "keymode"));
                 content.Add(recordDetails("查看这局详情", detail));
             }
             rows.Clear();
             rows.AddRange(content);
             totalPages = Math.Max(1, (int)Math.Ceiling((double)total / limit));
-            pageText.Text = $"{page} / {totalPages} · 共 {total} {(view == View.Board ? "位玩家" : "条")}";
+            pageText.Text = $"{page} / {totalPages} · 共 {total} 位玩家";
             actionStatus.Text = string.Empty;
         }
+
+        private bool matchesChart(JObject data, string ruleset) =>
+            stringValue(data, "ruleset") == ruleset && stringValue(required<JObject>(data, "chart"), "md5") == chartMd5;
 
         private void openBoard(string id)
         {
@@ -500,14 +510,26 @@ namespace osu.Game.Overlays
             };
             if (boardMode == "comparable")
                 conditionControls.Add(new RoundedButton { RelativeSizeAxes = Axes.X, Height = 40, Text = "返回参考混榜", Action = () => chooseCondition(null) });
+            bool conditionAvailable = boardMode == "reference";
             foreach (JToken entry in conditions)
             {
                 var condition = entry as JObject ?? throw new JsonSerializationException("Invalid IR condition.");
                 string id = stringValue(condition, "id");
+                conditionAvailable |= id == conditionId;
                 conditionControls.Add(new RoundedButton { RelativeSizeAxes = Axes.X, Height = 40, Text = "同条件 · " + stringValue(condition, "label"), Action = () => chooseCondition(id) });
             }
             if (conditions.Count == 0 && strings(response, "selected_sources").Length > 0)
                 conditionControls.Add(flow("所选来源没有已确认的同条件，只能参考。"));
+
+            sourceOptions.Clear();
+            sourceOptions.AddRange(controls);
+            conditionOptions.Clear();
+            conditionOptions.AddRange(conditionControls);
+            if (!conditionAvailable)
+            {
+                actionStatus.Text = "所选比较条件不可用，请重新选择或返回参考混榜。";
+                return;
+            }
 
             var content = new List<Drawable>
             {
@@ -542,10 +564,6 @@ namespace osu.Game.Overlays
             foreach (JToken entry in items)
                 addReferenceRow(content, entry as JObject ?? throw new JsonSerializationException("Invalid IR record."));
 
-            sourceOptions.Clear();
-            sourceOptions.AddRange(controls);
-            conditionOptions.Clear();
-            conditionOptions.AddRange(conditionControls);
             rows.Clear();
             rows.AddRange(content);
             totalPages = Math.Max(1, (int)Math.Ceiling((double)total / limit));
