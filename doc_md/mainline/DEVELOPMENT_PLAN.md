@@ -1,13 +1,13 @@
 # OMS 当前开发规划
 
-> 2026-12-12 核对候选、独立皮肤与暂缓的现场验收。
+> 2026-12-15 核对视频库重编、下次发行复验和现场验收范围。
 > 本页维护全局顺序、跨线依赖和改动验收；当前事实见[STATUS](DEVELOPMENT_STATUS.md)，专项动作从[子线路由](../subline/README.md)进入，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 当前目标
 
 当前界面、五个选歌模式与双内置皮肤已进入[当前 Windows 候选](../subline/P1-F/CHANGELOG.md#iidx-转盘-windows-候选)。现场启动、非便携旧库、实体输入与正式发行沿 [P1-F](../subline/P1-F/DEVELOPMENT_PLAN.md#当前剩余验收) 接续。十一月框架、资源和界面来源见[底座接续](CHANGELOG.md#2026-11-25-osulazer-十一月底座接续)与[界面接续](CHANGELOG.md#2026-11-26-稳定版界面接续)。
 
-原生媒体最终配方已完成干净重编，候选的载荷、源码和许可旁带、真实视频与两款程序的库身份取[P1-F 验证](../subline/P1-F/CHANGELOG.md#2026-11-26-windows-候选及六月升级)。后续仅在相关依赖或发行内容改变时复验对应门。
+12 月 15 日[重编视频四库](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)修复偶发加载中止。当前 Windows 候选仍使用上一版四库，下次打包须按 [P1-F](../subline/P1-F/DEVELOPMENT_PLAN.md#当前剩余验收)复核载荷及实际播放。
 
 Autoplay跳转、统计及Omni血条/默认FC的既有修复与保留人工门取[P1-A状态](../subline/P1-A/DEVELOPMENT_STATUS.md)，不把原窗口待验列为恢复Omni自动开发的队列。其它设备、长条/键音/BGA和长期门仍沿下方P1-B/P1-E/P1-J/P1-L与P1-G。[既有游玩审查](../other/GAMEPLAY_REVIEW_20261019.md)只作输入，正常窗口、隔离宿主与发行证据分开。
 

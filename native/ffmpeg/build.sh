@@ -22,6 +22,8 @@ task_source=$(python3 "$task_recipe_dir/prepare.py" "$task_cache" "$task_work/so
 mkdir -- "$task_work/build"
 cd -- "$task_work/build"
 
+# FFmpeg builds its DLL export lists from LTO objects. Plain nm omits their functions.
+# Reject data-style auto-imports at link time instead of relying on nearby DLL addresses.
 "$task_source/configure" \
     --disable-static --enable-shared --disable-all --disable-autodetect \
     --disable-doc --disable-programs --disable-debug --enable-lto \
@@ -35,7 +37,9 @@ cd -- "$task_work/build"
     --enable-hwaccel=hevc_dxva2,hevc_d3d11va,hevc_d3d11va2 \
     --enable-hwaccel=vp9_dxva2,vp9_d3d11va,vp9_d3d11va2 \
     --enable-cross-compile --target-os=mingw32 --arch=x86_64 \
-    --cross-prefix=x86_64-w64-mingw32- --extra-ldflags='-static -static-libgcc' \
+    --cross-prefix=x86_64-w64-mingw32- \
+    --ar=x86_64-w64-mingw32-gcc-ar --nm=x86_64-w64-mingw32-gcc-nm \
+    --extra-ldflags='-static -static-libgcc -Wl,--disable-auto-import' \
     --extra-version=oms.20261022 --prefix="$task_work/install" \
     --shlibdir="$task_work/install/bin"
 

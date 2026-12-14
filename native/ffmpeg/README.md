@@ -1,8 +1,8 @@
 # OMS 进程内视频依赖
 
-此目录交付Windows x64游玩/故事板视频实际使用的四个共享FFmpeg库。版本、固定源码与公开签名以[`source.lock.json`](source.lock.json)为准，实际二进制以[`runtime-manifest.json`](runtimes/win-x64/native/runtime-manifest.json)为准；不能用外部转码器`ffmpeg.exe`的版本代替它们。
+Windows x64 游玩和故事板视频使用这里的四个共享库。源码、补丁与签名见 [`source.lock.json`](source.lock.json)，交付库的摘要见 [`runtime-manifest.json`](runtimes/win-x64/native/runtime-manifest.json)。外部 `ffmpeg.exe` 只用于可选转码。
 
-当前软件结果与剩余门只取[P1-L状态](../../doc_md/subline/P1-L/DEVELOPMENT_STATUS.md)，本轮候选的原configure与后续静态运行库重链历史见[日期记录](../../doc_md/subline/P1-L/CHANGELOG.md#2026-10-22进程内ffmpeg原生依赖升级)。该候选不是按最终配方从零重编或逐位可复现的证明。
+软件验收与遗留项见 [P1-L 状态](../../doc_md/subline/P1-L/DEVELOPMENT_STATUS.md#最近一次验证)。[12 月 15 日重编](../../doc_md/subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)修复 Windows 偶发加载中止。10 月的静态运行库重链和 11 月的首次从零重编分别对应之前的构建。
 
 ## 文件职责
 
@@ -19,29 +19,31 @@
 
 ## 源码构建与核对
 
-在F盘仓库内的Linux工具链运行；需要GNU coreutils的`realpath -m`、Python≥3.12、GnuPG、GNU patch、bash、make、nasm和MinGW-w64交叉GCC。当前所用工具链版本见[`notices/provenance.json`](notices/provenance.json)。`prepare.py`使用隔离公钥库，禁用个人options、agent自动启动与自动抓取密钥；子命令限30秒，失败保留返回码和有界stdout/stderr诊断。全新公钥导入及正/反签名检查已通过，完整从零原生重编仍未重新执行，不能将下列示例当作一次新构建已验收。
+在 F 盘仓库的 Linux 工具链中运行。需要含 `realpath -m` 的 GNU coreutils、Python ≥ 3.12、GnuPG、GNU patch、bash、make、nasm 和带 `gcc-ar`、`gcc-nm` 的 MinGW-w64 交叉 GCC。版本见 [`notices/provenance.json`](notices/provenance.json)。`prepare.py` 用隔离公钥库查验摘要、签名和指纹，再按顺序应用固定补丁。
 
-先把随仓源码复制到可写缓存，避免把keyring、解包内容或编译输出写入受版本控制的`source/`：
+先把随仓源码复制到可写缓存。下方示例中 `ffmpeg-rebuild` 是本次新目录名，重复构建时换用未占用的名称。
 
 ```bash
 mkdir -p .dev-cache/native/ffmpeg-source-cache
 cp native/ffmpeg/source/* .dev-cache/native/ffmpeg-source-cache/
 bash native/ffmpeg/build.sh \
   .dev-cache/native/ffmpeg-source-cache \
-  .dev-cache/temp/ffmpeg-rebuild-20261022 \
-  .dev-cache/native/ffmpeg-rebuild-20261022/win-x64
+  .dev-cache/temp/ffmpeg-rebuild \
+  .dev-cache/native/ffmpeg-rebuild/win-x64
 ```
 
-work/output必须不存在；已有缓存仍会重新核摘要和签名。不要覆盖旧证据目录或通过删除现有目录强造“干净”。`-static -static-libgcc`仅静态链接编译器支持，`-l:lib%.dll.a`保持FFmpeg四库之间的共享依赖，不增加第五个运行库DLL。
+工作目录和输出目录必须不存在。已有缓存仍会复核摘要和签名。`-static -static-libgcc` 只静态链接编译器支持库，`-l:lib%.dll.a` 精确选用四库的导入库。
 
-在Windows x64 Python中验证新输出，使用同一编译头文件生成的探针：
+启用 LTO 时，FFmpeg 的 `makedef` 需要通过 `gcc-nm` 读取函数符号，归档用同一工具链的 `gcc-ar`。如果导出定义只剩 `EXPORTS`，即使 DLL 对外能列出函数，另一库仍可能把函数当成数据引用，加载地址相距较远时进程会中止。保留 `--disable-auto-import`，让错误在链接时暴露。
+
+在 Windows x64 上用同一次构建的头文件探针核对输出。
 
 ```powershell
 . .\UseDevelopmentStorage.ps1
 python native/ffmpeg/verify_native.py `
-  .dev-cache/native/ffmpeg-rebuild-20261022/win-x64 `
-  --abi-probe .dev-cache/temp/ffmpeg-rebuild-20261022/abi-probe.exe `
-  --write-manifest .dev-cache/native/ffmpeg-rebuild-20261022/win-x64/runtime-manifest.json
+  .dev-cache/native/ffmpeg-rebuild/win-x64 `
+  --abi-probe .dev-cache/temp/ffmpeg-rebuild/abi-probe.exe `
+  --write-manifest .dev-cache/native/ffmpeg-rebuild/win-x64/runtime-manifest.json
 ```
 
 `--write-manifest`拒绝覆盖；核对现有输出时可用`--check-manifest`。源码相同不保证不同构建的文件摘要相同；审核新四件套、许可与manifest后整体替换，不能单换不同主ABI的DLL或放宽验证器迁就缺失依赖。

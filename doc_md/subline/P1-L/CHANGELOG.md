@@ -1,5 +1,19 @@
 # P1-L 变更日志：BMS 演出/Gimmick 谱视觉复刻
 
+## 2026-12-15 修复视频库加载中止
+
+BMS 全量测试在 `TestActualManagedDecoderLoadsTheCompletePatchedSet` 直接退出，MinGW 报 32 位伪重定位越界。上一次构建中，`avformat-58.dll` 的相对地址 `0x17ab` 正好对应 `avcodec-58.dll` 内 `av_packet_unref` 的 `0x2de0`。相同版本在另一个进程能正常解码，单次加载成功无法排除这个问题。
+
+开启 LTO 后，原来的 `nm` 无法读取目标文件中的函数定义。四个导出定义文件都只有 `EXPORTS`。两库最小复现显示，原导入库把函数当作数据，跨库调用因而依赖运行时改写 32 位地址差。[构建配方](../../../native/ffmpeg/build.sh)改用 [GCC 的 LTO 工具](https://gcc.gnu.org/onlinedocs/gcc/Optimize-Options.html) `gcc-ar` 和 `gcc-nm`，保留原有的四库动态链接。[链接器选项](https://sourceware.org/binutils/docs/ld/Options.html) `--disable-auto-import` 在旧样本链接时即报告未定义函数，同一输入换用正确导入库可链接。
+
+从固定签名源码和五个补丁在空目录重编。与 [11 月构建](#2026-11-26-最终配方原生重编)相比，四库 959 个导出名、依赖、13 个解码器、5 个解封装器、唯一输入协议 `pipe`、35 项 ABI、许可及源码锁一致。旧版 6,614 条伪重定位中有 6,600 条为 32 位，新版四库均为零。四个 DLL 合计减少 119,296 字节。版本仍为 `4.4.8-oms.20261022`，用[清单摘要](../../../native/ffmpeg/runtimes/win-x64/native/runtime-manifest.json)区分。原生编译仍保留与前版相同的上游警告。
+
+Windows 上以真实框架 `VideoDecoder` 关闭硬解，读取仓库四段 MP4。两版分别输出 58、63、81、57 帧，各片的尺寸、顺序、首尾和全部帧时间戳一致。Desktop 普通 Release、指定 win-x64 的非自包含构建、VS Code 使用的 Debug 构建和 BMS 测试输出均核过四库及清单。视频、BGA 与输入专项 184 项，编辑器视频和故事板 36 项通过。12 月 11 日候选 ZIP 原样保留，出包复验见 [P1-F](../P1-F/DEVELOPMENT_PLAN.md#当前剩余验收)。
+
+用 12 月 14 日的 14K 组合样本重跑隔离游戏窗口，进程实际加载的四个 DLL 全部来自本次输出并匹配清单。MPG、M1V 继续由原外部工具转码，MP4 直接播放。与前版对照，10 个时点的视频层、两次失误图、静态图、回跳和重试均相符，D3D11VA 成功初始化 5 次，无解码故障。转码缓存名包含原文件绝对路径和时间，按每个隔离库分别核实两份缓存至重试时均未重写。
+
+本机证据在 `artifacts/maintenance-20261215/`。原故障见 `steady-bms.log`，完整重编见 `ffmpeg-build-gcc-tools.log`，核对用 `ffmpeg-{before,after}-imports.json`、`ffmpeg-repo-verify.log`、`decode-{original,linked}.log`、`ffmpeg-previous-zip.log`。 实播核对见 `media-playback.json`，原始时点及加载模块见 `artifacts/development-20261214/mania-compare/real14-sequence-withtool-linked1/`。
+
 ## 2026-12-14 默认失误图与普通画面
 
 Ginger Rush 原包《Crisp Day (Pop Summer.Remix)》14K HYPER 10，MD5 `23b94144c0e1446ecdca93f60e691601`，声明 `#BMP00 miss.bmp` 和 `#00004:01`，无 `06` 通道。原实现只读通道事件。第一次漏按已显示 MISS，四角仍画普通图。
