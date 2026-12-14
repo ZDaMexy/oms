@@ -144,6 +144,14 @@ namespace osu.Game.Screens.Select
 
             textFlow.Clear();
 
+            if (filter?.ChartFilter != null)
+            {
+                textFlow.AddParagraph(OmsSongSelectStrings.LinkedChartNotFound);
+                textFlow.NewLine();
+                textFlow.AddLink(OmsSongSelectStrings.ClearChartLink, () => RequestClearFilterText?.Invoke());
+                return;
+            }
+
             if (beatmaps.QueryBeatmapSet(s => !s.Protected && !s.DeletePending) == null)
             {
                 addBulletPoint();

@@ -17,4 +17,6 @@
   <data name="difficulty_table_mania_only_converts" xml:space="preserve"><value>难度表分组只显示 BMS 转谱谱面。</value></data>
   <data name="difficulty_table_enable_converts" xml:space="preserve"><value>启用「显示转谱」</value></data>
   <data name="difficulty_table_no_converts_hint" xml:space="preserve"><value>导入 BMS 谱面后即可在此按难度表分组查看。</value></data>
+  <data name="linked_chart_not_found" xml:space="preserve"><value>没找到链接中的难度。请检查当前模式和筛选条件。谱面尚未入库时，请先导入谱包。</value></data>
+  <data name="clear_chart_link" xml:space="preserve"><value>清除链接</value></data>
 </root>

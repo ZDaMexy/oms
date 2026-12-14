@@ -13,9 +13,12 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
+using osu.Framework.Allocation;
+using osu.Framework.Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Sprites;
+using osu.Framework.Input;
 using osu.Framework.Input.Events;
 using osu.Framework.Platform;
 using osu.Framework.Testing;
@@ -35,7 +38,9 @@ using osu.Game.Overlays.Rankings.Tables;
 using osu.Game.Overlays.Toolbar;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms;
+using osu.Game.Screens.Play;
 using osu.Game.Screens.Select;
+using osu.Game.Tests.Beatmaps.IO;
 using osuTK.Input;
 
 namespace osu.Game.Tests.Visual.Navigation
@@ -107,6 +112,77 @@ namespace osu.Game.Tests.Visual.Navigation
             AddStep("clear the link", () => search().Search(string.Empty));
             AddAssert("ordinary selection is restored", () => BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, search().CreateCriteria()));
             AddAssert("no OMS request", () => requests.IsEmpty);
+        }
+
+        [Test]
+        public void TestPastedChartLinkDoesNotPlayPreviousDifficulty()
+        {
+            SoloSongSelect select = null!;
+            BeatmapInfo target = null!;
+            FilterControl.SongSelectSearchTextBox search() => select.ChildrenOfType<FilterControl.SongSelectSearchTextBox>().Single();
+            BeatmapCarousel carousel() => select.ChildrenOfType<BeatmapCarousel>().Single();
+
+            AddStep("load three mania difficulties", () =>
+            {
+                Game.PlayModes.Select(OmsPlayMode.Mania);
+                BeatmapImportHelper.LoadQuickOszIntoOsu(Game).WaitSafely();
+            });
+            PushAndConfirm(() => select = new SoloSongSelect());
+            AddUntilStep("first selection ready", () => select.CarouselItemsPresented && !select.IsFiltering && !Game.Beatmap.IsDefault);
+            AddStep("pick another difficulty", () =>
+            {
+                DismissAnyNotifications();
+                target = Game.Beatmap.Value.BeatmapSetInfo.Beatmaps.First(b => b.ID != Game.Beatmap.Value.BeatmapInfo.ID);
+                click(search());
+            });
+            AddStep("paste missing chart URL", () =>
+            {
+                ((NativePageTestGame)Game).TestClipboard.SetText(OmsWebsite.ChartBoard(OmsIrService.ServiceOrigin.AbsoluteUri, chart_md5, "mania")!);
+                InputManager.Keys(PlatformAction.Paste);
+            });
+            AddUntilStep("no matching difficulty", () => search().Current.Value.Contains(chart_md5, StringComparison.Ordinal)
+                                                       && !select.IsFiltering && carousel().MatchedBeatmapsCount == 0);
+            AddStep("press enter", () => InputManager.Key(Key.Enter));
+            AddWaitStep("allow screen transition", 5);
+            AddAssert("previous chart did not start", () => Game.ScreenStack.CurrentScreen == select);
+            AddStep("clear via the empty results link", () => click(select.ChildrenOfType<NoResultsPlaceholder>().Single()
+                .ChildrenOfType<LinkFlowContainer>().Single().ChildrenOfType<SpriteText>().Last()));
+            AddUntilStep("all difficulties visible", () => search().Current.Value == string.Empty && !select.IsFiltering && carousel().MatchedBeatmapsCount == 3);
+            AddStep("replace link and immediately confirm", () =>
+            {
+                search().Current.Value = OmsWebsite.Chart(OmsIrService.ServiceOrigin.AbsoluteUri, target)!;
+                InputManager.Key(Key.Enter);
+            });
+            AddUntilStep("selected matching chart", () => !select.IsFiltering && carousel().MatchedBeatmapsCount == 1
+                                                         && Game.Beatmap.Value.BeatmapInfo.ID == target.ID);
+            AddAssert("still choosing", () => Game.ScreenStack.CurrentScreen == select);
+            AddStep("confirm match", () => InputManager.Key(Key.Enter));
+            AddUntilStep("player opened", () => Game.ScreenStack.CurrentScreen is Player);
+            AddAssert("playing the linked chart", () => Game.Beatmap.Value.BeatmapInfo.ID == target.ID);
+            AddAssert("local only", () => requests.IsEmpty);
+        }
+
+        [Test]
+        public void TestOrdinaryTextSearchStillAllowsPlayingThePreview()
+        {
+            SoloSongSelect select = null!;
+            Guid preview = default;
+            AddStep("load mania charts", () =>
+            {
+                Game.PlayModes.Select(OmsPlayMode.Mania);
+                BeatmapImportHelper.LoadQuickOszIntoOsu(Game).WaitSafely();
+            });
+            PushAndConfirm(() => select = new SoloSongSelect());
+            AddUntilStep("preview ready", () => select.CarouselItemsPresented && !select.IsFiltering && !Game.Beatmap.IsDefault);
+            AddStep("filter out the preview", () =>
+            {
+                preview = Game.Beatmap.Value.BeatmapInfo.ID;
+                select.ChildrenOfType<FilterControl>().Single().Search("no-matching-keyword");
+            });
+            AddUntilStep("empty results", () => !select.IsFiltering && select.ChildrenOfType<BeatmapCarousel>().Single().MatchedBeatmapsCount == 0);
+            AddStep("play preview", () => InputManager.Key(Key.Enter));
+            AddUntilStep("player opened", () => Game.ScreenStack.CurrentScreen is Player);
+            AddAssert("playing preview", () => Game.Beatmap.Value.BeatmapInfo.ID == preview);
         }
 
         [Test]
@@ -531,6 +607,9 @@ namespace osu.Game.Tests.Visual.Navigation
 
         private partial class NativePageTestGame : TestOsuGame
         {
+            [Cached(typeof(Clipboard))]
+            public readonly HeadlessClipboard TestClipboard = new HeadlessClipboard();
+
             private readonly HttpClient http;
 
             public NativePageTestGame(Storage storage, IAPIProvider api, HttpClient http)

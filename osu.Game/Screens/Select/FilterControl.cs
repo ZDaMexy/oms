@@ -138,6 +138,8 @@ namespace osu.Game.Screens.Select
 
         private FilterCriteria currentCriteria = null!;
 
+        internal Predicate<BeatmapInfo>? ChartFilter => currentCriteria.ChartFilter;
+
         private IDisposable? collectionsSubscription;
 
         [BackgroundDependencyLoader]

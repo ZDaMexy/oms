@@ -88,6 +88,16 @@ namespace osu.Game.Localisation
         /// </summary>
         public static LocalisableString DifficultyTableNoConvertsHint => new TranslatableString(getKey(@"difficulty_table_no_converts_hint"), @"Import BMS charts to browse them by difficulty table here.");
 
+        /// <summary>
+        /// "No local match for this link. Check the play mode and filters, or import the chart first."
+        /// </summary>
+        public static LocalisableString LinkedChartNotFound => new TranslatableString(getKey(@"linked_chart_not_found"), @"No local match for this link. Check the play mode and filters, or import the chart first.");
+
+        /// <summary>
+        /// "Clear the link"
+        /// </summary>
+        public static LocalisableString ClearChartLink => new TranslatableString(getKey(@"clear_chart_link"), @"Clear the link");
+
         private static string getKey(string key) => $@"{prefix}:{key}";
     }
 }
