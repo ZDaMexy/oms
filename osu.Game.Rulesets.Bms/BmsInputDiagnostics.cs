@@ -44,7 +44,6 @@ namespace osu.Game.Rulesets.Bms
         public void BeginPoll(double milliseconds)
         {
             currentTime = milliseconds;
-            hidAxis?.BeginPolling();
             hidAxis?.Update(milliseconds);
             mouseAxis?.BeginFrame();
         }

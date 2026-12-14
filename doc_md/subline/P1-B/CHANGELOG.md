@@ -1,5 +1,13 @@
 # P1-B 变动日志
 
+## 2026-12-15 输入稳态测量
+
+12 月 14 日 `artifacts/development-20261214/full-final.trx` 的 DirectInput 轴脉冲读到 2,400 字节，6,000 次按下和释放完整。15 次复测为零，其中 6 次重放相同的 70 个测试类。次日全量又在第 4,642 次轮询读到 2,304 字节。隔离进程中，轮询内插入的 2,400 字节对象能采到原生回调栈，异常读数却没有对应的分配回调。
+
+Windows x64 .NET 10.0.16 在[后台回收时丢弃线程分配区尾部](https://github.com/dotnet/runtime/blob/v10.0.0/src/coreclr/gc/gc.cpp#L36309-L36311)。[线程计数](https://github.com/dotnet/runtime/blob/v10.0.0/src/coreclr/vm/comutilnative.cpp#L926)扣除的未用空间随之消失。保留相同存活集，调整计时前的分配量，在不调用 OMS 的空循环中分别复现 2,400、2,304、2,128 和 24 字节。预热后在计时外回收第 0 代，再运行 192 个对照窗口均为零。历史读数有了可复现的解释，旧运行没有同期对象跟踪。
+
+输入测试共用 `InputPerformance.Measure`，保留事件和零分配断言，移除逐次分段计数及空的 `BeginPolling`。回收只发生在测试准备阶段。真实测试代码在后台回收压力下复跑 4,500 组，额外插入的 24、2,304、2,400 字节均按原值检出。原始记录集中在 `artifacts/maintenance-20261215/` 的 `bms-final.trx`、`alloc-marker.alloc`、`alloc-gc.log`、`alloc-empty-sizes.log`、`alloc-proof.log` 和 `input-shared.trx`。
+
 ## 2026-11-05模式返回语义同步
 
 静态核对`DrawableBmsRuleset.ToggleHiSpeedMode`、当前读谱设置说明及P1-A合同：Start组合切入Floating后返回本局最近Normal/Classic来源，已经不是固定只返回Normal。修正STATUS遗漏摘要，保留旧输入与真实设备验证日期；没有修改输入实现或运行新产品测试，治理检查取[主线记录](../../mainline/CHANGELOG.md#2026-11-05专项进度与文档语义复核)。

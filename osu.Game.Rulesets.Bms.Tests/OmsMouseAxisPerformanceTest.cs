@@ -1,7 +1,5 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
-using System;
-using System.Diagnostics;
 using NUnit.Framework;
 using oms.Input;
 using oms.Input.Devices;
@@ -29,12 +27,7 @@ namespace osu.Game.Rulesets.Bms.Tests
             presses = releases = motions = 0;
 
             const int frames = 16384;
-            long start = Stopwatch.GetTimestamp();
-            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < frames; i++)
-                frame();
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
-            double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            var (allocated, elapsed) = InputPerformance.Measure(frames, _ => frame());
 
             TestContext.Progress.WriteLine($"mouse-axis: frames={frames} transitions={presses + releases} motions={motions} allocated={allocated} elapsedMs={elapsed:F3}");
             Assert.Multiple(() =>

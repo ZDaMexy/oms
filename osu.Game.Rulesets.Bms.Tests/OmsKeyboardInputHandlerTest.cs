@@ -1,6 +1,5 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
-using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using NUnit.Framework;
@@ -136,12 +135,7 @@ namespace osu.Game.Rulesets.Bms.Tests
                 cycle();
             presses = releases = 0;
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            long started = Stopwatch.GetTimestamp();
-            for (int repeat = 0; repeat < 16_384; repeat++)
-                cycle();
-            double elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            var (allocated, elapsed) = InputPerformance.Measure(16_384, _ => cycle());
 
             Assert.Multiple(() =>
             {

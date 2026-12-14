@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using NUnit.Framework;
 using osu.Framework.Input.StateChanges;
 using osu.Framework.Input.StateChanges.Events;
@@ -75,12 +74,7 @@ namespace osu.Game.Rulesets.Bms.Tests
                 Assert.That(changes.Pressed, Is.EqualTo(held ? 2 : 0));
 
                 const int frames = 65536;
-                long start = Stopwatch.GetTimestamp();
-                long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-                for (int i = 0; i < frames; i++)
-                    apply(1000 + i * 0.001);
-                long allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
-                double elapsedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                var (allocated, elapsedMs) = InputPerformance.Measure(frames, i => apply(1000 + i * 0.001));
 
                 apply(100000);
                 TestContext.Progress.WriteLine($"replay-input: scenario={scenario} held={held} frames={frames} allocated={allocated} elapsedMs={elapsedMs:F3}");

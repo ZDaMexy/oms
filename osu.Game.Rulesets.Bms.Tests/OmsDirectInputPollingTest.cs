@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -95,12 +94,7 @@ namespace osu.Game.Rulesets.Bms.Tests
             int pollsBefore = native.Polls;
             int readsBefore = native.StateReads;
             const int polls = 6000;
-            long start = Stopwatch.GetTimestamp();
-            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < polls; i++)
-                handler.PollOnce();
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
-            double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            var (allocated, elapsed) = InputPerformance.Measure(polls, _ => handler.PollOnce());
 
             TestContext.Progress.WriteLine($"direct-input-idle: polls={polls} nativePolls={native.Polls - pollsBefore} stateReads={native.StateReads - readsBefore} allocated={allocated} elapsedMs={elapsed:F3}");
             Assert.Multiple(() =>
@@ -151,41 +145,7 @@ namespace osu.Game.Rulesets.Bms.Tests
 
         [Test]
         public void TestNativeAxisMovementDoesNotAllocateOrLosePulsesAfterWarmup()
-        {
-            requireWindows();
-            using var native = new NativeDevice();
-            int presses = 0;
-            int releases = 0;
-            using var handler = createHandler(native, _ => presses++, _ => releases++);
-            handler.PollOnce();
-            for (int i = 0; i < 256; i++)
-                poll(i);
-            presses = releases = 0;
-            int pollsBefore = native.Polls;
-
-            const int polls = 6000;
-            long start = Stopwatch.GetTimestamp();
-            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < polls; i++)
-                poll(i);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
-            double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-
-            TestContext.Progress.WriteLine($"direct-input-axis: polls={polls} nativePolls={native.Polls - pollsBefore} presses={presses} releases={releases} allocated={allocated} elapsedMs={elapsed:F3}");
-            Assert.Multiple(() =>
-            {
-                Assert.That(native.Polls - pollsBefore, Is.EqualTo(polls));
-                Assert.That(presses, Is.EqualTo(polls));
-                Assert.That(releases, Is.EqualTo(polls));
-                Assert.That(allocated, Is.Zero);
-            });
-
-            void poll(int index)
-            {
-                native.EnqueueSnapshot(false, index % 2 == 0 ? 10 : -10);
-                handler.PollOnce();
-            }
-        }
+            => assertNativePulses("axis", static (native, index) => native.EnqueueSnapshot(false, index % 2 == 0 ? 10 : -10));
 
         [Test]
         public void TestCaptureSessionPollsNativeOnceAndOwnsItsReturnedChanges()
@@ -352,6 +312,13 @@ namespace osu.Game.Rulesets.Bms.Tests
 
         [Test]
         public void TestNativeButtonTapsDoNotAllocateAfterWarmup()
+            => assertNativePulses("buttons", static (native, _) =>
+            {
+                native.EnqueueSnapshot(true, 0);
+                native.EnqueueSnapshot(false, 0);
+            });
+
+        private static void assertNativePulses(string input, Action<NativeDevice, int> enqueue)
         {
             requireWindows();
             using var native = new NativeDevice();
@@ -359,49 +326,35 @@ namespace osu.Game.Rulesets.Bms.Tests
             int releases = 0;
             var provider = new SingleDeviceProvider(createDevice(native));
             using var handler = createHandler(provider, _ => presses++, _ => releases++);
-            long[] stageAllocations = new long[2];
-            int[] firstAllocation = new int[2];
-            Array.Fill(firstAllocation, -1);
             handler.PollOnce();
-            for (int index = 0; index < 256; index++)
-                tap(index - 256);
-            presses = releases = 0;
-            Array.Clear(stageAllocations);
-            Array.Fill(firstAllocation, -1);
-            int discoveriesBefore = provider.Discoveries;
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int index = 0; index < 6000; index++)
-                tap(index);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            TestContext.WriteLine($"direct-input-buttons: taps=6000 presses={presses} releases={releases} allocated={allocated} " +
-                                  $"enqueue={stageAllocations[0]}@{firstAllocation[0]} poll={stageAllocations[1]}@{firstAllocation[1]} " +
-                                  $"discoveries={provider.Discoveries - discoveriesBefore}");
-            Assert.Multiple(() =>
+
+            for (int i = 0; i < 256; i++)
             {
-                Assert.That(presses, Is.EqualTo(6000));
-                Assert.That(releases, Is.EqualTo(6000));
-                Assert.That(allocated, Is.Zero);
-                Assert.That(provider.Discoveries, Is.EqualTo(discoveriesBefore), "A stable canonical binding must not run alias discovery during input polling.");
+                enqueue(native, i);
+                handler.PollOnce();
+            }
+
+            presses = releases = 0;
+            int pollsBefore = native.Polls;
+            int discoveriesBefore = provider.Discoveries;
+            const int polls = 6000;
+            var (allocated, elapsed) = InputPerformance.Measure(polls, i =>
+            {
+                enqueue(native, i);
+                handler.PollOnce();
             });
 
-            void tap(int iteration)
+            string report = $"direct-input-{input}: polls={polls} nativePolls={native.Polls - pollsBefore} presses={presses} releases={releases} " +
+                            $"allocated={allocated} discoveries={provider.Discoveries - discoveriesBefore} elapsedMs={elapsed:F3}";
+            TestContext.Progress.WriteLine(report);
+            Assert.Multiple(() =>
             {
-                long start = GC.GetAllocatedBytesForCurrentThread();
-                native.EnqueueSnapshot(true, 0);
-                native.EnqueueSnapshot(false, 0);
-                measure(0, iteration, start);
-                start = GC.GetAllocatedBytesForCurrentThread();
-                handler.PollOnce();
-                measure(1, iteration, start);
-            }
-
-            void measure(int stage, int iteration, long start)
-            {
-                long difference = GC.GetAllocatedBytesForCurrentThread() - start;
-                stageAllocations[stage] += difference;
-                if (difference > 0 && firstAllocation[stage] == -1)
-                    firstAllocation[stage] = iteration;
-            }
+                Assert.That(native.Polls - pollsBefore, Is.EqualTo(polls));
+                Assert.That(presses, Is.EqualTo(polls));
+                Assert.That(releases, Is.EqualTo(polls));
+                Assert.That(allocated, Is.Zero, report);
+                Assert.That(provider.Discoveries, Is.EqualTo(discoveriesBefore), "A stable canonical binding must not run alias discovery during input polling.");
+            });
         }
 
         [Test]

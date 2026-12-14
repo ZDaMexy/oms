@@ -20,7 +20,6 @@ namespace osu.Game.Rulesets.Bms.Tests
                 new OmsBinding(OmsAction.Key1P_Scratch, OmsBindingTrigger.HidAxis("turntable", 0, OmsAxisDirection.Positive))
             }, action => events.Add($"+{action}"), action => events.Add($"-{action}"));
 
-            handler.BeginPolling();
             Assert.That(handler.ApplyAxisDelta(" TURNTABLE ", 0, 4), Is.True);
             Assert.That(handler.FinishPolling(), Is.True);
 
@@ -36,11 +35,9 @@ namespace osu.Game.Rulesets.Bms.Tests
                 new OmsBinding(OmsAction.Key1P_Scratch, OmsBindingTrigger.HidAxis("turntable", 0, OmsAxisDirection.Positive))
             }, action => events.Add($"+{action}"), action => events.Add($"-{action}"));
 
-            handler.BeginPolling();
             handler.ApplyAxisDelta("turntable", 0, 4);
             handler.FinishPolling();
 
-            handler.BeginPolling();
             handler.ApplyAxisDelta("turntable", 0, 3);
             handler.FinishPolling();
 
@@ -58,11 +55,9 @@ namespace osu.Game.Rulesets.Bms.Tests
                     OmsBindingTrigger.HidAxis("turntable", 0, OmsAxisDirection.Negative))
             }, action => events.Add($"+{action}"), action => events.Add($"-{action}"));
 
-            handler.BeginPolling();
             handler.ApplyAxisDelta("turntable", 0, 4);
             handler.FinishPolling();
 
-            handler.BeginPolling();
             handler.ApplyAxisDelta("turntable", 0, -4);
             handler.FinishPolling();
 
@@ -79,8 +74,6 @@ namespace osu.Game.Rulesets.Bms.Tests
                     OmsBindingTrigger.HidAxis("turntable", 0, OmsAxisDirection.Positive),
                     OmsBindingTrigger.HidAxis("turntable", 0, OmsAxisDirection.Negative))
             }, action => events.Add($"+{action}"), action => events.Add($"-{action}"));
-
-            handler.BeginPolling();
 
             Assert.Multiple(() =>
             {
@@ -100,7 +93,6 @@ namespace osu.Game.Rulesets.Bms.Tests
                 new OmsBinding(OmsAction.Key1P_Scratch, OmsBindingTrigger.HidAxis("turntable", 0, OmsAxisDirection.Positive, axisInverted: true))
             }, action => events.Add($"+{action}"), action => events.Add($"-{action}"));
 
-            handler.BeginPolling();
             handler.ApplyAxisDelta("turntable", 0, -3);
             handler.FinishPolling();
 

@@ -468,7 +468,6 @@ namespace oms.Input.Devices
                 if (isDisposed)
                     return;
 
-                hidAxisInputHandler.BeginPolling();
                 bool discardChanges = discardNextPoll;
                 discardNextPoll = false;
 

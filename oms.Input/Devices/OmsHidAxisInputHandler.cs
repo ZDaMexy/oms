@@ -47,10 +47,6 @@ namespace oms.Input.Devices
                 actionPressCounts.TryAdd(trigger.Action, 0);
         }
 
-        public void BeginPolling()
-        {
-        }
-
         public bool ApplyAxisDelta(string deviceIdentifier, int axisIndex, int delta)
             => ApplyAxisChange(new OmsHidAxisChange(deviceIdentifier, axisIndex, delta));
 

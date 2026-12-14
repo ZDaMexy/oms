@@ -12,6 +12,8 @@ metadata:
 
 ## 测试宿主与产物
 
+- `GC.GetAllocatedBytesForCurrentThread()` 发生单次跳变时，同一窗口的 `GC.CollectionCount` 没变也不能排除更早开始的后台回收。用相同存活集、计时前不同分配量的空循环做对照，再插入已知大小的对象核对检出。输入专项复用[已有测量入口](../../osu.Game.Rulesets.Bms.Tests/InputPerformance.cs)，勿把准备阶段的回收带到实际游玩。见[复现记录](../../doc_md/subline/P1-B/CHANGELOG.md#2026-12-15-输入稳态测量)。
+
 - NUnit 4.6.1 在非游戏线程也安装 `SafeSynchronizationContext`。临时 Realm 若在这里登记原生调度器，关闭后队列仍可能进入 `scheduler_invoke_function`，直接使测试宿主以 `0xC0000005` 中止。注册订阅的游戏 Update 线程保留自身调度器，短生命周期后台 Realm 创建时暂时清除环境上下文。首次失败可用 `dotnet test --blame` 定位最后启动的夹具，逐项从实际 Realm 与测试宿主验证。见[十一月接续](../../doc_md/mainline/CHANGELOG.md#2026-11-25-osulazer-十一月底座接续)。
 
 - `osu.sln` 和 `osu.Desktop.slnf` 都不含 Core 测试工程。新建 `--artifacts-path` 后，桌面编译能产出两套玩法测试，但 Core 用 `--no-build` 可能退出 0、日志为空且没有 TRX。已有输出目录还可能静默复用旧 DLL。先查本次构建日志中是否有 `osu.Game.Tests ->`，缺少时按[独立工程入口](../../AGENTS.md#常用工程与命令)重跑，确认指定用例出现在本次结果中。

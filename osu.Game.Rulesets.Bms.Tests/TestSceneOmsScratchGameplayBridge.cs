@@ -956,7 +956,6 @@ namespace osu.Game.Rulesets.Bms.Tests
         {
             AddStep(stepName, () =>
             {
-                hidAxisHandler.BeginPolling();
                 Assert.That(hidAxisHandler.ApplyAxisDelta(hidTurntableIdentifier, 0, delta), Is.True);
                 Assert.That(hidAxisHandler.FinishPolling(), Is.True);
             });

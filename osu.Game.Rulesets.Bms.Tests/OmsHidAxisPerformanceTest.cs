@@ -1,7 +1,5 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
-using System;
-using System.Diagnostics;
 using NUnit.Framework;
 using oms.Input;
 using oms.Input.Devices;
@@ -28,12 +26,7 @@ namespace osu.Game.Rulesets.Bms.Tests
             presses = releases = 0;
 
             const int polls = 16384;
-            long start = Stopwatch.GetTimestamp();
-            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < polls; i++)
-                poll();
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
-            double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            var (allocated, elapsed) = InputPerformance.Measure(polls, _ => poll());
 
             TestContext.Progress.WriteLine($"hid-axis: polls={polls} transitions={presses + releases} allocated={allocated} elapsedMs={elapsed:F3}");
             Assert.Multiple(() =>
@@ -45,7 +38,6 @@ namespace osu.Game.Rulesets.Bms.Tests
 
             void poll()
             {
-                handler.BeginPolling();
                 handler.ApplyAxisDelta("turntable", 0, 5);
                 handler.ApplyAxisDelta("turntable", 0, -5);
                 handler.FinishPolling();
@@ -58,9 +50,6 @@ namespace osu.Game.Rulesets.Bms.Tests
             int motions = 0;
             double time = 0;
             int position = 0;
-            long[] stageAllocations = new long[4];
-            int[] firstAllocation = new int[4];
-            Array.Fill(firstAllocation, -1);
             var handler = new OmsHidAxisInputHandler(new[]
             {
                 new OmsBinding(OmsAction.Key1P_Scratch,
@@ -75,47 +64,22 @@ namespace osu.Game.Rulesets.Bms.Tests
             handler.ApplyAxisChange(new OmsHidAxisChange("turntable", 0, 0, position, 0, 255, false));
 
             for (int i = 0; i < 256; i++)
-                poll(i - 256);
+                poll();
             motions = 0;
-            Array.Clear(stageAllocations);
-            Array.Fill(firstAllocation, -1);
 
             const int polls = 16384;
-            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < polls; i++)
-                poll(i);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+            var (allocated, elapsed) = InputPerformance.Measure(polls, _ => poll());
 
-            TestContext.WriteLine($"hid-position-motion: polls={polls} motions={motions} allocated={allocated} " +
-                                  $"update={stageAllocations[0]}@{firstAllocation[0]} construct={stageAllocations[1]}@{firstAllocation[1]} " +
-                                  $"apply={stageAllocations[2]}@{firstAllocation[2]} finish={stageAllocations[3]}@{firstAllocation[3]}");
+            TestContext.WriteLine($"hid-position-motion: polls={polls} motions={motions} allocated={allocated} elapsedMs={elapsed:F3}");
             Assert.That(motions, Is.EqualTo(polls * 2));
             Assert.That(allocated, Is.Zero);
 
-            void poll(int iteration)
+            void poll()
             {
-                long before = GC.GetAllocatedBytesForCurrentThread();
-                handler.BeginPolling();
                 handler.Update(time += 1);
-                measure(0, iteration, before);
                 position = (position + 5) & 255;
-                before = GC.GetAllocatedBytesForCurrentThread();
-                var change = new OmsHidAxisChange("turntable", 0, 5, position, 0, 255, false);
-                measure(1, iteration, before);
-                before = GC.GetAllocatedBytesForCurrentThread();
-                handler.ApplyAxisChange(change);
-                measure(2, iteration, before);
-                before = GC.GetAllocatedBytesForCurrentThread();
+                handler.ApplyAxisChange(new OmsHidAxisChange("turntable", 0, 5, position, 0, 255, false));
                 handler.FinishPolling();
-                measure(3, iteration, before);
-            }
-
-            void measure(int stage, int iteration, long before)
-            {
-                long difference = GC.GetAllocatedBytesForCurrentThread() - before;
-                stageAllocations[stage] += difference;
-                if (difference > 0 && firstAllocation[stage] == -1)
-                    firstAllocation[stage] = iteration;
             }
         }
     }

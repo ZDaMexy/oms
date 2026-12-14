@@ -57,12 +57,7 @@ namespace osu.Game.Rulesets.Bms.Tests
             int observationsBefore = provider.PollObservations;
 
             const int polls = 6000;
-            long start = Stopwatch.GetTimestamp();
-            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < polls; i++)
-                handler.PollOnce();
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
-            double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            var (allocated, elapsed) = InputPerformance.Measure(polls, _ => handler.PollOnce());
 
             TestContext.Progress.WriteLine($"hid-idle: polls={polls} allocated={allocated} elapsedMs={elapsed:F3}");
             Assert.Multiple(() =>
