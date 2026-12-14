@@ -98,6 +98,11 @@ namespace osu.Game.Localisation
         /// </summary>
         public static LocalisableString ClearChartLink => new TranslatableString(getKey(@"clear_chart_link"), @"Clear the link");
 
+        /// <summary>
+        /// "No songs are available. Restore the original folders or add the external library again, then run a full scan."
+        /// </summary>
+        public static LocalisableString LibraryUnavailable => new TranslatableString(getKey(@"library_unavailable"), @"No songs are available. Restore the original folders or add the external library again, then run a full scan.");
+
         private static string getKey(string key) => $@"{prefix}:{key}";
     }
 }

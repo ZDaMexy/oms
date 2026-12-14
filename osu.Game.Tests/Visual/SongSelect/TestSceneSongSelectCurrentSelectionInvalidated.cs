@@ -183,6 +183,37 @@ namespace osu.Game.Tests.Visual.SongSelect
         }
 
         [Test]
+        public void TestLastSourceUnavailableAndRestored()
+        {
+            Guid current = Guid.Empty;
+            Guid chart = Guid.Empty;
+            WorkingBeatmap retired = null!;
+            AddUntilStep("selection ready", () => selectedBeatmap?.ID == Beatmap.Value.BeatmapInfo.ID && !Beatmap.IsDefault);
+            AddStep("retire the scanned folders", () =>
+            {
+                current = selectedBeatmapSet!.ID;
+                chart = selectedBeatmap!.ID;
+                Realm.Write(r =>
+                {
+                    foreach (var set in r.All<BeatmapSetInfo>().Where(s => !s.Protected))
+                        set.FilesystemUnavailable = true;
+                });
+            });
+            AddUntilStep("no visible songs", () => Carousel.MatchedBeatmapsCount == 0);
+            AddUntilStep("unavailable preview released", () => Beatmap.IsDefault);
+            AddStep("restore while the previous working copy is still alive", () =>
+            {
+                retired = Beatmaps.GetWorkingBeatmap(selectedBeatmap, true);
+                Assert.That(retired.BeatmapSetInfo.FilesystemUnavailable, Is.True);
+                Realm.Write(r => r.Find<BeatmapSetInfo>(current)!.FilesystemUnavailable = false);
+            });
+            AddUntilStep("original chart selected again",
+                () => (Carousel.MatchedBeatmapsCount, selectedBeatmap?.ID, Beatmap.Value.BeatmapInfo.ID, Beatmap.IsDefault),
+                () => Is.EqualTo((3, (Guid?)chart, chart, false)));
+            AddStep("no retired preview", () => Assert.That(Beatmap.Value, Is.Not.SameAs(retired)));
+        }
+
+        [Test]
         public void DifficultiesGrouped_DeleteSet_SelectsAdjacent()
         {
             SortAndGroupBy(SortMode.Difficulty, GroupMode.Difficulty);

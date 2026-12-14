@@ -14,6 +14,7 @@ using osu.Game.Graphics.Sprites;
 using osu.Game.Localisation;
 using osu.Game.Online.Chat;
 using osu.Game.Overlays;
+using osu.Game.Overlays.Settings.Sections.Maintenance;
 using osu.Game.Screens.Select.Filter;
 using osuTK;
 
@@ -36,6 +37,9 @@ namespace osu.Game.Screens.Select
 
         [Resolved]
         private FirstRunSetupOverlay? firstRunSetupOverlay { get; set; }
+
+        [Resolved]
+        private SettingsOverlay? settings { get; set; }
 
         [Resolved]
         private OsuConfigManager config { get; set; } = null!;
@@ -152,8 +156,22 @@ namespace osu.Game.Screens.Select
                 return;
             }
 
-            if (beatmaps.QueryBeatmapSet(s => !s.Protected && !s.DeletePending) == null)
+            if (beatmaps.QueryBeatmapSet(s => !s.Protected && !s.DeletePending && !s.FilesystemUnavailable) == null)
             {
+                if (beatmaps.QueryBeatmapSet(s => !s.Protected && !s.DeletePending && s.FilesystemUnavailable) != null)
+                {
+                    textFlow.AddParagraph(OmsSongSelectStrings.LibraryUnavailable);
+                    if (settings != null)
+                    {
+                        textFlow.NewLine();
+                        textFlow.AddLink(ExternalLibrarySettingsStrings.InternalLibraryHeader, settings.ShowAtControl<InternalLibrarySettings>);
+                        textFlow.NewLine();
+                        textFlow.AddLink(ExternalLibrarySettingsStrings.ExternalLibraryHeader, settings.ShowAtControl<ExternalLibrarySettings>);
+                    }
+
+                    return;
+                }
+
                 addBulletPoint();
                 textFlow.AddText("Consider running the \"");
                 textFlow.AddLink(FirstRunSetupOverlayStrings.FirstRunSetupTitle, () => firstRunSetupOverlay?.Show());

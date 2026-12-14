@@ -87,12 +87,15 @@ namespace osu.Game.Beatmaps
                 var working = workingCache.FirstOrDefault(w => info.Equals(w.BeatmapInfo));
 
                 if (working != null)
-                {
-                    Logger.Log($"Invalidating working beatmap cache for {info}");
-                    workingCache.Remove(working);
-                    OnInvalidated?.Invoke(working);
-                }
+                    invalidate(working);
             }
+        }
+
+        private void invalidate(BeatmapManagerWorkingBeatmap working)
+        {
+            Logger.Log($"Invalidating working beatmap cache for {working.BeatmapInfo}");
+            workingCache.Remove(working);
+            OnInvalidated?.Invoke(working);
         }
 
         public event Action<WorkingBeatmap> OnInvalidated;
@@ -107,7 +110,15 @@ namespace osu.Game.Beatmaps
                 var working = workingCache.FirstOrDefault(w => beatmapInfo.Equals(w.BeatmapInfo));
 
                 if (working != null)
-                    return working;
+                {
+                    // Folder scans preserve the chart ID on rename and on restoration.
+                    var cached = working.BeatmapInfo;
+                    if (cached.LocalFilePath == beatmapInfo.LocalFilePath
+                        && cached.BeatmapSet?.FilesystemUnavailable == beatmapInfo.BeatmapSet?.FilesystemUnavailable)
+                        return working;
+
+                    invalidate(working);
+                }
 
                 beatmapInfo = beatmapInfo.Detach();
 
@@ -156,9 +167,7 @@ namespace osu.Game.Beatmaps
             if (string.IsNullOrEmpty(filesystemStoragePath))
                 return this;
 
-            Storage filesystemStorage = beatmapInfo.BeatmapSet?.IsExternalFilesystemStorage == true
-                ? new NativeStorage(filesystemStoragePath)
-                : storage.GetStorageForDirectory(filesystemStoragePath);
+            Storage filesystemStorage = FilesystemBeatmapLocation.OpenForReading(filesystemStoragePath, beatmapInfo.BeatmapSet.IsExternalFilesystemStorage, storage);
 
             return new FilesystemBackedBeatmapResourceProvider(this, filesystemStorage);
         }
@@ -187,7 +196,7 @@ namespace osu.Game.Beatmaps
                 {
                     string fileStorePath = resolveStoragePath(BeatmapInfo.Path);
 
-                    var stream = fileStorePath != null ? GetStream(fileStorePath) : null;
+                    using var stream = fileStorePath != null ? GetStream(fileStorePath) : null;
 
                     if (stream == null)
                     {
@@ -212,7 +221,7 @@ namespace osu.Game.Beatmaps
                     }
                     else
                     {
-                        using var reader = new LineBufferedReader(stream);
+                        using var reader = new LineBufferedReader(stream, leaveOpen: true);
                         beatmap = Decoder.GetDecoder<Beatmap>(reader).Decode(reader);
                     }
 

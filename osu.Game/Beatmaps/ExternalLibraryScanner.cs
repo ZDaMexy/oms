@@ -454,6 +454,11 @@ namespace osu.Game.Beatmaps
                     imported++;
                     completed = true;
                 }
+                catch (FilesystemBeatmapIndex.PendingDeletionException)
+                {
+                    skipped++;
+                    completed = true;
+                }
                 catch (OperationCanceledException)
                 {
                     throw;

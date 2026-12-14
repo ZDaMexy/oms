@@ -168,11 +168,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             desiredAudioFile = string.Empty;
             desiredPreviewTime = -1;
 
-            // Mirror WorkingBeatmapCache.createResourceProvider / BmsChartFilterStatsBackfill.computeStatsDirect: external
-            // sets live at an absolute path, managed sets resolve under the game storage.
-            Storage? chartStorage = candidate.IsExternal
-                ? new NativeStorage(candidate.FilesystemStoragePath)
-                : gameStorage?.GetStorageForDirectory(candidate.FilesystemStoragePath);
+            Storage? chartStorage = FilesystemBeatmapLocation.OpenForReading(candidate.FilesystemStoragePath, candidate.IsExternal, gameStorage);
 
             if (chartStorage == null)
                 return false;

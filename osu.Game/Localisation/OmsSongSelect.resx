@@ -19,4 +19,5 @@
   <data name="difficulty_table_no_converts_hint" xml:space="preserve"><value>Import BMS charts to browse them by difficulty table here.</value></data>
   <data name="linked_chart_not_found" xml:space="preserve"><value>No local match for this link. Check the play mode and filters, or import the chart first.</value></data>
   <data name="clear_chart_link" xml:space="preserve"><value>Clear the link</value></data>
+  <data name="library_unavailable" xml:space="preserve"><value>No songs are available. Restore the original folders or add the external library again, then run a full scan.</value></data>
 </root>

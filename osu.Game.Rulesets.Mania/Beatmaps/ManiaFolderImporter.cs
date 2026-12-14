@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using osu.Framework.Extensions;
@@ -15,11 +16,8 @@ using osu.Game.Database;
 using osu.Game.Extensions;
 using osu.Game.IO;
 using osu.Game.IO.Archives;
-using osu.Game.Rulesets;
 using osu.Game.Rulesets.Objects;
 using osu.Game.Rulesets.Objects.Types;
-using osu.Game.Utils;
-using Realms;
 
 namespace osu.Game.Rulesets.Mania.Beatmaps
 {
@@ -31,31 +29,29 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
     {
         public const string MANIA_STORAGE_PATH = "chartmania";
 
-        private readonly Storage storage;
         private readonly Storage maniaStorage;
-        private readonly RealmAccess realmAccess;
+        private readonly FilesystemBeatmapIndex index;
 
         public ManiaFolderImporter(Storage storage, RealmAccess realm)
         {
-            this.storage = storage;
             maniaStorage = storage.GetStorageForDirectory(MANIA_STORAGE_PATH);
-            realmAccess = realm;
+            index = new FilesystemBeatmapIndex(storage, realm);
         }
 
         public Task<FolderImportResult> Import(ImportTask task, ImportParameters parameters = default, CancellationToken cancellationToken = default)
             => Task.Run(() => import(task, cancellationToken), cancellationToken);
 
         public Task<FolderImportResult> RegisterExternalDirectory(string path, CancellationToken cancellationToken = default)
-            => Task.Run(() => registerExternalDirectory(path, cancellationToken), cancellationToken);
+            => Task.Run(() => registerDirectory(path, true, cancellationToken), cancellationToken);
 
         public Task<FolderImportResult> RegisterManagedDirectory(string path, CancellationToken cancellationToken = default)
-            => Task.Run(() => registerManagedDirectory(path, cancellationToken), cancellationToken);
+            => Task.Run(() => registerDirectory(path, false, cancellationToken), cancellationToken);
 
         public bool ShouldImportExternalDirectory(string path)
-            => !hasActiveExternalDirectory(normaliseExternalPath(path));
+            => !index.HasActiveDirectory(FilesystemBeatmapIndex.NormalisePath(path), true, ManiaRuleset.SHORT_NAME);
 
         public bool ShouldImportManagedDirectory(string path)
-            => !hasActiveManagedDirectory(getManagedRelativePath(path));
+            => !index.HasActiveDirectory(index.GetManagedRelativePath(path, maniaStorage), false, ManiaRuleset.SHORT_NAME);
 
         private FolderImportResult import(ImportTask task, CancellationToken cancellationToken)
         {
@@ -66,202 +62,64 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
             if (reader is not DirectoryArchiveReader directoryReader)
                 throw new InvalidOperationException("Mania folder import requires a directory source.");
 
-            var prepared = createBeatmapSet(directoryReader, cancellationToken);
+            var prepared = createBeatmapSet(directoryReader, getChartFiles(directoryReader), cancellationToken);
 
             if (prepared.BeatmapSet == null)
                 return new FolderImportResult(null, prepared.SkippedBeatmapFiles);
 
-            var existing = tryReuseImportedCopy(prepared.BeatmapSet);
+            var existing = index.TryReuseImportedCopy(prepared.BeatmapSet, cancellationToken);
 
             if (existing != null)
                 return new FolderImportResult(existing, prepared.SkippedBeatmapFiles);
 
-            string destinationPath = allocateDestinationPath(directoryReader.Name, prepared.BeatmapSet.Hash);
-            prepared.BeatmapSet.FilesystemStoragePath = destinationPath;
-
-            try
-            {
-                copyDirectory(directoryReader, destinationPath, cancellationToken);
-                return new FolderImportResult(importIntoRealm(prepared.BeatmapSet, cancellationToken), prepared.SkippedBeatmapFiles);
-            }
-            catch
-            {
-                if (storage.ExistsDirectory(destinationPath))
-                    storage.DeleteDirectory(destinationPath);
-
-                throw;
-            }
+            var imported = index.CopyAndRegister(directoryReader, prepared.BeatmapSet, maniaStorage, MANIA_STORAGE_PATH, cancellationToken);
+            return new FolderImportResult(imported, prepared.SkippedBeatmapFiles);
         }
 
-        private FolderImportResult registerExternalDirectory(string path, CancellationToken cancellationToken)
+        private FolderImportResult registerDirectory(string path, bool external, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             using var reader = new ImportTask(path).GetReader();
 
             if (reader is not DirectoryArchiveReader directoryReader)
-                throw new InvalidOperationException("Mania external registration requires a directory source.");
+                throw new InvalidOperationException("Mania registration requires a directory source.");
 
-            var prepared = createBeatmapSet(directoryReader, cancellationToken);
+            string directory = directoryReader.GetFullPath(string.Empty);
+            string storedPath = external ? FilesystemBeatmapIndex.NormalisePath(directory) : index.GetManagedRelativePath(directory, maniaStorage);
+            string[] files = getChartFiles(directoryReader);
 
-            if (prepared.BeatmapSet == null)
-                throw new InvalidDataException("The mania directory contains no valid mania charts.");
-
-            string sourcePath = normaliseExternalPath(directoryReader.GetFullPath(string.Empty));
-            var existing = tryReuseExternal(prepared.BeatmapSet, sourcePath);
-
-            if (existing != null)
-                return new FolderImportResult(existing, prepared.SkippedBeatmapFiles);
-
-            prepared.BeatmapSet.FilesystemStoragePath = sourcePath;
-            prepared.BeatmapSet.IsExternalFilesystemStorage = true;
-
-            return new FolderImportResult(importIntoRealm(prepared.BeatmapSet, cancellationToken), prepared.SkippedBeatmapFiles);
-        }
-
-        private FolderImportResult registerManagedDirectory(string path, CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            using var reader = new ImportTask(path).GetReader();
-
-            if (reader is not DirectoryArchiveReader directoryReader)
-                throw new InvalidOperationException("Mania managed registration requires a directory source.");
-
-            var prepared = createBeatmapSet(directoryReader, cancellationToken);
-
-            if (prepared.BeatmapSet == null)
-                throw new InvalidDataException("The mania directory contains no valid mania charts.");
-
-            string relativePath = getManagedRelativePath(directoryReader.GetFullPath(string.Empty));
-            var existing = tryReuseManaged(prepared.BeatmapSet, relativePath);
-
-            if (existing != null)
-                return new FolderImportResult(existing, prepared.SkippedBeatmapFiles);
-
-            prepared.BeatmapSet.FilesystemStoragePath = relativePath;
-            prepared.BeatmapSet.IsExternalFilesystemStorage = false;
-
-            return new FolderImportResult(importIntoRealm(prepared.BeatmapSet, cancellationToken), prepared.SkippedBeatmapFiles);
-        }
-
-        private Live<BeatmapSetInfo>? tryReuseImportedCopy(BeatmapSetInfo prepared)
-            => tryReuseExisting(prepared, existing => !existing.IsExternalFilesystemStorage && !existing.FilesystemUnavailable, refreshPaths: false);
-
-        private bool hasActiveExternalDirectory(string externalPath)
-            => realmAccess.Run(realm => realm.All<BeatmapSetInfo>()
-                                          .Filter("FilesystemStoragePath ==[c] $0 AND IsExternalFilesystemStorage == true AND DeletePending == false AND FilesystemUnavailable == false", externalPath)
-                                          .ToList()
-                                          .Any(set => set.Beatmaps.Any(beatmap => beatmap.Ruleset.ShortName == "mania")));
-
-        private bool hasActiveManagedDirectory(string managedPath)
-            => realmAccess.Run(realm => realm.All<BeatmapSetInfo>()
-                                          .Filter("FilesystemStoragePath ==[c] $0 AND IsExternalFilesystemStorage == false AND DeletePending == false AND FilesystemUnavailable == false", managedPath)
-                                          .ToList()
-                                          .Any(set => set.Beatmaps.Any(beatmap => beatmap.Ruleset.ShortName == "mania")));
-
-        private Live<BeatmapSetInfo>? tryReuseExternal(BeatmapSetInfo prepared, string externalPath)
-            => tryReuseExisting(prepared, existing => existing.IsExternalFilesystemStorage
-                                                 && existing.FilesystemStoragePath is string storagePath
-                                                 && string.Equals(normaliseExternalPath(storagePath), externalPath, StringComparison.OrdinalIgnoreCase));
-
-        private Live<BeatmapSetInfo>? tryReuseManaged(BeatmapSetInfo prepared, string managedPath)
-            => tryReuseExisting(prepared, existing => !existing.IsExternalFilesystemStorage
-                                                 && string.Equals(existing.FilesystemStoragePath?.ToStandardisedPath(), managedPath, StringComparison.OrdinalIgnoreCase));
-
-        private Live<BeatmapSetInfo>? tryReuseExisting(BeatmapSetInfo prepared, Func<BeatmapSetInfo, bool> canReuse, bool refreshPaths = true)
-        {
-            BeatmapSetInfo? existing = realmAccess.Run(realm => realm.All<BeatmapSetInfo>()
-                                                                  .OrderBy(set => set.DeletePending)
-                                                                  .Where(set => set.Hash == prepared.Hash).ToList().FirstOrDefault(canReuse)
-                                                                  ?.Detach());
-
-            if (existing == null || string.IsNullOrEmpty(existing.FilesystemStoragePath))
-                return null;
-
-            bool pathExists = existing.IsExternalFilesystemStorage
-                ? Directory.Exists(existing.FilesystemStoragePath)
-                : storage.ExistsDirectory(existing.FilesystemStoragePath);
-
-            if (!pathExists || !canReuse(existing))
-                return null;
-
-            return realmAccess.Run(realm =>
-            {
-                var managed = realm.Find<BeatmapSetInfo>(existing.ID);
-
-                if (managed == null)
-                    return null;
-
-                using var transaction = realm.BeginWrite();
-                managed.DeletePending = false;
-                managed.FilesystemUnavailable = false;
-                FilesystemBeatmapIndex.SupersedeDirectory(realm, managed);
-                if (refreshPaths)
-                {
-                    foreach (var beatmap in managed.Beatmaps)
-                        beatmap.LocalFilePath = prepared.Beatmaps.First(b => b.Hash == beatmap.Hash).LocalFilePath;
-                    FilesystemBeatmapIndex.RelinkUnchangedScores(realm, managed);
-                }
-                transaction.Commit();
-
-                return managed.ToLive(realmAccess);
-            });
-        }
-
-        private static string normaliseExternalPath(string path) => FilesystemBeatmapIndex.NormalisePath(path);
-
-        private string getManagedRelativePath(string path)
-        {
-            string fullPath = FilesystemBeatmapIndex.NormalisePath(path);
-            string managedRoot = maniaStorage.GetFullPath(string.Empty);
-
-            if (!FilesystemSanityCheckHelpers.IsSubDirectory(managedRoot, fullPath))
-                throw new InvalidOperationException($"Mania managed registration requires a directory under '{managedRoot}'.");
-
-            string relativePath = Path.GetRelativePath(storage.GetFullPath(string.Empty), fullPath).ToStandardisedPath();
-
-            if (FilesystemSanityCheckHelpers.IncursPathTraversalRisk(relativePath))
-                throw new InvalidOperationException($"Managed storage path '{relativePath}' is not allowed.");
-
-            return relativePath;
-        }
-
-        private Live<BeatmapSetInfo> importIntoRealm(BeatmapSetInfo beatmapSet, CancellationToken cancellationToken)
-            => realmAccess.Run(realm =>
+            // Mania metadata only depends on the chart bytes. A different path, order or digest requires decoding.
+            var unchanged = index.MatchActiveDirectory(storedPath, external, ManiaRuleset.SHORT_NAME, files, name =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-
-                using var transaction = realm.BeginWrite();
-
-                var ruleset = realm.All<RulesetInfo>().FirstOrDefault(r => r.ShortName == ManiaRuleset.SHORT_NAME);
-
-                if (ruleset?.Available != true)
-                    throw new InvalidOperationException($"Unable to import mania beatmaps because ruleset '{ManiaRuleset.SHORT_NAME}' is not available locally.");
-
-                foreach (var beatmap in beatmapSet.Beatmaps)
-                {
-                    beatmap.BeatmapSet = beatmapSet;
-                    beatmap.Ruleset = ruleset;
-                }
-
-                FilesystemBeatmapIndex.SupersedeDirectory(realm, beatmapSet);
-                realm.Add(beatmapSet);
-                FilesystemBeatmapIndex.RelinkUnchangedScores(realm, beatmapSet);
-                transaction.Commit();
-
-                return beatmapSet.ToLive(realmAccess);
+                using var input = directoryReader.GetStream(name);
+                return input.ComputeSHA2Hash();
             });
 
-        private PreparedBeatmapSet createBeatmapSet(DirectoryArchiveReader reader, CancellationToken cancellationToken)
+            if (unchanged != null)
+                return new FolderImportResult(unchanged, Array.Empty<string>());
+
+            var prepared = createBeatmapSet(directoryReader, files, cancellationToken);
+
+            if (prepared.BeatmapSet == null)
+                throw new InvalidDataException("The mania directory contains no valid mania charts.");
+
+            prepared.BeatmapSet.FilesystemStoragePath = storedPath;
+            prepared.BeatmapSet.IsExternalFilesystemStorage = external;
+            return new FolderImportResult(index.Register(prepared.BeatmapSet, cancellationToken), prepared.SkippedBeatmapFiles);
+        }
+
+        private static string[] getChartFiles(DirectoryArchiveReader reader) =>
+            Directory.EnumerateFiles(reader.GetFullPath(string.Empty), "*.osu")
+                     .Select(path => Path.GetFileName(path))
+                     .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                     .ToArray();
+
+        private static PreparedBeatmapSet createBeatmapSet(DirectoryArchiveReader reader, string[] osuFiles, CancellationToken cancellationToken)
         {
             var beatmaps = new List<BeatmapInfo>();
             var skippedFiles = new List<string>();
-
-            var osuFiles = reader.Filenames
-                                 .Where(f => !f.ToStandardisedPath().Contains('/') && f.EndsWith(@".osu", StringComparison.OrdinalIgnoreCase))
-                                 .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
-                                 .ToArray();
 
             if (osuFiles.Length == 0)
             {
@@ -269,13 +127,8 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
                 return new PreparedBeatmapSet(null, Array.Empty<string>());
             }
 
-            var beatmapSet = new BeatmapSetInfo
-            {
-                OnlineID = -1,
-                DateAdded = getDateAdded(reader, osuFiles),
-            };
-
-            using var hashableContent = new MemoryStream();
+            var beatmapSet = FilesystemBeatmapIndex.CreateSet(reader, osuFiles);
+            using var setHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
             foreach (string osuFile in osuFiles)
             {
@@ -301,15 +154,12 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
                     IBeatmap decoded;
 
                     using (var lineReader = new LineBufferedReader(memoryStream, true))
-                    {
-                        if (lineReader.PeekLine() == null)
-                        {
-                            Logger.Log($"No content found in {osuFile}.", LoggingTarget.Database);
-                            skippedFiles.Add(osuFile);
-                            continue;
-                        }
-
                         decoded = Decoder.GetDecoder<Beatmap>(lineReader).Decode(lineReader);
+
+                    if (decoded.BeatmapInfo.Ruleset.ShortName != ManiaRuleset.SHORT_NAME)
+                    {
+                        skippedFiles.Add(osuFile);
+                        continue;
                     }
 
                     string hash = memoryStream.ComputeSHA2Hash();
@@ -323,42 +173,8 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
 
                     string md5 = memoryStream.ComputeMD5Hash();
 
-                    // Accumulate for set-level hash.
-                    memoryStream.Position = 0;
-                    memoryStream.CopyTo(hashableContent);
-
                     var decodedInfo = decoded.BeatmapInfo;
-                    var decodedDifficulty = decodedInfo.Difficulty;
-
-                    var difficulty = new BeatmapDifficulty
-                    {
-                        DrainRate = decodedDifficulty.DrainRate,
-                        CircleSize = decodedDifficulty.CircleSize,
-                        OverallDifficulty = decodedDifficulty.OverallDifficulty,
-                        ApproachRate = decodedDifficulty.ApproachRate,
-                        SliderMultiplier = decodedDifficulty.SliderMultiplier,
-                        SliderTickRate = decodedDifficulty.SliderTickRate,
-                    };
-
-                    var metadata = new BeatmapMetadata
-                    {
-                        Title = decoded.Metadata.Title,
-                        TitleUnicode = decoded.Metadata.TitleUnicode,
-                        Artist = decoded.Metadata.Artist,
-                        ArtistUnicode = decoded.Metadata.ArtistUnicode,
-                        Author =
-                        {
-                            OnlineID = decoded.Metadata.Author.OnlineID,
-                            Username = decoded.Metadata.Author.Username,
-                        },
-                        Source = decoded.Metadata.Source,
-                        Tags = decoded.Metadata.Tags,
-                        PreviewTime = decoded.Metadata.PreviewTime,
-                        AudioFile = decoded.Metadata.AudioFile,
-                        BackgroundFile = decoded.Metadata.BackgroundFile,
-                    };
-
-                    var beatmapInfo = new BeatmapInfo(decodedInfo.Ruleset, difficulty, metadata)
+                    var beatmapInfo = new BeatmapInfo(decodedInfo.Ruleset, new BeatmapDifficulty(decodedInfo.Difficulty), decoded.Metadata.DeepClone())
                     {
                         Hash = hash,
                         LocalFilePath = osuFile.ToStandardisedPath(),
@@ -372,6 +188,7 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
                         TotalObjectCount = decoded.HitObjects.Count,
                     };
 
+                    setHash.AppendData(memoryStream.GetBuffer(), 0, (int)memoryStream.Length);
                     beatmaps.Add(beatmapInfo);
                 }
                 catch (Exception ex)
@@ -384,8 +201,7 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
             if (!beatmaps.Any())
                 return new PreparedBeatmapSet(null, skippedFiles);
 
-            hashableContent.Position = 0;
-            beatmapSet.Hash = hashableContent.Length > 0 ? hashableContent.ComputeSHA2Hash() : reader.Name.ComputeSHA2Hash();
+            beatmapSet.Hash = Convert.ToHexStringLower(setHash.GetHashAndReset());
 
             foreach (var beatmap in beatmaps)
             {
@@ -394,58 +210,6 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
             }
 
             return new PreparedBeatmapSet(beatmapSet, skippedFiles);
-        }
-
-        private void copyDirectory(DirectoryArchiveReader reader, string destinationPath, CancellationToken cancellationToken)
-        {
-            string sourceRoot = reader.GetFullPath(string.Empty);
-            Storage destinationStorage = storage.GetStorageForDirectory(destinationPath);
-
-            foreach (string sourceFile in Directory.GetFiles(sourceRoot, "*", SearchOption.AllDirectories))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                string relativePath = Path.GetRelativePath(sourceRoot, sourceFile).ToStandardisedPath();
-
-                if (FilesystemSanityCheckHelpers.IncursPathTraversalRisk(relativePath))
-                    throw new InvalidOperationException($"Filename '{relativePath}' is not allowed.");
-
-                using var inputStream = File.OpenRead(sourceFile);
-                using var outputStream = destinationStorage.CreateFileSafely(relativePath);
-                inputStream.CopyTo(outputStream);
-            }
-        }
-
-        private string allocateDestinationPath(string sourceName, string hash)
-        {
-            string safeName = sourceName.GetValidFilename();
-
-            if (string.IsNullOrWhiteSpace(safeName))
-                safeName = "chartmania";
-
-            string baseDirectoryName = $"{safeName}-{hash[..8]}";
-            string directoryName = baseDirectoryName;
-            int suffix = 2;
-
-            while (maniaStorage.ExistsDirectory(directoryName))
-                directoryName = $"{baseDirectoryName}-{suffix++}";
-
-            return Path.Combine(MANIA_STORAGE_PATH, directoryName).ToStandardisedPath();
-        }
-
-        private static DateTimeOffset getDateAdded(DirectoryArchiveReader reader, IEnumerable<string> beatmapFiles)
-        {
-            var dateAdded = DateTimeOffset.UtcNow;
-
-            foreach (string file in beatmapFiles)
-            {
-                var fileDate = File.GetLastWriteTimeUtc(reader.GetFullPath(file));
-
-                if (fileDate < dateAdded)
-                    dateAdded = fileDate;
-            }
-
-            return dateAdded;
         }
 
         public sealed class FolderImportResult

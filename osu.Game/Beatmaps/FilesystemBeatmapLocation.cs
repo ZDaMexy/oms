@@ -31,12 +31,19 @@ namespace osu.Game.Beatmaps
             if (beatmapSet == null || string.IsNullOrEmpty(beatmapSet.FilesystemStoragePath))
                 return false;
 
-            absolutePath = beatmapSet.IsExternalFilesystemStorage
-                ? beatmapSet.FilesystemStoragePath
-                : storage.GetFullPath(beatmapSet.FilesystemStoragePath);
+            absolutePath = resolveDirectory(beatmapSet.FilesystemStoragePath, beatmapSet.IsExternalFilesystemStorage, storage)!;
 
             return true;
         }
+
+        /// <summary>
+        /// Bind reads to the song folder without creating it. A removed folder must stay absent until restored.
+        /// </summary>
+        public static Storage? OpenForReading(string path, bool external, Storage? storage)
+            => resolveDirectory(path, external, storage) is string directory ? new NativeStorage(directory) : null;
+
+        private static string? resolveDirectory(string path, bool external, Storage? storage)
+            => external ? path : storage?.GetFullPath(path);
 
         /// <summary>
         /// Resolves the absolute path of a filesystem-backed beatmap's chart file (its set directory joined with the

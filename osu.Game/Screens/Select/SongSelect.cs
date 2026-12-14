@@ -755,13 +755,7 @@ namespace osu.Game.Screens.Select
             if (beatmap.Hidden)
                 return false;
 
-            if (beatmap.BeatmapSet == null)
-                return false;
-
-            if (beatmap.BeatmapSet.Protected || beatmap.BeatmapSet.DeletePending)
-                return false;
-
-            return true;
+            return beatmap.BeatmapSet is { Protected: false, DeletePending: false, FilesystemUnavailable: false };
         }
 
         #endregion

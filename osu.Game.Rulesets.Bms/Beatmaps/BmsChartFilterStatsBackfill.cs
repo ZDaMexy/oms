@@ -484,9 +484,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
         }
 
         /// <summary>
-        /// Reads the chart's raw <c>.bms</c> straight from its filesystem folder (mirroring
-        /// <c>WorkingBeatmapCache.createResourceProvider</c>: external sets use a <see cref="NativeStorage"/> at the
-        /// absolute path, managed sets resolve under the game storage) and counts notes via decode-only. Returns
+        /// Reads the chart's raw <c>.bms</c> from its folder and counts notes via decode-only. Returns
         /// <see langword="null"/> if the path / storage / stream can't be resolved so the caller can fall back.
         /// </summary>
         private static BmsChartFilterStats? computeStatsDirect(BeatmapInfo beatmapInfo)
@@ -501,9 +499,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
 
             try
             {
-                Storage? chartStorage = beatmapSet.IsExternalFilesystemStorage
-                    ? new NativeStorage(filesystemStoragePath)
-                    : gameStorage?.GetStorageForDirectory(filesystemStoragePath);
+                Storage? chartStorage = FilesystemBeatmapLocation.OpenForReading(filesystemStoragePath, beatmapSet.IsExternalFilesystemStorage, gameStorage);
 
                 using var stream = chartStorage?.GetStream(beatmapInfo.Path);
 

@@ -10,9 +10,9 @@ namespace osu.Game.Localisation
         private const string prefix = @"osu.Game.Localisation.DeleteConfirmationContent";
 
         /// <summary>
-        /// "Are you sure you want to delete all internal beatmaps? This deletes OMS-managed beatmap files from disk."
+        /// "Are you sure you want to delete all internal beatmaps? OMS deletes local files but keeps folders shared with other songs or external libraries."
         /// </summary>
-        public static LocalisableString InternalBeatmaps => new TranslatableString(getKey(@"internal_beatmaps"), @"Are you sure you want to delete all internal beatmaps? This deletes OMS-managed beatmap files from disk.");
+        public static LocalisableString InternalBeatmaps => new TranslatableString(getKey(@"internal_beatmaps"), @"Are you sure you want to delete all internal beatmaps? OMS deletes local files but keeps folders shared with other songs or external libraries.");
 
         /// <summary>
         /// "Are you sure you want to delete all external beatmaps? This removes OMS references only and will not delete files from external libraries."
@@ -75,9 +75,9 @@ namespace osu.Game.Localisation
         public static LocalisableString ExternalBeatmapSource => new TranslatableString(getKey(@"external_beatmap_source"), @"External library reference");
 
         /// <summary>
-        /// "Delete OMS-managed beatmap files from disk."
+        /// "Delete local files. Shared folders are kept and may appear again after a scan."
         /// </summary>
-        public static LocalisableString InternalBeatmapDeleteAction => new TranslatableString(getKey(@"internal_beatmap_delete_action"), @"Delete OMS-managed beatmap files from disk.");
+        public static LocalisableString InternalBeatmapDeleteAction => new TranslatableString(getKey(@"internal_beatmap_delete_action"), @"Delete local files. Shared folders are kept and may appear again after a scan.");
 
         /// <summary>
         /// "Remove the OMS reference only. Files in the external library will not be deleted."

@@ -700,6 +700,61 @@ SliderTickRate: 1
         }
 
         [Test]
+        public async Task TestRescanningPendingExternalSourceDoesNotUndoDeletion()
+        {
+            using var storage = new TemporaryNativeStorage($"bms-external-rescan-{Guid.NewGuid():N}");
+            string directory = createImportSource(storage, "external");
+            using (var realm = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME))
+            {
+                using var rulesets = new RealmRulesetStore(realm, storage);
+                var importer = new BmsFolderImporter(storage, realm);
+                var set = (await importer.RegisterExternalDirectory(directory).ConfigureAwait(false)).ImportedBeatmapSet!;
+                set.PerformWrite(s => s.DeletePending = true);
+                var config = new ExternalLibraryConfig(storage);
+                config.AddRoot(directory, ExternalLibraryRootType.BMS);
+                var scanner = new ExternalLibraryScanner(config, new FilesystemBeatmapIndex(storage, realm))
+                {
+                    BmsDirectoryImporter = (path, root, ct) => importer.RegisterExternalDirectory(path, root, ct),
+                    BmsDirectoryShouldImport = importer.ShouldImportExternalDirectory,
+                };
+                var result = await scanner.ScanAllRoots().ConfigureAwait(false);
+                Assert.That((result.Imported, result.Skipped, result.Errors), Is.EqualTo((0, 1, 0)));
+                Assert.That(set.PerformRead(s => s.DeletePending), Is.True);
+            }
+
+            using var reopened = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME);
+            Assert.That(reopened.Run(r => r.All<BeatmapSetInfo>().Count()), Is.Zero);
+            Assert.That(File.Exists(Path.Combine(directory, "chart.bms")), Is.True);
+        }
+
+        [Test]
+        public async Task TestSameConcatenatedBytesWithDifferentChartBoundaries()
+        {
+            using var storage = new TemporaryNativeStorage($"bms-file-boundaries-{Guid.NewGuid():N}");
+            using var realm = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME);
+            using var rulesets = new RealmRulesetStore(realm, storage);
+            string directory = createImportSource(storage, "chartbms");
+            string first = Path.Combine(directory, "chart.bms");
+            string second = Path.Combine(directory, "second.bms");
+            string a = buildChartText();
+            string b = a.Replace("Filesystem Test", "Second");
+            var importer = new BmsFolderImporter(storage, realm);
+            File.WriteAllText(first, a + b);
+            var combined = (await importer.RegisterManagedDirectory(directory).ConfigureAwait(false)).ImportedBeatmapSet!;
+            File.WriteAllText(first, a);
+            File.WriteAllText(second, b);
+            var split = (await importer.RegisterManagedDirectory(directory).ConfigureAwait(false)).ImportedBeatmapSet!;
+            Assert.That(split.PerformRead(s => s.Beatmaps.Count), Is.EqualTo(2));
+            Assert.That(combined.PerformRead(s => s.FilesystemUnavailable), Is.True);
+
+            File.WriteAllText(first, a + b);
+            File.Delete(second);
+            var restored = await importer.RegisterManagedDirectory(directory).ConfigureAwait(false);
+            Assert.That(restored.ImportedBeatmapSet!.ID, Is.EqualTo(combined.ID));
+            Assert.That(split.PerformRead(s => s.FilesystemUnavailable), Is.True);
+        }
+
+        [Test]
         public async Task TestDeletingExternalRegistrationDoesNotDeleteSourceDirectory()
         {
             using var storage = new TemporaryNativeStorage($"bms-external-delete-{Guid.NewGuid():N}");

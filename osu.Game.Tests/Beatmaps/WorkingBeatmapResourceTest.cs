@@ -52,6 +52,61 @@ namespace osu.Game.Tests.Beatmaps
                 Assert.That(working.Beatmap, Is.TypeOf<BmsDecodedBeatmap>());
                 Assert.That(new ManiaRuleset().CreateDifficultyCalculator(working).Calculate().StarRating, Is.GreaterThan(0));
             }
+
+            // The folder must be movable immediately, even if validation rejected the chart.
+            using var reopened = File.Open(storage.GetFullPath("chart.bme"), FileMode.Open, FileAccess.Read, FileShare.None);
+            Assert.That(reopened.Length, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void TestReadingRetiredChartDoesNotRecreateManagedDirectory()
+        {
+            using var storage = new TemporaryNativeStorage($"filesystem-missing-{Guid.NewGuid():N}");
+            using var empty = new ResourceStore<byte[]>();
+            var cache = new WorkingBeatmapCache(null, null, empty, storage, empty, defaultBeatmap: new FlatWorkingBeatmap(new Beatmap()));
+            var info = new BeatmapInfo(new BmsRuleset().RulesetInfo)
+            {
+                LocalFilePath = "chart.bme",
+                BeatmapSet = new BeatmapSetInfo { FilesystemStoragePath = "chartbms/removed", FilesystemUnavailable = true },
+            };
+
+            var offline = cache.GetWorkingBeatmap(info);
+            Assert.That(storage.ExistsDirectory("chartbms/removed"), Is.False);
+
+            var restored = new BeatmapInfo(info.Ruleset)
+            {
+                ID = info.ID,
+                LocalFilePath = info.LocalFilePath,
+                BeatmapSet = new BeatmapSetInfo { ID = info.BeatmapSet.ID, FilesystemStoragePath = info.BeatmapSet.FilesystemStoragePath },
+            };
+            var active = cache.GetWorkingBeatmap(restored);
+            Assert.That(active, Is.Not.SameAs(offline));
+            Assert.That(active.BeatmapSetInfo.FilesystemUnavailable, Is.False);
+        }
+
+        [Test]
+        public void TestRenamedChartReplacesTheLiveWorkingCopy()
+        {
+            using var storage = new TemporaryNativeStorage($"filesystem-rename-{Guid.NewGuid():N}");
+            using var empty = new ResourceStore<byte[]>();
+            var cache = new WorkingBeatmapCache(null, null, empty, storage, empty, defaultBeatmap: new FlatWorkingBeatmap(new Beatmap()),
+                customBeatmapLoaders: new[] { new BmsBeatmapLoader() });
+            byte[] chart = Encoding.UTF8.GetBytes("#TITLE Restored\n#BPM 150\n#00111:0100\n");
+            File.WriteAllBytes(storage.GetFullPath("old.bme"), chart);
+            var set = new BeatmapSetInfo { FilesystemStoragePath = storage.GetFullPath("."), IsExternalFilesystemStorage = true };
+            var info = new BeatmapInfo(new BmsRuleset().RulesetInfo)
+            {
+                LocalFilePath = "old.bme",
+                MD5Hash = Convert.ToHexStringLower(MD5.HashData(chart)),
+                BeatmapSet = set,
+            };
+            var old = cache.GetWorkingBeatmap(info);
+            File.Move(storage.GetFullPath("old.bme"), storage.GetFullPath("new.bme"));
+            var renamed = new BeatmapInfo(info.Ruleset) { ID = info.ID, LocalFilePath = "new.bme", MD5Hash = info.MD5Hash, BeatmapSet = set };
+            var current = cache.GetWorkingBeatmap(renamed);
+            Assert.That(current, Is.Not.SameAs(old));
+            Assert.That(current.Beatmap, Is.TypeOf<BmsDecodedBeatmap>());
+            Assert.That(cache.GetWorkingBeatmap(renamed), Is.SameAs(current));
         }
 
         [Test]

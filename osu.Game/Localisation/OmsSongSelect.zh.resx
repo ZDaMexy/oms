@@ -19,4 +19,5 @@
   <data name="difficulty_table_no_converts_hint" xml:space="preserve"><value>导入 BMS 谱面后即可在此按难度表分组查看。</value></data>
   <data name="linked_chart_not_found" xml:space="preserve"><value>没找到链接中的难度。请检查当前模式和筛选条件。谱面尚未入库时，请先导入谱包。</value></data>
   <data name="clear_chart_link" xml:space="preserve"><value>清除链接</value></data>
+  <data name="library_unavailable" xml:space="preserve"><value>当前没有可用的歌曲。请把歌曲文件夹放回原位，或重新添加外部谱库，再选择“重建”扫描。</value></data>
 </root>

@@ -409,9 +409,32 @@ namespace osu.Game.Database
                     var pendingDeleteDirectories = pendingDeleteSets.Where(s => !s.IsExternalFilesystemStorage)
                                                                    .Select(s => s.FilesystemStoragePath)
                                                                    .Where(path => !string.IsNullOrEmpty(path))
-                                                                   .Select(path => path!)
-                                                                   .Distinct()
-                                                                   .ToList();
+                                                                   .Select(path => path!.ToStandardisedPath())
+                                                                   .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                    // Keep shared directories before removing the rows. Even unregistered or deleted external
+                    // references only grant permission to remove the index, never their files.
+                    if (pendingDeleteDirectories.Count > 0)
+                    {
+                        string root = storage.GetFullPath(string.Empty);
+                        var retained = realm.All<BeatmapSetInfo>().Where(s => s.FilesystemStoragePath != null
+                                                                             && (s.IsExternalFilesystemStorage || (!s.DeletePending && !s.FilesystemUnavailable)));
+                        foreach (var set in retained)
+                        {
+                            string? directory = set.IsExternalFilesystemStorage
+                                ? Path.GetRelativePath(root, set.FilesystemStoragePath!)
+                                : set.FilesystemStoragePath;
+
+                            while (!string.IsNullOrEmpty(directory))
+                            {
+                                pendingDeleteDirectories.Remove(directory.ToStandardisedPath());
+                                directory = Path.GetDirectoryName(directory);
+                            }
+
+                            if (pendingDeleteDirectories.Count == 0)
+                                break;
+                        }
+                    }
 
                     foreach (var beatmapSet in pendingDeleteSets)
                     {
