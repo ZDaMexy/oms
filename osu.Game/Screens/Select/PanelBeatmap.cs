@@ -35,7 +35,6 @@ namespace osu.Game.Screens.Select
 
         private StarCounter starCounter = null!;
         private ConstrainedIconContainer difficultyIcon = null!;
-        private OsuSpriteText keyCountText = null!;
         private StarRatingDisplay starRatingDisplay = null!;
         private BmsDifficultyLevelDisplay bmsLevelDisplay = null!;
         private PanelLocalRankDisplay localRank = null!;
@@ -155,13 +154,6 @@ namespace osu.Game.Screens.Select
                                     Padding = new MarginPadding { Bottom = 4 },
                                     Children = new Drawable[]
                                     {
-                                        keyCountText = new OsuSpriteText
-                                        {
-                                            Font = OsuFont.Style.Body.With(weight: FontWeight.SemiBold),
-                                            Anchor = Anchor.BottomLeft,
-                                            Origin = Anchor.BottomLeft,
-                                            Alpha = 0,
-                                        },
                                         difficultyText = new OsuSpriteText
                                         {
                                             Font = OsuFont.Style.Body.With(weight: FontWeight.SemiBold),
@@ -219,12 +211,8 @@ namespace osu.Game.Screens.Select
         {
             base.LoadComplete();
 
-            ruleset.BindValueChanged(_ =>
-            {
-                updateKeyCount();
-                updateDifficultyLevelDisplay();
-            });
-            mods.BindValueChanged(_ => updateKeyCount(), true);
+            ruleset.BindValueChanged(_ => updateDifficultyLevelDisplay());
+            mods.BindValueChanged(_ => updateDifficultyLevelDisplay(), true);
         }
 
         protected override void PrepareForUse()
@@ -237,15 +225,13 @@ namespace osu.Game.Screens.Select
             difficultyIcon.Alpha = beatmap.Ruleset.ShortName == "bms" ? 0 : 1;
 
             localRank.Beatmap = beatmap;
-            difficultyText.Text = BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyName(beatmap);
 
             string displayCreator = BeatmapLocalMetadataDisplayResolver.GetDisplayCreator(beatmap);
-            authorText.Text = BeatmapsetsStrings.ShowDetailsMappedBy(string.IsNullOrWhiteSpace(displayCreator) ? "-" : displayCreator);
+            authorText.Text = string.IsNullOrWhiteSpace(displayCreator) ? string.Empty : BeatmapsetsStrings.ShowDetailsMappedBy(displayCreator);
 
-            bmsLevelDisplay.SetDifficulty(BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyLevel(beatmap), BeatmapLocalMetadataDisplayResolver.GetBmsDifficultyTier(beatmap));
+            bmsLevelDisplay.SetDifficulty(beatmap);
 
             computeStarRating();
-            updateKeyCount();
             updateDifficultyLevelDisplay();
         }
 
@@ -339,48 +325,11 @@ namespace osu.Game.Screens.Select
             if (Item == null)
                 return;
 
-            bool useBmsLevel = ruleset.Value.ShortName == "bms" && beatmap.Ruleset.ShortName == "bms";
+            difficultyText.Text = BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyText(beatmap, ruleset.Value, mods.Value);
+            bool useBmsLevel = BmsDifficultyLevelDisplay.AppliesTo(beatmap, ruleset.Value);
 
             starRatingDisplay.Alpha = useBmsLevel ? 0 : 1;
             bmsLevelDisplay.Alpha = useBmsLevel ? 1 : 0;
-        }
-
-        private void updateKeyCount()
-        {
-            if (Item == null)
-                return;
-
-            if (ruleset.Value.OnlineID == 3)
-            {
-                // Account for mania differences locally for now.
-                // Eventually this should be handled in a more modular way, allowing rulesets to add more information to the panel.
-                ILegacyRuleset legacyRuleset = (ILegacyRuleset)ruleset.Value.CreateInstance();
-                int keyCount = legacyRuleset.GetKeyCount(beatmap, mods.Value);
-
-                keyCountText.Alpha = 1;
-                keyCountText.Text = $"[{keyCount}K] ";
-            }
-            else if (ruleset.Value.ShortName == "bms" && beatmap.Ruleset.ShortName == "bms" && tryGetStoredBmsKeyCount(beatmap, out int bmsKeyCount))
-            {
-                keyCountText.Alpha = 1;
-                keyCountText.Text = $"[{bmsKeyCount}K] ";
-            }
-            else
-                keyCountText.Alpha = 0;
-        }
-
-        private static bool tryGetStoredBmsKeyCount(BeatmapInfo beatmapInfo, out int keyCount)
-        {
-            int storedKeyCount = (int)Math.Round(beatmapInfo.Difficulty.CircleSize);
-
-            if (storedKeyCount is 5 or 7 or 9 or 14)
-            {
-                keyCount = storedKeyCount;
-                return true;
-            }
-
-            keyCount = 0;
-            return false;
         }
 
         public override MenuItem[] ContextMenuItems

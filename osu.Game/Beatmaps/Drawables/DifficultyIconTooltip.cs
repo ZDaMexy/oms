@@ -23,6 +23,7 @@ namespace osu.Game.Beatmaps.Drawables
     {
         private OsuSpriteText difficultyName = null!;
         private StarRatingDisplay starRating = null!;
+        private BmsDifficultyLevelDisplay bmsLevel = null!;
         private OsuSpriteText bpm = null!;
         private OsuSpriteText length = null!;
 
@@ -60,6 +61,11 @@ namespace osu.Game.Beatmaps.Drawables
                             Font = OsuFont.GetFont(size: 16, weight: FontWeight.Bold)
                         },
                         starRating = new StarRatingDisplay(default, StarRatingDisplaySize.Small)
+                        {
+                            Anchor = Anchor.Centre,
+                            Origin = Anchor.Centre
+                        },
+                        bmsLevel = new BmsDifficultyLevelDisplay(StarRatingDisplaySize.Small)
                         {
                             Anchor = Anchor.Centre,
                             Origin = Anchor.Centre
@@ -102,7 +108,12 @@ namespace osu.Game.Beatmaps.Drawables
             displayedContent = content;
 
             starRating.Current.BindTarget = displayedContent.Difficulty;
-            difficultyName.Text = displayedContent.BeatmapInfo.DifficultyName;
+            difficultyName.Text = BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyText(content.BeatmapInfo, content.Ruleset, content.Mods);
+            bool showLevel = BmsDifficultyLevelDisplay.AppliesTo(content.BeatmapInfo, content.Ruleset);
+            starRating.Alpha = showLevel ? 0 : 1;
+            bmsLevel.Alpha = showLevel ? 1 : 0;
+            if (showLevel)
+                bmsLevel.SetDifficulty(content.BeatmapInfo);
 
             if (displayedContent.TooltipType == DifficultyIconTooltipType.StarRating)
             {

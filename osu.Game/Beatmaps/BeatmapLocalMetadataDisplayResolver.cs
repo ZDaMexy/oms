@@ -1,14 +1,15 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using osu.Game.Rulesets;
+using osu.Game.Rulesets.Mods;
 
 namespace osu.Game.Beatmaps
 {
     internal static class BeatmapLocalMetadataDisplayResolver
     {
-        private const string bms_ruleset_short_name = "bms";
-
         private static readonly string[] bms_creator_prefixes =
         {
             "obj",
@@ -72,7 +73,7 @@ namespace osu.Game.Beatmaps
 
         public static string GetDisplayArtist(IBeatmapInfo beatmap)
         {
-            if (!isBmsBeatmap(beatmap))
+            if (!BmsStarRatingResolver.IsBmsBeatmap(beatmap))
                 return beatmap.Metadata.Artist;
 
             return StripBmsCreatorFromArtist(beatmap.Metadata.Artist);
@@ -80,7 +81,7 @@ namespace osu.Game.Beatmaps
 
         public static string GetDisplayArtistUnicode(IBeatmapInfo beatmap)
         {
-            if (!isBmsBeatmap(beatmap))
+            if (!BmsStarRatingResolver.IsBmsBeatmap(beatmap))
                 return string.IsNullOrWhiteSpace(beatmap.Metadata.ArtistUnicode) ? beatmap.Metadata.Artist : beatmap.Metadata.ArtistUnicode;
 
             string source = string.IsNullOrWhiteSpace(beatmap.Metadata.ArtistUnicode) ? beatmap.Metadata.Artist : beatmap.Metadata.ArtistUnicode;
@@ -91,7 +92,7 @@ namespace osu.Game.Beatmaps
 
         public static string GetDisplayTitle(IBeatmapInfo beatmap)
         {
-            if (!isBmsBeatmap(beatmap))
+            if (!BmsStarRatingResolver.IsBmsBeatmap(beatmap))
                 return beatmap.Metadata.Title;
 
             return getBmsCleanTitle(beatmap, beatmap.Metadata.Title);
@@ -101,7 +102,7 @@ namespace osu.Game.Beatmaps
         {
             string source = string.IsNullOrWhiteSpace(beatmap.Metadata.TitleUnicode) ? beatmap.Metadata.Title : beatmap.Metadata.TitleUnicode;
 
-            if (!isBmsBeatmap(beatmap))
+            if (!BmsStarRatingResolver.IsBmsBeatmap(beatmap))
                 return source;
 
             string cleaned = getBmsCleanTitle(beatmap, source);
@@ -117,25 +118,42 @@ namespace osu.Game.Beatmaps
         /// a meaningful name like "Revive" with "Insane". The bare play-level number is dropped (it only duplicates the
         /// star rating); a symbolic/textual stored name is kept as a last resort.
         /// </summary>
-        public static string GetDisplayDifficultyName(IBeatmapInfo beatmap)
+        public static string GetDisplayDifficultyName(IBeatmapInfo beatmap, bool converted = false)
         {
-            if (!isBmsBeatmap(beatmap))
+            if (!BmsStarRatingResolver.IsBmsBeatmap(beatmap))
                 return beatmap.DifficultyName;
 
-            var chartMetadata = BmsPersistedMetadataResolver.GetChartMetadata(beatmap.Metadata as BeatmapMetadata);
+            var chart = BmsPersistedMetadataResolver.GetChartMetadata(beatmap.Metadata as BeatmapMetadata);
+            string? subtitle = nullIfWhiteSpace(chart?.Subtitle) ?? TryExtractTitleSubtitle(beatmap.Metadata.Title)?.subtitle;
+            string? category = getBmsHeaderDifficultyLabel(chart?.HeaderDifficulty);
+            string name = subtitle ?? category ?? (isBareNumericPlayLevel(beatmap.DifficultyName) ? string.Empty : beatmap.DifficultyName);
 
-            string? subtitle = nullIfWhiteSpace(chartMetadata?.Subtitle)
-                               ?? TryExtractTitleSubtitle(beatmap.Metadata.Title)?.subtitle;
+            // Conversions replace the source level pill with stars. Keep the original level in the chart line
+            // so that two charts with the same author-defined name can still be distinguished.
+            if (!converted || nullIfWhiteSpace(chart?.PlayLevel) is not string level)
+                return name;
 
-            if (!string.IsNullOrWhiteSpace(subtitle))
-                return subtitle!;
+            string grade = category == null ? level : $"{category.ToUpperInvariant()} {level}";
+            if (string.IsNullOrEmpty(name) || name.Equals(category, StringComparison.OrdinalIgnoreCase)
+                                           || name.Equals(grade, StringComparison.OrdinalIgnoreCase) || name == level)
+                return grade;
 
-            string? label = getBmsHeaderDifficultyLabel(chartMetadata?.HeaderDifficulty);
+            return $"{name} · {grade}";
+        }
 
-            if (!string.IsNullOrWhiteSpace(label))
-                return label!;
+        public static string GetDisplayDifficultyText(IBeatmapInfo beatmap, IRulesetInfo? playRuleset, IReadOnlyList<Mod>? mods)
+        {
+            bool mania = playRuleset?.ShortName == "mania";
+            int? keys = mania
+                ? ((ILegacyRuleset)playRuleset!.CreateInstance()).GetKeyCount(beatmap, mods)
+                : beatmap.GetNativeMode()?.GetKeyCount();
+            string name = GetDisplayDifficultyName(beatmap, converted: mania);
 
-            return isBareNumericPlayLevel(beatmap.DifficultyName) ? string.Empty : beatmap.DifficultyName;
+            if (!keys.HasValue)
+                return name;
+
+            string prefix = $"[{keys}K]";
+            return name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? name : $"{prefix} {name}".TrimEnd();
         }
 
         /// <summary>
@@ -161,7 +179,7 @@ namespace osu.Game.Beatmaps
         /// </summary>
         public static string GetDisplayDifficultyTableClassification(IBeatmapInfo beatmap)
         {
-            if (!isBmsBeatmap(beatmap))
+            if (!BmsStarRatingResolver.IsBmsBeatmap(beatmap))
                 return string.Empty;
 
             var entries = BmsPersistedMetadataResolver.GetDifficultyTableEntries(beatmap.Metadata as BeatmapMetadata);
@@ -190,12 +208,12 @@ namespace osu.Game.Beatmaps
         /// </summary>
         public static string GetDisplayDifficultyLevel(IBeatmapInfo beatmap)
         {
-            if (!isBmsBeatmap(beatmap))
+            if (!BmsStarRatingResolver.IsBmsBeatmap(beatmap))
                 return string.Empty;
 
             var chartMetadata = BmsPersistedMetadataResolver.GetChartMetadata(beatmap.Metadata as BeatmapMetadata);
 
-            string label = getBmsIidxDifficultyLabel(chartMetadata?.HeaderDifficulty);
+            string label = getBmsHeaderDifficultyLabel(chartMetadata?.HeaderDifficulty)?.ToUpperInvariant() ?? "UNKNOWN";
             string playLevel = chartMetadata?.PlayLevel?.Trim() ?? string.Empty;
 
             return string.IsNullOrEmpty(playLevel) ? label : $"{label} {playLevel}";
@@ -207,7 +225,7 @@ namespace osu.Game.Beatmaps
         /// </summary>
         public static int GetBmsDifficultyTier(IBeatmapInfo beatmap)
         {
-            if (!isBmsBeatmap(beatmap))
+            if (!BmsStarRatingResolver.IsBmsBeatmap(beatmap))
                 return 0;
 
             int? headerDifficulty = BmsPersistedMetadataResolver.GetChartMetadata(beatmap.Metadata as BeatmapMetadata)?.HeaderDifficulty;
@@ -220,7 +238,7 @@ namespace osu.Game.Beatmaps
             if (!string.IsNullOrWhiteSpace(beatmap.Metadata.Author.Username))
                 return beatmap.Metadata.Author.Username;
 
-            if (!isBmsBeatmap(beatmap))
+            if (!BmsStarRatingResolver.IsBmsBeatmap(beatmap))
                 return string.Empty;
 
             return tryGetBmsCreatorFromRulesetData(beatmap.Metadata as BeatmapMetadata)
@@ -233,7 +251,7 @@ namespace osu.Game.Beatmaps
 
         public static string? GetDisplayGenre(IBeatmapInfo beatmap)
         {
-            if (!isBmsBeatmap(beatmap))
+            if (!BmsStarRatingResolver.IsBmsBeatmap(beatmap))
                 return null;
 
             return nullIfWhiteSpace(BmsPersistedMetadataResolver.GetChartMetadata(beatmap.Metadata as BeatmapMetadata)?.Genre)
@@ -245,7 +263,7 @@ namespace osu.Game.Beatmaps
             if (string.IsNullOrWhiteSpace(beatmap.Metadata.Tags))
                 return Array.Empty<string>();
 
-            if (isBmsBeatmap(beatmap))
+            if (BmsStarRatingResolver.IsBmsBeatmap(beatmap))
             {
                 string? genre = GetDisplayGenre(beatmap);
 
@@ -276,19 +294,6 @@ namespace osu.Game.Beatmaps
                 4 => "Another",
                 5 => "Insane",
                 _ => null,
-            };
-
-        // Uppercase IIDX-style category label used by the difficulty-level pill. Unlike getBmsHeaderDifficultyLabel,
-        // an undefined / out-of-range #DIFFICULTY maps to "UNKNOWN" rather than null (the pill always shows a label).
-        private static string getBmsIidxDifficultyLabel(int? headerDifficulty)
-            => headerDifficulty switch
-            {
-                1 => "BEGINNER",
-                2 => "NORMAL",
-                3 => "HYPER",
-                4 => "ANOTHER",
-                5 => "INSANE",
-                _ => "UNKNOWN",
             };
 
         private static bool isBareNumericPlayLevel(string? value)
@@ -440,9 +445,6 @@ namespace osu.Game.Beatmaps
 
             return Array.IndexOf(bms_leading_separator_chars, value[precedingIndex]) >= 0;
         }
-
-        private static bool isBmsBeatmap(IBeatmapInfo beatmap)
-            => string.Equals(beatmap.Ruleset.ShortName, bms_ruleset_short_name, StringComparison.Ordinal);
 
         private static string? nullIfWhiteSpace(string? value)
             => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

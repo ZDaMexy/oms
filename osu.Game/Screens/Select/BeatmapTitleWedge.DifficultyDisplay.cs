@@ -150,7 +150,6 @@ namespace osu.Game.Screens.Select
                                                 {
                                                     Anchor = Anchor.BottomLeft,
                                                     Origin = Anchor.BottomLeft,
-                                                    Text = " mapped by ",
                                                     Font = OsuFont.Style.Body,
                                                 },
                                                 mapperLink = new MapperLinkContainer
@@ -268,20 +267,19 @@ namespace osu.Game.Screens.Select
                 else
                 {
                     ratingAndNameContainer.FadeIn(300, Easing.OutQuint);
-                    difficultyText.Text = BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyName(beatmap.Value.BeatmapInfo);
 
                     string displayCreator = BeatmapLocalMetadataDisplayResolver.GetDisplayCreator(beatmap.Value.BeatmapInfo);
 
                     mapperLink.Action = BeatmapLocalMetadataDisplayResolver.HasLinkedCreatorProfile(beatmap.Value.BeatmapInfo)
                         ? () => linkHandler?.HandleLink(new LinkDetails(LinkAction.OpenUserProfile, beatmap.Value.Metadata.Author))
                         : null;
-                    mapperText.Text = string.IsNullOrWhiteSpace(displayCreator) ? "-" : displayCreator;
+                    mappedByText.Text = string.IsNullOrWhiteSpace(displayCreator) ? string.Empty : " mapped by ";
+                    mapperText.Text = displayCreator;
 
-                    bmsLevelDisplay.SetDifficulty(BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyLevel(beatmap.Value.BeatmapInfo), BeatmapLocalMetadataDisplayResolver.GetBmsDifficultyTier(beatmap.Value.BeatmapInfo));
+                    bmsLevelDisplay.SetDifficulty(beatmap.Value.BeatmapInfo);
 
                     // BMS mode shows the IIDX difficulty-level pill instead of the star rating (converted-mania keeps the star).
-                    bool useBmsLevel = ruleset.Value?.ShortName == "bms" && beatmap.Value.BeatmapInfo.Ruleset.ShortName == "bms";
-                    setBmsLevelActive(useBmsLevel);
+                    setBmsLevelActive(BmsDifficultyLevelDisplay.AppliesTo(beatmap.Value.BeatmapInfo, ruleset.Value));
                 }
 
                 starRatingDisplay.Current = (Bindable<StarDifficulty>)difficultyCache.GetBindableDifficulty(beatmap.Value.BeatmapInfo, cancellationSource.Token, SongSelect.DIFFICULTY_CALCULATION_DEBOUNCE);
@@ -367,6 +365,7 @@ namespace osu.Game.Screens.Select
 
                 Ruleset rulesetInstance = ruleset.Value.CreateInstance();
 
+                difficultyText.Text = BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyText(beatmap.Value.BeatmapInfo, ruleset.Value, mods.Value);
                 var displayAttributes = rulesetInstance.GetBeatmapAttributesForDisplay(beatmap.Value.BeatmapInfo, mods.Value).ToList();
                 difficultyStatisticsDisplay.Statistics = displayAttributes.Select(a => new StatisticDifficulty.Data(a)).ToList();
             });

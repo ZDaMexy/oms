@@ -3,12 +3,44 @@
 using NUnit.Framework;
 using osu.Game.Beatmaps;
 using osu.Game.Rulesets;
+using osu.Game.Rulesets.Mania;
 
 namespace osu.Game.Tests.Beatmaps
 {
     [TestFixture]
     public class BeatmapLocalMetadataDisplayResolverTest
     {
+        [TestCase("Revive", "★7", "[9K] Revive · INSANE ★7")]
+        [TestCase("INSANE", "12+", "[9K] INSANE 12+")]
+        [TestCase("Insane 46", "46", "[9K] INSANE 46")]
+        [TestCase("sl3", "sl3", "[9K] INSANE sl3")]
+        [TestCase("Revive", "", "[9K] Revive")]
+        public void TestConvertedChartKeepsSourceDetailsOnce(string name, string level, string expected)
+        {
+            var beatmap = new BeatmapInfo(new RulesetInfo { ShortName = BmsStarRatingResolver.RulesetShortName })
+            {
+                Difficulty = { CircleSize = 9 },
+                Metadata = new BeatmapMetadata { Title = $"Song [{name}]" }
+            };
+            beatmap.Metadata.SetRulesetData(new BmsPersistedMetadataData
+            {
+                ChartMetadata = new BmsPersistedChartMetadata { HeaderDifficulty = 5, PlayLevel = level }
+            });
+
+            Assert.That(BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyText(beatmap, new ManiaRuleset().RulesetInfo, []), Is.EqualTo(expected));
+        }
+
+        [TestCase("Light", "[4K] Light")]
+        [TestCase("[4K] Light", "[4K] Light")]
+        [TestCase("[4K]", "[4K]")]
+        public void TestNativeManiaKeyCountAppearsOnce(string name, string expected)
+        {
+            var mania = new ManiaRuleset().RulesetInfo;
+            var beatmap = new BeatmapInfo(mania) { DifficultyName = name, Difficulty = { CircleSize = 4 } };
+
+            Assert.That(BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyText(beatmap, mania, []), Is.EqualTo(expected));
+        }
+
         [Test]
         public void TestDisplayCreatorUsesPersistedBmsChartMetadata()
         {

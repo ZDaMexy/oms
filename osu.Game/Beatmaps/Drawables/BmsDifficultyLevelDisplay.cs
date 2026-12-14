@@ -4,9 +4,9 @@ using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
-using osu.Framework.Localisation;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Sprites;
+using osu.Game.Rulesets;
 using osuTK.Graphics;
 
 namespace osu.Game.Beatmaps.Drawables
@@ -85,14 +85,13 @@ namespace osu.Game.Beatmaps.Drawables
             applyColours();
         }
 
-        /// <summary>
-        /// Sets the pill content. <paramref name="tier"/> is the <c>#DIFFICULTY</c> tier (0 = UNKNOWN, 1-5 = the
-        /// defined categories) which selects the IIDX colour; <paramref name="text"/> is the label-plus-level string.
-        /// </summary>
-        public void SetDifficulty(LocalisableString text, int tier)
+        public static bool AppliesTo(IBeatmapInfo beatmap, IRulesetInfo? playRuleset)
+            => playRuleset?.ShortName == BmsStarRatingResolver.RulesetShortName && BmsStarRatingResolver.IsBmsBeatmap(beatmap);
+
+        public void SetDifficulty(IBeatmapInfo beatmap)
         {
-            this.tier = tier;
-            levelText.Text = text;
+            tier = BeatmapLocalMetadataDisplayResolver.GetBmsDifficultyTier(beatmap);
+            levelText.Text = BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyLevel(beatmap);
 
             if (IsLoaded)
                 applyColours();

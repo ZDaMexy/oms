@@ -77,15 +77,20 @@ namespace osu.Game.Screens.Ranking.Expanded
             var beatmap = score.BeatmapInfo!;
             var ruleset = score.Ruleset.CreateInstance();
             var scoreLabel = ruleset.GetResultsScoreLabel(score);
-            var metadata = beatmap.BeatmapSet?.Metadata ?? beatmap.Metadata;
             string creator = GetDisplayedCreatorText(beatmap);
 
-            StarDifficulty starDifficulty = new StarDifficulty(beatmap.StarRating, 0);
+            // A score can carry the persisted converted rating even when its source is no longer installed.
+            if (!beatmapDifficultyCache.TryGetCachedDifficulty(beatmap, out var starDifficulty, score.Ruleset, score.Mods)
+                && realmAccess.Run(r => r.Find<BeatmapInfo>(beatmap.ID) != null))
+                starDifficulty = beatmapDifficultyCache.GetDifficultyAsync(beatmap, score.Ruleset, score.Mods).GetResultSafely();
 
-            // In some cases, the beatmap ferried through ScoreInfo actually represents an online beatmap.
-            // If it isn't, we may be able to compute a more accurate difficulty from the ruleset and mods.
-            if (realmAccess.Run(r => r.Find<BeatmapInfo>(score.BeatmapInfo!.ID)) != null)
-                starDifficulty = beatmapDifficultyCache.GetDifficultyAsync(score.BeatmapInfo!, score.Ruleset, score.Mods).GetResultSafely() ?? starDifficulty;
+            if (!BmsStarRatingResolver.IsBmsBeatmap(beatmap))
+                starDifficulty ??= new StarDifficulty(beatmap.StarRating, 0);
+
+            Drawable rating = BmsDifficultyLevelDisplay.AppliesTo(beatmap, score.Ruleset)
+                ? new BmsDifficultyLevelDisplay().With(level => level.SetDifficulty(beatmap))
+                : new StarRatingDisplay(starDifficulty.GetValueOrDefault()) { Alpha = starDifficulty.HasValue ? 1 : 0 };
+            rating.Anchor = rating.Origin = Anchor.CentreLeft;
 
             var topStatistics = new List<StatisticDisplay>
             {
@@ -153,17 +158,14 @@ namespace osu.Game.Screens.Ranking.Expanded
                     Spacing = new Vector2(5, 0),
                     Children = new Drawable[]
                     {
-                        new StarRatingDisplay(starDifficulty)
-                        {
-                            Anchor = Anchor.CentreLeft,
-                            Origin = Anchor.CentreLeft
-                        },
-                        new DifficultyIcon(beatmap, score.Ruleset)
+                        rating,
+                        new DifficultyIcon(beatmap, score.Ruleset, score.Mods)
                         {
                             Anchor = Anchor.CentreLeft,
                             Origin = Anchor.CentreLeft,
                             Size = new Vector2(20),
-                            TooltipType = DifficultyIconTooltipType.Extended,
+                            Current = { Value = starDifficulty.GetValueOrDefault() },
+                            TooltipType = starDifficulty.HasValue ? DifficultyIconTooltipType.Extended : DifficultyIconTooltipType.None,
                         },
                         new ModDisplay
                         {
@@ -187,7 +189,7 @@ namespace osu.Game.Screens.Ranking.Expanded
                         {
                             Anchor = Anchor.TopCentre,
                             Origin = Anchor.TopCentre,
-                            Text = beatmap.DifficultyName,
+                            Text = BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyText(beatmap, score.Ruleset, score.Mods),
                             Font = OsuFont.Torus.With(size: 16, weight: FontWeight.SemiBold),
                             MaxWidth = ScorePanel.EXPANDED_WIDTH - padding * 2,
                         },
@@ -342,8 +344,6 @@ namespace osu.Game.Screens.Ranking.Expanded
 
             public ClickableMetadata(int beatmapId, IBeatmapInfo beatmap)
             {
-                var metadata = beatmap.Metadata;
-
                 AutoSizeAxes = Axes.Both;
 
                 Anchor = Anchor.TopCentre;
@@ -359,7 +359,7 @@ namespace osu.Game.Screens.Ranking.Expanded
                         {
                             Anchor = Anchor.TopCentre,
                             Origin = Anchor.TopCentre,
-                            Text = new RomanisableString(metadata.TitleUnicode, metadata.Title),
+                            Text = new RomanisableString(BeatmapLocalMetadataDisplayResolver.GetDisplayTitleUnicode(beatmap), BeatmapLocalMetadataDisplayResolver.GetDisplayTitle(beatmap)),
                             Font = OsuFont.Torus.With(size: 20, weight: FontWeight.SemiBold),
                             MaxWidth = ScorePanel.EXPANDED_WIDTH - padding * 2,
                         },

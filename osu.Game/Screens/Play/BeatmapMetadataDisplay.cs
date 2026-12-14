@@ -79,7 +79,7 @@ namespace osu.Game.Screens.Play
             string displayCreator = BeatmapLocalMetadataDisplayResolver.GetDisplayCreator(beatmapInfo);
 
             // BMS mode shows the IIDX difficulty-level pill instead of the numeric star rating (converted-mania keeps the star).
-            useBmsLevel = ruleset.Value?.ShortName == "bms" && beatmapInfo.Ruleset.ShortName == "bms";
+            useBmsLevel = BmsDifficultyLevelDisplay.AppliesTo(beatmapInfo, ruleset.Value);
 
             // BMS mode also replaces the dim + spinner loading indicator with a scanline that brightens the thumbnail
             // left→right (progress-driven by the BGA transcode when one is running, else an indeterminate ping-pong).
@@ -151,7 +151,7 @@ namespace osu.Game.Screens.Play
                             {
                                 new OsuSpriteText
                                 {
-                                    Text = BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyName(beatmapInfo),
+                                    Text = BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyText(beatmapInfo, ruleset.Value, mods.Value),
                                     Font = OsuFont.GetFont(size: 26, italics: true),
                                     Anchor = Anchor.TopCentre,
                                     Origin = Anchor.TopCentre,
@@ -211,7 +211,7 @@ namespace osu.Game.Screens.Play
             };
 
             if (useBmsLevel)
-                bmsLevelDisplay.SetDifficulty(BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyLevel(beatmapInfo), BeatmapLocalMetadataDisplayResolver.GetBmsDifficultyTier(beatmapInfo));
+                bmsLevelDisplay.SetDifficulty(beatmapInfo);
 
             starDifficulty = difficultyCache.GetBindableDifficulty(beatmapInfo);
 

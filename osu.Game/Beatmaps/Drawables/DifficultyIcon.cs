@@ -105,7 +105,6 @@ namespace osu.Game.Beatmaps.Drawables
                     Anchor = Anchor.Centre,
                     Origin = Anchor.Centre,
                     RelativeSizeAxes = Axes.Both,
-                    // the null coalesce here is only present to make unit tests work (ruleset dlls aren't copied correctly for testing at the moment)
                     Icon = getRulesetIcon()
                 },
             };
@@ -125,12 +124,8 @@ namespace osu.Game.Beatmaps.Drawables
 
         private Drawable getRulesetIcon()
         {
-            int? onlineID = ruleset.OnlineID;
-
-            if (onlineID >= 0 && rulesets.GetRuleset(onlineID.Value)?.CreateInstance() is Ruleset rulesetInstance)
-                return rulesetInstance.CreateIcon();
-
-            return new SpriteIcon { Icon = FontAwesome.Regular.QuestionCircle };
+            var info = ruleset.OnlineID >= 0 ? rulesets.GetRuleset(ruleset.OnlineID) : rulesets.GetRuleset(ruleset.ShortName);
+            return info?.CreateInstance().CreateIcon() ?? new SpriteIcon { Icon = FontAwesome.Regular.QuestionCircle };
         }
 
         ITooltip<DifficultyIconTooltipContent> IHasCustomTooltip<DifficultyIconTooltipContent>.

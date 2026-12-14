@@ -22,10 +22,9 @@ P1-K 拥有 decoder、normalized chart model、converter、projection reuse 与 
 
 ### 1. Public surface 收尾
 
-1. 明确 BMS→mania 的入口 wording、source/target ruleset 与转换后限制。
-2. 复核 Song Select、loading、results 的标题/难度/键数/star 展示使用同一 persisted/display authority。
-3. 用人工清单证明 native BMS 与 converted-mania 的公开表面，不在 converter 内新增展示逻辑。
-4. 真实稀疏谱按[本线状态](DEVELOPMENT_STATUS.md)从通知确认键型，并在重新打开后对照作者约定的键型与实际可玩轨道。
+1. [选歌入口与转换限制](../P1-A/CHANGELOG.md#2026-12-14-在-osumania-选择谱面来源)和[同谱两种玩法](CHANGELOG.md#2026-12-14-同谱两种玩法)已核。后续看首导尚无转谱星级、已有失败记录和切换玩法时的列表、分组与筛选。
+2. 补查 5K、7K、14K 真谱，人工核对选歌、加载、结算中的标题、键数、原谱等级与转谱星级。保留作者自定义难度名，14K 须核两组 7K。展示逻辑留在读取方。
+3. 真实稀疏谱按[本线状态](DEVELOPMENT_STATUS.md)从通知确认键型，并在重新打开后对照作者约定的键型与实际可玩轨道。
 
 ### 2. 真实特殊谱驱动的解析补口
 
