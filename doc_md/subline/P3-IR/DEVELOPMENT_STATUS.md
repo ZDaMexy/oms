@@ -4,7 +4,7 @@
 
 2026-12-01 谱面列表分为 osu!mania、BMS (5K)、BMS (7K)、BMS (14K)、PMS (9K)，筛选和阅读位置按模式与来源恢复。四个原生 BMS 系模式共享 Ginger Rush / 616，osu!mania 使用 Sayobot。切换时等待首次挂载仍可关闭或改选；精确 MD5 仍能定位原谱及下载来源。五模式决定和软件验收取[客户端记录](../../other/OMS_PLAY_MODES_20261201.md)，2026-10-12 [受控内容宽度证据](../../../../oms-server/oms_client_bridge_md/doc_md/other/oms-beatmap-browser-mode-snapshot-20261012.md)保留原范围。正常窗口体验取[接续计划](CLIENT_NATIVE_SERVICES_PLAN.md)。
 
-新闻、帮助、排行、玩家、真实 MD5 详情与账号沿原生页面；社区继续已有列表 / 正文 / 回复与作者操作。旧统一服务面板已被用户否定并删除，聊天、好友和在线状态后续。Web / Backend 复用已部署接口，客户端页面纠正未改变服务代码或重新部署。
+新闻、帮助、排行、玩家、真实 MD5 详情与账号沿原生页面。12 月 14 日开发版[社区回复定位](CHANGELOG.md#2026-12-14-社区回复定位)使用服务端确认的楼层，保存或原文重试后打开回复所在页。已有链接保留页码、每页条数和回复编号。原作者、提交 ID、切账号和返回恢复约束保持。聊天、好友和在线状态后续。
 
 ## 玩家当前能做什么
 
@@ -22,6 +22,7 @@
 | 公开榜单、计分组与单局归属 | 2026-12-13 源码 6d3210e9201f8baa371c07b53e5d9143a87b60a6，见[匿名查榜与错误链接](CHANGELOG.md#2026-12-13-核对公开榜单与计分条件) |
 | 官网单谱链接定位与确认 | 2026-12-14 源码 c9b9f46cbdfc23d349209c1df63e826e9aeca825，见[原包与实际加载项](CHANGELOG.md#2026-12-14-确认官网链接时只启动所选难度) |
 | 模式→所属来源 / 来源恢复 / 等待关闭 | 2026-10-12 源码 dd795fadde163fc082be550d9344d81c717357a2，[模式分层快照](../../../../oms-server/oms_client_bridge_md/doc_md/other/oms-beatmap-browser-mode-snapshot-20261012.md)；未改卡片布局 / 下载，旧证据仍取 fff09a2 |
+| 社区回复定位 | 2026-12-14 源码 `91cdf89bc016d1a1b83155cfa9c7bfceed7f6a36`，[受控回包与原生页面](CHANGELOG.md#2026-12-14-社区回复定位) |
 | 其余原生页面、社区归属与内容缓存 | 2026-10-12 源码 6381e120aea1ff63dfdd34ff0e9fe38ac05f1528，[原生页面纠正快照](../../../../oms-server/oms_client_bridge_md/doc_md/other/oms-client-native-pages-snapshot-20261012.md) |
 | 原账号统一等待、持久期限、手动账号复核与 JSON 压缩 | 2026-10-11 源码 f3b8a439f0354c2f9b20e8fc2a0ccd467db3dea0，[网络快照](../../../../oms-server/oms_client_bridge_md/doc_md/other/oms-ir-network-snapshot-20261011.md) |
 | 固定 OMSIR、直接登录与官方凭据 / 待交隔离 | 2026-10-10 源码 21daf78ddc97c4b801dc5fe5fd92dda48df95525，[账号快照](../../../../oms-server/oms_client_bridge_md/doc_md/other/oms-ir-account-login-snapshot-20261010.md) |
