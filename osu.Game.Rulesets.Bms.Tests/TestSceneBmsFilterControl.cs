@@ -11,6 +11,7 @@ using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.DifficultyTable;
 using osu.Game.Screens.Select;
 using osu.Game.Screens.Select.Filter;
+using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Graphics.UserInterfaceV2;
 using osuTK;
@@ -196,6 +197,65 @@ namespace osu.Game.Rulesets.Bms.Tests
             AddStep("create criteria", () => criteria = filter.CreateCriteria());
 
             AddAssert("RC60 still matches", () => BeatmapCarouselFilterMatching.CheckCriteriaMatch(createBeatmap(5, 6, 2, 2), criteria));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public void TestDraggingBesideAShortSegmentChangesOnlyTheGrabbedLimit(int following)
+        {
+            SelectBmsRuleset();
+            LoadSongSelect();
+
+            FilterControl.BmsCompositionFilterControl control = null!;
+            AddStep("narrow the track and shorten LN", () =>
+            {
+                control = filter.ChildrenOfType<FilterControl.BmsCompositionFilterControl>().Single();
+                control.Width = 0.5f;
+                control.LongNoteRow.UpperBound.Value = following;
+            });
+            AddAssert("only the fixed LN label fits", () => control.ChildrenOfType<OsuSpriteText>().Count(t => t.IsPresent && t.Text.ToString() == "LN") == 1);
+            AddStep("grab the visible RC boundary", () =>
+            {
+                InputManager.MoveMouseTo(control.GetMaxHandleDrawable(control.RegularRow));
+                InputManager.PressButton(MouseButton.Left);
+            });
+            AddStep("reduce RC to 15%", () => InputManager.MoveMouseTo(control.GetTrackScreenSpacePosition(0.15f)));
+            AddStep("release", () => InputManager.ReleaseButton(MouseButton.Left));
+            AddAssert("only RC is active", () => control.RegularRow.Enabled.Value && !control.LongNoteRow.Enabled.Value && !control.ScratchRow.Enabled.Value);
+            AddAssert("neighbours are unchanged", () => control.RegularRow.UpperBound.Value == 15
+                && control.LongNoteRow.UpperBound.Value == following && control.ScratchRow.UpperBound.Value == 30);
+        }
+
+        [Test]
+        public void TestDraggingShortSegmentThroughZeroKeepsGrabOffset()
+        {
+            SelectBmsRuleset();
+            LoadSongSelect();
+
+            FilterControl.BmsCompositionFilterControl control = null!;
+            Vector2 grab = default;
+            AddStep("narrow the track and set LN to 1%", () =>
+            {
+                control = filter.ChildrenOfType<FilterControl.BmsCompositionFilterControl>().Single();
+                control.Width = 0.5f;
+                control.LongNoteRow.UpperBound.Value = 1;
+            });
+            AddStep("grab the right side of the LN handle", () =>
+            {
+                var handle = control.GetMaxHandleDrawable(control.LongNoteRow);
+                grab = handle.ToScreenSpace(handle.DrawSize / 2 + new Vector2(4, 0));
+                InputManager.MoveMouseTo(grab);
+                InputManager.PressButton(MouseButton.Left);
+            });
+            AddStep("drag past RC", () => InputManager.MoveMouseTo(control.GetTrackScreenSpacePosition(0.10f)));
+            AddAssert("LN collapses", () => control.LongNoteRow.Enabled.Value && control.LongNoteRow.UpperBound.Value == 0);
+            AddStep("return to the original grab point", () => InputManager.MoveMouseTo(grab));
+            AddAssert("LN returns to 1%", () => control.LongNoteRow.UpperBound.Value == 1);
+            AddStep("drag to the far end", () => InputManager.MoveMouseTo(control.GetTrackScreenSpacePosition(1)));
+            AddStep("release", () => InputManager.ReleaseButton(MouseButton.Left));
+            AddAssert("LN uses the remaining budget", () => control.LongNoteRow.UpperBound.Value == 40);
+            AddAssert("RC and SCR are untouched", () => !control.RegularRow.Enabled.Value && !control.ScratchRow.Enabled.Value
+                && control.RegularRow.UpperBound.Value == 30 && control.ScratchRow.UpperBound.Value == 30);
         }
 
         [Test]

@@ -1,6 +1,6 @@
 # P1-I 当前状态：BMS 选歌筛选与搜索
 
-> 最后更新于 2026-12-13，补充谱面构成编辑与取消。
+> 最后更新于 2026-12-14，补充窄轨拖动及相邻分界选择。
 > 全局状态见 [../../mainline/DEVELOPMENT_STATUS.md](../../mainline/DEVELOPMENT_STATUS.md)。
 
 ## 当前阶段
@@ -12,7 +12,7 @@ I1/I2 与 I5–I7 主链存在；**I3 单轨产品面与 I4 单轨/搜索自动�
 ## 已落地能力
 
 - BMS-only 分组、排序、搜索与 key-count/filter surface。
-- `RC / LN / SCR` 共用单条比例轨道：各段最大占比、独立启停、合计不超过 100%；拖动段右界或点击数值编辑，超出当前可用额度时夹紧当前段，其他段不变。
+- `RC / LN / SCR` 共用单条比例轨道：各段最大占比、独立启停、合计不超过 100%；拖动段右界或点击数值编辑，超出当前可用额度时夹紧当前段，其他段不变。 近邻分界按按下处最近的可见线选中，拖过零点再拉回仍控制原段。
 - 默认三项均关闭，不额外过滤；禁用保留数值和轨道额度，重新启用恢复该上限。单行固定 RC/LN/SCR 入口确保零宽段仍能编辑；尾部空白表示尚可分配额度，不是第四种谱面成分。
 - 三项全启用且上限合计不足 100% 时，已具构成统计的谱面不匹配；合计恰为 100% 时只匹配精确配比。控件提示和编辑浮层如实说明，可关闭某项放宽限制；缺统计仍暂时展示。
 - persisted `ChartFilterStats`、旧库后台 backfill、进度通知与 resolved 负缓存。
@@ -33,7 +33,7 @@ I1/I2 与 I5–I7 主链存在；**I3 单轨产品面与 I4 单轨/搜索自动�
 ## 当前代码与测试证据
 
 - [FilterControl](../../../osu.Game/Screens/Select/FilterControl.cs)：单轨分段、共享预算、零宽入口与数值浮层；`appendRangeQuery` 仅输出启用段上限，文本 parser 不变。
-- [TestSceneBmsFilterControl](../../../osu.Game.Rulesets.Bms.Tests/TestSceneBmsFilterControl.cs)：已更新测试源，覆盖默认关闭、上限匹配、完整文本范围、共享额度、零宽恢复、禁用/重启、拖拽、数值编辑和 BMS→mania→BMS 往返；迟到 cache subscriber 回归保留。
+- [TestSceneBmsFilterControl](../../../osu.Game.Rulesets.Bms.Tests/TestSceneBmsFilterControl.cs)：已更新测试源，覆盖默认关闭、上限匹配、完整文本范围、共享额度、零宽恢复、禁用/重启、拖拽、数值编辑和 BMS→mania→BMS 往返；迟到 cache subscriber 回归保留。 12 月 14 日窄轨案例与复跑范围见[相邻分界](CHANGELOG.md#2026-12-14-窄轨的相邻分界)。
 - [shared FilterControl scene](../../../osu.Game.Tests/Visual/SongSelect/TestSceneBeatmapFilterControl.cs)：已补通知依赖，以及真实标题匹配、排除和清空后恢复断言。BMS/mania 往返在能加载两套 ruleset 的 BMS scene 验证，shared scene 专注公共搜索。
 
 ## 当前风险

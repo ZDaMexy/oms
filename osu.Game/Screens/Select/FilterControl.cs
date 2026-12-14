@@ -1017,6 +1017,7 @@ namespace osu.Game.Screens.Select
         {
             private const float row_height = 28;
             private const float handle_half_width = 8;
+            private const float label_width = 34;
             public BmsCompositionRow RegularRow { get; } = new BmsCompositionRow("RC", "rc", new Color4(94, 190, 255, 255));
             public BmsCompositionRow LongNoteRow { get; } = new BmsCompositionRow("LN", "ln", new Color4(255, 212, 92, 255));
             public BmsCompositionRow ScratchRow { get; } = new BmsCompositionRow("SCR", "scr", new Color4(255, 119, 86, 255));
@@ -1053,7 +1054,7 @@ namespace osu.Game.Screens.Select
                 track.Add(new Box { RelativeSizeAxes = Axes.Both, Colour = Color4.Black.Opacity(0.4f) });
                 foreach (var row in Rows)
                 {
-                    entries.Add(entriesByRow[row] = new SegmentButton(this, row) { Width = 34 });
+                    entries.Add(entriesByRow[row] = new SegmentButton(this, row) { Width = label_width });
                     track.Add(segments[row] = new SegmentButton(this, row));
                 }
                 foreach (var row in Rows)
@@ -1072,8 +1073,9 @@ namespace osu.Game.Screens.Select
 
             private void updateBudget()
             {
+                double remaining = 100 - Rows.Sum(row => row.UpperBound.Value);
                 foreach (var row in Rows)
-                    row.UpperBound.MaxValue = 100 - Rows.Where(other => other != row).Sum(other => other.UpperBound.Value);
+                    row.UpperBound.MaxValue = remaining + row.UpperBound.Value;
             }
 
             internal void SetUpperBound(BmsCompositionRow row, double value)
@@ -1091,9 +1093,12 @@ namespace osu.Game.Screens.Select
                 {
                     var segment = segments[row];
                     segment.X = start;
-                    segment.Width = (float)(row.UpperBound.Value / 100 * width);
+                    segment.SetSegmentWidth((float)(row.UpperBound.Value / 100 * width));
                     start += segment.Width;
-                    handles[row].Position = new Vector2(start, row_height / 2);
+                    var handle = handles[row];
+                    handle.Position = new Vector2(start, row_height / 2);
+                    // A collapsed segment still has its fixed editor button.
+                    handle.Alpha = segment.Width > 0 ? 1 : 0;
                 }
             }
 
@@ -1139,16 +1144,24 @@ namespace osu.Game.Screens.Select
                 {
                     base.LoadComplete();
                     row.Enabled.BindValueChanged(_ => fill.Colour = row.Enabled.Value ? row.AccentColour.Opacity(0.75f) : row.AccentColour.Darken(0.65f), true);
-                    row.UpperBound.BindValueChanged(_ => updateText());
+                    row.UpperBound.BindValueChanged(_ => updateText(), true);
                 }
 
-                protected override void UpdateAfterChildren()
+                public void SetSegmentWidth(float width)
                 {
-                    base.UpdateAfterChildren();
+                    if (Width == width)
+                        return;
+
+                    Width = width;
                     updateText();
                 }
 
-                private void updateText() => text.Text = DrawWidth >= 72 ? $"{row.Label} {row.UpperBound.Value:0}%" : row.Label;
+                private void updateText() => text.Text = Width switch
+                {
+                    >= 72 => $"{row.Label} {row.UpperBound.Value:0}%",
+                    >= label_width => row.Label,
+                    _ => string.Empty,
+                };
 
                 public Popover GetPopover() => new CompositionEditor(owner, row);
             }
@@ -1226,6 +1239,8 @@ namespace osu.Game.Screens.Select
             {
                 private readonly BmsCompositionFilterControl owner;
                 private readonly BmsCompositionRow row;
+                private double initialCap;
+
                 public LocalisableString TooltipText => $"拖动调整 {row.Label} 最大占比：{row.UpperBound.Value:0}%";
                 public BoundaryHandle(BmsCompositionFilterControl owner, BmsCompositionRow row)
                 {
@@ -1235,15 +1250,40 @@ namespace osu.Game.Screens.Select
                     Size = new Vector2(12, row_height);
                     InternalChild = new Box { Anchor = Anchor.Centre, Origin = Anchor.Centre, Size = new Vector2(3, 22), Colour = row.AccentColour };
                 }
-                protected override bool OnDragStart(DragStartEvent e) => e.Button == MouseButton.Left;
+
+                public override bool ReceivePositionalInputAt(Vector2 screenSpacePos)
+                {
+                    if (!base.ReceivePositionalInputAt(screenSpacePos))
+                        return false;
+
+                    // Adjacent handles may overlap. Prefer the line closest to the pointer.
+                    float x = owner.track.ToLocalSpace(screenSpacePos).X;
+                    foreach (var other in owner.handles.Values)
+                    {
+                        if (other.IsPresent && Math.Abs(other.X - x) < Math.Abs(X - x))
+                            return false;
+                    }
+
+                    return true;
+                }
+
+                protected override bool OnDragStart(DragStartEvent e)
+                {
+                    if (e.Button != MouseButton.Left)
+                        return false;
+
+                    initialCap = row.UpperBound.Value;
+                    return true;
+                }
+
                 protected override void OnDrag(DragEvent e)
                 {
                     float width = owner.track.DrawWidth - 2 * handle_half_width;
                     if (width <= 0)
                         return;
-                    double preceding = owner.Rows.TakeWhile(r => r != row).Sum(r => r.UpperBound.Value);
-                    double end = (owner.track.ToLocalSpace(e.ScreenSpaceMousePosition).X - handle_half_width) / width * 100;
-                    owner.SetUpperBound(row, Math.Round(end - preceding));
+
+                    float delta = e.MousePosition.X - e.MouseDownPosition.X;
+                    owner.SetUpperBound(row, Math.Round(initialCap + delta / width * 100));
                 }
             }
         }
