@@ -17,6 +17,8 @@ using osu.Framework.Threading;
 using osu.Game.Beatmaps;
 using osu.Game.Rulesets.Bms;
 using osu.Game.Rulesets.Bms.Beatmaps;
+using osu.Game.Rulesets.Bms.Difficulty;
+using osu.Game.Rulesets.Bms.DifficultyTable;
 using osu.Game.Rulesets.Mania;
 
 namespace osu.Game.Tests.Beatmaps
@@ -107,6 +109,54 @@ namespace osu.Game.Tests.Beatmaps
             Assert.That(current, Is.Not.SameAs(old));
             Assert.That(current.Beatmap, Is.TypeOf<BmsDecodedBeatmap>());
             Assert.That(cache.GetWorkingBeatmap(renamed), Is.SameAs(current));
+        }
+
+        [Test]
+        public void TestConfirmedKeymodeReplacesCachedChartEvenWithSameKeyCount()
+        {
+            using var storage = new TemporaryNativeStorage($"filesystem-mode-{Guid.NewGuid():N}");
+            using var empty = new ResourceStore<byte[]>();
+            var cache = new WorkingBeatmapCache(null, null, empty, storage, empty, defaultBeatmap: new FlatWorkingBeatmap(new Beatmap()),
+                customBeatmapLoaders: new[] { new BmsBeatmapLoader() });
+            byte[] chart = Encoding.UTF8.GetBytes("#TITLE Sparse\n#BPM 135\n#00111:01\n");
+            File.WriteAllBytes(storage.GetFullPath("sparse.bms"), chart);
+            var id = Guid.NewGuid();
+            var ruleset = new BmsRuleset().RulesetInfo;
+            var set = new BeatmapSetInfo { FilesystemStoragePath = storage.GetFullPath("."), IsExternalFilesystemStorage = true };
+            BeatmapInfo snapshot() => new BeatmapInfo(ruleset)
+            {
+                ID = id,
+                LocalFilePath = "sparse.bms",
+                MD5Hash = Convert.ToHexStringLower(MD5.HashData(chart)),
+                Hash = Convert.ToHexStringLower(SHA256.HashData(chart)),
+                BeatmapSet = set,
+                Difficulty = { CircleSize = 7 },
+            };
+
+            var mania = new ManiaRuleset().RulesetInfo;
+            var info = snapshot();
+            var old = cache.GetWorkingBeatmap(info);
+            var oldLookup = new BeatmapDifficultyCache.DifficultyCacheLookup(info, mania, null);
+            var confirmed = snapshot();
+            confirmed.Metadata.SetChartMetadata(new BmsChartMetadata { ExplicitKeymode = BmsKeymode.Key7K });
+            var current = cache.GetWorkingBeatmap(confirmed);
+            var lookup = new BeatmapDifficultyCache.DifficultyCacheLookup(confirmed, mania, null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(current, Is.Not.SameAs(old));
+                Assert.That(lookup, Is.Not.EqualTo(oldLookup));
+            });
+            Assert.That(((BmsDecodedBeatmap)current.Beatmap).DecodedChart.BeatmapInfo.KeymodeResolution.Source, Is.EqualTo(BmsKeymodeResolutionSource.ExplicitOverride));
+
+            var rated = snapshot();
+            rated.Metadata = confirmed.Metadata.DeepClone();
+            BmsPersistedMetadataResolver.ApplyConvertedStarRating(rated, lookup.ExplicitKeymode, mania, 3, mania.LastAppliedDifficultyVersion);
+            BmsPersistedMetadataResolver.ApplyConvertedStarRating(rated, oldLookup.ExplicitKeymode, mania, 2, mania.LastAppliedDifficultyVersion);
+            BmsPersistedMetadataResolver.ApplyConvertedStarRating(rated, oldLookup.ExplicitKeymode, mania, null, mania.LastAppliedDifficultyVersion);
+            Assert.That(BmsPersistedMetadataResolver.TryGetConvertedStarRatingState(rated.Metadata, mania, out var stars), Is.True);
+            Assert.That(stars, Is.EqualTo(3));
+            Assert.That(cache.GetWorkingBeatmap(rated), Is.SameAs(current));
+            Assert.That(new BeatmapDifficultyCache.DifficultyCacheLookup(rated, mania, null), Is.EqualTo(lookup));
         }
 
         [Test]

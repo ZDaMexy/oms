@@ -354,10 +354,12 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
 
             chartMetadata = chartMetadata?.IsEmpty == true ? null : chartMetadata;
 
-            if (EqualityComparer<BmsChartMetadata?>.Default.Equals(metadata.GetChartMetadata(), chartMetadata))
+            var data = metadata.GetRulesetData<BmsBeatmapMetadataData>() ?? new BmsBeatmapMetadataData();
+            if (EqualityComparer<BmsChartMetadata?>.Default.Equals(data.ChartMetadata, chartMetadata))
                 return false;
 
-            var data = metadata.GetRulesetData<BmsBeatmapMetadataData>() ?? new BmsBeatmapMetadataData();
+            if (data.ChartMetadata?.ExplicitKeymode != chartMetadata?.ExplicitKeymode)
+                data.ExtensionData?.Remove(BmsPersistedMetadataData.CONVERTED_STAR_RATINGS);
 
             data.ChartMetadata = chartMetadata;
 

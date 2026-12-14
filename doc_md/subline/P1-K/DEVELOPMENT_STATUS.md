@@ -1,11 +1,11 @@
 # P1-K 当前状态：BMS 解析与转换治理
 
-> 最后核对：2026-12-14（5K、7K、14K 与 PMS 原包的两种玩法）
+> 最后核对：2026-12-14（5K、7K、14K 与 PMS 原包的两种玩法，稀疏谱选键与旧库重建）
 > 全局状态见 [../../mainline/DEVELOPMENT_STATUS.md](../../mainline/DEVELOPMENT_STATUS.md)。格式参考见 [BMS_FORMAT_REFERENCE.md](../../other/BMS_FORMAT_REFERENCE.md)。
 
 ## 当前阶段
 
-2026-12-14，[《Crisp Day》和《FREEDOM》八局](CHANGELOG.md#2026-12-14-原谱与转谱逐键型复核)补齐 5K、7K、14K 原谱与转谱的三个展示入口和整曲结算。14K 转谱按两组 7 列游玩，5K 练习谱保留作者的 `?????`。仍需真人体验与真实稀疏谱确认。
+2026-12-14，[《Crisp Day》和《FREEDOM》八局](CHANGELOG.md#2026-12-14-原谱与转谱逐键型复核)补齐 5K、7K、14K 原谱与转谱的三个展示入口和整曲结算。14K 转谱按两组 7 列游玩，5K 练习谱保留作者的 `?????`。[《ゼビウス嫌い》](CHANGELOG.md#2026-12-14-稀疏谱键型确认与重建)补齐稀疏谱的通知选键、重启和旧库重建。仍需真人体验。
 
 2026-12-14，[转谱星级缺失与切换](CHANGELOG.md#2026-12-14-转谱星级缺失与切换)已复核。未算出或本版本计算失败时保留原等级说明，星数为短横线，不落入数值筛选。原谱与转谱间切换直接显示各自读数。
 
@@ -64,7 +64,7 @@ K1–K12 主体已阶段性收口：解析 authority、主要控制事件、proj
 
 ## 下一检查点
 
-1. 按[展示复核](DEVELOPMENT_PLAN.md#1-public-surface-收尾)检查稀疏谱的键型确认和重启后轨道，保留人工体验门。
+1. 按[展示复核](DEVELOPMENT_PLAN.md#1-public-surface-收尾)真人检查同名谱的等级、键数和星级能否清楚区分。
 2. 仅由真实谱证据驱动 special LN/control-event follow-up，并同步格式参考与约束。
 3. 新 keymode evidence 只允许在 parser authority 内 additive 扩展，并保持无证据/冲突 fail-closed。
 4. 继续保持 parser/converter focused + BMS full gate；涉及转谱或键音链时加 mania relevant 与真实 shared-store focused。

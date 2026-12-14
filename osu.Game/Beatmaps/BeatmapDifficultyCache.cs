@@ -319,7 +319,7 @@ namespace osu.Game.Beatmaps
                 var difficulty = difficultyCalculator.Calculate(key.OrderedMods, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
 
-                persistConvertedStarRatingIfApplicable(key.BeatmapInfo, ruleset.RulesetInfo, key.OrderedMods, difficulty.StarRating, difficultyVersion);
+                persistConvertedStarRatingIfApplicable(key, difficulty.StarRating, difficultyVersion);
 
                 var performanceCalculator = ruleset.CreatePerformanceCalculator();
                 if (performanceCalculator == null)
@@ -359,7 +359,7 @@ namespace osu.Game.Beatmaps
                 else
                     // A cross-ruleset conversion being invalid is deterministic, so persist it as a failed converted star rating.
                     // This keeps behaviour consistent with the background reprocessor and avoids re-attempting it on every lookup.
-                    persistConvertedStarRatingFailureIfApplicable(beatmapInfo, rulesetInfo, key.OrderedMods, difficultyVersion);
+                    persistConvertedStarRatingIfApplicable(key, null, difficultyVersion);
 
                 return null;
             }
@@ -386,10 +386,12 @@ namespace osu.Game.Beatmaps
             public readonly BeatmapInfo BeatmapInfo;
             public readonly RulesetInfo Ruleset;
             public readonly Mod[] OrderedMods;
+            internal readonly int? ExplicitKeymode;
 
             public DifficultyCacheLookup(BeatmapInfo beatmapInfo, RulesetInfo? ruleset, IEnumerable<Mod>? mods)
             {
                 BeatmapInfo = beatmapInfo;
+                ExplicitKeymode = BmsPersistedMetadataResolver.GetExplicitKeymode(beatmapInfo);
                 // In the case that the user hasn't given us a ruleset, use the beatmap's default ruleset.
                 Ruleset = ruleset ?? BeatmapInfo.Ruleset;
                 OrderedMods = mods?.OrderBy(m => m.Acronym).Select(mod => mod.DeepClone()).ToArray() ?? Array.Empty<Mod>();
@@ -397,6 +399,7 @@ namespace osu.Game.Beatmaps
 
             public bool Equals(DifficultyCacheLookup other)
                 => BeatmapInfo.Equals(other.BeatmapInfo)
+                   && ExplicitKeymode == other.ExplicitKeymode
                    && Ruleset.Equals(other.Ruleset)
                    && OrderedMods.SequenceEqual(other.OrderedMods);
 
@@ -405,6 +408,7 @@ namespace osu.Game.Beatmaps
                 var hashCode = new HashCode();
 
                 hashCode.Add(BeatmapInfo.ID);
+                hashCode.Add(ExplicitKeymode);
                 hashCode.Add(Ruleset.ShortName);
 
                 foreach (var mod in OrderedMods)
@@ -457,53 +461,21 @@ namespace osu.Game.Beatmaps
         }
 
         /// <summary>
-        /// Persists the freshly computed converted star rating to the BMS metadata payload.
+        /// A null rating records a deterministic conversion failure. The chart ID survives layout corrections,
+        /// so a result from the old layout must not be written over a newly confirmed one.
         /// </summary>
-        /// <remarks>
-        /// Called from <see cref="computeDifficulty"/> on a thread-pool task with no ambient realm write transaction.
-        /// The detached-metadata write only runs when the caller-supplied <paramref name="beatmapInfo"/> carries a
-        /// non-managed <see cref="BeatmapMetadata"/>; otherwise we would write to a live realm row outside an active
-        /// write transaction and throw. The realm-managed live persistence always happens via the explicit
-        /// <see cref="RealmAccess.Write(System.Action{Realms.Realm})"/> below.
-        /// </remarks>
-        private void persistConvertedStarRatingIfApplicable(BeatmapInfo beatmapInfo, RulesetInfo rulesetInfo, IEnumerable<Mod> mods, double starRating, int difficultyVersion)
+        private void persistConvertedStarRatingIfApplicable(DifficultyCacheLookup key, double? starRating, int difficultyVersion)
         {
-            if (!canUsePersistedConvertedStarRating(beatmapInfo, rulesetInfo, mods))
+            if (!canUsePersistedConvertedStarRating(key.BeatmapInfo, key.Ruleset, key.OrderedMods))
                 return;
 
-            if (beatmapInfo.Metadata is BeatmapMetadata detachedMetadata && !detachedMetadata.IsManaged)
-                BmsPersistedMetadataResolver.SetConvertedStarRating(detachedMetadata, rulesetInfo, starRating, difficultyVersion);
+            if (!key.BeatmapInfo.Metadata.IsManaged)
+                apply(key.BeatmapInfo);
 
-            realmAccess.Write(realm =>
-            {
-                if (realm.Find<BeatmapInfo>(beatmapInfo.ID) is not BeatmapInfo liveBeatmap)
-                    return;
+            realmAccess.Write(realm => apply(realm.Find<BeatmapInfo>(key.BeatmapInfo.ID)));
 
-                BmsPersistedMetadataResolver.SetConvertedStarRating(liveBeatmap.Metadata, rulesetInfo, starRating, difficultyVersion);
-            });
-        }
-
-        /// <summary>
-        /// Persists a deterministic conversion failure (e.g. <see cref="BeatmapInvalidForRulesetException"/> from
-        /// scratch-only / empty source charts, or the upstream calculator's 10s budget timeout) so it isn't retried
-        /// on every star lookup. See <see cref="persistConvertedStarRatingIfApplicable"/> for the IsManaged guard
-        /// rationale.
-        /// </summary>
-        private void persistConvertedStarRatingFailureIfApplicable(BeatmapInfo beatmapInfo, RulesetInfo rulesetInfo, IEnumerable<Mod> mods, int difficultyVersion)
-        {
-            if (!canUsePersistedConvertedStarRating(beatmapInfo, rulesetInfo, mods))
-                return;
-
-            if (beatmapInfo.Metadata is BeatmapMetadata detachedMetadata && !detachedMetadata.IsManaged)
-                BmsPersistedMetadataResolver.SetConvertedStarRatingFailure(detachedMetadata, rulesetInfo, difficultyVersion);
-
-            realmAccess.Write(realm =>
-            {
-                if (realm.Find<BeatmapInfo>(beatmapInfo.ID) is not BeatmapInfo liveBeatmap)
-                    return;
-
-                BmsPersistedMetadataResolver.SetConvertedStarRatingFailure(liveBeatmap.Metadata, rulesetInfo, difficultyVersion);
-            });
+            void apply(BeatmapInfo? current)
+                => BmsPersistedMetadataResolver.ApplyConvertedStarRating(current, key.ExplicitKeymode, key.Ruleset, starRating, difficultyVersion);
         }
 
         /// <summary>

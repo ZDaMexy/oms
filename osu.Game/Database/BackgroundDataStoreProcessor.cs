@@ -381,8 +381,8 @@ namespace osu.Game.Database
                 // Realm reads stay on this thread: materialise the chunk's detached beatmaps before fanning out.
                 var beatmaps = realmAccess.Run(r => idChunk.Select(id => r.Find<BeatmapInfo>(id)?.Detach()).Where(b => b != null).Select(b => b!).ToList());
 
-                // (id, starRating, computed, persistFailure): computed → write star; persistFailure → write Failed; neither → transient, skip.
-                var results = new ConcurrentQueue<(Guid id, double starRating, bool computed, bool persistFailure)>();
+                // A null rating is a definitive failure. Transient errors leave the cache untouched.
+                var results = new ConcurrentQueue<(BeatmapInfo source, double? starRating)>();
 
                 Parallel.ForEach(beatmaps, parallelOptions, beatmap =>
                 {
@@ -395,14 +395,14 @@ namespace osu.Game.Database
                         var working = beatmapManager.GetWorkingBeatmap(beatmap);
                         double starRating = maniaRuleset.CreateDifficultyCalculator(working).Calculate().StarRating;
                         ((IWorkingBeatmapCache)beatmapManager).Invalidate(beatmap);
-                        results.Enqueue((beatmap.ID, starRating, true, false));
+                        results.Enqueue((beatmap, starRating));
                     }
                     catch (BeatmapInvalidForRulesetException e)
                     {
                         // The chart genuinely cannot be converted to mania. This is deterministic, so persist it as a failure
                         // to avoid re-attempting the same conversion on every startup.
                         Logger.Log($"Beatmap {beatmap} cannot be converted for star rating reprocessing, marking as failed: {e}");
-                        results.Enqueue((beatmap.ID, 0, false, true));
+                        results.Enqueue((beatmap, null));
                     }
                     catch (OperationCanceledException e)
                     {
@@ -411,38 +411,27 @@ namespace osu.Game.Database
                         // genuinely takes longer than the upstream calculator allows), so persist as failed — otherwise every
                         // subsequent startup re-spends ~10-25 seconds per such beatmap.
                         Logger.Log($"Beatmap {beatmap} exceeded the difficulty calculator's internal time budget, marking as failed: {e}");
-                        results.Enqueue((beatmap.ID, 0, false, true));
+                        results.Enqueue((beatmap, null));
                     }
                     catch (Exception e)
                     {
                         // Treat any other error as transient: do not persist a failure marker so the beatmap is retried on the next run.
                         Logger.Log($"Background processing failed (transient) on converted star rating for {beatmap}: {e}");
-                        results.Enqueue((beatmap.ID, 0, false, false));
                     }
                 });
 
-                // Flush the whole chunk in one write transaction.
                 realmAccess.Write(r =>
                 {
-                    foreach (var (id, starRating, computed, persistFailure) in results)
+                    foreach (var (source, starRating) in results)
                     {
-                        if (r.Find<BeatmapInfo>(id) is not BeatmapInfo liveBeatmapInfo)
-                            continue;
-
-                        if (computed)
-                            BmsPersistedMetadataResolver.SetConvertedStarRating(liveBeatmapInfo.Metadata, maniaRulesetInfo, starRating, currentDifficultyVersion);
-                        else if (persistFailure)
-                            BmsPersistedMetadataResolver.SetConvertedStarRatingFailure(liveBeatmapInfo.Metadata, maniaRulesetInfo, currentDifficultyVersion);
+                        BmsPersistedMetadataResolver.ApplyConvertedStarRating(r.Find<BeatmapInfo>(source.ID),
+                            BmsPersistedMetadataResolver.GetExplicitKeymode(source), maniaRulesetInfo, starRating, currentDifficultyVersion);
                     }
                 });
 
-                foreach (var result in results)
-                {
-                    if (result.computed)
-                        ++processedCount;
-                    else
-                        ++failedCount;
-                }
+                int computed = results.Count(result => result.starRating.HasValue);
+                processedCount += computed;
+                failedCount += beatmaps.Count - computed;
 
                 updateNotificationProgress(notification, processedCount + failedCount, beatmapIds.Count);
             }

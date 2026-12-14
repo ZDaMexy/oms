@@ -831,7 +831,8 @@ SliderTickRate: 1
             using var realm = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME);
             using var rulesets = new RealmRulesetStore(realm, storage);
             const string completeFiveKeyChart = "#TITLE A\n#00111:AA00\n#00132:AA00\n#00133:AA00\n#00134:AA00\n#00135:AA00\n";
-            using var archiveStream = createArchiveStream(("Pack/song/a.bms", completeFiveKeyChart), ("Pack/song/b.bms", completeFiveKeyChart));
+            using var archiveStream = createArchiveStream(("Pack/song/a.bms", completeFiveKeyChart), ("Pack/song/b.bms", completeFiveKeyChart),
+                ("Pack/song/sparse.bms", "#TITLE Sparse\n#BPM 135\n#00111:01\n"));
 
             var importer = new BmsBeatmapImporter(storage, realm);
             var notifications = new List<Notification>();
@@ -848,6 +849,7 @@ SliderTickRate: 1
                 Assert.That(progress.CompletionText.ToString(), Is.EqualTo("Imported 1 BMS set!"));
                 Assert.That(warning.Text.ToString(), Does.StartWith("Imported with warnings. Skipped BMS files:"));
                 Assert.That(warning.Text.ToString(), Does.Contain("b.bms"));
+                Assert.That(warning.Text.ToString(), Does.Contain("sparse.bms"), "Without a review UI the file must still be reported.");
                 Assert.That(notifications.OfType<SimpleErrorNotification>(), Is.Empty);
                 Assert.That(realm.Run(r => r.All<BeatmapSetInfo>().Count(set => !set.DeletePending)), Is.EqualTo(1));
             });
@@ -1064,6 +1066,7 @@ SliderTickRate: 1
             string filepath = Path.Combine(folder, "sparse.bms");
             const string sparse = "#TITLE Sparse\n#BPM 135\n#00111:01\n";
             File.WriteAllText(filepath, sparse);
+            var mania = new RulesetInfo { ShortName = "mania", LastAppliedDifficultyVersion = 42 };
             Guid scoreId;
             Guid collectionId;
 
@@ -1087,16 +1090,39 @@ SliderTickRate: 1
                 var ids = db.Write(realm =>
                 {
                     var chart = realm.Find<BeatmapInfo>(originalChartId)!;
+                    // Simulate a pre-correction library with the same chart bytes and a cached 5K conversion.
+                    chart.Difficulty.CircleSize = 5;
+                    chart.Metadata.SetChartMetadata(null);
+                    BmsPersistedMetadataResolver.SetConvertedStarRating(chart.Metadata, mania, 2, mania.LastAppliedDifficultyVersion);
                     var score = realm.Add(new ScoreInfo(chart, chart.Ruleset));
                     var collection = realm.Add(new BeatmapCollection("kept", new[] { chart.MD5Hash }));
                     return (score.ID, collection.ID);
                 });
                 (scoreId, collectionId) = ids;
+                await reports.Single().Retry(BmsKeymode.Key7K, CancellationToken.None).ConfigureAwait(false);
+                db.Write(r =>
+                {
+                    var chart = r.All<BeatmapInfo>().Single();
+                    Assert.That(chart.ID, Is.EqualTo(originalChartId));
+                    Assert.That(chart.Difficulty.CircleSize, Is.EqualTo(7));
+                    Assert.That(chart.Metadata.GetChartMetadata()?.ExplicitKeymode, Is.EqualTo(BmsKeymode.Key7K));
+                    Assert.That(BmsPersistedMetadataResolver.HasCurrentConvertedStarRatingState(chart.Metadata, mania), Is.False);
+                    if (external)
+                        BmsPersistedMetadataResolver.SetConvertedStarRatingFailure(chart.Metadata, mania, mania.LastAppliedDifficultyVersion);
+                    else
+                        BmsPersistedMetadataResolver.SetConvertedStarRating(chart.Metadata, mania, 3, mania.LastAppliedDifficultyVersion);
+                });
             }
 
             using (var db = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME))
             {
                 var importer = new BmsFolderImporter(storage, db); // No UI callback after restart.
+                db.Run(r =>
+                {
+                    var chart = r.All<BeatmapInfo>().Single();
+                    Assert.That(chart.Metadata.GetChartMetadata()?.ExplicitKeymode, Is.EqualTo(BmsKeymode.Key7K));
+                    Assert.That(BmsPersistedMetadataResolver.HasCurrentConvertedStarRatingState(chart.Metadata, mania), Is.True);
+                });
                 File.WriteAllText(Path.Combine(folder, "another.bme"), buildChartText());
                 var config = new ExternalLibraryConfig(storage);
                 if (external)
@@ -1168,8 +1194,13 @@ SliderTickRate: 1
                 },
             };
             var charts = Enumerable.Range(1, 14).Select(n => ($"Pack/song/{n}.bms", $"#TITLE Sparse {n}\n#BPM 135\n#00111:01\n")).ToList();
+            var notifications = new List<Notification>();
+            importer.PostNotification = notifications.Add;
             if (mixed)
+            {
                 charts.Add(("Pack/song/ready.bme", buildChartText()));
+                charts.Add(("Pack/song/repeated.bme", buildChartText()));
+            }
             using var archive = createArchiveStream(charts.ToArray());
             string path = storage.GetFullPath("source.zip");
             File.WriteAllBytes(path, archive.ToArray());
@@ -1177,6 +1208,9 @@ SliderTickRate: 1
             {
                 await importer.Import(new[] { streamInput ? new ImportTask(archive, "source.zip") : new ImportTask(path) }).ConfigureAwait(false);
                 Assert.That(reports.Count, Is.EqualTo(14));
+                var skipped = notifications.OfType<SimpleNotification>().Select(n => n.Text.ToString())
+                                           .Where(text => text.StartsWith("Imported with warnings. Skipped BMS files:", StringComparison.Ordinal));
+                Assert.That(skipped, Is.EqualTo(mixed ? new[] { "Imported with warnings. Skipped BMS files: repeated.bme" } : Array.Empty<string>()));
                 Assert.That(db.Run(r => r.All<BeatmapInfo>().Count()), Is.EqualTo(mixed ? 1 : 0));
                 Assert.That(File.Exists(path), Is.True);
                 Assert.That(source != null, Is.EqualTo(streamInput && !mixed));

@@ -111,10 +111,11 @@ namespace osu.Game.Beatmaps
 
                 if (working != null)
                 {
-                    // Folder scans preserve the chart ID on rename and on restoration.
+                    // A scan can restore, rename or confirm a sparse chart without changing its ID.
                     var cached = working.BeatmapInfo;
                     if (cached.LocalFilePath == beatmapInfo.LocalFilePath
-                        && cached.BeatmapSet?.FilesystemUnavailable == beatmapInfo.BeatmapSet?.FilesystemUnavailable)
+                        && cached.BeatmapSet?.FilesystemUnavailable == beatmapInfo.BeatmapSet?.FilesystemUnavailable
+                        && BmsPersistedMetadataResolver.GetExplicitKeymode(cached) == BmsPersistedMetadataResolver.GetExplicitKeymode(beatmapInfo))
                         return working;
 
                     invalidate(working);

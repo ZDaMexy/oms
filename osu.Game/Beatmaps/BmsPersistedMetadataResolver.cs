@@ -74,48 +74,36 @@ namespace osu.Game.Beatmaps
         public static bool SupportsConvertedStarRatings(IRulesetInfo ruleset)
             => string.Equals(ruleset.ShortName, supported_converted_ruleset, StringComparison.Ordinal);
 
-        public static void SetConvertedStarRating(BeatmapMetadata metadata, IRulesetInfo ruleset, double starRating, int difficultyVersion)
+        // The ruleset interprets this value. The game only compares it as part of a decode's identity.
+        public static int? GetExplicitKeymode(BeatmapInfo beatmap)
+            => BmsStarRatingResolver.IsBmsBeatmap(beatmap) ? GetChartMetadata(beatmap.Metadata)?.ExplicitKeymode : null;
+
+        // During a calculation the chart can be removed or corrected without a change of ID.
+        public static void ApplyConvertedStarRating(BeatmapInfo? current, int? sourceKeymode, IRulesetInfo ruleset, double? starRating, int difficultyVersion)
         {
-            ArgumentNullException.ThrowIfNull(metadata);
-            ArgumentNullException.ThrowIfNull(ruleset);
-
-            if (!SupportsConvertedStarRatings(ruleset))
-                return;
-
-            setConvertedStarRating(metadata, ruleset, starRating, difficultyVersion, failed: false);
+            if (current != null && GetExplicitKeymode(current) == sourceKeymode)
+                SetConvertedStarRating(current.Metadata, ruleset, starRating, difficultyVersion);
         }
 
         public static void SetConvertedStarRatingFailure(BeatmapMetadata metadata, IRulesetInfo ruleset, int difficultyVersion)
-        {
-            ArgumentNullException.ThrowIfNull(metadata);
-            ArgumentNullException.ThrowIfNull(ruleset);
+            => SetConvertedStarRating(metadata, ruleset, null, difficultyVersion);
 
+        public static void SetConvertedStarRating(BeatmapMetadata metadata, IRulesetInfo ruleset, double? starRating, int difficultyVersion)
+        {
             if (!SupportsConvertedStarRatings(ruleset))
                 return;
 
-            setConvertedStarRating(metadata, ruleset, 0, difficultyVersion, failed: true);
-        }
-
-        private static void setConvertedStarRating(BeatmapMetadata metadata, IRulesetInfo ruleset, double starRating, int difficultyVersion, bool failed)
-        {
-            ArgumentNullException.ThrowIfNull(metadata);
-            ArgumentNullException.ThrowIfNull(ruleset);
-
-            // Snapshot the previous JSON before mutating so we can evict the stale parsedDataCache entry once
-            // SetRulesetData re-serialises the payload. Otherwise the per-payload cache grows monotonically as
-            // every star-rating recompute leaves the previous JSON keyed entry behind, even after no one will
-            // ever read it again.
+            // The read cache is shared by all charts with identical JSON. Only mutate a private copy.
             string previousJson = metadata.RulesetDataJson;
-
-            var data = getPersistedData(metadata) ?? new BmsPersistedMetadataData();
+            var data = metadata.GetRulesetData<BmsPersistedMetadataData>() ?? new BmsPersistedMetadataData();
 
             data.ConvertedStarRatings ??= new Dictionary<string, BmsPersistedConvertedStarRating>(StringComparer.Ordinal);
             data.ConvertedStarRatings[ruleset.ShortName] = new BmsPersistedConvertedStarRating
             {
-                StarRating = starRating,
+                StarRating = starRating.GetValueOrDefault(),
                 DifficultyVersion = difficultyVersion,
                 ConversionVersion = current_bms_to_mania_conversion_version,
-                Failed = failed,
+                Failed = !starRating.HasValue,
             };
 
             metadata.SetRulesetData(data);
@@ -194,10 +182,12 @@ namespace osu.Game.Beatmaps
 
     internal class BmsPersistedMetadataData
     {
+        internal const string CONVERTED_STAR_RATINGS = "converted_star_ratings";
+
         [JsonProperty("chart_metadata")]
         public BmsPersistedChartMetadata? ChartMetadata { get; set; }
 
-        [JsonProperty("converted_star_ratings")]
+        [JsonProperty(CONVERTED_STAR_RATINGS)]
         public Dictionary<string, BmsPersistedConvertedStarRating>? ConvertedStarRatings { get; set; }
 
         // The single BeatmapMetadata.RulesetData column is shared with the BMS ruleset's own payload
@@ -263,5 +253,8 @@ namespace osu.Game.Beatmaps
 
         [JsonProperty("judge_rank")]
         public int? JudgeRank { get; set; }
+
+        [JsonProperty("explicit_keymode", NullValueHandling = NullValueHandling.Ignore)]
+        public int? ExplicitKeymode { get; set; }
     }
 }

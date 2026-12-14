@@ -135,8 +135,16 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
 
         private void refreshChart(BeatmapInfo existing, BeatmapInfo prepared)
         {
+            // Rebuilding can restore the same file and chart ID with a newly confirmed layout.
+            var data = prepared.Metadata.GetRulesetData<BmsBeatmapMetadataData>();
+            if (data?.ChartMetadata?.ExplicitKeymode != null)
+            {
+                existing.Difficulty.CircleSize = prepared.Difficulty.CircleSize;
+                existing.Metadata.SetChartMetadata(data.ChartMetadata);
+            }
+
             TableMd5Index.ApplyTo(existing);
-            existing.Metadata.ResolveChartFilterStats(prepared.Metadata.GetChartFilterStats());
+            existing.Metadata.ResolveChartFilterStats(data?.ChartFilterStats);
         }
 
         private PreparedBeatmapSet createBeatmapSet(DirectoryArchiveReader reader, string? storedPath, bool external, CancellationToken cancellationToken, BmsKeymodeImportReview? review)
@@ -197,8 +205,11 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                         }
                         if (!mode.HasValue)
                         {
-                            review?.Issues.Add(new BmsKeymodeIssue(beatmapFile, chartHash, error.CompatibleKeymodes));
-                            throw;
+                            if (review == null)
+                                throw;
+
+                            review.Issues.Add(new BmsKeymodeIssue(beatmapFile, chartHash, error.CompatibleKeymodes));
+                            continue;
                         }
 
                         cancellationToken.ThrowIfCancellationRequested();

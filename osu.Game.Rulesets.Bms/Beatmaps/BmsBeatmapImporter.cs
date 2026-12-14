@@ -54,7 +54,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
 
         private async Task registerDirectory(string path, string root, bool external, CancellationToken token)
         {
-            var review = new BmsKeymodeImportReview();
+            var review = ReportKeymodes == null ? null : new BmsKeymodeImportReview();
             try
             {
                 if (external)
@@ -64,7 +64,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             }
             finally
             {
-                if (!token.IsCancellationRequested && review.Issues.Count > 0)
+                if (!token.IsCancellationRequested && review?.Issues.Count > 0)
                     ReportKeymodes?.Invoke(review.Issues.Select(issue => new BmsKeymodeReportEntry(path, issue,
                         (mode, ct) => retryRegistered(path, external, new BmsKeymodeImportReview(issue, mode), ct, root))).ToArray(), null);
             }
@@ -123,10 +123,10 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
 
                         try
                         {
-                            var review = new BmsKeymodeImportReview();
+                            var review = ReportKeymodes == null ? null : new BmsKeymodeImportReview();
                             var folder = preparedImport.FolderTasks[i];
                             var result = await folderImporter.Import(folder, parameters, notification.CancellationToken, review).ConfigureAwait(false);
-                            if (review.Issues.Count > 0 && ReportKeymodes != null)
+                            if (review?.Issues.Count > 0)
                             {
                                 keepStreamExtraction |= reportFolderIssues(reported, review, result, preparedImport, folder, task.Path, task.Stream != null, parameters);
                             }
@@ -166,6 +166,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                     {
                         notification.CompletionText = ExternalLibrarySettingsStrings.ArchivePendingKeymodes(reported.Count);
                         notification.State = ProgressNotificationState.Completed;
+                        postSkippedFilesWarning(skippedBeatmapFiles);
                         continue;
                     }
 

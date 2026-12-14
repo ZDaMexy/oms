@@ -1305,7 +1305,8 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                     BmsKeymodeDiagnosticCode.CompleteSevenKeyChannelSetApplied);
             }
 
-            if (hasCompleteFiveKeySet)
+            // A sparse 7K chart can use all five lower keys and just one of 18/19.
+            if (hasCompleteFiveKeySet && areLaneChannelsCompatible(BmsKeymode.Key5K, laneEvidenceChannels))
             {
                 return new BmsKeymodeResolution(
                     BmsKeymode.Key5K,

@@ -959,6 +959,23 @@ namespace osu.Game.Rulesets.Bms.Tests
             });
         }
 
+        [TestCase("18", "sparse.bms")]
+        [TestCase("59", "sparse.bml")]
+        [TestCase("38", "sparse.bms")]
+        [TestCase("D9", "sparse.bms")]
+        public void TestFiveLowerKeysWithOneExtraLaneRequireACompatibleChoice(string channel, string filename)
+        {
+            const string lowerKeys = "#00111:01\n#00112:01\n#00113:01\n#00114:01\n#00115:01\n#00116:01\n";
+            string text = lowerKeys + $"#002{channel}:0101\n";
+            var exception = Assert.Throws<BmsKeymodeResolutionException>(() => decoder.DecodeText(text, filename))!;
+
+            Assert.That(exception.DiagnosticCode, Is.EqualTo(BmsKeymodeDiagnosticCode.SparseBmsRequiresExplicitOverride));
+            Assert.That(exception.CompatibleKeymodes, Does.Not.Contain(BmsKeymode.Key5K));
+            Assert.That(exception.CompatibleKeymodes, Does.Contain(BmsKeymode.Key7K));
+            var corrected = decoder.DecodeText(text, filename, new BmsBeatmapDecoderOptions(BmsKeymode.Key7K));
+            Assert.That(corrected.BeatmapInfo.Keymode, Is.EqualTo(BmsKeymode.Key7K));
+        }
+
         [Test]
         public void TestSparseBmsWithoutAuthorityFailsClosedWithStableRedactedDiagnostic()
         {
