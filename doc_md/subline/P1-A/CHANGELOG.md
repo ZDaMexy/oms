@@ -1,5 +1,11 @@
 # P1-A 变动日志
 
+## 2026-12-15 作者示例与内置包
+
+更新 [静线](../../../skin-authoring/dist/oms-simple.osk) 和 [SimpleTou](../../../skin-authoring/dist/oms-simpletou.osk) 的独立导入包及各自摘要。原静线包 125 项，少了 90 项，另有 40 项已从作者源移除、7 项已变更。SimpleTou 有 3 项不同，涉及皮肤配置、游玩区和主界面组件。两套都通过当前作者工具的 `check` 和 `pack`，按路径和解压字节核对，现有 175 项和 287 项分别与作者源、桌面内置包一致。打包工具产生的 ZIP 字节可能不同，每份包使用自己的 SHA-256。
+
+分别把两份 `dist` 包交给 `OMS_AUTHOR_SKIN_PACKAGE`，在独立桌面测试中走普通导入、模式选择和完整合成谱。每份包都跑了 BMS 7K 和 mania 4K，每局留 5 帧。取证见 `artifacts/maintenance-20261215/` 下的 `dist-{before,after}.json` 和 `verify-dist-*`。作者源文件和玩家资料未改。
+
 ## 2026-12-15 桌面键盘与内置皮肤取景
 
 原来的键盘取色用例放在只允许运行无窗口测试的类中。无窗口时没有画面，桌面运行器又拒绝加载整类。拆出 `TestSceneManiaAuthoredKeyArea` 后，两个入口沿用同一个皮肤包、原生按键和释放检查。无窗口仍跳过取色，桌面可用 `--exact-test osu.Game.Rulesets.Mania.Tests.Skinning.TestSceneManiaAuthoredKeyArea` 检查滚动遮罩外的键盘。
@@ -218,7 +224,7 @@ Release 下 mania 全量 1,014 项通过、2 项跳过，BMS 全量 3,342 项通
 
 ## 2026-11-29 SimpleTou 原包适配与第二套内置
 
-当前开发构建在「设置 → 皮肤」中提供 Lazer 原作 SimpleTou。静线保持首次默认和最终保底。两套均可按 BMS、osu!mania 或单一键数选择。可选原件损坏时撤下该项，静线和普通用户皮肤仍可使用。内置成品与独立导入包为同一文件，见[可导入成品](../../../skin-authoring/dist/oms-simpletou.osk)。
+当时的开发构建在「设置 → 皮肤」中提供 Lazer 原作 SimpleTou。静线保持首次默认和最终保底。两套均可按 BMS、osu!mania 或单一键数选择。可选原件损坏时撤下该项，静线和普通用户皮肤仍可使用。这次记录的内置成品与独立导入包为同一文件。当前独立示例的校验方式见[作者示例与内置包](#2026-12-15-作者示例与内置包)。
 
 逐文件核对原目录 285 个成员。284 个文件与原件完全一致，原 `skin.ini` 的 7,270 字节完整保留，适配段追加在末尾。新增两份 JSON 将 BMS 判定和键面按下、抬起绑定到原图。BMS 5K、7K、14K 长条使用原包现成的分色动画，避开 BMS 单帧 8,192 像素限制。mania 4K 的白色音符、透明键区，8K 的银黑键面、绿色 MANIA 底板，以及原 HUD 和音效均保留。作者可用 `[OMS]` 的 `GameplayVisuals: Legacy` 保留已有布局，详见[制作说明](../../../skin-authoring/docs/AUTHORING.md)。
 

@@ -54,4 +54,4 @@ metadata:
 
 ## 作者源与构建包一致性
 
-内置 simple 不能只复制受跟踪 dist：作者文件变化后旧包仍可通过旧内嵌 hash，表现为开发启动没有更新。当前 Game 构建从 sources 生成 obj/canonical/<Configuration> 包与配对摘要；发行作者副本复制本次 publish 原件。PowerShell 5 构建器与 .NET 8 作者工具可以产生不同 ZIP 压缩字节，作品一致性须核完整 entry 集合与每项解压字节；安装原件自身仍须匹配本次程序集嵌入摘要，不能混用两种校验。不要在 Game target 调用引用 Game 的 SkinAuthoring 工具形成循环，也不要自动 generate 覆盖作者美术。Windows PowerShell 的 File.Replace 需 `[NullString]::Value` 表示空备份路径，`$null` 会转成空字符串报非法路径；哈希用 .NET，避免继承 PSModulePath 时 Get-FileHash 不可用。验证见 [构建更新记录](../../doc_md/other/SKIN_BUILTIN_BUILD_20260912.md)。
+静线与 SimpleTou 的作者文件变化后，旧包仍能通过旧摘要。开发启动时查本次构建产物，普通导入时另查 `dist` 的示例和同名摘要。当前 Game 构建从 sources 生成 obj/canonical/<Configuration> 包与配对摘要。发行作者副本复制本次 publish 原件。PowerShell 5 构建器与 .NET 10 作者工具可以产生不同 ZIP 压缩字节，作品一致性须核完整 entry 集合与每项解压字节。安装原件自身仍须匹配本次程序集嵌入摘要，不能混用两种校验。不要在 Game target 调用引用 Game 的 SkinAuthoring 工具形成循环，也不要自动 generate 覆盖作者美术。Windows PowerShell 的 File.Replace 需 `[NullString]::Value` 表示空备份路径，`$null` 会转成空字符串报非法路径。哈希用 .NET，避免继承 PSModulePath 时 Get-FileHash 不可用。核对方法见[独立导入对照](../../doc_md/subline/P1-A/CHANGELOG.md#2026-12-15-作者示例与内置包)。

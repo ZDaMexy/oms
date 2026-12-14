@@ -44,7 +44,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Author.ps1 -Action imp
 | `docs/examples/` | 带操作步骤和预期效果的学习文件；按各自 README 使用 |
 | `Author.ps1` | `new / generate / check / pack / import / update` |
 | `bin/SkinAuthoring.exe` | 发行套件自带的工具 |
-| `dist/` | 普通 `.osk` 成品；请保留作者源文件 |
+| `dist/` | 普通导入用的 `.osk` 示例。保留作者源文件，更新示例时用 `pack` 生成包，并将该包的 SHA-256 写入同名 `.sha256` 文件 |
 
 仓库中的 `sources/oms-complex/` 和旧包仅保留历史参考，不随当前套件发行。静线素材与许可见[素材说明](docs/SIMPLE_ARTWORK.md)；原创素材、配方与文档按仓库 MIT 许可发布。
 
