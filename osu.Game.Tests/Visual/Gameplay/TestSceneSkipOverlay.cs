@@ -5,16 +5,16 @@
 
 using NUnit.Framework;
 using osu.Framework.Graphics;
-using osu.Framework.Graphics.Containers;
+using osu.Framework.Testing;
 using osu.Framework.Timing;
-using osu.Game.Rulesets.Osu;
+using osu.Game.Rulesets.Mania;
 using osu.Game.Screens.Play;
 using osuTK;
 using osuTK.Input;
 
 namespace osu.Game.Tests.Visual.Gameplay
 {
-    [TestFixture]
+    [HeadlessTest]
     public partial class TestSceneSkipOverlay : OsuManualInputManagerTestScene
     {
         private TestSkipOverlay skip;
@@ -32,7 +32,7 @@ namespace osu.Game.Tests.Visual.Gameplay
             requestCount = 0;
             increment = skip_time;
 
-            var working = CreateWorkingBeatmap(CreateBeatmap(new OsuRuleset().RulesetInfo));
+            var working = CreateWorkingBeatmap(CreateBeatmap(new ManiaRuleset().RulesetInfo));
 
             Child = gameplayClockContainer = new MasterGameplayClockContainer(working, 0)
             {
@@ -69,10 +69,10 @@ namespace osu.Game.Tests.Visual.Gameplay
         }
 
         [Test]
-        [FlakyTest]
         public void TestFadeOnIdle()
         {
-            createTest();
+            // Keep both idle fades inside the skip period so its expiry cannot satisfy the assertion.
+            createTest(20000);
 
             AddStep("move mouse", () => InputManager.MoveMouseTo(Vector2.Zero));
             AddUntilStep("fully visible", () => skip.FadingContent.Alpha == 1);
@@ -81,6 +81,7 @@ namespace osu.Game.Tests.Visual.Gameplay
             AddStep("move mouse", () => InputManager.MoveMouseTo(skip.ScreenSpaceDrawQuad.Centre));
             AddUntilStep("fully visible", () => skip.FadingContent.Alpha == 1);
             AddUntilStep("wait for fade", () => skip.FadingContent.Alpha < 1);
+            AddAssert("skip period is still active", () => skip.OverlayContent.IsPresent);
         }
 
         [Test]
@@ -145,7 +146,6 @@ namespace osu.Game.Tests.Visual.Gameplay
         }
 
         [Test]
-        [FlakyTest]
         public void TestDoesNotFadeOnMouseDown()
         {
             createTest();
@@ -173,7 +173,7 @@ namespace osu.Game.Tests.Visual.Gameplay
 
             public Drawable OverlayContent => InternalChild;
 
-            public new Drawable FadingContent => (OverlayContent as Container)?.Child;
+            public new Drawable FadingContent => base.FadingContent;
         }
     }
 }

@@ -126,7 +126,6 @@
       Visual/Gameplay/TestSceneSkinnableKeyCounter.cs;
       Visual/Gameplay/TestSceneSkinnableRankDisplay.cs;
       Visual/Gameplay/TestSceneSkinnableScoreCounter.cs;
-      Visual/Gameplay/TestSceneSkipOverlay.cs;
       Visual/Gameplay/TestSceneSoloGameplayLeaderboardProvider.cs;
       Visual/Gameplay/TestSceneSongProgress.cs;
       Visual/Gameplay/TestSceneSpectator.cs;
@@ -135,7 +134,6 @@
       Visual/Gameplay/TestSceneStoryboard.cs;
       Visual/Gameplay/TestSceneStoryboardSamplePlayback.cs;
       Visual/Gameplay/TestSceneStoryboardWithIntro.cs;
-      Visual/Gameplay/TestSceneStoryboardWithOutro.cs;
       Visual/Gameplay/TestSceneUnknownMod.cs;
       Visual/Gameplay/TestSceneUnorderedBreaks.cs;
       Visual/Gameplay/TestSceneUnstableRateCounter.cs;

@@ -16,8 +16,9 @@ using osu.Game.Configuration;
 using osu.Game.Graphics.Containers;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Judgements;
-using osu.Game.Rulesets.Osu;
-using osu.Game.Rulesets.Osu.Objects;
+using osu.Game.Rulesets.Mania;
+using osu.Game.Rulesets.Mania.Beatmaps;
+using osu.Game.Rulesets.Mania.Objects;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Screens.Play;
@@ -27,6 +28,7 @@ using osuTK;
 
 namespace osu.Game.Tests.Visual.Gameplay
 {
+    [HeadlessTest]
     public partial class TestSceneStoryboardWithOutro : PlayerTestScene
     {
         protected override bool HasCustomSteps => true;
@@ -60,6 +62,7 @@ namespace osu.Game.Tests.Visual.Gameplay
             AddStep("set storyboard duration to long", () => currentStoryboardDuration = 200000);
             CreateTest();
             AddUntilStep("completion set by processor", () => Player.ScoreProcessor.HasCompleted.Value);
+            AddAssert("score is complete but outro is still playing", () => Player.IsCurrentScreen());
             AddStep("skip outro", () => InputManager.Key(osuTK.Input.Key.Space));
             AddUntilStep("player is no longer current screen", () => !Player.IsCurrentScreen());
             AddUntilStep("wait for score shown", () => Player.IsScoreShown);
@@ -69,6 +72,9 @@ namespace osu.Game.Tests.Visual.Gameplay
         public void TestStoryboardNoSkipOutro()
         {
             CreateTest();
+            AddUntilStep("score completed", () => Player.ScoreProcessor.HasCompleted.Value);
+            AddUntilStep("halfway through outro", () => Player.GameplayClockContainer.CurrentTime >= currentStoryboardDuration / 2);
+            AddAssert("results have not interrupted the outro", () => Player.IsCurrentScreen());
             AddUntilStep("storyboard ends", () => Player.GameplayClockContainer.CurrentTime >= currentStoryboardDuration);
             AddUntilStep("wait for score shown", () => Player.IsScoreShown);
         }
@@ -99,7 +105,6 @@ namespace osu.Game.Tests.Visual.Gameplay
             {
                 AddStep("fail on first judgement", () => currentFailConditions = (_, _) => true);
 
-                // Fail occurs at 164ms with the provided beatmap.
                 // Fail animation runs for 2.5s realtime but the gameplay time change is *variable* due to the frequency transform being applied, so we need a bit of lenience.
                 AddStep("set storyboard duration to 0.6s", () => currentStoryboardDuration = 600);
             });
@@ -196,16 +201,17 @@ namespace osu.Game.Tests.Visual.Gameplay
 
         protected override bool AllowFail => true;
 
-        protected override Ruleset CreatePlayerRuleset() => new OsuRuleset();
+        protected override Ruleset CreatePlayerRuleset() => new ManiaRuleset();
 
         protected override TestPlayer CreatePlayer(Ruleset ruleset) => new OutroPlayer(currentFailConditions, showResults);
 
         protected override IBeatmap CreateBeatmap(RulesetInfo ruleset)
-        {
-            var beatmap = new Beatmap();
-            beatmap.HitObjects.Add(new HitCircle { StartTime = currentBeatmapDuration });
-            return beatmap;
-        }
+            => new ManiaBeatmap(new StageDefinition(4))
+            {
+                BeatmapInfo = { Ruleset = ruleset },
+                Difficulty = { CircleSize = 4 },
+                HitObjects = { new Note { StartTime = currentBeatmapDuration } },
+            };
 
         protected override WorkingBeatmap CreateWorkingBeatmap(IBeatmap beatmap, Storyboard storyboard = null)
         {
