@@ -1,6 +1,9 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using System;
+using System.IO;
+using System.IO.Compression;
 using System.Threading.Tasks;
 using osu.Framework;
 using osu.Framework.Allocation;
@@ -15,11 +18,6 @@ using osu.Game.IO;
 using osu.Game.Localisation;
 using osu.Game.Online.Chat;
 using osu.Game.Overlays.Notifications;
-using osu.Game.Utils;
-using SharpCompress.Archives;
-using SharpCompress.Common;
-using SharpCompress.Writers.Zip;
-using SharpCompress.Archives.Zip;
 
 namespace osu.Game.Overlays.Settings.Sections.General
 {
@@ -85,46 +83,65 @@ namespace osu.Game.Overlays.Settings.Sections.General
 
         private Storage exportStorage = null!;
 
-        private void exportLogs()
+        private async Task exportLogs()
         {
-            ProgressNotification notification = new ProgressNotification
+            var notification = new ProgressNotification
             {
                 State = ProgressNotificationState.Active,
                 Text = NotificationsStrings.LogsExportOngoing,
             };
-
             notifications?.Post(notification);
-
-            const string archive_filename = "compressed-logs.zip";
 
             try
             {
                 GlobalStatistics.OutputToLog();
                 Logger.Flush();
-
-                var logStorage = Logger.Storage;
-
-                using (var outStream = exportStorage.CreateFileSafely(archive_filename))
-                using (var zip = ZipArchive.CreateArchive())
-                {
-                    foreach (string? f in logStorage.GetFiles(string.Empty, "*.log"))
-                        FileUtils.AttemptOperation(z => z.AddEntry(f, logStorage.GetStream(f), closeStream: true), zip, throwOnFailure: false);
-
-                    zip.SaveTo(outStream, new ZipWriterOptions(CompressionType.Deflate));
-                }
+                await WriteLogArchive(Logger.Storage, exportStorage, notification).ConfigureAwait(false);
             }
-            catch
+            catch (OperationCanceledException) when (notification.CancellationToken.IsCancellationRequested)
+            {
+                // The player closed the progress notification.
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 notification.State = ProgressNotificationState.Cancelled;
+                Logger.Log($"Could not export logs. {ex}", LoggingTarget.Runtime, LogLevel.Important);
+                notifications?.Post(new SimpleErrorNotification { Text = GeneralSettingsOmsStrings.LogExportFailed });
+            }
+        }
 
-                // cleanup if export is failed or canceled.
-                exportStorage.Delete(archive_filename);
-                throw;
+        internal static async Task WriteLogArchive(Storage logs, Storage exports, ProgressNotification notification)
+        {
+            const string filename = "compressed-logs.zip";
+            string target = exports.GetFullPath(filename);
+            string temporary = $"{target}.{Guid.NewGuid():N}.tmp";
+
+            try
+            {
+                using (var zip = ZipFile.Open(temporary, ZipArchiveMode.Create))
+                {
+                    foreach (string file in logs.GetFiles(string.Empty, "*.log"))
+                    {
+                        // The logger can still append or rotate the file while the game is running.
+                        using var input = File.Open(logs.GetFullPath(file), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                        using var output = zip.CreateEntry(file).Open();
+                        await input.CopyToAsync(output, notification.CancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                if (notification.State == ProgressNotificationState.Cancelled)
+                    return;
+
+                // Replacing an existing export is safe only once the new archive has been closed.
+                File.Move(temporary, target, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temporary);
             }
 
             notification.CompletionText = NotificationsStrings.LogsExportFinished;
-            notification.CompletionClickAction = () => exportStorage.PresentFileExternally(archive_filename);
-
+            notification.CompletionClickAction = () => exports.PresentFileExternally(filename);
             notification.State = ProgressNotificationState.Completed;
         }
     }

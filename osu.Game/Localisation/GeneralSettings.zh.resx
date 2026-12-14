@@ -7,4 +7,5 @@
   <data name="run_setup_wizard_tooltip" xml:space="preserve"><value>快速调整oms的重要设置</value></data>
   <data name="learn_more_about_oms" xml:space="preserve"><value>进一步了解 oms</value></data>
   <data name="learn_more_about_oms_tooltip" xml:space="preserve"><value>查看 OMS GitHub 仓库与项目说明。</value></data>
+  <data name="log_export_failed" xml:space="preserve"><value>日志未能完整导出。请检查文件是否被占用、目录权限和剩余空间后重试。</value></data>
 </root>

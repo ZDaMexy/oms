@@ -34,6 +34,11 @@ namespace osu.Game.Localisation
         /// </summary>
         public static LocalisableString LearnMoreAboutOmsTooltip => new TranslatableString(getKey(@"learn_more_about_oms_tooltip"), @"Visit the OMS GitHub repository and project overview.");
 
+        /// <summary>
+        /// "Could not export all logs. Check file access and free space, then try again."
+        /// </summary>
+        public static LocalisableString LogExportFailed => new TranslatableString(getKey(@"log_export_failed"), @"Could not export all logs. Check file access and free space, then try again.");
+
         private static string getKey(string key) => $@"{prefix}:{key}";
     }
 }

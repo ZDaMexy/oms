@@ -7,4 +7,5 @@
   <data name="run_setup_wizard_tooltip" xml:space="preserve"><value>Quickly adjust important OMS settings.</value></data>
   <data name="learn_more_about_oms" xml:space="preserve"><value>Learn more about OMS</value></data>
   <data name="learn_more_about_oms_tooltip" xml:space="preserve"><value>Visit the OMS GitHub repository and project overview.</value></data>
+  <data name="log_export_failed" xml:space="preserve"><value>Could not export all logs. Check file access and free space, then try again.</value></data>
 </root>
