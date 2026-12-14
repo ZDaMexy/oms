@@ -89,8 +89,8 @@ namespace osu.Game.Online.IR
                 values.AddRange(new[] { ("category", Category), ("q", Query.Length == 0 ? null : Query) });
             if (Kind == OmsPageKind.Library)
             {
-                if (LibraryMd5 is string hash) return OmsWebsite.ChartBoard(origin, hash, Ruleset)!;
                 string source = Ruleset == "mania" ? "sayobot" : BmsSource == BmsDownloadSource.Konmai ? "616" : "ginger";
+                if (LibraryMd5 is string hash) return OmsWebsite.ChartBoard(origin, hash, Ruleset, downloadSource: source)!;
                 values.Add(("ruleset", Ruleset));
                 values.Add(("source", source));
                 // 616 lists charts without key metadata. A website key filter excludes every such chart.
@@ -117,9 +117,11 @@ namespace osu.Game.Online.IR
 
             string? read(string name) => query.GetValueOrDefault(name);
             string ruleset = read("ruleset") ?? "bms";
+            int page = 1;
+            int scopePage = 1;
             if (ruleset is not ("bms" or "mania") || (read("page") is string pageText
-                && (!int.TryParse(pageText, NumberStyles.None, CultureInfo.InvariantCulture, out int pageNumber) || pageNumber is < 1 or > 1000000))
-                || (read("scope_page") is string scopeText && (!int.TryParse(scopeText, NumberStyles.None, CultureInfo.InvariantCulture, out int scopeNumber) || scopeNumber is < 1 or > 1000000)))
+                && (!int.TryParse(pageText, NumberStyles.None, CultureInfo.InvariantCulture, out page) || page is < 1 or > 1000000))
+                || (read("scope_page") is string scopeText && (!int.TryParse(scopeText, NumberStyles.None, CultureInfo.InvariantCulture, out scopePage) || scopePage is < 1 or > 1000000)))
                 return false;
             route = route with
             {
@@ -128,8 +130,8 @@ namespace osu.Game.Online.IR
                 Sources = read("sources"),
                 Condition = read("condition"),
                 Metric = read("metric"),
-                Page = read("page") == null ? 1 : int.Parse(read("page")!, CultureInfo.InvariantCulture),
-                ScopePage = read("scope_page") == null ? 1 : int.Parse(read("scope_page")!, CultureInfo.InvariantCulture),
+                Page = page,
+                ScopePage = scopePage,
                 Recent = read("section") == "recent",
                 Group = read("group"),
                 Mode = read("mode") ?? "reference",
@@ -152,7 +154,14 @@ namespace osu.Game.Online.IR
                 };
                 if (parts[0] is "beatmaps" or "ir" && read("md5") is string md5 && md5.Length == 32 && md5.All(Uri.IsHexDigit)
                     && route.Mode is "reference" or "comparable")
-                { route = route with { Kind = OmsPageKind.Chart, Md5 = md5.ToLowerInvariant() }; return true; }
+                {
+                    // Native chart details resolve by MD5 alone. Keep more specific lookups on the website.
+                    if (read("sha256") != null || read("download_source") != null || read("sid") != null || read("bid") != null)
+                        return false;
+
+                    route = route with { Kind = OmsPageKind.Chart, Md5 = md5.ToLowerInvariant() };
+                    return true;
+                }
                 if (kind != null)
                 {
                     if (kind == OmsPageKind.Library)

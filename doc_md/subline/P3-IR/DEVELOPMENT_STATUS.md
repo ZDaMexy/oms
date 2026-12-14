@@ -2,7 +2,7 @@
 
 ## 原生在线服务
 
-2026-12-01 谱面列表分为 osu!mania、BMS (5K)、BMS (7K)、BMS (14K)、PMS (9K)，筛选和阅读位置按模式与来源恢复。四个原生 BMS 系模式共享 Ginger Rush / 616，osu!mania 使用 Sayobot。切换时等待首次挂载仍可关闭或改选；精确 MD5 仍能定位原谱及下载来源。五模式决定和软件验收取[客户端记录](../../other/OMS_PLAY_MODES_20261201.md)，2026-10-12 [受控内容宽度证据](../../../../oms-server/oms_client_bridge_md/doc_md/other/oms-beatmap-browser-mode-snapshot-20261012.md)保留原范围。正常窗口体验取[接续计划](CLIENT_NATIVE_SERVICES_PLAN.md)。
+2026-12-01 谱面列表分为 osu!mania、BMS (5K)、BMS (7K)、BMS (14K)、PMS (9K)，筛选和阅读位置按模式与来源恢复。四个原生 BMS 系模式共享 Ginger Rush / 616，osu!mania 使用 Sayobot。切换时等待首次挂载仍可关闭或改选。12 月 15 日开发版[精确查谱](CHANGELOG.md#2026-12-15-精确查谱保留下载来源)打开官网时保留手选下载源。五模式决定和软件验收取[客户端记录](../../other/OMS_PLAY_MODES_20261201.md)，2026-10-12 [受控内容宽度证据](../../../../oms-server/oms_client_bridge_md/doc_md/other/oms-beatmap-browser-mode-snapshot-20261012.md)保留原范围。正常窗口体验取[接续计划](CLIENT_NATIVE_SERVICES_PLAN.md)。
 
 新闻、帮助、排行、玩家、真实 MD5 详情与账号沿原生页面。12 月 14 日开发版[社区回复定位](CHANGELOG.md#2026-12-14-社区回复定位)使用服务端确认的楼层，保存或原文重试后打开回复所在页。已有链接保留页码、每页条数和回复编号。原作者、提交 ID、切账号和返回恢复约束保持。聊天、好友和在线状态后续。
 

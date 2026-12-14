@@ -16,6 +16,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using osu.Framework.Testing;
+using osu.Game.Online.Bms;
 using osu.Game.Online.IR;
 
 namespace osu.Game.Tests.Online.IR
@@ -89,6 +90,9 @@ namespace osu.Game.Tests.Online.IR
         [TestCase("/rankings?page=1&page=2")]
         [TestCase("/rankings?%70age=1&page=2")]
         [TestCase("/beatmaps?md5=not-a-chart")]
+        [TestCase("/beatmaps?ruleset=bms&md5=" + chart_md5 + "&download_source=616")]
+        [TestCase("/beatmaps?ruleset=bms&md5=" + chart_md5 + "&sha256=" + chart_md5 + chart_md5)]
+        [TestCase("/beatmaps?ruleset=mania&md5=" + chart_md5 + "&sid=2&bid=3")]
         [TestCase("/ir")]
         [TestCase("/ir?md5=")]
         [TestCase("/ir?md5=not-a-chart")]
@@ -189,11 +193,12 @@ namespace osu.Game.Tests.Online.IR
             Assert.That(opened, Is.EqualTo(scope));
         }
 
-        [Test]
-        public void LibraryShareUsesExactChartOnlyForUnscopedBmsHashSearch()
+        [TestCase(BmsDownloadSource.Ginger, "ginger")]
+        [TestCase(BmsDownloadSource.Konmai, "616")]
+        public void LibraryShareUsesExactChartOnlyForUnscopedBmsHashSearch(BmsDownloadSource source, string code)
         {
-            var search = new OmsPageRoute { Kind = OmsPageKind.Library, Query = " " + chart_md5.ToUpperInvariant() + " ", BrowserKeys = 5 };
-            Assert.That(search.WebsiteUrl(origin), Is.EqualTo(origin + "beatmaps?ruleset=bms&md5=" + chart_md5));
+            var search = new OmsPageRoute { Kind = OmsPageKind.Library, Query = " " + chart_md5.ToUpperInvariant() + " ", BrowserKeys = 5, BmsSource = source };
+            Assert.That(search.WebsiteUrl(origin), Is.EqualTo(origin + "beatmaps?ruleset=bms&md5=" + chart_md5 + "&download_source=" + code));
             Assert.That((search with { BrowserTable = "table" }).WebsiteUrl(origin), Does.Contain("beatmapsets?"));
             Assert.That((search with { Ruleset = "mania" }).WebsiteUrl(origin), Does.Contain("beatmapsets?"));
         }

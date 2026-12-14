@@ -69,7 +69,7 @@ namespace osu.Game.Online.IR
             ? ChartBoard(origin, beatmap.MD5Hash, beatmap.Ruleset.ShortName) : null;
 
         public static string? ChartBoard(string origin, string md5, string ruleset, string? mode = null, string? condition = null,
-                                        IEnumerable<string>? sources = null, string? group = null, int page = 1)
+                                        IEnumerable<string>? sources = null, string? group = null, int page = 1, string? downloadSource = null)
         {
             var query = new List<(string, string)>
             {
@@ -80,6 +80,7 @@ namespace osu.Game.Online.IR
             if (sources != null) query.Add(("sources", string.Join(",", sources.OrderBy(source => source, StringComparer.Ordinal))));
             if (group != null) query.Add(("group", group));
             if (page != 1) query.Add(("page", page.ToString(CultureInfo.InvariantCulture)));
+            if (downloadSource != null) query.Add(("download_source", downloadSource));
             return link(origin, "beatmaps", query);
         }
 
