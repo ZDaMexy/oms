@@ -1,6 +1,6 @@
 # P1-B 开发进度：输入语义与硬件验收
 
-> 最后核对：2026-11-05（接续Classic/Floating返回语义；产品与设备证据沿原日期）
+> 最后核对：2026-12-14（DirectInput 轴脉冲软件回归，实体设备仍待验收）
 > 全局状态见 [../../mainline/DEVELOPMENT_STATUS.md](../../mainline/DEVELOPMENT_STATUS.md)，当前执行顺序见 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)。
 
 ## 当前阶段
@@ -28,6 +28,10 @@
 | 对外硬件行为口径 | 进行中 | “Windows 默认 DirectInput + HidSharp 诊断后端”已可写入文档 |
 
 ## 最近一次验证
+
+2026-12-14 Windows Release 的 BMS 全量测试中，`TestNativeAxisMovementDoesNotAllocateOrLosePulsesAfterWarmup` 测到当前线程分配 2,400 字节。模拟设备轮询 6,000 次，按下和释放各 6,000 次，只有零分配断言失败。全套 3,415 项通过、1 项失败、19 项跳过。原始结果见 `artifacts/development-20261214/full-final.trx`。
+
+保留 256 次预热和零分配要求。另取 15 份详细日志，隔离构建 12 次、全量所用构建 3 次均测得 0 字节。其中 6 次按原顺序运行到该组，覆盖 70 个测试类。见同目录下的 `axis-repeat-*`、`axis-prior-*`、`suite-main-input-*` 与 `axis-main-verify.log`。原因未定位。再现时应定位分配所在的轮询段和调用栈，与[早期按钮及摇杆读数](../../other/INPUT_SIGNAL_REVIEW_20261021.md#性能证据的范围)分开判断。
 
 2026-10-26术语修正：中文提示保留 Sudden、Hidden、Lift、Normal Hi-Speed 与 Floating Hi-Speed 原名，BMS及Game的Release构建、文档检查与diff通过。只改用词，旧绑定和显示行为不变；此前绑定行4项回归仍保留原证据，覆盖长说明、窄行/缩窄、新增绑定和恢复默认按钮状态。本次未重复运行绑定行或下方游戏输入矩阵。
 
