@@ -5,59 +5,49 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
-using osu.Game.Beatmaps;
+using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Rulesets;
-using osu.Game.Rulesets.Catch;
-using osu.Game.Rulesets.Difficulty;
+using osu.Game.Rulesets.Bms;
+using osu.Game.Rulesets.Mania;
 using osu.Game.Rulesets.Mods;
-using osu.Game.Rulesets.Osu;
-using osu.Game.Rulesets.Osu.Beatmaps;
-using osu.Game.Rulesets.Osu.Difficulty;
-using osu.Game.Rulesets.Osu.UI;
-using osu.Game.Rulesets.UI;
 
 namespace osu.Game.Tests.Database
 {
     public class RulesetStoreTests : RealmTest
     {
         [Test]
-        public void TestCreateStore()
+        public void TestBundledRulesetsSurviveReopen()
         {
             RunTestWithRealm((realm, storage) =>
             {
-                using var rulesets = new RealmRulesetStore(realm, storage);
+                using var first = new RealmRulesetStore(realm, storage);
+                using var second = new RealmRulesetStore(realm, storage);
 
-                Assert.AreEqual(4, rulesets.AvailableRulesets.Count());
-                Assert.AreEqual(4, realm.Realm.All<RulesetInfo>().Count());
+                Assert.That(first.AvailableRulesets.Select(r => (r.ShortName, r.OnlineID)), Is.EqualTo(new[] { ("mania", 3), ("bms", -1) }));
+                Assert.That(second.AvailableRulesets, Is.EqualTo(first.AvailableRulesets));
+                Assert.That(realm.Realm.All<RulesetInfo>().Count(), Is.EqualTo(2));
+                Assert.That(second.AvailableRulesets.All(r => !r.IsManaged), Is.True);
+                Assert.That(second.GetRuleset(3)?.ShortName, Is.EqualTo("mania"));
+                Assert.That(second.GetRuleset("bms")?.CreateInstance(), Is.TypeOf<BmsRuleset>());
             });
         }
 
         [Test]
-        public void TestCreateStoreTwiceDoesntAddRulesetsAgain()
+        public void TestUnassignedOnlineIdDoesNotIdentifyARuleset()
         {
             RunTestWithRealm((realm, storage) =>
             {
-                using var rulesets = new RealmRulesetStore(realm, storage);
-                using var rulesets2 = new RealmRulesetStore(realm, storage);
-
-                Assert.AreEqual(4, rulesets.AvailableRulesets.Count());
-                Assert.AreEqual(4, rulesets2.AvailableRulesets.Count());
-
-                Assert.AreEqual(rulesets.AvailableRulesets.First(), rulesets2.AvailableRulesets.First());
-                Assert.AreEqual(4, realm.Realm.All<RulesetInfo>().Count());
-            });
-        }
-
-        [Test]
-        public void TestRetrievedRulesetsAreDetached()
-        {
-            RunTestWithRealm((realm, storage) =>
-            {
+                realm.Write(r => r.Add(new CustomRuleset().RulesetInfo));
                 using var rulesets = new RealmRulesetStore(realm, storage);
 
-                Assert.IsFalse(rulesets.AvailableRulesets.First().IsManaged);
-                Assert.IsFalse(rulesets.GetRuleset(0)?.IsManaged);
-                Assert.IsFalse(rulesets.GetRuleset("mania")?.IsManaged);
+                Assert.That(rulesets.GetRuleset("addon")?.OnlineID, Is.EqualTo(-1));
+                Assert.That(rulesets.GetRuleset("bms")?.OnlineID, Is.EqualTo(-1));
+                Assert.That(rulesets.GetRuleset(-1), Is.Null);
+                Assert.That(rulesets.GetRuleset(new APIBeatmap.APIRuleset { OnlineID = -1 }), Is.Null);
+                Assert.That(rulesets.GetRuleset(new BmsRuleset().RulesetInfo)?.ShortName, Is.EqualTo("bms"));
+                Assert.That(rulesets.GetRuleset(new CustomRuleset().RulesetInfo)?.ShortName, Is.EqualTo("addon"));
+                Assert.Throws<InvalidOperationException>(() => new SoloScoreInfo { RulesetID = -1 }.ToScoreInfo(rulesets));
+                Assert.That(new SoloScoreInfo { RulesetID = 3 }.ToScoreInfo(rulesets).Ruleset.ShortName, Is.EqualTo("mania"));
             });
         }
 
@@ -66,54 +56,26 @@ namespace osu.Game.Tests.Database
         {
             RunTestWithRealm((realm, storage) =>
             {
-                LoadTestRuleset.Version = Ruleset.CURRENT_RULESET_API_VERSION;
-                LoadTestRuleset.HasImplementations = false;
-
-                var ruleset = new LoadTestRuleset();
-                string rulesetShortName = ruleset.RulesetInfo.ShortName;
-
-                realm.Write(r => r.Add(new RulesetInfo(rulesetShortName, ruleset.RulesetInfo.Name, ruleset.RulesetInfo.InstantiationInfo, ruleset.RulesetInfo.OnlineID)
-                {
-                    Available = true,
-                }));
-
-                Assert.That(realm.Run(r => r.Find<RulesetInfo>(rulesetShortName)!.Available), Is.True);
-
-                // Availability is updated on construction of a RealmRulesetStore
-                using var _ = new RealmRulesetStore(realm, storage);
-
-                Assert.That(realm.Run(r => r.Find<RulesetInfo>(rulesetShortName)!.Available), Is.False);
+                var info = new BrokenRuleset().RulesetInfo;
+                realm.Write(r => r.Add(info));
+                using var store = new RealmRulesetStore(realm, storage);
+                Assert.That(info.Available, Is.False);
             });
         }
 
         [Test]
-        public void TestOutdatedRulesetNotAvailable()
+        public void TestOutdatedRulesetBecomesAvailableAfterUpdate()
         {
             RunTestWithRealm((realm, storage) =>
             {
-                LoadTestRuleset.Version = "2021.101.0";
-                LoadTestRuleset.HasImplementations = true;
+                var info = new OutdatedRuleset().RulesetInfo;
+                realm.Write(r => r.Add(info));
+                using var first = new RealmRulesetStore(realm, storage);
+                Assert.That(info.Available, Is.False);
 
-                var ruleset = new LoadTestRuleset();
-                string rulesetShortName = ruleset.RulesetInfo.ShortName;
-
-                realm.Write(r => r.Add(new RulesetInfo(rulesetShortName, ruleset.RulesetInfo.Name, ruleset.RulesetInfo.InstantiationInfo, ruleset.RulesetInfo.OnlineID)
-                {
-                    Available = true,
-                }));
-
-                Assert.That(realm.Run(r => r.Find<RulesetInfo>(rulesetShortName)!.Available), Is.True);
-
-                // Availability is updated on construction of a RealmRulesetStore
-                using var _ = new RealmRulesetStore(realm, storage);
-
-                Assert.That(realm.Run(r => r.Find<RulesetInfo>(rulesetShortName)!.Available), Is.False);
-
-                // Simulate the ruleset getting updated
-                LoadTestRuleset.Version = Ruleset.CURRENT_RULESET_API_VERSION;
-                using var __ = new RealmRulesetStore(realm, storage);
-
-                Assert.That(realm.Run(r => r.Find<RulesetInfo>(rulesetShortName)!.Available), Is.True);
+                realm.Write(_ => info.InstantiationInfo = new CustomRuleset().RulesetInfo.InstantiationInfo);
+                using var second = new RealmRulesetStore(realm, storage);
+                Assert.That(info.Available, Is.True);
             });
         }
 
@@ -122,113 +84,55 @@ namespace osu.Game.Tests.Database
         {
             RunTestWithRealm((realm, storage) =>
             {
-                LoadTestRuleset.HasImplementations = true;
-                LoadTestRuleset.Version = Ruleset.CURRENT_RULESET_API_VERSION;
-
-                var ruleset = new LoadTestRuleset();
-                string rulesetShortName = ruleset.RulesetInfo.ShortName;
-
-                realm.Write(r => r.Add(new RulesetInfo(rulesetShortName, ruleset.RulesetInfo.Name, ruleset.RulesetInfo.InstantiationInfo, 0)
-                {
-                    Available = true,
-                }));
-
-                Assert.That(realm.Run(r => r.Find<RulesetInfo>(rulesetShortName)!.Available), Is.True);
-
-                // Availability is updated on construction of a RealmRulesetStore
-                using var _ = new RealmRulesetStore(realm, storage);
-
-                Assert.That(realm.Run(r => r.Find<RulesetInfo>(rulesetShortName)!.Available), Is.False);
+                var info = new CustomRuleset().RulesetInfo;
+                info.OnlineID = 0;
+                realm.Write(r => r.Add(info));
+                using var store = new RealmRulesetStore(realm, storage);
+                Assert.That(info.Available, Is.False);
             });
         }
 
         [Test]
-        public void TestMultipleRulesetWithSameOnlineIdsAreDetected()
+        public void TestDuplicateManiaIdIsDetected()
         {
             RunTestWithRealm((realm, storage) =>
             {
-                LoadTestRuleset.HasImplementations = true;
-                LoadTestRuleset.Version = Ruleset.CURRENT_RULESET_API_VERSION;
-                LoadTestRuleset.OnlineID = 2;
-
-                var first = new LoadTestRuleset();
-                var second = new CatchRuleset();
-
-                realm.Write(r => r.Add(new RulesetInfo(first.ShortName, first.RulesetInfo.Name, first.RulesetInfo.InstantiationInfo, first.RulesetInfo.OnlineID)
+                var duplicate = new DuplicateManiaRuleset().RulesetInfo;
+                var mania = new ManiaRuleset().RulesetInfo;
+                realm.Write(r =>
                 {
-                    Available = true,
-                }));
-                realm.Write(r => r.Add(new RulesetInfo(second.ShortName, second.RulesetInfo.Name, second.RulesetInfo.InstantiationInfo, second.RulesetInfo.OnlineID)
-                {
-                    Available = true,
-                }));
+                    r.Add(duplicate);
+                    r.Add(mania);
+                });
 
-                Assert.That(realm.Run(r => r.Find<RulesetInfo>(first.ShortName)!.Available), Is.True);
-                Assert.That(realm.Run(r => r.Find<RulesetInfo>(second.ShortName)!.Available), Is.True);
+                using var first = new RealmRulesetStore(realm, storage);
+                Assert.That(duplicate.Available, Is.False);
+                Assert.That(mania.Available, Is.False);
 
-                // Availability is updated on construction of a RealmRulesetStore
-                using var _ = new RealmRulesetStore(realm, storage);
-
-                Assert.That(realm.Run(r => r.Find<RulesetInfo>(first.ShortName)!.Available), Is.False);
-                Assert.That(realm.Run(r => r.Find<RulesetInfo>(second.ShortName)!.Available), Is.False);
-
-                realm.Write(r => r.Remove(r.Find<RulesetInfo>(first.ShortName)!));
-
-                using var __ = new RealmRulesetStore(realm, storage);
-
-                Assert.That(realm.Run(r => r.Find<RulesetInfo>(second.ShortName)!.Available), Is.True);
+                realm.Write(r => r.Remove(duplicate));
+                using var second = new RealmRulesetStore(realm, storage);
+                Assert.That(mania.Available, Is.True);
             });
         }
 
-        private class LoadTestRuleset : Ruleset
+        private class CustomRuleset : BmsRuleset
         {
-            public override string RulesetAPIVersionSupported => Version;
+            public override string ShortName => "addon";
+        }
 
-            public static bool HasImplementations = true;
+        private class BrokenRuleset : CustomRuleset
+        {
+            public override IEnumerable<Mod> GetModsFor(ModType type) => throw new NotImplementedException();
+        }
 
-            public static string Version { get; set; } = CURRENT_RULESET_API_VERSION;
+        private class OutdatedRuleset : CustomRuleset
+        {
+            public override string RulesetAPIVersionSupported => "2021.101.0";
+        }
 
-            public static int OnlineID { get; set; } = -1;
-
-            public LoadTestRuleset()
-            {
-                RulesetInfo.OnlineID = OnlineID;
-            }
-
-            public override IEnumerable<Mod> GetModsFor(ModType type)
-            {
-                if (!HasImplementations)
-                    throw new NotImplementedException();
-
-                return Array.Empty<Mod>();
-            }
-
-            public override DrawableRuleset CreateDrawableRulesetWith(IBeatmap beatmap, IReadOnlyList<Mod>? mods = null)
-            {
-                if (!HasImplementations)
-                    throw new NotImplementedException();
-
-                return new DrawableOsuRuleset(new OsuRuleset(), beatmap, mods);
-            }
-
-            public override IBeatmapConverter CreateBeatmapConverter(IBeatmap beatmap)
-            {
-                if (!HasImplementations)
-                    throw new NotImplementedException();
-
-                return new OsuBeatmapConverter(beatmap, new OsuRuleset());
-            }
-
-            public override DifficultyCalculator CreateDifficultyCalculator(IWorkingBeatmap beatmap)
-            {
-                if (!HasImplementations)
-                    throw new NotImplementedException();
-
-                return new OsuDifficultyCalculator(new OsuRuleset().RulesetInfo, beatmap);
-            }
-
-            public override string Description => "outdated ruleset";
-            public override string ShortName => "ruleset-outdated";
+        private class DuplicateManiaRuleset : ManiaRuleset
+        {
+            public override string ShortName => "duplicate";
         }
     }
 }

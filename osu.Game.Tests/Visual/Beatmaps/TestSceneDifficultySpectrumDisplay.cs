@@ -4,9 +4,13 @@
 using System.Linq;
 using NUnit.Framework;
 using osu.Framework.Graphics;
+using osu.Framework.Graphics.Sprites;
 using osu.Framework.Testing;
+using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.Drawables;
 using osu.Game.Online.API.Requests.Responses;
+using osu.Game.Rulesets;
+using osu.Game.Rulesets.Bms;
 using osuTK;
 
 namespace osu.Game.Tests.Visual.Beatmaps
@@ -48,6 +52,24 @@ namespace osu.Game.Tests.Visual.Beatmaps
                 (rulesetId: 0, stars: 5.6));
 
             AddStep("set beatmap to display", () => display.BeatmapSet = beatmapSet);
+        }
+
+        [Test]
+        public void TestLocalRulesetsWithoutOnlineIds()
+        {
+            var set = new BeatmapSetInfo
+            {
+                Beatmaps =
+                {
+                    new BeatmapInfo { Ruleset = new BmsRuleset().RulesetInfo, StarRating = 3 },
+                    new BeatmapInfo { Ruleset = new RulesetInfo { ShortName = "addon" }, StarRating = 5 },
+                },
+            };
+
+            AddStep("show local rulesets", () => display.BeatmapSet = set);
+            AddAssert("two distinct icons", () => display.ChildrenOfType<SpriteIcon>().Count() == 2);
+            AddAssert("unavailable ruleset remains unknown",
+                () => display.ChildrenOfType<SpriteIcon>().Count(i => i.Icon.Equals(FontAwesome.Regular.QuestionCircle)) == 1);
         }
 
         [Test]

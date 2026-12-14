@@ -6,10 +6,8 @@
 using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Audio;
-using osu.Framework.Audio.Track;
 using osu.Framework.Graphics.Containers;
 using osu.Game.Audio;
-using osu.Game.Beatmaps;
 
 namespace osu.Game.Tests.Visual.Components
 {
@@ -227,43 +225,6 @@ namespace osu.Game.Tests.Visual.Components
                 }
 
                 return new DependencyContainer();
-            }
-        }
-
-        public partial class TestPreviewTrackManager : PreviewTrackManager
-        {
-            public bool AllowUpdate = true;
-
-            public new PreviewTrack CurrentTrack => base.CurrentTrack;
-
-            public TestPreviewTrackManager(IAdjustableAudioComponent mainTrackAdjustments)
-                : base(mainTrackAdjustments)
-            {
-            }
-
-            protected override TrackManagerPreviewTrack CreatePreviewTrack(IBeatmapSetInfo beatmapSetInfo, ITrackStore trackStore) => new TestPreviewTrack(beatmapSetInfo, trackStore);
-
-            public override bool UpdateSubTree()
-            {
-                if (!AllowUpdate)
-                    return true;
-
-                return base.UpdateSubTree();
-            }
-
-            public partial class TestPreviewTrack : TrackManagerPreviewTrack
-            {
-                private readonly ITrackStore trackManager;
-
-                public new Track Track => base.Track;
-
-                public TestPreviewTrack(IBeatmapSetInfo beatmapSetInfo, ITrackStore trackManager)
-                    : base(beatmapSetInfo, trackManager)
-                {
-                    this.trackManager = trackManager;
-                }
-
-                protected override Track GetTrack() => trackManager.GetVirtual(100000);
             }
         }
     }

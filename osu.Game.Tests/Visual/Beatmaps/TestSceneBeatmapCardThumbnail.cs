@@ -12,6 +12,7 @@ using osu.Framework.Testing;
 using osu.Game.Beatmaps.Drawables.Cards;
 using osu.Game.Beatmaps.Drawables.Cards.Buttons;
 using osu.Game.Overlays;
+using osu.Game.Tests.Visual.Components;
 using osuTK;
 using osuTK.Input;
 
@@ -32,14 +33,15 @@ namespace osu.Game.Tests.Visual.Beatmaps
             AddStep("create thumbnail", () =>
             {
                 var beatmapSet = CreateAPIBeatmapSet(Ruleset.Value);
-                beatmapSet.OnlineID = 241526; // ID hardcoded to ensure that the preview track exists online.
+                beatmapSet.OnlineID = 1;
 
-                Child = thumbnail = new BeatmapCardThumbnail(beatmapSet, beatmapSet)
+                thumbnail = new BeatmapCardThumbnail(beatmapSet, beatmapSet)
                 {
                     Anchor = Anchor.Centre,
                     Origin = Anchor.Centre,
                     Size = new Vector2(200)
                 };
+                Child = TestPreviewTrackManager.WithVirtualAudio(thumbnail);
             });
             AddStep("enable dim", () => thumbnail.Dimmed.Value = true);
             AddUntilStep("button visible", () => playButton.Alpha == 1);

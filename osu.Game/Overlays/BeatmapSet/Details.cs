@@ -112,7 +112,7 @@ namespace osu.Game.Overlays.BeatmapSet
         {
             Ratings.Ratings = BeatmapSet?.Ratings;
             ratingBox.Alpha = BeatmapSet?.Status > 0 ? 1 : 0;
-            advanced.Ruleset.Value = rulesets.GetRuleset(beatmapInfo?.Ruleset.OnlineID ?? 0);
+            advanced.Ruleset.Value = beatmapInfo == null ? null : rulesets.GetRuleset(beatmapInfo.Ruleset);
         }
 
         private partial class DetailBox : Container

@@ -7,7 +7,8 @@ using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Utils;
 using osu.Game.Beatmaps.Drawables;
-using osu.Game.Rulesets.Osu;
+using osu.Game.Rulesets.Bms;
+using osu.Game.Rulesets.Mania;
 using osu.Game.Tests.Beatmaps;
 using osuTK;
 
@@ -31,12 +32,13 @@ namespace osu.Game.Tests.Visual.Beatmaps
             };
         }
 
-        [Test]
-        public void CreateDifficultyIcon()
+        [TestCase(true)]
+        [TestCase(false)]
+        public void CreateDifficultyIcon(bool bms)
         {
             AddRepeatStep("create difficulty icon", () =>
             {
-                var rulesetInfo = new OsuRuleset().RulesetInfo;
+                var rulesetInfo = bms ? new BmsRuleset().RulesetInfo : new ManiaRuleset().RulesetInfo;
                 var beatmapInfo = new TestBeatmap(rulesetInfo).BeatmapInfo;
 
                 beatmapInfo.Difficulty.ApproachRate = RNG.Next(0, 10);

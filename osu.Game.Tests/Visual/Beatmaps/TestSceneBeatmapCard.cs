@@ -22,6 +22,7 @@ using osu.Game.Online.API;
 using osu.Game.Online.API.Requests;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Overlays;
+using osu.Game.Tests.Visual.Components;
 using osuTK;
 using osuTK.Input;
 
@@ -30,7 +31,7 @@ namespace osu.Game.Tests.Visual.Beatmaps
     public partial class TestSceneBeatmapCard : OsuManualInputManagerTestScene
     {
         /// <summary>
-        /// All cards on this scene use a common online ID to ensure that map download, preview tracks, etc. can be tested manually with online sources.
+        /// All cards share one beatmap set ID so they reflect the same download state.
         /// </summary>
         private const int online_id = 163112;
 
@@ -319,7 +320,8 @@ namespace osu.Game.Tests.Visual.Beatmaps
         [Test]
         public void TestPlayButtonByTouchInput()
         {
-            AddStep("create cards", () => Child = createContent(OverlayColourScheme.Blue, beatmapSetInfo => new BeatmapCardNormal(beatmapSetInfo)));
+            AddStep("create cards", () => Child = TestPreviewTrackManager.WithVirtualAudio(
+                createContent(OverlayColourScheme.Blue, beatmapSetInfo => new BeatmapCardNormal(beatmapSetInfo))));
 
             // mimics touch input
             AddStep("touch play button area on first card", () =>

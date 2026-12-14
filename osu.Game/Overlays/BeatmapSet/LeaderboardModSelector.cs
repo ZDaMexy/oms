@@ -59,7 +59,7 @@ namespace osu.Game.Overlays.BeatmapSet
             if (ruleset.NewValue == null)
                 return;
 
-            var rulesetInstance = rulesets.GetRuleset(ruleset.NewValue.OnlineID)?.CreateInstance();
+            var rulesetInstance = rulesets.GetRuleset(ruleset.NewValue)?.CreateInstance();
 
             if (rulesetInstance == null)
                 return;

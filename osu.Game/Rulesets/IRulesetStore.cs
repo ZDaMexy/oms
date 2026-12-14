@@ -8,9 +8,9 @@ namespace osu.Game.Rulesets
     public interface IRulesetStore
     {
         /// <summary>
-        /// Retrieve a ruleset using a known ID.
+        /// Retrieve a ruleset using an assigned online ID.
         /// </summary>
-        /// <param name="id">The ruleset's internal ID.</param>
+        /// <param name="id">The online ID. A negative value has no match.</param>
         /// <returns>A ruleset, if available, else null.</returns>
         IRulesetInfo? GetRuleset(int id);
 
@@ -20,6 +20,11 @@ namespace osu.Game.Rulesets
         /// <param name="shortName">The ruleset's short name.</param>
         /// <returns>A ruleset, if available, else null.</returns>
         IRulesetInfo? GetRuleset(string shortName);
+
+        /// <summary>
+        /// Resolve local rulesets by short name when they have no assigned online ID.
+        /// </summary>
+        IRulesetInfo? GetRuleset(IRulesetInfo ruleset);
 
         /// <summary>
         /// All available rulesets.

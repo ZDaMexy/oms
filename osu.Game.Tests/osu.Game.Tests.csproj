@@ -38,13 +38,11 @@
       Editing/TestSceneEditorBeatmapProcessor.cs;
       Editing/TestSceneHitObjectComposerDistanceSnapping.cs;
       Editing/TimingSectionAdjustmentsTest.cs;
-      Database/RulesetStoreTests.cs;
       Gameplay/TestSceneHitObjectSamples.cs;
       Gameplay/TestSceneScoreProcessor.cs;
       Gameplay/TestSceneStoryboardSamples.cs;
       Input/RealmKeyBindingTest.cs;
       NonVisual/FirstAvailableHitWindowsTest.cs;
-      NonVisual/RulesetInfoOrderingTest.cs;
       Online/TestAPIModJsonSerialization.cs;
       OnlinePlay/TestSceneOnlinePlaySubScreenStack.cs;
       Scores/IO/ImportScoreTest.cs;
@@ -52,7 +50,6 @@
       Skins/TestSceneSkinConfigurationLookup.cs;
       Visual/Background/TestSceneUserDimBackgrounds.cs;
       Visual/Beatmaps/TestSceneBeatmapCardDownloadButton.cs;
-      Visual/Beatmaps/TestSceneDifficultyIcon.cs;
       Visual/Matchmaking/TestSceneBeatmapSelectPanel.cs;
       Visual/TestSceneReplayStability.cs" />
 
@@ -175,7 +172,6 @@
       Visual/Online/TestSceneAdvancedStats.cs;
       Visual/Online/TestSceneBeatmapSetOverlay.cs;
       Visual/Online/TestSceneHistoricalSection.cs;
-      Visual/Online/TestSceneLeaderboardModSelector.cs;
       Visual/Online/TestSceneLocalUserStatisticsProvider.cs;
       Visual/Online/TestSceneNowPlayingCommand.cs;
       Visual/Online/TestScenePlayHistorySubsection.cs;

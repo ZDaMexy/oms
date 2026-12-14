@@ -5,10 +5,12 @@ using osu.Game.Overlays.BeatmapSet;
 using System.Collections.Specialized;
 using System.Linq;
 using osu.Framework.Graphics;
-using osu.Game.Rulesets.Osu;
+using osu.Framework.Testing;
+using osu.Game.Rulesets.Bms;
+using osu.Game.Rulesets.Bms.Mods;
 using osu.Game.Rulesets.Mania;
-using osu.Game.Rulesets.Taiko;
-using osu.Game.Rulesets.Catch;
+using osu.Game.Rulesets.Mania.Mods;
+using osu.Game.Rulesets.UI;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Extensions.IEnumerableExtensions;
@@ -69,11 +71,13 @@ namespace osu.Game.Tests.Visual.Online
                 }
             };
 
-            AddStep("osu ruleset", () => ruleset.Value = new OsuRuleset().RulesetInfo);
             AddStep("mania ruleset", () => ruleset.Value = new ManiaRuleset().RulesetInfo);
-            AddStep("taiko ruleset", () => ruleset.Value = new TaikoRuleset().RulesetInfo);
-            AddStep("catch ruleset", () => ruleset.Value = new CatchRuleset().RulesetInfo);
+            AddAssert("mania mirror shown", () => modSelector.ChildrenOfType<ModIcon>().Any(i => i.Mod is ManiaModMirror));
+            AddStep("bms ruleset", () => ruleset.Value = new BmsRuleset().RulesetInfo);
+            AddAssert("bms hazard shown", () => modSelector.ChildrenOfType<ModIcon>().Any(i => i.Mod is BmsModGaugeHazard));
             AddStep("Deselect all", () => modSelector.DeselectAll());
+            AddStep("unavailable local ruleset", () => ruleset.Value = new RulesetInfo { ShortName = "addon" });
+            AddAssert("no borrowed mods", () => !modSelector.ChildrenOfType<ModIcon>().Any());
             AddStep("null ruleset", () => ruleset.Value = null);
         }
     }

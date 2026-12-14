@@ -53,7 +53,7 @@ namespace osu.Game.Tests.Visual.Online
         }
 
         [Test]
-        public void TestMultipleRulesetsBeatmapSet()
+        public void TestUnavailableRulesetsDoNotSelectMania()
         {
             AddStep("load multiple rulesets beatmapset", () =>
             {
@@ -67,10 +67,13 @@ namespace osu.Game.Tests.Visual.Online
                 };
             });
 
-            AddAssert("osu disabled", () => !selector.ChildrenOfType<BeatmapRulesetTabItem>().Single(t => t.Value.OnlineID == 0).Enabled.Value);
-            AddAssert("mania disabled", () => !selector.ChildrenOfType<BeatmapRulesetTabItem>().Single(t => t.Value.OnlineID == 3).Enabled.Value);
-
-            AddAssert("taiko selected", () => selector.ChildrenOfType<BeatmapRulesetTabItem>().Single(t => t.Active.Value).Value.OnlineID == 1);
+            AddAssert("only mania has a legacy tab", () => selector.ChildrenOfType<BeatmapRulesetTabItem>().Single().Value.OnlineID == 3);
+            AddAssert("no supported difficulty", () => selector.ChildrenOfType<BeatmapRulesetTabItem>().All(t => !t.Active.Value && !t.Enabled.Value));
+            AddStep("include mania", () => selector.BeatmapSet = new APIBeatmapSet
+            {
+                Beatmaps = [new APIBeatmap { RulesetID = 1 }, new APIBeatmap { RulesetID = 3 }],
+            });
+            AddAssert("mania selected", () => selector.ChildrenOfType<BeatmapRulesetTabItem>().Single(t => t.Active.Value).Value.OnlineID == 3);
         }
 
         [Test]

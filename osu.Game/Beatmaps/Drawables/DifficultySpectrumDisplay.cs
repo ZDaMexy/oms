@@ -69,19 +69,18 @@ namespace osu.Game.Beatmaps.Drawables
             // matching web: https://github.com/ppy/osu-web/blob/d06d8c5e735eb1f48799b1654b528e9a7afb0a35/resources/assets/lib/beatmapset-panel.tsx#L127
             bool collapsed = beatmapSet.Beatmaps.Count() > max_difficulties_before_collapsing;
 
+            int position = 0;
             foreach (var rulesetGrouping in beatmapSet.Beatmaps.GroupBy(beatmap => beatmap.Ruleset).OrderBy(group => group.Key))
             {
-                int rulesetId = rulesetGrouping.Key.OnlineID;
-
-                var group = flow.SingleOrDefault(rg => rg.RulesetId == rulesetId);
+                var group = flow.SingleOrDefault(rg => rg.Ruleset.Equals(rulesetGrouping.Key));
 
                 if (group == null)
                 {
-                    group = new RulesetDifficultyGroup(rulesetId);
+                    group = new RulesetDifficultyGroup(rulesetGrouping.Key);
                     flow.Add(group);
-                    flow.SetLayoutPosition(group, rulesetId);
                 }
 
+                flow.SetLayoutPosition(group, position++);
                 group.Alpha = 1;
                 group.Beatmaps = rulesetGrouping.ToArray();
                 group.Collapsed = collapsed;
@@ -90,7 +89,7 @@ namespace osu.Game.Beatmaps.Drawables
 
         private partial class RulesetDifficultyGroup : FillFlowContainer
         {
-            public readonly int RulesetId;
+            public readonly IRulesetInfo Ruleset;
 
             private IBeatmapInfo[] beatmaps = [];
 
@@ -117,9 +116,9 @@ namespace osu.Game.Beatmaps.Drawables
 
             private OsuSpriteText countText = null!;
 
-            public RulesetDifficultyGroup(int rulesetId)
+            public RulesetDifficultyGroup(IRulesetInfo ruleset)
             {
-                RulesetId = rulesetId;
+                Ruleset = ruleset;
             }
 
             [BackgroundDependencyLoader]
@@ -129,7 +128,7 @@ namespace osu.Game.Beatmaps.Drawables
                 Spacing = new Vector2(1, 0);
                 Direction = FillDirection.Horizontal;
 
-                var icon = rulesets.GetRuleset(RulesetId)?.CreateInstance().CreateIcon() ?? new SpriteIcon { Icon = FontAwesome.Regular.QuestionCircle };
+                var icon = rulesets.GetRuleset(Ruleset)?.CreateInstance().CreateIcon() ?? new SpriteIcon { Icon = FontAwesome.Regular.QuestionCircle };
                 Add(icon.With(i =>
                 {
                     i.Size = new Vector2(14);

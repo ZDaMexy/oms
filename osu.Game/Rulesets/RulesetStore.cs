@@ -49,12 +49,8 @@ namespace osu.Game.Rulesets
                 loadUserRulesets(RulesetStorage);
         }
 
-        /// <summary>
-        /// Retrieve a ruleset using a known ID.
-        /// </summary>
-        /// <param name="id">The ruleset's internal ID.</param>
-        /// <returns>A ruleset, if available, else null.</returns>
-        public RulesetInfo? GetRuleset(int id) => AvailableRulesets.FirstOrDefault(r => r.OnlineID == id);
+        /// <inheritdoc cref="IRulesetStore.GetRuleset(int)"/>
+        public RulesetInfo? GetRuleset(int id) => id < 0 ? null : AvailableRulesets.FirstOrDefault(r => r.OnlineID == id);
 
         /// <summary>
         /// Retrieve a ruleset using a known short name.
@@ -62,6 +58,10 @@ namespace osu.Game.Rulesets
         /// <param name="shortName">The ruleset's short name.</param>
         /// <returns>A ruleset, if available, else null.</returns>
         public RulesetInfo? GetRuleset(string shortName) => AvailableRulesets.FirstOrDefault(r => r.ShortName == shortName);
+
+        /// <inheritdoc cref="IRulesetStore.GetRuleset(IRulesetInfo)"/>
+        public RulesetInfo? GetRuleset(IRulesetInfo ruleset)
+            => ruleset is RulesetInfo { OnlineID: < 0 } local ? GetRuleset(local.ShortName) : GetRuleset(ruleset.OnlineID);
 
         private Assembly? resolveRulesetDependencyAssembly(object? sender, ResolveEventArgs args)
         {
@@ -201,6 +201,7 @@ namespace osu.Game.Rulesets
 
         IRulesetInfo? IRulesetStore.GetRuleset(int id) => GetRuleset(id);
         IRulesetInfo? IRulesetStore.GetRuleset(string shortName) => GetRuleset(shortName);
+        IRulesetInfo? IRulesetStore.GetRuleset(IRulesetInfo ruleset) => GetRuleset(ruleset);
         IEnumerable<IRulesetInfo> IRulesetStore.AvailableRulesets => AvailableRulesets;
 
         #endregion

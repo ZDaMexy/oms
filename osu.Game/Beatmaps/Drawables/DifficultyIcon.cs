@@ -124,7 +124,7 @@ namespace osu.Game.Beatmaps.Drawables
 
         private Drawable getRulesetIcon()
         {
-            var info = ruleset.OnlineID >= 0 ? rulesets.GetRuleset(ruleset.OnlineID) : rulesets.GetRuleset(ruleset.ShortName);
+            var info = rulesets.GetRuleset(ruleset);
             return info?.CreateInstance().CreateIcon() ?? new SpriteIcon { Icon = FontAwesome.Regular.QuestionCircle };
         }
 

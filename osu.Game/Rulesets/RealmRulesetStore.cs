@@ -146,7 +146,8 @@ namespace osu.Game.Rulesets
             // if we can avoid loading the ruleset at this point (rather than erroring later in runtime) then that is preferred.
             var instance = rulesetInfo.CreateInstance();
 
-            instance.CreateAllMods();
+            // CreateAllMods is lazy. Exercise every mod type while load failures still belong to this ruleset.
+            _ = instance.CreateAllMods().Count();
             instance.CreateIcon();
             instance.CreateResourceStore();
 
