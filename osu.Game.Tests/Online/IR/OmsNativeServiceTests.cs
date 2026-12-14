@@ -76,6 +76,10 @@ namespace osu.Game.Tests.Online.IR
         [TestCase("/users/-1")]
         [TestCase("/users/9223372036854775808")]
         [TestCase("/community/0")]
+        [TestCase("/community/17?limit=0")]
+        [TestCase("/community/17?limit=21")]
+        [TestCase("/community/17#reply-0")]
+        [TestCase("/community/17#reply-abc")]
         [TestCase("/community/17/edit")]
         [TestCase("/news/invalid.slug")]
         [TestCase("/rankings?ruleset=osu")]
@@ -91,6 +95,15 @@ namespace osu.Game.Tests.Online.IR
         [TestCase("/ir?md5=0123456789abcdef0123456789abcdef&mode=invalid")]
         public void LeavesExternalAndInvalidNativeLinksToTheCaller(string url) =>
             Assert.That(OmsPageRoute.TryParse(origin, url, out _), Is.False);
+
+        [TestCase("community/17?page=2#reply-93", 2, 20)]
+        [TestCase("community/17?page=8&limit=3#reply-93", 8, 3)]
+        public void TopicLinksKeepTheExactReplyAndPageSize(string path, int page, int limit)
+        {
+            Assert.That(OmsPageRoute.TryParse(origin, origin + path, out var route), Is.True);
+            Assert.That(route, Is.EqualTo(new OmsPageRoute { Kind = OmsPageKind.Topic, PostId = 17, Page = page, ReplyLimit = limit, ReplyId = 93 }));
+            Assert.That(route.WebsiteUrl(origin), Is.EqualTo(origin + path));
+        }
 
         [TestCase("reference")]
         [TestCase("comparable")]
@@ -534,10 +547,25 @@ namespace osu.Game.Tests.Online.IR
             });
             using var service = new OmsIrService(storage, http, credentials.Object);
             await service.LoginAsync("player_one", password);
-            JObject receipt = await service.PostCommunityAsync(path, body, 1);
-            Assert.That(receipt.SelectToken(path.StartsWith("replies", StringComparison.Ordinal) || path.EndsWith("/replies", StringComparison.Ordinal) ? "reply.author.id" : "post.author.id")!.Value<long>(), Is.EqualTo(1));
+            var receipt = await service.PostCommunityAsync(path, body, 1);
+            Assert.That(receipt.PostId, Is.EqualTo(17));
+            Assert.That(receipt.ReplyId, Is.EqualTo(path.Contains("replies", StringComparison.Ordinal) ? 23L : (long?)null));
+            Assert.That(receipt.Position, Is.EqualTo(path == "posts/17/replies" ? 1L : (long?)null));
             Assert.That(writes, Is.EqualTo(1));
             Assert.That(service.PendingSubmissions, Is.Empty);
+        }
+
+        [Test]
+        public async Task ReplyReceiptFromRollbackServiceDoesNotInventAPosition()
+        {
+            const string path = "posts/17/replies";
+            var response = communityReceipt(path);
+            response.Remove("position");
+            using var http = loginHttp((_, _) => Task.FromResult(json(response)));
+            using var service = new OmsIrService(storage, http, credentials.Object);
+            await service.LoginAsync("player_one", password);
+            var receipt = await service.PostCommunityAsync(path, communityBody(path), 1);
+            Assert.That(receipt, Is.EqualTo(new OmsCommunityReceipt(17, 23)));
         }
 
         [Test]
@@ -633,7 +661,7 @@ namespace osu.Game.Tests.Online.IR
             try
             {
                 await loginStarted.Task.WaitAsync(test_timeout);
-                Task<JObject> write = service.PostCommunityAsync("posts", communityBody("posts"), 1);
+                Task write = service.PostCommunityAsync("posts", communityBody("posts"), 1);
                 Assert.That(writes, Is.Zero);
                 releaseLogin.TrySetResult();
                 await login.WaitAsync(test_timeout);
@@ -673,7 +701,7 @@ namespace osu.Game.Tests.Online.IR
             try
             {
                 await readStarted.Task.WaitAsync(test_timeout);
-                Task<JObject> write = service.PostCommunityAsync("posts", body, 1);
+                Task write = service.PostCommunityAsync("posts", body, 1);
                 body["body"] = "Edited while waiting";
                 body["submission_id"] = Guid.NewGuid().ToString();
                 releaseRead.TrySetResult();
@@ -696,6 +724,8 @@ namespace osu.Game.Tests.Online.IR
         [TestCase("posts", "post", "null")]
         [TestCase("posts/17/edit", "post.id", "18")]
         [TestCase("posts/17/delete", "post.id", "18")]
+        [TestCase("posts/17/replies", "position", "0")]
+        [TestCase("posts/17/replies", "position", "\"2\"")]
         [TestCase("posts/17/replies", "reply.author.id", "2")]
         [TestCase("posts/17/replies", "reply.id", "0")]
         [TestCase("posts/17/replies", "reply.post_id", "18")]
@@ -765,7 +795,7 @@ namespace osu.Game.Tests.Online.IR
             using var service = new OmsIrService(storage, http, credentials.Object);
             await service.LoginAsync("player_one", password);
             JObject body = communityBody("posts");
-            Task<JObject> write = service.PostCommunityAsync("posts", body, 1, cancellation.Token);
+            Task write = service.PostCommunityAsync("posts", body, 1, cancellation.Token);
             try
             {
                 await writeStarted.Task.WaitAsync(test_timeout);
@@ -1007,7 +1037,9 @@ namespace osu.Game.Tests.Online.IR
                 item["title"] = "Native community topic";
                 item["category"] = "discussion";
             }
-            return new JObject { [reply ? "reply" : "post"] = item, ["duplicate"] = false };
+            var receipt = new JObject { [reply ? "reply" : "post"] = item, ["duplicate"] = false };
+            if (path.EndsWith("/replies", StringComparison.Ordinal)) receipt["position"] = 1;
+            return receipt;
         }
 
         private static HttpResponseMessage error(HttpStatusCode status, string code) =>

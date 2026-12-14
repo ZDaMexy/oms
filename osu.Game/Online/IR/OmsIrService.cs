@@ -362,7 +362,7 @@ namespace osu.Game.Online.IR
         public Task<JObject> GetCommunityAsync(string path, CancellationToken cancellationToken = default) => withNetworkAsync(token =>
             sendAsync(requireOrigin(), HttpMethod.Get, "community/" + path, null, null, token), cancellationToken);
 
-        public Task<JObject> PostCommunityAsync(string path, JObject body, long ownerId, CancellationToken cancellationToken = default)
+        public Task<OmsCommunityReceipt> PostCommunityAsync(string path, JObject body, long ownerId, CancellationToken cancellationToken = default)
         {
             string payload = body.ToString(Formatting.None);
             return withNetworkAsync(async token =>
@@ -371,14 +371,24 @@ namespace osu.Game.Online.IR
                     throw new OmsIrException("account_changed", "账号已改变；草稿与原提交 ID 已保留，请切回原账号。");
                 JObject response = await authenticatedAsync(HttpMethod.Post, "community/" + path, payload, token).ConfigureAwait(false);
                 string[] parts = path.Split('/');
-                bool reply = parts[0] == "replies" || parts.Length == 3 && parts[2] == "replies";
+                bool newReply = parts.Length == 3 && parts[2] == "replies";
+                bool reply = parts[0] == "replies" || newReply;
                 if (response[reply ? "reply" : "post"] is not JObject receipt || receipt["author"] is not JObject author
                     || !positiveId(author["id"], out long actualOwner) || actualOwner != ownerId || !positiveId(receipt["id"], out long id)
-                    || (parts.Length == 3 && parts[2] is "edit" or "delete" && id.ToString(CultureInfo.InvariantCulture) != parts[1])
-                    || (reply && (!positiveId(receipt["post_id"], out long postId) || (parts[0] == "posts" && postId.ToString(CultureInfo.InvariantCulture) != parts[1]))))
-                    throw new OmsIrException("invalid_receipt", "保存收据不符合原账号或原内容，请核对发布结果后用原 ID 重试。");
-                return response;
+                    || (parts.Length == 3 && !newReply && id.ToString(CultureInfo.InvariantCulture) != parts[1]))
+                    throw invalidReceipt();
+
+                if (!reply) return new OmsCommunityReceipt(id);
+                if (!positiveId(receipt["post_id"], out long postId) || (newReply && postId.ToString(CultureInfo.InvariantCulture) != parts[1]))
+                    throw invalidReceipt();
+
+                // Edits, deletions and the paired rollback service do not return the reply's position.
+                if (!newReply || response["position"] == null) return new OmsCommunityReceipt(postId, id);
+                if (!positiveId(response["position"], out long position)) throw invalidReceipt();
+                return new OmsCommunityReceipt(postId, id, position);
             }, cancellationToken);
+
+            static OmsIrException invalidReceipt() => new OmsIrException("invalid_receipt", "保存收据不符合原账号或原内容，请核对发布结果后用原 ID 重试。");
         }
 
         private static bool positiveId(JToken? value, out long id)

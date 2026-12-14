@@ -9,6 +9,8 @@ namespace osu.Game.Online.IR
 {
     public sealed record OmsIrAccount(long Id, string Username);
 
+    public readonly record struct OmsCommunityReceipt(long PostId, long? ReplyId = null, long? Position = null);
+
     /// <summary>The service and account selected when this play began.</summary>
     public sealed record OmsIrSubmissionTarget(Uri ServiceUri, long UserId);
 

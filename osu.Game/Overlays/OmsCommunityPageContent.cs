@@ -26,6 +26,7 @@ namespace osu.Game.Overlays
         protected override Task<Action> LoadPageAsync(OmsPageRoute requested, CancellationToken token)
             => requested.Kind == OmsPageKind.Topic ? LoadTopicAsync(requested, token) : LoadCommunityAsync(requested, token);
         private readonly Dictionary<string, CommunityDraft> drafts = new Dictionary<string, CommunityDraft>();
+        internal Drawable? SelectedReply { get; private set; }
         private static readonly string[] categories = { "discussion", "help", "showcase", "development" };
 
         private sealed class CommunityDraft
@@ -43,9 +44,10 @@ namespace osu.Game.Overlays
             string query = "posts?page=" + requested.Page.ToString(CultureInfo.InvariantCulture) + "&limit=20&q=" + Uri.EscapeDataString(requested.Query);
             if (requested.Category != null) query += "&category=" + Uri.EscapeDataString(requested.Category);
             JObject response = await service.GetCommunityAsync(query, token).ConfigureAwait(false);
-            JObject[] items = ReadCommunityPage(response, requested.Page, isPost: true, detail: false);
+            JObject[] items = ReadCommunityPage(response, requested.Page, isPost: true);
             return () =>
             {
+                SelectedReply = null;
                 var search = new OsuTextBox { RelativeSizeAxes = Axes.X, Height = 40, Text = requested.Query, LengthLimit = 80, PlaceholderText = "搜索标题与正文" };
                 rows.Add(new GridContainer
                 {
@@ -110,11 +112,13 @@ namespace osu.Game.Overlays
             JObject post = Object(await service.GetCommunityAsync(prefix, token).ConfigureAwait(false), "post");
             ValidateCommunityItem(post, isPost: true, detail: true);
             if (Integer(post, "id") != requested.PostId) throw new JsonSerializationException("OMS topic identity mismatch.");
-            JObject response = await service.GetCommunityAsync(prefix + "/replies?page=" + requested.Page.ToString(CultureInfo.InvariantCulture) + "&limit=20", token).ConfigureAwait(false);
-            JObject[] replies = ReadCommunityPage(response, requested.Page, isPost: false, detail: true);
+            string query = FormattableString.Invariant($"{prefix}/replies?page={requested.Page}&limit={requested.ReplyLimit}");
+            JObject response = await service.GetCommunityAsync(query, token).ConfigureAwait(false);
+            JObject[] replies = ReadCommunityPage(response, requested.Page, isPost: false, requested.ReplyLimit);
             if (replies.Any(reply => Integer(reply, "post_id") != requested.PostId)) throw new JsonSerializationException("OMS reply topic mismatch.");
             return () =>
             {
+                SelectedReply = null;
                 AddText(String(post, "title"), 26);
                 AddAuthor(Object(post, "author"));
                 AddText(CategoryLabel(String(post, "category")) + " · " + String(post, "created_at"), 15);
@@ -126,15 +130,16 @@ namespace osu.Game.Overlays
                 if (replies.Length == 0) AddText("目前没有回复。");
                 foreach (JObject reply in replies)
                 {
-                    if (Integer(reply, "post_id") != requested.PostId) throw new JsonSerializationException("OMS reply topic mismatch.");
-                    AddAuthor(Object(reply, "author"));
+                    var author = AddAuthor(Object(reply, "author"));
+                    if (requested.ReplyId == Integer(reply, "id"))
+                        SelectedReply = author;
                     AddText(String(reply, "created_at"), 15);
                     bool removed = Boolean(reply, "deleted");
                     AddText(removed ? "这层回复已由作者删除。" : String(reply, "body"));
                     if (!removed && service.State.Account?.Id == Integer(Object(reply, "author"), "id"))
                         AddOwnActions("replies/" + Integer(reply, "id"), reply, false, canEdit: !deleted);
                 }
-                AddPagination(requested, Integer(response, "total"), Integer(response, "limit"));
+                AddPagination(requested with { ReplyId = null }, Integer(response, "total"), requested.ReplyLimit);
                 if (!deleted)
                 {
                     if (service.State.Account != null && !service.State.RequiresLogin)
@@ -144,13 +149,13 @@ namespace osu.Game.Overlays
             };
         }
 
-        private static JObject[] ReadCommunityPage(JObject response, int page, bool isPost, bool detail)
+        private static JObject[] ReadCommunityPage(JObject response, int page, bool isPost, int limit = 20)
         {
             JObject[] items = Array(response, "items").Select(item => item as JObject ?? throw new JsonSerializationException("Invalid community entry.")).ToArray();
             long total = Integer(response, "total");
-            if (Integer(response, "page") != page || Integer(response, "limit") != 20 || total < 0 || items.Length > 20 || items.Length > total)
+            if (Integer(response, "page") != page || Integer(response, "limit") != limit || total < 0 || items.Length > limit || items.Length > total)
                 throw new JsonSerializationException("Invalid community pagination.");
-            foreach (JObject item in items) ValidateCommunityItem(item, isPost, detail);
+            foreach (JObject item in items) ValidateCommunityItem(item, isPost, detail: !isPost);
             return items;
         }
 
@@ -172,10 +177,12 @@ namespace osu.Game.Overlays
             else if (Integer(item, "post_id") <= 0) throw new JsonSerializationException("Invalid community topic identity.");
         }
 
-        private void AddAuthor(JObject author)
+        private Drawable AddAuthor(JObject author)
         {
             long id = Integer(author, "id");
-            AddAction(String(author, "username"), () => Navigate(new OmsPageRoute { Kind = OmsPageKind.Profile, UserId = id, Sources = "oms" }));
+            var button = Button(String(author, "username"), () => Navigate(new OmsPageRoute { Kind = OmsPageKind.Profile, UserId = id, Sources = "oms" }));
+            rows.Add(button);
+            return button;
         }
 
         private static string CategoryLabel(string category) => category switch
@@ -289,10 +296,7 @@ namespace osu.Game.Overlays
             status.Text = "正在保存…";
             try
             {
-                JObject response = await service.PostCommunityAsync(path, payload, expectedOwner, cancellation.Token).ConfigureAwait(false);
-                JObject receipt = response["post"] as JObject ?? Object(response, "reply");
-                if (Integer(receipt, "id") <= 0 || Integer(Object(receipt, "author"), "id") != expectedOwner)
-                    throw new JsonSerializationException("Community receipt owner mismatch.");
+                var receipt = await service.PostCommunityAsync(path, payload, expectedOwner, cancellation.Token).ConfigureAwait(false);
                 Schedule(() =>
                 {
                     if (!Current(requestedRevision, expectedOwner, cancellation)) return;
@@ -302,7 +306,12 @@ namespace osu.Game.Overlays
                             || (saved.Title == payload["title"]!.Value<string>() && saved.Category == payload["category"]!.Value<string>())))
                         drafts.Remove(key);
                     InvalidatePages();
-                    if (path == "posts") ReplaceRoute(new OmsPageRoute { Kind = OmsPageKind.Topic, PostId = Integer(receipt, "id") });
+                    if (path == "posts") ReplaceRoute(new OmsPageRoute { Kind = OmsPageKind.Topic, PostId = receipt.PostId });
+                    else if (receipt.ReplyId.HasValue)
+                    {
+                        int page = receipt.Position is long position ? (int)((position - 1) / route.ReplyLimit + 1) : route.Page;
+                        ReplaceRoute(route with { Page = page, ReplyId = receipt.ReplyId });
+                    }
                     else Reload();
                 });
             }
@@ -316,10 +325,6 @@ namespace osu.Game.Overlays
                     status.Text = exception.Message + " 草稿与原提交 ID 已保留。";
                     AddAction("重试这次保存", () => WriteCommunity(path, payload, expectedOwner, key, draft));
                 });
-            }
-            catch (JsonException)
-            {
-                Schedule(() => { if (Current(requestedRevision, expectedOwner, cancellation)) status.Text = "保存收据不符合约定；请核对发布结果，再用原 ID 重试。"; });
             }
             finally
             {

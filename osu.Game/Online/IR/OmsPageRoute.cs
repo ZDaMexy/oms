@@ -18,6 +18,8 @@ namespace osu.Game.Online.IR
         public OmsPageKind Kind { get; init; }
         public long UserId { get; init; }
         public long PostId { get; init; }
+        public long? ReplyId { get; init; }
+        public int ReplyLimit { get; init; } = 20;
         public string? Slug { get; init; }
         public string? Md5 { get; init; }
         public string? Title { get; init; }
@@ -96,9 +98,15 @@ namespace osu.Game.Online.IR
                 if (Query.Length != 0) values.Add(("q", Query));
             }
             if (Page != 1) values.Add(("page", Page.ToString(CultureInfo.InvariantCulture)));
+            if (Kind == OmsPageKind.Topic && ReplyLimit != 20) values.Add(("limit", ReplyLimit.ToString(CultureInfo.InvariantCulture)));
             string query = string.Join("&", values.Where(v => v.Value != null).Select(v => Uri.EscapeDataString(v.Key) + "=" + Uri.EscapeDataString(v.Value!)));
-            return new Uri(new Uri(origin), path).AbsoluteUri + (query.Length == 0 ? string.Empty : "?" + query)
-                + (Kind == OmsPageKind.Help && HelpAnchor != null ? "#" + Uri.EscapeDataString(HelpAnchor) : string.Empty);
+            string fragment = Kind switch
+            {
+                OmsPageKind.Help when HelpAnchor != null => "#" + Uri.EscapeDataString(HelpAnchor),
+                OmsPageKind.Topic when ReplyId.HasValue => "#reply-" + ReplyId.Value.ToString(CultureInfo.InvariantCulture),
+                _ => string.Empty,
+            };
+            return new Uri(new Uri(origin), path).AbsoluteUri + (query.Length == 0 ? string.Empty : "?" + query) + fragment;
         }
 
         public static bool TryParse(string origin, string url, out OmsPageRoute route)
@@ -181,7 +189,21 @@ namespace osu.Game.Online.IR
             if (parts.Length == 2 && long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out long id) && id > 0)
             {
                 if (parts[0] == "users") { route = route with { Kind = OmsPageKind.Profile, UserId = id }; return true; }
-                if (parts[0] == "community") { route = route with { Kind = OmsPageKind.Topic, PostId = id }; return true; }
+                if (parts[0] == "community")
+                {
+                    if (!int.TryParse(read("limit") ?? "20", NumberStyles.None, CultureInfo.InvariantCulture, out int limit) || limit is < 1 or > 20)
+                        return false;
+
+                    route = route with { Kind = OmsPageKind.Topic, PostId = id, ReplyLimit = limit };
+                    const string prefix = "#reply-";
+                    if (uri.Fragment.StartsWith(prefix, StringComparison.Ordinal))
+                    {
+                        if (!long.TryParse(uri.Fragment.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out long replyId) || replyId <= 0)
+                            return false;
+                        route = route with { ReplyId = replyId };
+                    }
+                    return true;
+                }
             }
             return false;
         }

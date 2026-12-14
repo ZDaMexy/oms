@@ -10,7 +10,7 @@ namespace osu.Game.Overlays
     public partial class OmsCommunityOverlay : OnlineOverlay<OmsCommunityHeader>, IOmsPageOverlay
     {
         private readonly OmsCommunityPageContent page;
-        private float restoreScroll;
+        private float? restoreScroll;
         public OmsPageRoute? CurrentOmsRoute => page.Route;
         public float OmsScroll { get => (float)ScrollFlow.Current; set => ScrollFlow.ScrollTo(value, false); }
 
@@ -21,16 +21,20 @@ namespace osu.Game.Overlays
             page.Rendered = () =>
             {
                 OmsPageRoute renderedRoute = page.Route;
-                float scroll = restoreScroll;
+                float? scroll = restoreScroll;
+                restoreScroll = null;
                 ScheduleAfterChildren(() =>
                 {
-                    if (State.Value == Visibility.Visible && page.Route == renderedRoute) OmsScroll = scroll;
+                    if (State.Value != Visibility.Visible || page.Route != renderedRoute) return;
+                    if (scroll == null && renderedRoute.ReplyId.HasValue && page.SelectedReply != null)
+                        ScrollFlow.ScrollTo(ScrollFlow.GetChildPosInContent(page.SelectedReply), false);
+                    else OmsScroll = scroll ?? 0;
                 });
             };
             State.BindValueChanged(state =>
             {
                 if (state.NewValue != Visibility.Hidden) return;
-                restoreScroll = 0;
+                restoreScroll = null;
                 page.CancelOperation();
             });
         }
@@ -40,7 +44,7 @@ namespace osu.Game.Overlays
         public void ShowOmsPage(OmsPageRoute route)
         {
             Show();
-            restoreScroll = 0;
+            restoreScroll = null;
             ScrollFlow.ScrollToStart();
             page.Open(route);
         }

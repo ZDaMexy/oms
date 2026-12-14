@@ -43,6 +43,7 @@ namespace osu.Game.Tests.Visual.Overlays
         private DependencyProvidingContainer scope = null!;
         private HeadlessClipboard clipboard = null!;
         private JObject? publishedPost;
+        private JObject? publishedReply;
         private volatile bool failNextWrite;
         private volatile bool holdNextRead;
         private volatile bool failNextRead;
@@ -61,6 +62,7 @@ namespace osu.Game.Tests.Visual.Overlays
                 http?.Dispose();
                 requests.Clear();
                 publishedPost = null;
+                publishedReply = null;
                 failNextWrite = holdNextRead = failNextRead = false;
                 delayedRead = null;
                 delayedToken = default;
@@ -116,6 +118,31 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("retry preserves every payload field and original UUID", () => writes.Length == 2
                 && JToken.DeepEquals(writes[0].Body, writes[1].Body)
                 && writes.All(write => write.Bearer == "synthetic-access-1"));
+        }
+
+        [TestCase(20, 2, "/community/42?page=2#reply-93")]
+        [TestCase(3, 13, "/community/42?page=13&limit=3#reply-93")]
+        public void TestRetryShowsTheSavedReplyOnItsOwnPage(int limit, int expectedPage, string address)
+        {
+            AddStep("log in", () => service.LoginAsync(first_username, "synthetic-password-123").GetAwaiter().GetResult());
+            AddUntilStep("account available", () => service.State.Account?.Id == 1);
+            AddStep("open the first page", () => overlay.ShowOmsPage(new OmsPageRoute { Kind = OmsPageKind.Topic, PostId = 42, ReplyLimit = limit }));
+            AddUntilStep("can reply", () => !page.IsLoading && buttonExists("发布"));
+            AddStep("send from page one and lose the receipt", () =>
+            {
+                bodyInput.Text = "第 39 层的回复";
+                failNextWrite = true;
+                click("发布");
+            });
+            AddUntilStep("first request saved", () => !page.IsLoading && buttonExists("重试这次保存"));
+            AddStep("retry after another page has appeared", () => click("重试这次保存"));
+            AddUntilStep("open original reply page", () => !page.IsLoading && page.Route.Page == expectedPage && hasText("第 39 层的回复"));
+            AddAssert("receipt leads to original reply", () => page.Route.WebsiteUrl("https://oms.zdamexy.work/").EndsWith(address, StringComparison.Ordinal));
+            AddUntilStep("scroll to the saved reply", () => page.SelectedReply != null && overlay.ScreenSpaceDrawQuad.Contains(page.SelectedReply.ScreenSpaceDrawQuad.Centre));
+            AddAssert("new draft empty", () => bodyInput.Text == string.Empty);
+            AddStep("next page", () => click("下一页"));
+            AddUntilStep("ordinary page has no previous anchor", () => !page.IsLoading && page.Route.Page == expectedPage + 1 && overlay.OmsScroll < 1
+                && !page.Route.WebsiteUrl("https://oms.zdamexy.work/").Contains('#'));
         }
 
         [Test]
@@ -313,7 +340,27 @@ namespace osu.Game.Tests.Visual.Overlays
                 return json(communityPage(page, topic_title));
             }
             if (path == "/api/ir/v1/community/posts/42/replies")
-                return json(new JObject { ["items"] = new JArray(), ["page"] = 1, ["limit"] = 20, ["total"] = 0 });
+            {
+                if (request.Method == HttpMethod.Post)
+                {
+                    publishedReply = reply(93, body!["body"]!.Value<string>()!);
+                    if (failNextWrite)
+                    {
+                        failNextWrite = false;
+                        throw new HttpRequestException("Reply saved but receipt lost.");
+                    }
+                    return json(new JObject { ["reply"] = publishedReply, ["position"] = 39, ["duplicate"] = true });
+                }
+                int number = int.Parse(query(request)["page"], CultureInfo.InvariantCulture);
+                int limit = int.Parse(query(request)["limit"], CultureInfo.InvariantCulture);
+                var items = new JArray();
+                if (publishedReply != null)
+                {
+                    foreach (int index in Enumerable.Range(1, 41).Skip((number - 1) * limit).Take(limit))
+                        items.Add(index == 39 ? publishedReply : reply(index + 54, "其他楼层 " + index));
+                }
+                return json(new JObject { ["items"] = items, ["page"] = number, ["limit"] = limit, ["total"] = publishedReply == null ? 0 : 41 });
+            }
             if (path == "/api/ir/v1/community/posts/42")
                 return json(new JObject { ["post"] = publishedPost?.DeepClone() ?? post(42, topic_title, "帖子正文") });
             throw new InvalidOperationException("Unexpected synthetic OMS request: " + request.Method + " " + path);
@@ -322,6 +369,13 @@ namespace osu.Game.Tests.Visual.Overlays
         private static Dictionary<string, string> query(HttpRequestMessage request)
             => request.RequestUri!.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
                 .Select(value => value.Split('=', 2)).ToDictionary(value => value[0], value => Uri.UnescapeDataString(value[1]), StringComparer.Ordinal);
+
+        private static JObject reply(int id, string body) => new JObject
+        {
+            ["id"] = id, ["post_id"] = 42, ["body"] = body, ["deleted"] = false,
+            ["created_at"] = "2026-12-14T00:00:00Z",
+            ["author"] = new JObject { ["id"] = 1, ["username"] = first_username },
+        };
 
         private static JObject communityPage(int page, string title) => new JObject
         {
