@@ -10,18 +10,38 @@ using osu.Framework.Allocation;
 using osu.Framework.Extensions.ObjectExtensions;
 using osu.Framework.Graphics;
 using osu.Framework.Platform;
+using osu.Framework.Testing;
 using osu.Game.Database;
 using osu.Game.Rulesets.Mania.Skinning;
 using osu.Game.Rulesets.Mania.UI;
 using osu.Game.Skinning;
 using osu.Game.Skinning.Gameplay;
+using osu.Game.Tests.Visual;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using static osu.Game.Rulesets.Mania.Tests.Skinning.TestSceneManiaGameplaySkinLayoutProduction;
 
 namespace osu.Game.Rulesets.Mania.Tests.Skinning
 {
-    public partial class TestSceneManiaGameplaySkinLayoutProduction
+    public partial class TestSceneManiaAuthoredKeyArea : OsuTestScene
     {
+        [Resolved]
+        private GameHost gameHost { get; set; } = null!;
+
+        private SkinManager? skins;
+
+        protected override bool UseFreshStoragePerRun => true;
+
+        [TearDownSteps]
+        public void TearDownSkinManager()
+        {
+            AddStep("release the keyboard skin manager", () =>
+            {
+                skins?.ShutdownManagedFolderMutations();
+                skins = null;
+            });
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void TestAuthoredKeysReceiveNativeInputAndDrawBelowTheScrollingMask(bool capturePixels)
@@ -40,9 +60,9 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             });
             AddStep("create an explicit authored keyboard below the native field", () =>
             {
-                publicMaterialSkinManager = new SkinManager(LocalStorage, Realm, gameHost, Resources, Audio, Scheduler);
+                skins = new SkinManager(LocalStorage, Realm, gameHost, Resources, Audio, Scheduler);
                 string packageRoot = LocalStorage.GetFullPath($"realm-mania-authored-key-area-{Guid.NewGuid():N}");
-                writePublicManiaMaterialPackage(packageRoot);
+                WritePublicManiaMaterialPackage(packageRoot);
                 JObject manifest = JObject.Parse(File.ReadAllText(Path.Combine(packageRoot, GameplaySkinSceneContracts.MANIFEST_FILE_NAME)));
                 manifest["layouts"] = JArray.Parse("""
                                                     [{"id":"layout.keys","ruleset":"mania","keymode":"4k","presentation":"any",
@@ -55,12 +75,12 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 key["properties"] = JObject.Parse("""{"opacity":1,"visible":false}""");
                 scene["bindings"] = new JArray(new JObject { ["id"] = "binding.key.pressed", ["source"] = "input.pressed", ["target"] = "node.key-visual", ["property"] = "visible" });
                 File.WriteAllText(Path.Combine(packageRoot, GameplaySkinSceneContracts.SCENE_FILE_NAME), scene.ToString());
-                candidate = createPublicMaterialRealmCandidate(packageRoot);
-                publicMaterialSkinManager.CurrentSkinInfo.Value = candidate;
+                candidate = CreatePublicMaterialRealmCandidate(packageRoot, Realm, LocalStorage, skins);
+                skins.CurrentSkinInfo.Value = candidate;
             });
-            AddUntilStep("wait for the immutable selected package", () => publicMaterialSkinManager!.CurrentSkinInfo.Value.ID == candidate.ID
-                && ReferenceEquals(publicMaterialSkinManager.CurrentRevision.Owner, publicMaterialSkinManager.CurrentSkin.Value));
-            AddStep("mount a real mania ruleset and its input manager", () => Add(renderer = new CurrentRevisionManiaMaterialHost(publicMaterialSkinManager!)));
+            AddUntilStep("wait for the immutable selected package", () => skins!.CurrentSkinInfo.Value.ID == candidate.ID
+                && ReferenceEquals(skins.CurrentRevision.Owner, skins.CurrentSkin.Value));
+            AddStep("mount a real mania ruleset and its input manager", () => Add(renderer = new CurrentRevisionManiaMaterialHost(skins!)));
             AddUntilStep("wait for the real column and prepared key scene", () => renderer.Drawable.IsLoaded
                 && renderer.Drawable.Playfield.Stages.Count == 1 && renderer.FirstColumn.IsLoaded
                 && renderer.FirstColumn.PreparedKeyVisual?.IsApplied == true);

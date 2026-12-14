@@ -161,7 +161,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                     AddStep("create and select ordinary public-material package", () =>
                     {
                         packageRoot = LocalStorage.GetFullPath($"realm-mania-public-material-{Guid.NewGuid():N}");
-                        writePublicManiaMaterialPackage(packageRoot);
+                        WritePublicManiaMaterialPackage(packageRoot);
                         candidate = createPublicMaterialRealmCandidate(packageRoot);
                         publicMaterialSkinManager!.CurrentSkinInfo.Value = candidate;
                     });
@@ -2923,11 +2923,14 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
         }
 
         private Live<SkinInfo> createPublicMaterialRealmCandidate(string sourceRoot)
+            => CreatePublicMaterialRealmCandidate(sourceRoot, Realm, LocalStorage, publicMaterialSkinManager!);
+
+        internal static Live<SkinInfo> CreatePublicMaterialRealmCandidate(string sourceRoot, RealmAccess realmAccess, Storage storage, SkinManager skins)
         {
             var info = new SkinInfo("mania public material Realm package", "OMS tests", typeof(BmsLegacySkin).GetInvariantInstantiationInfo());
-            var fileStore = new RealmFileStore(Realm, LocalStorage);
+            var fileStore = new RealmFileStore(realmAccess, storage);
 
-            Realm.Write(realm =>
+            realmAccess.Write(realm =>
             {
                 realm.Add(info);
 
@@ -2939,14 +2942,14 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 }
             });
 
-            return publicMaterialSkinManager!.Query(skin => skin.ID == info.ID);
+            return skins.Query(skin => skin.ID == info.ID);
         }
 
         private (string PackageRoot, Live<SkinInfo> Candidate) createPublicMaterialManagedCandidate()
         {
             string relativePath = $"chartskin/mania-public-material-{Guid.NewGuid():N}";
             string packageRoot = LocalStorage.GetFullPath(relativePath);
-            writePublicManiaMaterialPackage(packageRoot);
+            WritePublicManiaMaterialPackage(packageRoot);
             var info = new SkinInfo("mania public material managed folder", "OMS tests", typeof(BmsLegacySkin).GetInvariantInstantiationInfo())
             {
                 FilesystemStoragePath = relativePath,
@@ -2961,7 +2964,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
         {
             string packageRoot = Path.Combine(Path.GetTempPath(), $"oms-mania-public-material-{Guid.NewGuid():N}");
             publicMaterialExternalRoots.Add(packageRoot);
-            writePublicManiaMaterialPackage(packageRoot);
+            WritePublicManiaMaterialPackage(packageRoot);
             return packageRoot;
         }
 
@@ -2976,7 +2979,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             publicMaterialExternalRoots.Clear();
         }
 
-        private static void writePublicManiaMaterialPackage(string packageRoot)
+        internal static void WritePublicManiaMaterialPackage(string packageRoot)
         {
             string publicResources = Path.Combine(packageRoot, "public");
             Directory.CreateDirectory(publicResources);
@@ -3775,7 +3778,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             }
         }
 
-        private sealed partial class CurrentRevisionManiaMaterialHost : SkinProvidingContainer
+        internal sealed partial class CurrentRevisionManiaMaterialHost : SkinProvidingContainer
         {
             [Cached]
             private readonly SkinManager skinManager;

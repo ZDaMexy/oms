@@ -1,5 +1,13 @@
 # P1-A 变动日志
 
+## 2026-12-15 桌面键盘与内置皮肤取景
+
+原来的键盘取色用例放在只允许运行无窗口测试的类中。无窗口时没有画面，桌面运行器又拒绝加载整类。拆出 `TestSceneManiaAuthoredKeyArea` 后，两个入口沿用同一个皮肤包、原生按键和释放检查。无窗口仍跳过取色，桌面可用 `--exact-test osu.Game.Rulesets.Mania.Tests.Skinning.TestSceneManiaAuthoredKeyArea` 检查滚动遮罩外的键盘。
+
+桌面运行器退出时会删除隔离目录，现在也把失败步骤和异常写到标准错误。临时把红色通道期望值从 170 调到 20，运行器以 1 退出并报实测 170。还原后 RGB 三通道按 170、85、230 各允许相差 3，按下、取色和松开均通过。
+
+另用隔离桌面运行器取得静线 BMS 7K 一帧、内置 SimpleTou 的 BMS 7K 和 mania 4K 各五帧，均为 1920 × 1080。记录在 `artifacts/maintenance-20261215/` 的 `keyboard-contrast-diagnostics.err`、`keyboard-restored-diagnostics.json`、`canonical-window-bms.png` 和两个 `simpletou-window-*` 目录。本次未导入外部作者包。
+
 ## 2026-12-14 在 osu!mania 选择谱面来源
 
 此前隐藏转谱和混合显示共用一段按钮文字，玩家靠颜色判断状态。只显示转谱时，纯原生库的空结果也没有恢复链接。选歌和设置现在共用「仅原生谱」「原生谱与 BMS 转谱」「仅 BMS 转谱」，提示解释皿只发声、14K 分为两组 7K 和 PMS 按 9K 游玩。空结果可恢复两类谱面。仍使用原设置，原生 BMS 入口、难度表分组和转换规则不变。

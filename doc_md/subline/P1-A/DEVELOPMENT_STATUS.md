@@ -5,7 +5,7 @@
 
 ## 一句话状态
 
-本地导入、外链与依赖修复已入树，旧在线保持关闭。BMS将Sudden/Hidden/Lift与Hi-Speed统一到“读谱设置”，局内调整按单一开关成组记忆。构建、回归与依赖取[最近一次验证](#最近一次验证)。
+本地导入、外链和依赖修复已入树，旧在线关闭。BMS 在“读谱设置”统一调整 Sudden、Hidden、Lift 和 Hi-Speed，可成组记忆。见[最近一次验证](#最近一次验证)。
 
 osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键数选择，静线保底。V-001～V-005、设备、长时体验及正式发行待验。
 
@@ -48,6 +48,8 @@ osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键�
 
 ## 最近一次验证
 
+12 月 15 日[桌面键盘取色与两套内置皮肤取景](CHANGELOG.md#2026-12-15-桌面键盘与内置皮肤取景)通过。
+
 12 月 7 日[内置皮肤选择、回退和挂载](CHANGELOG.md#2026-12-07-内置皮肤回归断言更新)通过。
 
 12 月 10 日 [Ginger PMS](../P1-K/CHANGELOG.md#标准-pms-原谱) 与 [Sayobot mania](CHANGELOG.md#2026-12-10-首次向导到-sayobot-原难度结算) 实网结算，[候选](../P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)另验大包和混合包。
@@ -56,7 +58,7 @@ osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键�
 
 [原表或等级缺失](CHANGELOG.md#2026-12-13-恢复暂时缺失的难度表和等级)可重试或清除失效项。
 
-12 月 14 日[列表转到网页](../P3-IR/CHANGELOG.md#2026-12-14-谱面列表与官网筛选)保留来源。616 仍为 502，恢复后再验真包。
+[列表](../P3-IR/CHANGELOG.md#2026-12-14-谱面列表与官网筛选)及[精确查谱](../P3-IR/CHANGELOG.md#2026-12-15-精确查谱保留下载来源)转网页保留来源。616 恢复后再验真包。
 
 12 月 11 日[各宿主转盘与血条](#iidx-作品与平台维护状态)。[MinIR 取表黑屏与 OMS-IR 启动](../../other/BEATORAJA_IIDX_SKINS_20261107.md#2026-11-26-minir-启动黑屏)。
 
@@ -74,12 +76,12 @@ Lightning 自动推进的停止范围见[10 月 29 日决定](CHANGELOG.md#2026-
 
 - 读谱职责分离取[评估](../../other/OMNI_GAMEPLAY_COMPLETION_20261026.md#2026-10-27mod游戏设置与皮肤职责分离评估)。新计算的归一化不代签原机数学/时序；字体来源已核、曲名/作者绑定未定。HCN、素材与设备缺口沿[作品计划](DEVELOPMENT_PLAN.md#iidx-历代皮肤作品)。
 
-- 原生媒体干净重编结果与剩余门取[P1-L](../P1-L/DEVELOPMENT_STATUS.md)，正常窗口/设备和发行门保持。测试、作者工具与取景宿主须匹配当前构建，沿[开发约束](../../../AGENTS.md#开发磁盘约束)；旧日志/TRX只作历史证据。
+- [原生媒体重编](../P1-L/DEVELOPMENT_STATUS.md)。测试、作者工具与取景宿主按[开发约束](../../../AGENTS.md#开发磁盘约束)匹配当前构建。旧日志与 TRX 仅作历史证据。
 
 - [实网验收](DEVELOPMENT_PLAN.md#sayobot-mania-实网成功验收)待常用窗口、自然弱网与听感。[Sayobot 大包](CHANGELOG.md#2026-12-13-sayobot-大包与官网原包逐谱比对)32 谱均与官网原包一致。入库后可试听，bmson、24K/48K 沿用导入器限制。
 
 - V-005 的外部注册及工作区行级入口已退出设置，当前可操作项见[集中清单 V-005](../../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md#v-005c6-可选脚本与双规则集-momentum-候选)。
 - OmsSkin只保留历史证据与人工对照，源码物理移除仍待原实机门；安装故障不得重新启用它。
-- G1 held-root/journal不是filesystem transaction，foreign addition/replacement可导致冻结；未知旧记录及无完整恢复证据的intent不猜测迁移。旧保存根事故只有事后保全，不追溯宣称无损。
-- 拖入和扫描遇到仅凭轨道无法定键型的 .bms/.bml 时，玩家可在导入报告中选择该文件、确认兼容键型后重试；所选键型跟随该谱的原始字节。适用范围见 [P1-K](../P1-K/DEVELOPMENT_STATUS.md)。
-- BGA内容/seek/decoder归P1-L；本轮会话与作者窗口改动不关闭逐谱视觉门。输入与设备归P1-B/D，真实LN/音频和发行验收仍见对应子线。
+- G1 持有根目录并记日志，无法保证文件系统事务。外部新增或替换可导致冻结。未知旧记录及证据不足的 intent 不迁移。旧保存根只做了事后保全。
+- 拖入或扫描时，.bms/.bml 键型不明可从导入报告确认后重试，选择绑定谱面原始字节。见 [P1-K](../P1-K/DEVELOPMENT_STATUS.md)。
+- BGA 内容、跳转与解码归 P1-L，逐谱画面待验。输入与设备归 P1-B/D。真实 LN、听感和发行验收仍归各子线。

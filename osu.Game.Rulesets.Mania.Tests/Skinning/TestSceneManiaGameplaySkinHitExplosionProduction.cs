@@ -150,7 +150,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
 
         private static void writeHitExplosionOnlyManiaPackage(string packageRoot)
         {
-            writePublicManiaMaterialPackage(packageRoot);
+            WritePublicManiaMaterialPackage(packageRoot);
             File.WriteAllText(
                 Path.Combine(packageRoot, "skin.ini"),
                 "[General]\n" +

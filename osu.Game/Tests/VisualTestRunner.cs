@@ -11,7 +11,6 @@ using System.Reflection;
 using System.Threading;
 using osu.Framework.Allocation;
 using osu.Framework.Extensions;
-using osu.Framework.Logging;
 using osu.Framework.Testing;
 using osu.Game.IO;
 #endif
@@ -336,7 +335,8 @@ namespace osu.Game.Tests
 
         private void reportFailure(Exception exception, string context)
         {
-            Logger.Error(exception, context);
+            // The exact runner removes its isolated log directory when it exits.
+            Console.Error.WriteLine($"{context}{Environment.NewLine}{exception}");
             signalFinished(exit_failure);
         }
 
