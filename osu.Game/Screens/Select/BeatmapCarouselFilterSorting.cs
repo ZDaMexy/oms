@@ -59,6 +59,7 @@ namespace osu.Game.Screens.Select
             {
                 var rulesetInstance = criteria.Ruleset?.CreateInstance();
                 var topLocalScores = requiresTopLocalScoreLookup(criteria.Sort) ? getTopLocalScores(criteria) : null;
+                Func<BeatmapInfo, double> getStars = beatmap => beatmap.GetResolvedStarRating(criteria.Ruleset, starRatings);
 
                 BeatmapItemsCount = itemList.Count;
 
@@ -70,19 +71,19 @@ namespace osu.Game.Screens.Select
                     if (groupedSets)
                     {
                         if (ab.BeatmapSet!.Equals(bb.BeatmapSet))
-                            return compareDifficulty(ab, bb, starRatings);
+                            return compareDifficulty(ab, bb, getStars);
 
                         // If we're grouping by sets, all fallback sorts need to be aggregates for the set.
-                        return compare(ab, bb, criteria.Sort, aggregate: true, rulesetInstance, topLocalScores, starRatings);
+                        return compare(ab, bb, criteria.Sort, aggregate: true, rulesetInstance, topLocalScores, getStars);
                     }
 
-                    return compare(ab, bb, criteria.Sort, aggregate: false, rulesetInstance, topLocalScores, starRatings);
+                    return compare(ab, bb, criteria.Sort, aggregate: false, rulesetInstance, topLocalScores, getStars);
                 })).ToList();
             }, cancellationToken).ConfigureAwait(false);
         }
 
         private static int compare(BeatmapInfo a, BeatmapInfo b, SortMode sort, bool aggregate, Ruleset? rulesetInstance, IReadOnlyDictionary<Guid, ScoreInfo>? topLocalScores,
-                                   IReadOnlyDictionary<Guid, double>? starRatings)
+                                   Func<BeatmapInfo, double> getStars)
         {
             int comparison;
 
@@ -108,8 +109,8 @@ namespace osu.Game.Screens.Select
 
                 case SortMode.Difficulty:
                     comparison = aggregate
-                        ? compareUsingAggregateMax(a, b, beatmap => beatmap.GetResolvedStarRating(starRatings))
-                        : a.GetResolvedStarRating(starRatings).CompareTo(b.GetResolvedStarRating(starRatings));
+                        ? compareUsingAggregateMax(a, b, getStars)
+                        : getStars(a).CompareTo(getStars(b));
                     break;
 
                 case SortMode.DateAdded:
@@ -176,12 +177,12 @@ namespace osu.Game.Screens.Select
             return comparison;
         }
 
-        private static int compareDifficulty(BeatmapInfo a, BeatmapInfo b, IReadOnlyDictionary<Guid, double>? starRatings)
+        private static int compareDifficulty(BeatmapInfo a, BeatmapInfo b, Func<BeatmapInfo, double> getStars)
         {
             int comparison = a.Ruleset.CompareTo(b.Ruleset);
 
             if (comparison == 0)
-                comparison = a.GetResolvedStarRating(starRatings).CompareTo(b.GetResolvedStarRating(starRatings));
+                comparison = getStars(a).CompareTo(getStars(b));
 
             return comparison;
         }

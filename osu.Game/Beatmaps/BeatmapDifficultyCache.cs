@@ -139,8 +139,7 @@ namespace osu.Game.Beatmaps
         {
             var bindable = new BindableStarDifficulty(beatmapInfo, cancellationToken)
             {
-                // Start with an approximate known value instead of zero.
-                Value = getInitialDifficulty(beatmapInfo, currentRuleset.Value, currentMods.Value)
+                Value = new StarDifficulty(BmsStarRatingResolver.IsManiaConversion(beatmapInfo, currentRuleset.Value) ? StarDifficulty.Unrated : beatmapInfo.StarRating, 0)
             };
 
             lock (bindableUpdateLock)
@@ -167,45 +166,19 @@ namespace osu.Game.Beatmaps
         /// </returns>
         public virtual Task<StarDifficulty?> GetDifficultyAsync(IBeatmapInfo beatmapInfo, IRulesetInfo? rulesetInfo = null, IEnumerable<Mod>? mods = null,
                                                                 CancellationToken cancellationToken = default, int computationDelay = 0)
-        {
-            // In the case that the user hasn't given us a ruleset, use the beatmap's default ruleset.
-            rulesetInfo ??= beatmapInfo.Ruleset;
+            => getLookup(beatmapInfo, rulesetInfo, mods, out var known) is { } lookup
+                ? GetAsync(lookup, cancellationToken, computationDelay)
+                : Task.FromResult(known);
 
-            if (tryGetImmediateDifficulty(beatmapInfo, rulesetInfo, mods, out var immediateDifficulty))
-                return Task.FromResult(immediateDifficulty);
-
-            var localBeatmapInfo = beatmapInfo as BeatmapInfo;
-            var localRulesetInfo = rulesetInfo as RulesetInfo;
-
-            // Difficulty can only be computed if the beatmap and ruleset are locally available.
-            if (localBeatmapInfo == null || localRulesetInfo == null)
-            {
-                // If not, fall back to the existing star difficulty (e.g. from an online source).
-                return Task.FromResult<StarDifficulty?>(new StarDifficulty(beatmapInfo.StarRating, (beatmapInfo as IBeatmapOnlineInfo)?.MaxCombo ?? 0));
-            }
-
-            return GetAsync(new DifficultyCacheLookup(localBeatmapInfo, localRulesetInfo, mods), cancellationToken, computationDelay);
-        }
-
+        /// <summary>
+        /// Returns true if no calculation is needed. A known conversion failure has no difficulty.
+        /// </summary>
         public bool TryGetCachedDifficulty(IBeatmapInfo beatmapInfo, out StarDifficulty? starDifficulty, IRulesetInfo? rulesetInfo = null, IEnumerable<Mod>? mods = null)
         {
-            // In the case that the user hasn't given us a ruleset, use the beatmap's default ruleset.
-            rulesetInfo ??= beatmapInfo.Ruleset;
-
-            if (tryGetImmediateDifficulty(beatmapInfo, rulesetInfo, mods, out starDifficulty))
+            if (getLookup(beatmapInfo, rulesetInfo, mods, out starDifficulty) is not { } lookup)
                 return true;
 
-            var localBeatmapInfo = beatmapInfo as BeatmapInfo;
-            var localRulesetInfo = rulesetInfo as RulesetInfo;
-
-            // Difficulty can only be computed if the beatmap and ruleset are locally available.
-            if (localBeatmapInfo == null || localRulesetInfo == null)
-            {
-                starDifficulty = new StarDifficulty(beatmapInfo.StarRating, (beatmapInfo as IBeatmapOnlineInfo)?.MaxCombo ?? 0);
-                return true;
-            }
-
-            return CheckExists(new DifficultyCacheLookup(localBeatmapInfo, localRulesetInfo, mods), out starDifficulty);
+            return CheckExists(lookup, out starDifficulty);
         }
 
         protected override Task<StarDifficulty?> ComputeValueAsync(DifficultyCacheLookup lookup, CancellationToken cancellationToken = default)
@@ -277,32 +250,43 @@ namespace osu.Game.Beatmaps
         private void updateBindable(BindableStarDifficulty bindable, IRulesetInfo? rulesetInfo, IEnumerable<Mod>? mods, int computationDelay = 0)
         {
             var linkedSource = CancellationTokenSource.CreateLinkedTokenSource(trackedUpdateCancellationSource.Token, bindable.CancellationToken);
-            linkedCancellationSources.Add(linkedSource);
             var cancellationToken = linkedSource.Token;
+            var pending = GetDifficultyAsync(bindable.BeatmapInfo, rulesetInfo, mods, cancellationToken, computationDelay);
 
-            // GetDifficultyAsync will fall back to existing data from IBeatmapInfo if not locally available
-            // (contrary to GetAsync)
-            GetDifficultyAsync(bindable.BeatmapInfo, rulesetInfo, mods, cancellationToken, computationDelay)
-                .ContinueWith(task =>
+            if (pending.IsCompletedSuccessfully)
+            {
+                linkedSource.Dispose();
+
+                if (!cancellationToken.IsCancellationRequested)
+                    bindable.Value = pending.GetResultSafely() ?? new StarDifficulty(StarDifficulty.Unrated, 0);
+
+                return;
+            }
+
+            if (BmsStarRatingResolver.IsManiaConversion(bindable.BeatmapInfo, rulesetInfo))
+                bindable.Value = new StarDifficulty(StarDifficulty.Unrated, 0);
+
+            linkedCancellationSources.Add(linkedSource);
+            pending.ContinueWith(task =>
+            {
+                // We're on a threadpool thread, but we should exit back to the update thread so consumers can safely handle value-changed events.
+                Schedule(() =>
                 {
-                    // We're on a threadpool thread, but we should exit back to the update thread so consumers can safely handle value-changed events.
-                    Schedule(() =>
+                    try
                     {
-                        try
+                        if (!cancellationToken.IsCancellationRequested && task.GetResultSafely() is StarDifficulty difficulty)
+                            bindable.Value = difficulty;
+                    }
+                    finally
+                    {
+                        lock (bindableUpdateLock)
                         {
-                            if (!cancellationToken.IsCancellationRequested && task.GetResultSafely() is StarDifficulty difficulty)
-                                bindable.Value = difficulty;
+                            if (linkedCancellationSources.Remove(linkedSource))
+                                linkedSource.Dispose();
                         }
-                        finally
-                        {
-                            lock (bindableUpdateLock)
-                            {
-                                if (linkedCancellationSources.Remove(linkedSource))
-                                    linkedSource.Dispose();
-                            }
-                        }
-                    });
-                }, CancellationToken.None);
+                    }
+                });
+            }, CancellationToken.None);
         }
 
         /// <summary>
@@ -442,42 +426,34 @@ namespace osu.Game.Beatmaps
             }
         }
 
-        private StarDifficulty getInitialDifficulty(IBeatmapInfo beatmapInfo, IRulesetInfo? rulesetInfo, IEnumerable<Mod>? mods)
-            => rulesetInfo != null && tryGetImmediateDifficulty(beatmapInfo, rulesetInfo, mods, out var initialDifficulty) && initialDifficulty != null
-                ? initialDifficulty.Value
-                : new StarDifficulty(beatmapInfo.StarRating, 0);
-
-        private static bool tryGetImmediateDifficulty(IBeatmapInfo beatmapInfo, IRulesetInfo rulesetInfo, IEnumerable<Mod>? mods, out StarDifficulty? starDifficulty)
+        private static DifficultyCacheLookup? getLookup(IBeatmapInfo beatmap, IRulesetInfo? ruleset, IEnumerable<Mod>? mods, out StarDifficulty? known)
         {
-            if (rulesetInfo.ShortName == beatmapInfo.Ruleset.ShortName
-                && BmsStarRatingResolver.IsBmsBeatmap(beatmapInfo))
+            ruleset ??= beatmap.Ruleset;
+            known = null;
+
+            if (BmsStarRatingResolver.IsBmsBeatmap(beatmap) && ruleset.ShortName == beatmap.Ruleset.ShortName)
             {
-                starDifficulty = new StarDifficulty(BmsStarRatingResolver.ResolveOrDefault(beatmapInfo), (beatmapInfo as IBeatmapOnlineInfo)?.MaxCombo ?? 0);
-                return true;
+                known = StarDifficulty.FromPlayLevel(BmsStarRatingResolver.ResolveOrDefault(beatmap), (beatmap as IBeatmapOnlineInfo)?.MaxCombo ?? 0);
+                return null;
             }
 
-            if (canUsePersistedConvertedStarRating(beatmapInfo, rulesetInfo, mods))
+            if (canUsePersistedConvertedStarRating(beatmap, ruleset, mods)
+                && BmsPersistedMetadataResolver.TryGetConvertedStarRatingState(beatmap.Metadata as BeatmapMetadata, ruleset, out double? rating))
             {
-                if (BmsStarRatingResolver.TryResolvePersistedConvertedStarRating(beatmapInfo, rulesetInfo, out double persistedConvertedStarRating))
-                {
-                    starDifficulty = new StarDifficulty(persistedConvertedStarRating, (beatmapInfo as IBeatmapOnlineInfo)?.MaxCombo ?? 0);
-                    return true;
-                }
+                if (rating.HasValue)
+                    known = new StarDifficulty(rating.Value, (beatmap as IBeatmapOnlineInfo)?.MaxCombo ?? 0);
 
-                // Even when we couldn't resolve a successful converted star, if the persisted state is "current" then
-                // the beatmap is known to have failed conversion (e.g., exceeded DifficultyCalculator's internal 10-second
-                // budget). Return a fallback synchronously so the carousel never queues another async compute that would
-                // re-hit the same slow conversion path on every filter operation requiring star-range lookup.
-                if (beatmapInfo.Metadata is BeatmapMetadata metadata
-                    && BmsPersistedMetadataResolver.HasCurrentConvertedStarRatingState(metadata, rulesetInfo))
-                {
-                    starDifficulty = new StarDifficulty(beatmapInfo.StarRating, (beatmapInfo as IBeatmapOnlineInfo)?.MaxCombo ?? 0);
-                    return true;
-                }
+                return null;
             }
 
-            starDifficulty = null;
-            return false;
+            if (beatmap is BeatmapInfo localBeatmap && ruleset is RulesetInfo localRuleset)
+                return new DifficultyCacheLookup(localBeatmap, localRuleset, mods);
+
+            // An online rating belongs to the source ruleset. BMS PLAYLEVEL is never a mania rating.
+            if (!BmsStarRatingResolver.IsManiaConversion(beatmap, ruleset))
+                known = new StarDifficulty(beatmap.StarRating, (beatmap as IBeatmapOnlineInfo)?.MaxCombo ?? 0);
+
+            return null;
         }
 
         /// <summary>
@@ -593,8 +569,7 @@ namespace osu.Game.Beatmaps
         }
 
         private static bool canUsePersistedConvertedStarRating(IBeatmapInfo beatmapInfo, IRulesetInfo rulesetInfo, IEnumerable<Mod>? mods)
-            => BmsStarRatingResolver.IsBmsBeatmap(beatmapInfo)
-               && BmsPersistedMetadataResolver.SupportsConvertedStarRatings(rulesetInfo)
+            => BmsStarRatingResolver.IsManiaConversion(beatmapInfo, rulesetInfo)
                && (mods == null || !mods.Any());
 
         /// <summary>

@@ -115,8 +115,10 @@ namespace osu.Game.Beatmaps
             return beatmap.Ruleset.ShortName != ruleset.ShortName && beatmap.AllowGameplayWithRuleset(ruleset, allowConversion);
         }
 
-        public static double GetResolvedStarRating(this BeatmapInfo beatmap, IReadOnlyDictionary<Guid, double>? resolvedStarRatings)
-            => resolvedStarRatings != null && resolvedStarRatings.TryGetValue(beatmap.ID, out double starRating) ? starRating : beatmap.StarRating;
+        public static double GetResolvedStarRating(this BeatmapInfo beatmap, IRulesetInfo? targetRuleset, IReadOnlyDictionary<Guid, double>? resolvedStarRatings = null)
+            => resolvedStarRatings != null && resolvedStarRatings.TryGetValue(beatmap.ID, out double starRating)
+                ? starRating
+                : BmsStarRatingResolver.ResolveForDisplay(beatmap, targetRuleset);
 
         /// <summary>
         /// Get the beatmap info page URL, or <c>null</c> if unavailable.

@@ -61,7 +61,7 @@ namespace osu.Game.Beatmaps.Drawables
         private IRulesetStore rulesets { get; set; } = null!;
 
         /// <summary>
-        /// Creates a new <see cref="DifficultyIcon"/>. Will use provided beatmap's <see cref="BeatmapInfo.StarRating"/> for initial value.
+        /// Creates a new <see cref="DifficultyIcon"/> with the rating for the displayed ruleset.
         /// </summary>
         /// <param name="beatmap">The beatmap to be displayed in the tooltip, and to be used for the initial star rating value.</param>
         /// <param name="mods">An array of mods to account for in the calculations</param>
@@ -72,7 +72,7 @@ namespace osu.Game.Beatmaps.Drawables
             this.mods = mods;
             this.ruleset = ruleset ?? beatmap.Ruleset;
 
-            Current.Value = new StarDifficulty(beatmap.StarRating, 0);
+            Current.Value = new StarDifficulty(BmsStarRatingResolver.ResolveForDisplay(beatmap, this.ruleset), 0);
 
             AutoSizeAxes = Axes.Both;
             InternalChild = iconContainer = new Container { Size = new Vector2(20f) };

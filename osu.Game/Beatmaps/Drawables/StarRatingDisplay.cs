@@ -147,8 +147,11 @@ namespace osu.Game.Beatmaps.Drawables
             Current.BindValueChanged(c =>
             {
                 if (animated)
-                    // Animation roughly matches `StarCounter`'s implementation.
-                    this.TransformBindableTo(displayedStars, c.NewValue.Stars, 100 + 80 * Math.Abs(c.NewValue.Stars - c.OldValue.Stars), Easing.OutQuint);
+                {
+                    bool sameScale = c.OldValue.IsPlayLevel == c.NewValue.IsPlayLevel && c.OldValue.Stars >= 0 && c.NewValue.Stars >= 0;
+                    double duration = sameScale ? 100 + 80 * Math.Abs(c.NewValue.Stars - c.OldValue.Stars) : 0;
+                    this.TransformBindableTo(displayedStars, c.NewValue.Stars, duration, Easing.OutQuint);
+                }
                 else
                     displayedStars.Value = c.NewValue.Stars;
             });

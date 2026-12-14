@@ -162,8 +162,8 @@ namespace osu.Game.Screens.Select
                                                    .Except([Beatmap.Value])
                                                    .Where(b => b.AllowGameplayWithRuleset(ruleset.Value, allowConvertedBeatmaps))
                                                    .Where(b => BeatmapCarouselFilterMatching.MatchesBmsPlayMode(b, mode))
-                                                   .Select(b => getResolvedStarRating(b))
-                                                   .OrderBy(starRating => starRating)
+                                                   .Select(b => b.GetResolvedStarRating(ruleset.Value))
+                                                   .Order()
                                                    .ToList();
                 this.FadeTo(otherStarDifficulties.Count > 0 ? 1 : 0, transition_duration, Easing.OutQuint);
 
@@ -228,12 +228,6 @@ namespace osu.Game.Screens.Select
                     }
                 }
             }
-
-            private double getResolvedStarRating(BeatmapInfo beatmap)
-                => beatmap.RequiresRulesetSpecificStarRating(ruleset.Value, allowConvertedBeatmaps)
-                   && BmsStarRatingResolver.TryResolvePersistedConvertedStarRating(beatmap, ruleset.Value, out double persistedConvertedStarRating)
-                    ? persistedConvertedStarRating
-                    : beatmap.StarRating;
 
             protected override bool OnMouseDown(MouseDownEvent e)
             {

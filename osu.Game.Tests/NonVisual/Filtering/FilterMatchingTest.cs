@@ -321,6 +321,26 @@ namespace osu.Game.Tests.NonVisual.Filtering
         }
 
         [Test]
+        public void TestUnratedConversionRequiresAnActualRatingForStarFilters()
+        {
+            var chart = getExampleBeatmap();
+            chart.Ruleset = new RulesetInfo { ShortName = BmsStarRatingResolver.RulesetShortName };
+            chart.StarRating = 46;
+            var criteria = new FilterCriteria { Ruleset = new RulesetInfo { ShortName = "mania" }, AllowConvertedBeatmaps = true };
+            var failed = new Dictionary<Guid, double> { [chart.ID] = -1 };
+
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria, failed), Is.True);
+            criteria.StarDifficulty.Min = 30;
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.False);
+            criteria.StarDifficulty = new FilterCriteria.OptionalRange<double> { Max = 5 };
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria, failed), Is.False);
+            criteria.StarDifficulty = default;
+            criteria.UserStarDifficulty.Max = 5;
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria, failed), Is.False);
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria, new Dictionary<Guid, double> { [chart.ID] = 0 }), Is.True);
+        }
+
+        [Test]
         public void TestCriteriaMatchingUsesResolvedConvertedStarRating()
         {
             var exampleBeatmapInfo = getExampleBeatmap();

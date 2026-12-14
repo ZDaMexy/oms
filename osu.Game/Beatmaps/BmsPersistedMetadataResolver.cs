@@ -68,44 +68,18 @@ namespace osu.Game.Beatmaps
             return entries;
         }
 
-        public static bool TryGetConvertedStarRating(BeatmapMetadata? metadata, IRulesetInfo ruleset, out double starRating)
-        {
-            ArgumentNullException.ThrowIfNull(ruleset);
-
-            starRating = default;
-
-            if (!tryGetCurrentConvertedStarRating(metadata, ruleset, out var persistedRating))
-                return false;
-
-            var currentRating = persistedRating!;
-
-            if (currentRating.Failed)
-                return false;
-
-            starRating = currentRating.StarRating;
-            return true;
-        }
-
         public static bool HasCurrentConvertedStarRatingState(BeatmapMetadata? metadata, IRulesetInfo ruleset)
-        {
-            ArgumentNullException.ThrowIfNull(ruleset);
-
-            return tryGetCurrentConvertedStarRating(metadata, ruleset, out _);
-        }
+            => TryGetConvertedStarRatingState(metadata, ruleset, out _);
 
         public static bool SupportsConvertedStarRatings(IRulesetInfo ruleset)
-        {
-            ArgumentNullException.ThrowIfNull(ruleset);
-
-            return supportsConvertedStarRatings(ruleset);
-        }
+            => string.Equals(ruleset.ShortName, supported_converted_ruleset, StringComparison.Ordinal);
 
         public static void SetConvertedStarRating(BeatmapMetadata metadata, IRulesetInfo ruleset, double starRating, int difficultyVersion)
         {
             ArgumentNullException.ThrowIfNull(metadata);
             ArgumentNullException.ThrowIfNull(ruleset);
 
-            if (!supportsConvertedStarRatings(ruleset))
+            if (!SupportsConvertedStarRatings(ruleset))
                 return;
 
             setConvertedStarRating(metadata, ruleset, starRating, difficultyVersion, failed: false);
@@ -116,7 +90,7 @@ namespace osu.Game.Beatmaps
             ArgumentNullException.ThrowIfNull(metadata);
             ArgumentNullException.ThrowIfNull(ruleset);
 
-            if (!supportsConvertedStarRatings(ruleset))
+            if (!SupportsConvertedStarRatings(ruleset))
                 return;
 
             setConvertedStarRating(metadata, ruleset, 0, difficultyVersion, failed: true);
@@ -150,16 +124,19 @@ namespace osu.Game.Beatmaps
                 parsedDataCache.TryRemove(previousJson, out _);
         }
 
-        private static bool tryGetCurrentConvertedStarRating(BeatmapMetadata? metadata, IRulesetInfo ruleset, out BmsPersistedConvertedStarRating? persistedRating)
+        /// <summary>
+        /// A current failure is a cache hit with no usable rating. Only missing or stale entries need calculation.
+        /// </summary>
+        public static bool TryGetConvertedStarRatingState(BeatmapMetadata? metadata, IRulesetInfo ruleset, out double? starRating)
         {
-            persistedRating = null;
+            starRating = null;
 
-            if (!supportsConvertedStarRatings(ruleset) || ruleset is not RulesetInfo localRuleset)
+            if (ruleset is not RulesetInfo localRuleset || !SupportsConvertedStarRatings(ruleset))
                 return false;
 
             var convertedStarRatings = getPersistedData(metadata)?.ConvertedStarRatings;
 
-            if (convertedStarRatings == null || !convertedStarRatings.TryGetValue(ruleset.ShortName, out persistedRating))
+            if (convertedStarRatings == null || !convertedStarRatings.TryGetValue(ruleset.ShortName, out var persistedRating))
                 return false;
 
             if (persistedRating.ConversionVersion != current_bms_to_mania_conversion_version)
@@ -173,6 +150,9 @@ namespace osu.Game.Beatmaps
             // and DEVELOPMENT_PLAN K10-B for the reasoning if this assumption ever needs to be revisited.
             if (persistedRating.DifficultyVersion != localRuleset.LastAppliedDifficultyVersion)
                 return false;
+
+            if (!persistedRating.Failed)
+                starRating = persistedRating.StarRating;
 
             return true;
         }
@@ -210,9 +190,6 @@ namespace osu.Game.Beatmaps
             parsedDataCache[json] = parsed;
             return parsed;
         }
-
-        private static bool supportsConvertedStarRatings(IRulesetInfo ruleset)
-            => string.Equals(ruleset.ShortName, supported_converted_ruleset, StringComparison.Ordinal);
     }
 
     internal class BmsPersistedMetadataData

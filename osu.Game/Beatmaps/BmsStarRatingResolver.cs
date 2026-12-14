@@ -62,6 +62,17 @@ namespace osu.Game.Beatmaps
             return TryParsePlayLevel(BmsPersistedMetadataResolver.GetChartMetadata(metadata)?.PlayLevel, out starRating);
         }
 
+        internal static bool IsManiaConversion(IBeatmapInfo beatmapInfo, IRulesetInfo? targetRuleset)
+            => targetRuleset != null && BmsPersistedMetadataResolver.SupportsConvertedStarRatings(targetRuleset) && IsBmsBeatmap(beatmapInfo);
+
+        internal static double ResolveForDisplay(IBeatmapInfo beatmapInfo, IRulesetInfo? targetRuleset)
+        {
+            if (!IsManiaConversion(beatmapInfo, targetRuleset))
+                return beatmapInfo.StarRating;
+
+            return TryResolvePersistedConvertedStarRating(beatmapInfo, targetRuleset!, out double stars) ? stars : StarDifficulty.Unrated;
+        }
+
         public static bool TryResolvePersistedConvertedStarRating(IBeatmapInfo beatmapInfo, IRulesetInfo targetRuleset, out double starRating)
         {
             ArgumentNullException.ThrowIfNull(beatmapInfo);
@@ -73,7 +84,9 @@ namespace osu.Game.Beatmaps
                 return false;
             }
 
-            return BmsPersistedMetadataResolver.TryGetConvertedStarRating(metadata, targetRuleset, out starRating);
+            BmsPersistedMetadataResolver.TryGetConvertedStarRatingState(metadata, targetRuleset, out var rating);
+            starRating = rating.GetValueOrDefault();
+            return rating.HasValue;
         }
 
         public static double ResolveOrDefault(BeatmapMetadata? metadata)

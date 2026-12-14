@@ -942,70 +942,40 @@ namespace osu.Game.Screens.Select
 
         private async Task<IReadOnlyDictionary<Guid, double>> getEffectiveStarRatingsStrict(IEnumerable<BeatmapInfo> beatmaps, FilterCriteria criteria, CancellationToken cancellationToken)
         {
-            var beatmapsRequiringLookup = getBeatmapsRequiringEffectiveStarRatings(beatmaps, criteria);
+            var missing = new List<BeatmapInfo>();
+            var ratings = getCachedStarRatings(beatmaps, criteria, missing);
 
-            if (beatmapsRequiringLookup.Count == 0)
-                return new Dictionary<Guid, double>();
+            if (missing.Count == 0)
+                return ratings;
 
-            // Sync-first pass: for beatmaps that are immediately resolvable (the dominant case once the persisted converted
-            // star backfill has completed for a large BMS library), avoid allocating one async lambda + state machine + Task
-            // per beatmap. Tens of thousands of `Task.FromResult` awaits is the dominant cost otherwise and makes restricted
-            // star-range filter slider updates feel like infinite loading on huge libraries.
-            var resolvedStarRatings = new Dictionary<Guid, double>(beatmapsRequiringLookup.Count);
-            List<BeatmapInfo>? beatmapsRequiringAsync = null;
+            // Only a numeric range needs to wait for the remaining conversions.
+            var results = await Task.WhenAll(missing.Select(beatmap => difficultyCache.GetDifficultyAsync(beatmap, criteria.Ruleset, null, cancellationToken))).ConfigureAwait(false);
 
-            foreach (var beatmap in beatmapsRequiringLookup)
-            {
-                if (difficultyCache.TryGetCachedDifficulty(beatmap, out var starDifficulty, criteria.Ruleset, null))
-                    resolvedStarRatings[beatmap.ID] = starDifficulty?.Stars ?? beatmap.StarRating;
-                else
-                    (beatmapsRequiringAsync ??= new List<BeatmapInfo>()).Add(beatmap);
-            }
+            for (int i = 0; i < results.Length; i++)
+                ratings[missing[i].ID] = results[i]?.Stars ?? StarDifficulty.Unrated;
 
-            // Async pass only for beatmaps that genuinely need a background compute (no persisted converted star yet).
-            if (beatmapsRequiringAsync != null)
-            {
-                var asyncResults = await Task.WhenAll(beatmapsRequiringAsync.Select(async beatmap =>
-                {
-                    var starDifficulty = await difficultyCache.GetDifficultyAsync(beatmap, criteria.Ruleset, null, cancellationToken).ConfigureAwait(false);
-                    return new KeyValuePair<Guid, double>(beatmap.ID, starDifficulty?.Stars ?? beatmap.StarRating);
-                })).ConfigureAwait(false);
-
-                foreach (var pair in asyncResults)
-                    resolvedStarRatings[pair.Key] = pair.Value;
-            }
-
-            return resolvedStarRatings;
+            return ratings;
         }
 
         private Task<IReadOnlyDictionary<Guid, double>> getEffectiveStarRatingsNonBlocking(IEnumerable<BeatmapInfo> beatmaps, FilterCriteria criteria, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyDictionary<Guid, double>>(getCachedStarRatings(beatmaps, criteria));
+
+        private Dictionary<Guid, double> getCachedStarRatings(IEnumerable<BeatmapInfo> beatmaps, FilterCriteria criteria, List<BeatmapInfo>? missing = null)
         {
-            var beatmapsRequiringLookup = getBeatmapsRequiringEffectiveStarRatings(beatmaps, criteria);
+            var ratings = new Dictionary<Guid, double>();
 
-            if (beatmapsRequiringLookup.Count == 0)
-                return Task.FromResult<IReadOnlyDictionary<Guid, double>>(new Dictionary<Guid, double>());
-
-            var resolvedStarRatings = new Dictionary<Guid, double>(beatmapsRequiringLookup.Count);
-            _ = new List<BeatmapInfo>();
-
-            foreach (var beatmap in beatmapsRequiringLookup)
+            foreach (var beatmap in beatmaps)
             {
-                if (difficultyCache.TryGetCachedDifficulty(beatmap, out var starDifficulty, criteria.Ruleset, null))
-                    resolvedStarRatings[beatmap.ID] = starDifficulty?.Stars ?? beatmap.StarRating;
+                if (!beatmap.RequiresRulesetSpecificStarRating(criteria.Ruleset, criteria.AllowConvertedBeatmaps) || !ratings.TryAdd(beatmap.ID, StarDifficulty.Unrated))
+                    continue;
+
+                if (difficultyCache.TryGetCachedDifficulty(beatmap, out var difficulty, criteria.Ruleset))
+                    ratings[beatmap.ID] = difficulty?.Stars ?? StarDifficulty.Unrated;
+                else
+                    missing?.Add(beatmap);
             }
 
-            return Task.FromResult<IReadOnlyDictionary<Guid, double>>(resolvedStarRatings);
-        }
-
-        private static List<BeatmapInfo> getBeatmapsRequiringEffectiveStarRatings(IEnumerable<BeatmapInfo> beatmaps, FilterCriteria criteria)
-        {
-            if (criteria.Ruleset == null)
-                return new List<BeatmapInfo>();
-
-            return beatmaps.Where(beatmap => beatmap.RequiresRulesetSpecificStarRating(criteria.Ruleset, criteria.AllowConvertedBeatmaps))
-                          .GroupBy(beatmap => beatmap.ID)
-                          .Select(group => group.First())
-                          .ToList();
+            return ratings;
         }
 
         private void queueEffectiveStarWarmup(List<BeatmapInfo> beatmaps, FilterCriteria criteria)

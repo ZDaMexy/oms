@@ -94,9 +94,13 @@ namespace osu.Game.Screens.Select
 
             if (!match) return false;
 
-            double resolvedStarRating = beatmap.GetResolvedStarRating(starRatings);
+            if (criteria.StarDifficulty.HasFilter || criteria.UserStarDifficulty.HasFilter)
+            {
+                double stars = beatmap.GetResolvedStarRating(criteria.Ruleset, starRatings);
+                if (stars < 0 || !criteria.StarDifficulty.IsInRange(stars.FloorToDecimalDigits(2)) || !criteria.UserStarDifficulty.IsInRange(stars))
+                    return false;
+            }
 
-            match &= !criteria.StarDifficulty.HasFilter || criteria.StarDifficulty.IsInRange(resolvedStarRating.FloorToDecimalDigits(2));
             match &= !criteria.ApproachRate.HasFilter || criteria.ApproachRate.IsInRange(beatmap.Difficulty.ApproachRate);
             match &= !criteria.DrainRate.HasFilter || criteria.DrainRate.IsInRange(beatmap.Difficulty.DrainRate);
             match &= !criteria.CircleSize.HasFilter || criteria.CircleSize.IsInRange(beatmap.Difficulty.CircleSize);
@@ -160,8 +164,6 @@ namespace osu.Game.Screens.Select
                     }
                 }
             }
-
-            match &= !criteria.UserStarDifficulty.HasFilter || criteria.UserStarDifficulty.IsInRange(resolvedStarRating);
 
             if (!match) return false;
 

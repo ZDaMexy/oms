@@ -9,6 +9,17 @@ namespace osu.Game.Beatmaps
     public readonly struct StarDifficulty
     {
         /// <summary>
+        /// Display value for a chart with no usable rating. Zero is a valid calculated difficulty.
+        /// </summary>
+        public const double Unrated = -1;
+
+        // Author-defined levels and calculated stars use different scales.
+        internal bool IsPlayLevel { get; private init; }
+
+        internal static StarDifficulty FromPlayLevel(double level, int maxCombo)
+            => new StarDifficulty(level, maxCombo) { IsPlayLevel = true };
+
+        /// <summary>
         /// The star difficulty rating for the given beatmap.
         /// </summary>
         public readonly double Stars;

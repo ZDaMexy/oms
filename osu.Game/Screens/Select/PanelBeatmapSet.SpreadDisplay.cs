@@ -157,10 +157,10 @@ namespace osu.Game.Screens.Select
                     int overflowHidden = 0;
                     bool? lastBeatmapVisible = null;
 
-                    foreach (var beatmap in rulesetGrouping.OrderBy(getResolvedStarRating))
+                    var difficulties = rulesetGrouping.Select(b => (Beatmap: b, Stars: b.GetResolvedStarRating(ruleset.Value)));
+                    foreach (var (beatmap, starRating) in difficulties.OrderBy(d => d.Stars))
                     {
                         bool visible = VisibleBeatmaps.Value?.Contains(beatmap) != false;
-                        double starRating = getResolvedStarRating(beatmap);
 
                         if ((visible && showVisible) || (!visible && showHidden))
                         {
@@ -213,12 +213,6 @@ namespace osu.Game.Screens.Select
                 Action = () => songSelect?.ScopeToBeatmapSet(BeatmapSet.Value);
                 updateEnabled();
             }
-
-            private double getResolvedStarRating(BeatmapInfo beatmap)
-                => beatmap.RequiresRulesetSpecificStarRating(ruleset.Value, allowConvertedBeatmaps)
-                   && BmsStarRatingResolver.TryResolvePersistedConvertedStarRating(beatmap, ruleset.Value, out double persistedConvertedStarRating)
-                    ? persistedConvertedStarRating
-                    : beatmap.StarRating;
 
             private void updateEnabled()
             {

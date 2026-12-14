@@ -38,6 +38,19 @@ namespace osu.Game.Tests.Visual.Ranking
         }
 
         [Test]
+        public void TestFailedConversionKeepsLevelInNameOnly()
+        {
+            var score = createBmsScore();
+            score.Ruleset = new ManiaRuleset().RulesetInfo;
+            BmsPersistedMetadataResolver.SetConvertedStarRatingFailure(score.BeatmapInfo.Metadata, score.Ruleset, score.Ruleset.LastAppliedDifficultyVersion);
+            addPanelStep(score);
+            AddUntilStep("expanded", () => content?.IsLoaded == true);
+            AddAssert("no source level as stars", () => !content.ChildrenOfType<StarRatingDisplay>().Single().IsPresent);
+            AddAssert("no rating in tooltip", () => content.ChildrenOfType<DifficultyIcon>().Single().TooltipType == DifficultyIconTooltipType.None);
+            AddAssert("author's level still in chart name", () => hasLabel("[9K] Bloom · HYPER 46"));
+        }
+
+        [Test]
         public void TestConvertedBmsChartShowsScoreRulesetDifficulty()
         {
             var score = createBmsScore();

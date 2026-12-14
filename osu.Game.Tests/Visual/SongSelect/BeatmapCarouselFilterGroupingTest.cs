@@ -367,8 +367,9 @@ namespace osu.Game.Tests.Visual.SongSelect
             assertTotal(results, total);
         }
 
-        [Test]
-        public async Task TestGroupingByDifficultyUsesResolvedConvertedStarRating()
+        [TestCase(3.2, "3 Stars")]
+        [TestCase(-1, "Unrated")]
+        public async Task TestGroupingByDifficultyUsesResolvedConvertedStarRating(double stars, string group)
         {
             int total = 0;
             var maniaRuleset = new ManiaRuleset().RulesetInfo;
@@ -387,10 +388,10 @@ namespace osu.Game.Tests.Visual.SongSelect
                 AllowConvertedBeatmaps = true,
             }, beatmapSets, new Dictionary<Guid, double>
             {
-                [convertedBeatmapSet.Beatmaps[0].ID] = 3.2,
+                [beatmap.ID] = stars,
             });
 
-            assertGroup(results, 0, "3 Stars", convertedBeatmapSet.Beatmaps, ref total);
+            assertGroup(results, 0, group, convertedBeatmapSet.Beatmaps, ref total);
             assertTotal(results, total);
         }
 

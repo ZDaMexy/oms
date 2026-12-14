@@ -5,8 +5,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using osu.Framework.Bindables;
+using osu.Framework.Extensions;
 using osu.Game.Beatmaps;
+using osu.Game.Beatmaps.Drawables;
 using osu.Game.Rulesets;
+using osu.Game.Rulesets.Bms;
 using osu.Game.Rulesets.Mania;
 using osu.Game.Rulesets.Mods;
 
@@ -15,6 +18,71 @@ namespace osu.Game.Tests.Visual.SongSelect
     public partial class TestSceneDifficultyCacheInvalidation : OsuTestScene
     {
         protected override Ruleset CreateRuleset() => new ManiaRuleset();
+
+        [Test]
+        public void TestFailedConversionIsKnownWithoutAStarRating()
+        {
+            var chart = new BeatmapInfo(new BmsRuleset().RulesetInfo) { StarRating = 46 };
+            BeatmapDifficultyCache cache = null!;
+            IBindable<StarDifficulty> display = null!;
+
+            AddStep("record failed conversion", () =>
+            {
+                Add(cache = new BeatmapDifficultyCache());
+                BmsPersistedMetadataResolver.SetConvertedStarRatingFailure(chart.Metadata, Ruleset.Value, Ruleset.Value.LastAppliedDifficultyVersion);
+                display = cache.GetBindableDifficulty(chart);
+            });
+            AddAssert("failure is final for this version", () => cache.TryGetCachedDifficulty(chart, out var result, Ruleset.Value) && result == null);
+            AddAssert("no calculation or source level on retry", () =>
+            {
+                var retry = cache.GetDifficultyAsync(chart, Ruleset.Value);
+                return retry.IsCompletedSuccessfully && retry.GetResultSafely() == null;
+            });
+            AddAssert("unrated in mania", () => display.Value.Stars < 0);
+            AddAssert("native level unchanged", () => cache.TryGetCachedDifficulty(chart, out var native) && native?.Stars == 46);
+            AddStep("switch to source", () => Ruleset.Value = chart.Ruleset);
+            AddUntilStep("level restored", () => display.Value.Stars == 46);
+            AddStep("switch back to conversion", () => Ruleset.Value = new ManiaRuleset().RulesetInfo);
+            AddUntilStep("level cleared", () => display.Value.Stars < 0);
+        }
+
+        [Test]
+        public void TestSwitchFromSourceLevelToConvertedStarsIsImmediate()
+        {
+            var chart = new BeatmapInfo(new BmsRuleset().RulesetInfo) { StarRating = 46 };
+            var mania = new ManiaRuleset().RulesetInfo;
+            BmsPersistedMetadataResolver.SetConvertedStarRating(chart.Metadata, mania, 3.25, mania.LastAppliedDifficultyVersion);
+            StarRatingDisplay display = null!;
+            AddStep("show source level", () =>
+            {
+                Ruleset.Value = chart.Ruleset;
+                var cache = new BeatmapDifficultyCache();
+                Add(cache);
+                Add(display = new StarRatingDisplay(default, animated: true)
+                {
+                    Current = (Bindable<StarDifficulty>)cache.GetBindableDifficulty(chart)
+                });
+            });
+            AddUntilStep("native level", () => display.DisplayedStars.Value == 46);
+            AddStep("return to mania", () => Ruleset.Value = mania);
+            AddUntilStep("conversion available", () => display.Current.Value.Stars == 3.25);
+            AddAssert("no animation between incompatible units", () => display.DisplayedStars.Value == 3.25);
+        }
+
+        [Test]
+        public void TestPendingConversionDoesNotAnimateFromSourceLevel()
+        {
+            ControlledDifficultyCache cache = null!;
+            IBindable<StarDifficulty> display = null!;
+            AddStep("start conversion", () =>
+            {
+                Add(cache = new ControlledDifficultyCache());
+                display = cache.GetBindableDifficulty(new BeatmapInfo(new BmsRuleset().RulesetInfo) { StarRating = 46 });
+            });
+            AddAssert("no rating yet", () => display.Value.Stars < 0);
+            AddStep("publish mania difficulty", () => cache.FirstResult.SetResult(new StarDifficulty(3.25, 0)));
+            AddUntilStep("show conversion", () => display.Value.Stars == 3.25);
+        }
 
         [Test]
         public void TestFirstCalculationCannotOverwriteNewerDifficulty()

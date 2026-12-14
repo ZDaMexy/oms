@@ -5,6 +5,8 @@
 
 ## 当前阶段
 
+2026-12-14，[转谱星级缺失与切换](CHANGELOG.md#2026-12-14-转谱星级缺失与切换)已复核。未算出或本版本计算失败时保留原等级说明，星数为短横线，不落入数值筛选。原谱与转谱间切换直接显示各自读数。
+
 2026-12-14，同一张《Crisp Day》HYPER 46 用 PMS 与 osu!mania 分别从官网定位串选歌到整曲 Autoplay 结算。标题、作者给的难度名、9K 和原谱 MD5 一致，等级与星级各按玩法显示。首导完成时尚无这张谱的转谱星级，进入选歌后可用。见[两次对照与范围](CHANGELOG.md#2026-12-14-同谱两种玩法)。
 
 2026-12-10，Ginger Rush 的 `Crisp Day` 原包在旧宿主下载完整后，三张标准 PMS 因第二侧通道被跳过。修正后 EX9 首次下载入库，选歌与整曲 Autoplay 结算保留原 MD5，实际得到 1,060 连击、EX 2,120。逐轨结果、固定 beatoraja 0.8.9 对照和窗口回执见[标准 PMS 原谱](CHANGELOG.md#标准-pms-原谱)。
@@ -60,7 +62,7 @@ K1–K12 主体已阶段性收口：解析 authority、主要控制事件、proj
 
 ## 下一检查点
 
-1. 按[展示复核](DEVELOPMENT_PLAN.md#1-public-surface-收尾)检查尚无星级时的筛选及其余键型，保留人工体验门。
+1. 按[展示复核](DEVELOPMENT_PLAN.md#1-public-surface-收尾)检查其余键型和稀疏谱的键型确认，保留人工体验门。
 2. 仅由真实谱证据驱动 special LN/control-event follow-up，并同步格式参考与约束。
 3. 新 keymode evidence 只允许在 parser authority 内 additive 扩展，并保持无证据/冲突 fail-closed。
 4. 继续保持 parser/converter focused + BMS full gate；涉及转谱或键音链时加 mania relevant 与真实 shared-store focused。

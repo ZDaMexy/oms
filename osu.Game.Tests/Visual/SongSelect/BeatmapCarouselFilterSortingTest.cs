@@ -263,6 +263,8 @@ namespace osu.Game.Tests.Visual.SongSelect
             easierBeatmap.StarRating = 1;
             harderBeatmap.Ruleset = new RulesetInfo { ShortName = BmsStarRatingResolver.RulesetShortName };
             harderBeatmap.StarRating = 2;
+            BmsPersistedMetadataResolver.SetConvertedStarRating(easierBeatmap.Metadata, maniaRuleset, 8, maniaRuleset.LastAppliedDifficultyVersion);
+            BmsPersistedMetadataResolver.SetConvertedStarRating(harderBeatmap.Metadata, maniaRuleset, 3, maniaRuleset.LastAppliedDifficultyVersion);
 
             var results = (await runSorting(new FilterCriteria
             {
@@ -280,7 +282,7 @@ namespace osu.Game.Tests.Visual.SongSelect
             })).ToList();
 
             Assert.That(lookupCount, Is.Zero);
-            Assert.That(results.Select(beatmap => beatmap.ID), Is.EqualTo(new[] { easierBeatmap.ID, harderBeatmap.ID }));
+            Assert.That(results.Select(beatmap => beatmap.ID), Is.EqualTo(new[] { harderBeatmap.ID, easierBeatmap.ID }));
         }
 
         private static async Task<IEnumerable<BeatmapInfo>> runSorting(SortMode sort, List<BeatmapSetInfo> beatmapSets)
