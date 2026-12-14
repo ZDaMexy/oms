@@ -89,11 +89,12 @@ namespace osu.Game.Rulesets.Bms.Tests
                                                                          && !shows("与已启用的难度表一致") && checkButton().Enabled.Value);
             AddStep("check disabled source", () => checkButton().TriggerClick());
             AddUntilStep("disabled source identified", () => shows("#1（未启用）") && shows("请启用"));
-            AddStep("change selected chart", () =>
+            AddStep("change the second chart before selecting it", () =>
             {
+                // Selection starts loading the file immediately. Finish the external edit before opening it.
+                File.AppendAllText(Path.Combine(folder, "second.bme"), "\n");
                 checkButton().TriggerClick();
                 Beatmap.Value = Beatmaps.GetWorkingBeatmap(Beatmaps.GetAllUsableBeatmapSets().Single().Beatmaps.Single(b => b.LocalFilePath == "second.bme"), true);
-                File.AppendAllText(Path.Combine(folder, "second.bme"), "\n");
             });
             AddUntilStep("previous result hidden", () => checkButton().Enabled.Value && !shows("请启用"));
             AddStep("check changed source", () => checkButton().TriggerClick());
