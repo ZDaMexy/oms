@@ -14,7 +14,6 @@ using osu.Framework.Platform;
 using osu.Game.Database;
 using SharpCompress.Compressors;
 using SharpCompress.Compressors.BZip2;
-using SQLitePCL;
 
 namespace osu.Game.Beatmaps
 {
@@ -33,17 +32,6 @@ namespace osu.Game.Beatmaps
 
         public LocalCachedBeatmapMetadataSource(Storage storage, bool allowRemoteFetch = true)
         {
-            try
-            {
-                // required to initialise native SQLite libraries on some platforms.
-                Batteries_V2.Init();
-                raw.sqlite3_config(2 /*SQLITE_CONFIG_MULTITHREAD*/);
-            }
-            catch
-            {
-                // may fail if platform not supported.
-            }
-
             this.storage = storage;
             this.allowRemoteFetch = allowRemoteFetch;
 
@@ -158,18 +146,29 @@ namespace osu.Game.Beatmaps
 
             try
             {
+                releaseCacheHandles();
                 File.Delete(storage.GetFullPath(cache_database_name));
+                log(@"Local metadata cache purged due to corruption.");
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 log($@"Failed to purge local metadata cache: {ex}");
             }
-
-            log(@"Local metadata cache purged due to corruption.");
         }
 
         private SqliteConnection getConnection() =>
-            new SqliteConnection(string.Concat(@"Data Source=", storage.GetFullPath(@"online.db", true)));
+            new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = storage.GetFullPath(cache_database_name),
+                Mode = SqliteOpenMode.ReadOnly,
+            }.ToString());
+
+        private void releaseCacheHandles()
+        {
+            // On Windows pooled readers keep the file open even after the query is disposed.
+            using var connection = getConnection();
+            SqliteConnection.ClearPool(connection);
+        }
 
         public Task FetchCache()
         {
@@ -204,12 +203,7 @@ namespace osu.Game.Beatmaps
             {
                 try
                 {
-                    // `SqliteConnection` by default uses pooling.
-                    // disposing an `SqliteConnection` is not enough to get `Microsoft.Data.Sqlite` to close the database file.
-                    // this means that overwriting the file may fail if the pools are not cleared before trying.
-                    // this fails especially loudly on Windows because of Windows file delete semantics being exclusive-write
-                    // rather than Unix's "file is marked for deletion after last reader closes the fd".
-                    SqliteConnection.ClearAllPools();
+                    releaseCacheHandles();
 
                     using (var stream = File.OpenRead(cacheDownloadRequest.Filename))
                     using (var outStream = File.OpenWrite(cacheFilePath))
@@ -252,6 +246,9 @@ namespace osu.Game.Beatmaps
 
         public bool IsAtLeastVersion(int version)
         {
+            if (!Available)
+                return false;
+
             try
             {
                 using (var connection = getConnection())
@@ -418,6 +415,7 @@ namespace osu.Game.Beatmaps
         public void Dispose()
         {
             cacheDownloadRequest?.Dispose();
+            releaseCacheHandles();
         }
     }
 }

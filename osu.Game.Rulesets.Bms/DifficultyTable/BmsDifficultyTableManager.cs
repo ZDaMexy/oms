@@ -2,12 +2,13 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,7 +20,6 @@ using osu.Framework.Logging;
 using osu.Framework.Platform;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
-using SQLitePCL;
 
 namespace osu.Game.Rulesets.Bms.DifficultyTable
 {
@@ -28,8 +28,8 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
         private const string database_name = "tables.db";
         private const string presets_resource_name = "bms_table_presets.json";
 
-        private static readonly object shared_manager_lock = new object();
-        private static readonly Dictionary<string, BmsDifficultyTableManager> shared_managers = new Dictionary<string, BmsDifficultyTableManager>(StringComparer.OrdinalIgnoreCase);
+        // Table changes write back to the open library. Reopening its path starts a new lifetime.
+        private static readonly ConditionalWeakTable<RealmAccess, Dictionary<string, BmsDifficultyTableManager>> shared_managers = new();
         private static readonly HttpClient http_client = createHttpClient();
         private static readonly TimeSpan[] download_attempt_timeouts =
         {
@@ -72,11 +72,12 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
             ArgumentNullException.ThrowIfNull(realmAccess);
 
             string storagePath = Path.GetFullPath(storage.GetFullPath(string.Empty));
+            var managers = shared_managers.GetValue(realmAccess, static _ => new Dictionary<string, BmsDifficultyTableManager>(StringComparer.OrdinalIgnoreCase));
 
-            lock (shared_manager_lock)
+            lock (managers)
             {
-                if (!shared_managers.TryGetValue(storagePath, out var manager))
-                    shared_managers[storagePath] = manager = new BmsDifficultyTableManager(storage, realmAccess);
+                if (!managers.TryGetValue(storagePath, out var manager))
+                    managers[storagePath] = manager = new BmsDifficultyTableManager(storage, realmAccess);
 
                 return manager;
             }
@@ -89,15 +90,6 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
         {
             ArgumentNullException.ThrowIfNull(storage);
             ArgumentNullException.ThrowIfNull(realmAccess);
-
-            try
-            {
-                Batteries_V2.Init();
-                raw.sqlite3_config(2);
-            }
-            catch
-            {
-            }
 
             this.realmAccess = realmAccess;
             databaseStorage = storage.GetStorageForDirectory("bms-difficulty-tables");
@@ -567,7 +559,11 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
         }
 
         private SqliteConnection getConnection()
-            => new SqliteConnection($"Data Source={databaseStorage.GetFullPath(database_name, true)}");
+            => new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = databaseStorage.GetFullPath(database_name, true),
+                Pooling = false,
+            }.ToString());
 
         private static SourceRow? findSource(SqliteConnection connection, SqliteTransaction transaction, Guid sourceId)
         {

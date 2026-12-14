@@ -217,7 +217,7 @@ namespace osu.Game.Tests.Database
         {
             protected override int TimeToSleepDuringGameplay => 10;
 
-            public bool Completed => ProcessingTask.IsCompleted;
+            public bool Completed => ProcessingTask.IsCompletedSuccessfully;
         }
     }
 }

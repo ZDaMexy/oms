@@ -77,41 +77,41 @@ namespace osu.Game.Database
         [Resolved]
         private OsuGameBase game { get; set; } = null!;
 
-        private LocalCachedBeatmapMetadataSource localMetadataSource = null!;
-
         protected virtual int TimeToSleepDuringGameplay => 30000;
 
         protected override void LoadComplete()
         {
             base.LoadComplete();
 
-            localMetadataSource = new LocalCachedBeatmapMetadataSource(storage, game.OnlineFeaturesEnabled);
-
             ProcessingTask = Task.Factory.StartNew(() =>
             {
                 Logger.Log("Beginning background data store processing..");
 
-                clearOutdatedStarRatings();
-                populateMissingStarRatings();
-                populateMissingConvertedStarRatings();
-                processOnlineBeatmapSetsWithNoUpdate();
-                // Note that the previous method will also update these on a fresh run.
-                processBeatmapsWithMissingObjectCounts();
-                processScoresWithMissingStatistics();
-                convertLegacyTotalScoreToStandardised();
-                upgradeScoreRanks();
-                backpopulateMissingSubmissionAndRankDates();
-                backpopulateUserTags();
-            }, TaskCreationOptions.LongRunning).ContinueWith(t =>
-            {
-                if (t.Exception?.InnerException is ObjectDisposedException)
+                try
                 {
-                    Logger.Log("Finished background aborted during shutdown");
+                    using var metadata = new LocalCachedBeatmapMetadataSource(storage, game.OnlineFeaturesEnabled);
+                    clearOutdatedStarRatings();
+                    populateMissingStarRatings();
+                    populateMissingConvertedStarRatings();
+                    processOnlineBeatmapSetsWithNoUpdate();
+                    // Note that the previous method will also update these on a fresh run.
+                    processBeatmapsWithMissingObjectCounts();
+                    processScoresWithMissingStatistics();
+                    convertLegacyTotalScoreToStandardised();
+                    upgradeScoreRanks();
+                    backpopulateMissingSubmissionAndRankDates(metadata);
+                    backpopulateUserTags(metadata);
+                }
+                catch (ObjectDisposedException)
+                {
+                    Logger.Log("Background data store processing stopped during shutdown.");
                     return;
                 }
 
                 Logger.Log("Finished background data store processing!");
-            });
+            }, TaskCreationOptions.LongRunning);
+
+            ProcessingTask.ContinueWith(t => Logger.Error(t.Exception!, "Background data store processing failed."), TaskContinuationOptions.OnlyOnFaulted);
         }
 
         /// <summary>
@@ -687,7 +687,7 @@ namespace osu.Game.Database
             completeNotification(notification, processedCount, scoreIds.Count, failedCount);
         }
 
-        private void backpopulateMissingSubmissionAndRankDates()
+        private void backpopulateMissingSubmissionAndRankDates(LocalCachedBeatmapMetadataSource localMetadataSource)
         {
             if (!localMetadataSource.Available)
             {
@@ -785,14 +785,14 @@ namespace osu.Game.Database
             completeNotification(notification, processedCount, beatmapSetIds.Count, failedCount);
         }
 
-        private void backpopulateUserTags()
+        private void backpopulateUserTags(LocalCachedBeatmapMetadataSource localMetadataSource)
         {
-            if (!localMetadataSource.Available || !localMetadataSource.IsAtLeastVersion(3))
+            if (!localMetadataSource.IsAtLeastVersion(3))
             {
                 Logger.Log(@"Local metadata cache has too low version to backpopulate user tags, attempting refetch...");
                 localMetadataSource.FetchCache().WaitSafely();
 
-                if (!localMetadataSource.Available || !localMetadataSource.IsAtLeastVersion(3))
+                if (!localMetadataSource.IsAtLeastVersion(3))
                 {
                     Logger.Log(@"Local metadata cache refetch failed. Aborting user tags backpopulation.");
                     return;

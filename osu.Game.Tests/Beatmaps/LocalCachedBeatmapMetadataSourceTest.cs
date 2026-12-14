@@ -1,6 +1,7 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
 using System;
+using System.IO;
 using Microsoft.Data.Sqlite;
 using NUnit.Framework;
 using osu.Framework.Testing;
@@ -25,17 +26,10 @@ namespace osu.Game.Tests.Beatmaps
         public void SetUp()
         {
             storage = new TemporaryNativeStorage($"sqlite-metadata-{Guid.NewGuid():N}");
-            SQLitePCL.Batteries_V2.Init();
         }
 
         [TearDown]
-        public void TearDown()
-        {
-            // Production metadata lookups use pooling, so release their file handles before
-            // deleting this fixture's disposable storage on Windows.
-            SqliteConnection.ClearAllPools();
-            storage.Dispose();
-        }
+        public void TearDown() => storage.Dispose();
 
         [Test]
         public void TestActualNativeEngineIncludesSecurityFixes()
@@ -81,6 +75,29 @@ namespace osu.Game.Tests.Beatmaps
             var unmatched = createBeatmap("' OR 1=1 --", "' OR 1=1 --");
             Assert.That(source.TryLookup(unmatched, out var missing), Is.False, "Lookup values must remain literal SQL parameters.");
             Assert.That(missing, Is.Null);
+        }
+
+        [TestCase("ordinary")]
+        [TestCase("charts; 曲库")]
+        public void TestLookupReleasesItsCacheOnDispose(string folder)
+        {
+            var directory = storage.GetStorageForDirectory(folder);
+            createMetadataCache(3, Path.Combine(folder, "online.db"));
+            using (var source = new LocalCachedBeatmapMetadataSource(directory, allowRemoteFetch: false))
+            {
+                Assert.That(source.TryLookup(createBeatmap(checksum, filename), out var metadata), Is.True);
+                Assert.That(metadata!.BeatmapID, Is.EqualTo(123));
+            }
+
+            using var file = File.Open(directory.GetFullPath("online.db"), FileMode.Open, FileAccess.Read, FileShare.None);
+        }
+
+        [Test]
+        public void TestAbsentCacheIsNotCreatedByVersionCheck()
+        {
+            using var source = new LocalCachedBeatmapMetadataSource(storage, allowRemoteFetch: false);
+            Assert.That(source.IsAtLeastVersion(2), Is.False);
+            Assert.That(source.Available, Is.False);
         }
 
         [Test]
@@ -185,9 +202,9 @@ namespace osu.Game.Tests.Beatmaps
             return (long)command.ExecuteScalar()!;
         }
 
-        private void createMetadataCache(int schemaVersion)
+        private void createMetadataCache(int schemaVersion, string path = "online.db")
         {
-            using var connection = openDatabase("online.db");
+            using var connection = openDatabase(path);
             using var command = connection.CreateCommand();
             command.CommandText = """
                                   CREATE TABLE schema_version (number INTEGER NOT NULL);

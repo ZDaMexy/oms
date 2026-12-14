@@ -30,7 +30,7 @@ converted star 与难度表使用不同 DTO，却写同一个 `BeatmapMetadata.R
 - table 整批持久化后通过全局 RealmAccess 发布谱面 ID；列表合并通知，读取最新持久化 JSON，更新快照后一次重筛并重绑可见卡片（只改 metadata 不会自动刷新 PrepareForUse 中生成的等级文字）。保持选中 ID；不引入实时 table lookup。
 - 事件订阅须早于初始列表快照；先冻结快照再订阅会漏掉两者之间发生的批次。通知只携带 ID、处理时读取最新已提交 JSON，避免早到的旧 payload 覆盖后续写回。
 - 原生 Realm 写通知在测试中仍可能产生集合更新；新增批次通知本身不增加逐 set 替换，不能将它描述为阻止所有原生通知或证明大库零卡顿。真实大库耗时需另测。
-- write-back 使用注入的全局 `RealmAccess`；不要 new 第二个实例。
+- 同目录重开后才报错时，先核对共享管理器持有的曲库实例。独占打开 `tables.db` 失败则先区分进行中的查询和已结束查询留下的连接池。用只读一次后立刻独占打开的用例复核，全局清池会遮住故障。见 [P1-H 复现](../../doc_md/subline/P1-H/CHANGELOG.md#重开曲库与文件占用)。
 - 已被旧版本擦掉的 entries 需要一次 table mutation/refresh 重写，修复只能防后续覆盖。
 
 测试必须双向证明：难度表写保留 foreign fields，star 写保留 difficulty fields。历史数字查 P1-H CHANGELOG。

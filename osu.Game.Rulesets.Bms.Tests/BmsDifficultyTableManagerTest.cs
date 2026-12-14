@@ -387,6 +387,35 @@ namespace osu.Game.Rulesets.Bms.Tests
         }
 
         [Test]
+        public async Task TestReopenedLibraryReceivesTableChanges()
+        {
+            using var storage = new TemporaryNativeStorage($"bms-table-reopen-{Guid.NewGuid():N}");
+            using (var first = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME))
+                BmsDifficultyTableManager.GetShared(storage, first);
+
+            using var reopened = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME);
+            var manager = BmsDifficultyTableManager.GetShared(storage, reopened);
+            const string md5 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+            var table = createTableMirror(storage, "restart", "Restart", new TableEntry(md5, "7"));
+
+            await manager.ImportFromPath(table).ConfigureAwait(false);
+            Assert.That(manager.GetEntriesForMd5(md5).Single().LevelLabel, Is.EqualTo("★7"));
+        }
+
+        [TestCase("ordinary")]
+        [TestCase("table; charts")]
+        public void TestTableDatabaseIsReleasedAfterReading(string folder)
+        {
+            using var storage = new TemporaryNativeStorage($"bms-table-close-{Guid.NewGuid():N}");
+            using var realm = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME);
+            var directory = storage.GetStorageForDirectory(folder);
+            var manager = new BmsDifficultyTableManager(directory, realm);
+
+            Assert.That(manager.GetSources(), Is.Not.Empty);
+            using var file = File.Open(directory.GetFullPath("bms-difficulty-tables/tables.db"), FileMode.Open, FileAccess.Read, FileShare.None);
+        }
+
+        [Test]
         public void TestSharedManagerReturnsSameInstanceForSameStorage()
         {
             using var storage = new TemporaryNativeStorage($"bms-table-shared-{Guid.NewGuid():N}");
@@ -404,10 +433,11 @@ namespace osu.Game.Rulesets.Bms.Tests
             using var storage = new TemporaryNativeStorage($"bms-table-shared-async-{Guid.NewGuid():N}");
             using var realm = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME);
 
-            var first = await BmsDifficultyTableManager.GetSharedAsync(storage, realm).ConfigureAwait(false);
-            var second = await BmsDifficultyTableManager.GetSharedAsync(storage, realm).ConfigureAwait(false);
+            var managers = await Task.WhenAll(BmsDifficultyTableManager.GetSharedAsync(storage, realm),
+                BmsDifficultyTableManager.GetSharedAsync(storage, realm)).ConfigureAwait(false);
 
-            Assert.That(second, Is.SameAs(first));
+            Assert.That(managers[1], Is.SameAs(managers[0]));
+            Assert.That(BmsDifficultyTableManager.GetShared(storage.GetStorageForDirectory("other"), realm), Is.Not.SameAs(managers[0]));
         }
 
         [Test]

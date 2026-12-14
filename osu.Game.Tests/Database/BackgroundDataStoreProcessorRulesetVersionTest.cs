@@ -46,7 +46,7 @@ namespace osu.Game.Tests.Database
 
         public partial class TestBackgroundDataStoreProcessor : BackgroundDataStoreProcessor
         {
-            public bool Completed => ProcessingTask.IsCompleted;
+            public bool Completed => ProcessingTask.IsCompletedSuccessfully;
         }
     }
 }

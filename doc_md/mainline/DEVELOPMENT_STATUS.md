@@ -49,7 +49,9 @@ VS Code 非调试启动曾进入 Autoplay。完整谱库、旧待交与 IR 账�
 
 ## 最近一次验证
 
-12 月 15 日 Windows 开发版修正[输入测量](../subline/P1-B/CHANGELOG.md#2026-12-15-输入稳态测量)和[视频库加载](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)。Release 全量测试 BMS 3,416 项通过、19 项跳过，mania 1,038 项通过、2 项跳过，无失败。跳过项涉及指定备份根与桌面取证。DirectInput 模拟轴轮询 6,000 次，按下和释放各 6,000 次，测得 0 字节。证据在 `artifacts/maintenance-20261215/linked-{bms,mania}.trx`。12 月 11 日候选仍含旧视频库。
+12 月 15 日 Windows 开发版修正了[输入测量](../subline/P1-B/CHANGELOG.md#2026-12-15-输入稳态测量)、[视频库加载](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)和[曲库重开后的难度表写回](../subline/P1-H/CHANGELOG.md#重开曲库与文件占用)。12 月 11 日的发行候选仍含旧视频库。
+
+最新桌面 Release 和 Debug 构建均为 0 警告、0 错误。Release 全量测试 BMS 3,419 项通过、19 项跳过，mania 1,038 项通过、2 项跳过，均无失败。跳过项依赖指定备份根或桌面取证环境。DirectInput 模拟轴轮询 6,000 次，按下和释放各 6,000 次，测得 0 字节。记录取 `artifacts/maintenance-20261215/cache-scope-{bms,mania}.trx`。
 
 12 月 12 日的[客户端修正](CHANGELOG.md#2026-12-12-客户端操作与开销)含 7K 玩法切换、难度表重试和[本人查榜](../../../oms-server/oms_client_bridge_md/doc_md/other/oms-history-board-snapshot-20261212.md)。
 
