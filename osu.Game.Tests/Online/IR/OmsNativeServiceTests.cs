@@ -158,6 +158,43 @@ namespace osu.Game.Tests.Online.IR
             else Assert.That(parsed.Ruleset, Is.EqualTo("mania"));
         }
 
+        [TestCase("bms", "ginger", 5, "bms_5k")]
+        [TestCase("bms", "ginger", 7, "bms_7k")]
+        [TestCase("bms", "ginger", 9, "pms_9k")]
+        [TestCase("bms", "ginger", 14, "bms_14k")]
+        [TestCase("mania", "sayobot", 0, null)]
+        [TestCase("mania", "sayobot", 1, "mania_1k")]
+        [TestCase("mania", "sayobot", 18, "mania_18k")]
+        public void LibraryShareRetainsTheSourceAndPlayableKeys(string ruleset, string source, int keys, string? keymode)
+        {
+            var scope = new OmsPageRoute { Kind = OmsPageKind.Library, Ruleset = ruleset, BrowserKeys = keys, Query = "A+B & 曲" };
+            string url = (scope with { BrowserPage = 8, BrowserStars = 3 }).WebsiteUrl(origin);
+            Assert.That(url, Does.Contain("source=" + source));
+            if (keymode == null) Assert.That(url, Does.Not.Contain("keys="));
+            else Assert.That(url, Does.Contain("keys=" + keymode));
+            Assert.That(OmsPageRoute.TryParse(origin, url, out var opened), Is.True);
+            Assert.That(opened, Is.EqualTo(scope));
+        }
+
+        [Test]
+        public void LibraryShareUsesExactChartOnlyForUnscopedBmsHashSearch()
+        {
+            var search = new OmsPageRoute { Kind = OmsPageKind.Library, Query = " " + chart_md5.ToUpperInvariant() + " ", BrowserKeys = 5 };
+            Assert.That(search.WebsiteUrl(origin), Is.EqualTo(origin + "beatmaps?ruleset=bms&md5=" + chart_md5));
+            Assert.That((search with { BrowserTable = "table" }).WebsiteUrl(origin), Does.Contain("beatmapsets?"));
+            Assert.That((search with { Ruleset = "mania" }).WebsiteUrl(origin), Does.Contain("beatmapsets?"));
+        }
+
+        [TestCase("ruleset=bms&keys=bms_9k")]
+        [TestCase("ruleset=bms&keys=mania_7k")]
+        [TestCase("ruleset=bms&source=616&keys=bms_5k")]
+        [TestCase("ruleset=bms&source=sayobot")]
+        [TestCase("ruleset=mania&source=616")]
+        [TestCase("ruleset=mania&keys=mania_19k")]
+        [TestCase("ruleset=mania&cursor=20")]
+        public void LibraryDoesNotReplaceWebsiteOnlyFiltersWithNativeDefaults(string query)
+            => Assert.That(OmsPageRoute.TryParse(origin, "/beatmapsets?" + query, out _), Is.False);
+
         [TestCase(null)]
         [TestCase("")]
         [TestCase("table-b,table-a")]

@@ -904,7 +904,8 @@ namespace osu.Game
 
         public void OpenOmsLink(string url)
         {
-            if (OmsPageRoute.TryParse(OmsIr.State.ServiceAddress, url, out var route))
+            // The native browser loads cumulative source pages. A website page number cannot restore its cursor.
+            if (OmsPageRoute.TryParse(OmsIr.State.ServiceAddress, url, out var route) && (route.Kind != OmsPageKind.Library || route.Page == 1))
                 OpenRelatedOmsPage(route);
             else OpenUrlExternally(new Uri(new Uri(OmsIr.State.ServiceAddress), url).AbsoluteUri);
         }
@@ -1018,14 +1019,8 @@ namespace osu.Game
 
         public void ShowOmsChartDownload(string query, bool bms, int? bmsKeyCount = null)
         {
-            OpenRelatedOmsPage(new OmsPageRoute
-            {
-                Kind = OmsPageKind.Library,
-                Query = query,
-                Ruleset = bms ? "bms" : "mania",
-                BrowserKeys = bms ? bmsKeyCount.GetValueOrDefault() : 0,
-                Sources = bms && BmsDownloads?.Header.Source.Value == BmsDownloadSource.Konmai ? "alvorna" : null,
-            });
+            var mode = bms ? OmsPlayModeExtensions.FromBmsKeyCount(bmsKeyCount.GetValueOrDefault()) ?? lastBmsBrowserMode : OmsPlayMode.Mania;
+            OpenRelatedOmsPage(newBrowserRoute(mode, bms ? lastBmsBrowserSource : BrowserSource.Sayobot) with { Query = query });
         }
 
         public IEnumerable<OsuMenuItem> GetOmsBeatmapActions(BeatmapInfo beatmap)
@@ -1300,7 +1295,7 @@ namespace osu.Game
                 Kind = OmsPageKind.Library,
                 Ruleset = mode.RulesetShortName(),
                 BrowserKeys = mode.GetKeyCount().GetValueOrDefault(),
-                Sources = source == BrowserSource.Alvorna ? "alvorna" : source == BrowserSource.Ginger ? "ginger" : null,
+                BmsSource = source == BrowserSource.Alvorna ? BmsDownloadSource.Konmai : BmsDownloadSource.Ginger,
             };
 
         private void selectBrowser(OmsPlayMode mode, BrowserSource source)
@@ -1359,7 +1354,7 @@ namespace osu.Game
 
         private static BrowserSource browserSourceFor(OmsPageRoute route)
             => route.Ruleset == "mania" ? BrowserSource.Sayobot
-                : route.Sources == "alvorna" ? BrowserSource.Alvorna : BrowserSource.Ginger;
+                : route.BmsSource == BmsDownloadSource.Konmai ? BrowserSource.Alvorna : BrowserSource.Ginger;
 
         public bool PresentDownloadedBmsBeatmap(Guid beatmapId) => presentDownloadedBeatmap(beatmapId, "bms");
 

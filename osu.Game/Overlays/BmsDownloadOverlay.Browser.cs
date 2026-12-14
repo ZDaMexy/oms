@@ -5,9 +5,7 @@ using System.Linq;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Localisation;
 using osu.Game.Localisation;
-using osu.Game.Online.Bms;
 using osu.Game.Online.IR;
-using osu.Game.Rulesets;
 
 namespace osu.Game.Overlays
 {
@@ -28,7 +26,7 @@ namespace osu.Game.Overlays
         {
             Kind = OmsPageKind.Library,
             Ruleset = "bms",
-            Sources = Header.Source.Value == BmsDownloadSource.Konmai ? "alvorna" : "ginger",
+            BmsSource = Header.Source.Value,
             Query = Header.Query.Value,
             BrowserKeys = browserKeys,
             BrowserTable = Header.Table.Value.Length == 0 ? null : Header.Table.Value,
@@ -49,14 +47,7 @@ namespace osu.Game.Overlays
             if (route.Kind != OmsPageKind.Library || route.Ruleset != "bms")
                 throw new ArgumentException("The BMS browser requires a BMS library route.", nameof(route));
             browserRestorePage = restore ? route.BrowserPage : 0;
-            route = route with
-            {
-                BrowserPage = 0,
-                Sources = route.Sources == "alvorna" ? "alvorna" : "ginger",
-                BrowserKeys = OmsPlayModeExtensions.FromBmsKeyCount(route.BrowserKeys) == null
-                    ? game.BeatmapBrowserMode.Value.GetKeyCount() ?? browserKeys
-                    : route.BrowserKeys,
-            };
+            route = route with { BrowserPage = 0 };
             browserRestoreScroll = scroll;
             if (restore && route == browserResultsRoute && route == searchRoute && page >= browserRestorePage && cards.Count > 0)
             {
@@ -78,7 +69,7 @@ namespace osu.Game.Overlays
             openingSearch = true;
             pendingBrowserFilters = route.BrowserTable != null ? route : null;
             browserKeys = route.BrowserKeys;
-            Header.Source.Value = route.Sources == "alvorna" ? BmsDownloadSource.Konmai : BmsDownloadSource.Ginger;
+            Header.Source.Value = route.BmsSource;
             Header.Query.Value = route.Query;
             Header.Table.Value = string.Empty;
             Header.ClearLevels();

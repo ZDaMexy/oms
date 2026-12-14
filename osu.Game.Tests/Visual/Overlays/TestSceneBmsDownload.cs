@@ -119,7 +119,7 @@ namespace osu.Game.Tests.Visual.Overlays
             AddStep("use actual table metadata and open unified source", () =>
             {
                 metadata.Response = tableMetadata;
-                Game.OpenOmsPage(new osu.Game.Online.IR.OmsPageRoute { Kind = osu.Game.Online.IR.OmsPageKind.Library, Ruleset = "bms", Sources = "ginger" });
+                Game.OpenOmsPage(new osu.Game.Online.IR.OmsPageRoute { Kind = osu.Game.Online.IR.OmsPageKind.Library, Ruleset = "bms", BmsSource = BmsDownloadSource.Ginger });
             });
             AddUntilStep("Ginger table is available", () => tableDropdown.Items.Contains(tableId(BmsDownloadSource.Ginger)));
             AddStep("choose table and its real grade", () => header.Table.Value = tableId(BmsDownloadSource.Ginger));
@@ -201,7 +201,7 @@ namespace osu.Game.Tests.Visual.Overlays
                 };
                 Game.OpenOmsPage(new osu.Game.Online.IR.OmsPageRoute
                 {
-                    Kind = osu.Game.Online.IR.OmsPageKind.Library, Ruleset = "bms", Sources = "ginger",
+                    Kind = osu.Game.Online.IR.OmsPageKind.Library, Ruleset = "bms", BmsSource = BmsDownloadSource.Ginger,
                     BrowserKeys = 7, BrowserTable = "1", BrowserLevel = "2", Query = "OMS",
                 });
             });
@@ -284,7 +284,7 @@ namespace osu.Game.Tests.Visual.Overlays
         {
             AddUntilStep("browser and navigation ready", () => overlay.IsLoaded && Game.OmsPages.IsLoaded);
             AddStep("open Ginger in the unified browser", () => Game.OpenOmsPage(new osu.Game.Online.IR.OmsPageRoute
-            { Kind = osu.Game.Online.IR.OmsPageKind.Library, Ruleset = "bms", Sources = "ginger" }));
+            { Kind = osu.Game.Online.IR.OmsPageKind.Library, Ruleset = "bms", BmsSource = BmsDownloadSource.Ginger }));
             AddUntilStep("Ginger cards are ready", () => overlay.Cards.Count > 0 && !overlay.ChildrenOfType<LoadingLayer>().Single().IsPresent);
             AddStep("choose 616 with an unavailable source", () =>
             {

@@ -4,7 +4,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using osu.Game.Online.Bms;
 using osu.Game.Online.Sayobot;
+using osu.Game.Rulesets;
 
 namespace osu.Game.Online.IR
 {
@@ -34,13 +36,29 @@ namespace osu.Game.Online.IR
         public string? Category { get; init; }
         public string Query { get; init; } = string.Empty;
 
-        // Reading state of the native browser. These fields are not website query parameters.
+        public BmsDownloadSource BmsSource { get; init; }
+        public int BrowserKeys { get; init; }
+
+        // Local filters and the number of loaded pages belong to the native browser.
         public int BrowserPage { get; init; }
         public string? BrowserTable { get; init; }
         public string? BrowserLevel { get; init; }
-        public int BrowserKeys { get; init; }
         public int BrowserStars { get; init; }
         public SayobotCategory BrowserCategory { get; init; }
+
+        internal string? LibraryMd5
+        {
+            get
+            {
+                if (Ruleset != "bms" || BrowserTable != null || BrowserLevel != null) return null;
+                string value = Query.Trim();
+                return value.Length == 32 && value.All(Uri.IsHexDigit) ? value.ToLowerInvariant() : null;
+            }
+        }
+
+        private static string? libraryKeymode(string ruleset, int keys) => ruleset == "mania"
+            ? $"mania_{keys}k"
+            : OmsWebsite.BmsKeymode(OmsPlayModeExtensions.FromBmsKeyCount(keys));
 
         public string WebsiteUrl(string origin)
         {
@@ -68,7 +86,15 @@ namespace osu.Game.Online.IR
             if (Kind == OmsPageKind.Community)
                 values.AddRange(new[] { ("category", Category), ("q", Query.Length == 0 ? null : Query) });
             if (Kind == OmsPageKind.Library)
-                values.AddRange(new[] { ("ruleset", (string?)Ruleset), ("q", Query.Length == 0 ? null : Query) });
+            {
+                if (LibraryMd5 is string hash) return OmsWebsite.ChartBoard(origin, hash, Ruleset)!;
+                string source = Ruleset == "mania" ? "sayobot" : BmsSource == BmsDownloadSource.Konmai ? "616" : "ginger";
+                values.Add(("ruleset", Ruleset));
+                values.Add(("source", source));
+                // 616 lists charts without key metadata. A website key filter excludes every such chart.
+                if (BrowserKeys != 0 && source != "616") values.Add(("keys", libraryKeymode(Ruleset, BrowserKeys)));
+                if (Query.Length != 0) values.Add(("q", Query));
+            }
             if (Page != 1) values.Add(("page", Page.ToString(CultureInfo.InvariantCulture)));
             string query = string.Join("&", values.Where(v => v.Value != null).Select(v => Uri.EscapeDataString(v.Key) + "=" + Uri.EscapeDataString(v.Value!)));
             return new Uri(new Uri(origin), path).AbsoluteUri + (query.Length == 0 ? string.Empty : "?" + query)
@@ -121,6 +147,26 @@ namespace osu.Game.Online.IR
                 { route = route with { Kind = OmsPageKind.Chart, Md5 = md5.ToLowerInvariant() }; return true; }
                 if (kind != null)
                 {
+                    if (kind == OmsPageKind.Library)
+                    {
+                        string? source = read("source");
+                        if (read("cursor") is not (null or "0")
+                            || ruleset == "bms" && source is not (null or "ginger" or "616")
+                            || ruleset == "mania" && source is not (null or "sayobot"))
+                            return false;
+
+                        int keys = 0;
+                        if (read("keys") is string keymode)
+                        {
+                            keys = Enumerable.Range(1, 18).FirstOrDefault(k => libraryKeymode(ruleset, k) == keymode);
+                            if (source == "616" || keys == 0) return false;
+                        }
+                        route = route with
+                        {
+                            BmsSource = source == "616" ? BmsDownloadSource.Konmai : BmsDownloadSource.Ginger,
+                            BrowserKeys = keys,
+                        };
+                    }
                     if (kind == OmsPageKind.Rankings)
                     {
                         if (read("source") != null && read("sources") != null && read("source") != read("sources")) return false;

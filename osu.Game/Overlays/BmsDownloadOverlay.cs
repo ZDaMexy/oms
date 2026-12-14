@@ -260,16 +260,13 @@ namespace osu.Game.Overlays
             queryCancellation = new CancellationTokenSource();
             var cancellation = queryCancellation;
             int requestRevision = ++revision;
-            var source = Header.Source.Value;
             int requestedPage = reset ? 1 : page + 1;
-            string query = Header.Query.Value;
-            string table = Header.Table.Value;
-            string? level = Header.Level.Value.Value;
-            string normalisedQuery = query.Trim();
-            string? requestedMd5 = table.Length == 0 && level == null && normalisedQuery.Length == 32 && normalisedQuery.All(Uri.IsHexDigit)
-                ? normalisedQuery.ToLowerInvariant() : null;
             var currentTableData = tableData;
             var requestedBrowserRoute = searchRoute;
+            var source = requestedBrowserRoute.BmsSource;
+            string query = requestedBrowserRoute.Query;
+            string? requestedMd5 = requestedBrowserRoute.LibraryMd5;
+            string? level = requestedBrowserRoute.BrowserLevel;
             if (level != null && currentTableData == null)
                 return;
             searching = true;
@@ -288,8 +285,7 @@ namespace osu.Game.Overlays
                 }
                 else
                     response = level == null
-                        ? await downloads.Client.SearchAsync(source, query, requestedPage,
-                            table.Length == 0 ? null : table, cancellation.Token).ConfigureAwait(false)
+                        ? await downloads.Client.SearchAsync(source, query, requestedPage, requestedBrowserRoute.BrowserTable, cancellation.Token).ConfigureAwait(false)
                         : await downloads.Client.SearchTableLevelAsync(source, currentTableData!, level, query, requestedPage, cancellation.Token).ConfigureAwait(false);
 
                 Schedule(() =>

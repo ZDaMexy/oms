@@ -145,6 +145,29 @@ namespace osu.Game.Tests.Visual.Overlays
         }
 
         [Test]
+        public void TestLibraryLinksUseTheSelectedBrowserScope()
+        {
+            waitForNativePagesAndBrowsers();
+            AddStep("open the 616 search", () => Game.OpenOmsLink("/beatmapsets?ruleset=bms&source=616&q=first"));
+            AddUntilStep("616 alone handles the search", () => Game.BmsDownloads.State.Value == Visibility.Visible
+                && Game.BmsDownloads.Header.Source.Value == BmsDownloadSource.Konmai && Game.BmsDownloads.Header.Query.Value == "first");
+            AddStep("switch to PMS", () => click(modeTab(Game.BmsDownloads.Header, OmsPlayMode.Pms9K)));
+            AddUntilStep("616 stays selected without claiming a known key count online", () => Game.BeatmapBrowserMode.Value == OmsPlayMode.Pms9K
+                && website().Contains("source=616", StringComparison.Ordinal) && !website().Contains("keys=", StringComparison.Ordinal));
+            AddStep("open the filtered Ginger search", () => Game.OpenOmsLink("/beatmapsets?ruleset=bms&source=ginger&keys=bms_14k&q=A%2BB"));
+            AddUntilStep("14K and the literal query are shown", () => Game.BeatmapBrowserMode.Value == OmsPlayMode.Bms14K
+                && Game.BmsDownloads.Header.Source.Value == BmsDownloadSource.Ginger && Game.BmsDownloads.Header.Query.Value == "A+B");
+            AddStep("open the filtered mania search", () => Game.OpenOmsLink("/beatmapsets?ruleset=mania&source=sayobot&keys=mania_4k&q=second&cursor=0"));
+            AddUntilStep("the actual Sayobot search uses 4K", () => overlay.State.Value == Visibility.Visible && header.Keys.Value == 4
+                && header.Query.Value == "second" && overlay.Cards.SingleOrDefault()?.Set.Beatmaps is { Count: 2 } matches && matches.All(b => b.KeyCount == 4));
+            AddStep("go back", () => Game.OmsPages.Back());
+            AddUntilStep("the website action follows the restored filters", () => Game.BmsDownloads.State.Value == Visibility.Visible
+                && website().Contains("keys=bms_14k", StringComparison.Ordinal) && website().Contains("q=A%2BB", StringComparison.Ordinal));
+
+            string website() => Game.OmsPages.Route.WebsiteUrl(Game.OmsIr.State.ServiceAddress);
+        }
+
+        [Test]
         public void TestOneBeatmapBrowserUsesRealSourcesAndRestoresFilters()
         {
             int maniaSearches = 0;

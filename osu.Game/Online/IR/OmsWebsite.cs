@@ -88,18 +88,20 @@ namespace osu.Game.Online.IR
 
         public static string? Rankings(string origin, string ruleset, string? keymode = null) => link(origin, "rankings", scope(ruleset, keymode));
 
+        internal static string? BmsKeymode(OmsPlayMode? mode) => mode switch
+        {
+            OmsPlayMode.Bms5K => "bms_5k",
+            OmsPlayMode.Bms7K => "bms_7k",
+            OmsPlayMode.Bms14K => "bms_14k",
+            OmsPlayMode.Pms9K => "pms_9k",
+            _ => null,
+        };
+
         /// <summary>Use the chart's keymode when it belongs to the current selection, otherwise use the selected BMS play mode.</summary>
         public static (string Ruleset, string? Keymode) CurrentScope(IBeatmapInfo beatmap, RulesetInfo ruleset, OmsPlayMode? playMode = null,
                                                                     ConvertedBeatmapsDisplay convertedBeatmapsDisplay = ConvertedBeatmapsDisplay.Shown)
         {
-            string? selectedKeymode = ruleset.ShortName == "bms" ? playMode switch
-            {
-                OmsPlayMode.Bms5K => "bms_5k",
-                OmsPlayMode.Bms7K => "bms_7k",
-                OmsPlayMode.Bms14K => "bms_14k",
-                OmsPlayMode.Pms9K => "pms_9k",
-                _ => null,
-            } : null;
+            string? selectedKeymode = ruleset.ShortName == "bms" ? BmsKeymode(playMode) : null;
 
             if (!HasChart(beatmap) || (selectedKeymode != null && beatmap.GetNativeMode() is OmsPlayMode chartMode && chartMode != playMode))
                 return (ruleset.ShortName, selectedKeymode);
