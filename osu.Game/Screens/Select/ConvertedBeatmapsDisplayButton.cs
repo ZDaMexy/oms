@@ -1,6 +1,7 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
 using osu.Framework.Bindables;
+using osu.Framework.Extensions;
 using osu.Game.Configuration;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
@@ -20,6 +21,7 @@ namespace osu.Game.Screens.Select
         public ConvertedBeatmapsDisplayButton(float? width = null, float height = 30f)
             : base(width, height)
         {
+            TooltipText = OmsSongSelectStrings.ManiaChartSourcesHint;
         }
 
         protected override void LoadComplete()
@@ -42,24 +44,23 @@ namespace osu.Game.Screens.Select
 
         private void updateState()
         {
+            Text = Current.Value.GetLocalisableDescription();
+
             switch (Current.Value)
             {
                 case ConvertedBeatmapsDisplay.Hidden:
-                    Text = UserInterfaceStrings.ShowConverts;
                     DarkerColour = ColourProvider.Background3;
                     LighterColour = ColourProvider.Background1;
                     TextColour = ColourProvider.Content1;
                     break;
 
                 case ConvertedBeatmapsDisplay.Shown:
-                    Text = UserInterfaceStrings.ShowConverts;
                     DarkerColour = ColourProvider.Highlight1;
                     LighterColour = ColourProvider.Colour0;
                     TextColour = ColourProvider.Background6;
                     break;
 
                 case ConvertedBeatmapsDisplay.ConvertedOnly:
-                    Text = OmsSongSelectStrings.ConvertedBeatmapsConvertedOnly;
                     DarkerColour = ColourProvider.Colour2;
                     LighterColour = ColourProvider.Colour1;
                     TextColour = ColourProvider.Background6;

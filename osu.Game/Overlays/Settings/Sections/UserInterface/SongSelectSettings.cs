@@ -23,7 +23,8 @@ namespace osu.Game.Overlays.Settings.Sections.UserInterface
             {
                 new SettingsItemV2(new FormEnumDropdown<ConvertedBeatmapsDisplay>
                 {
-                    Caption = UserInterfaceStrings.ShowConvertedBeatmaps,
+                    Caption = OmsSongSelectStrings.ManiaChartSources,
+                    HintText = OmsSongSelectStrings.ManiaChartSourcesHint,
                     Current = config.GetBindable<ConvertedBeatmapsDisplay>(OsuSetting.ConvertedBeatmapsDisplay),
                 })
                 {

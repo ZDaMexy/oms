@@ -5,9 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using osu.Framework.Extensions;
+using osu.Framework.Graphics.Containers;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
 using osu.Game.Configuration;
+using osu.Game.Online.Chat;
 using osu.Game.Rulesets.Bms;
 using osu.Game.Screens;
 using osu.Game.Screens.Select;
@@ -46,6 +49,48 @@ namespace osu.Game.Tests.Visual.SongSelect
             LoadSongSelect();
             WaitForFiltering();
             AddStep("capture the fully loaded screen's actual filter baseline", () => loadedFilterCount = Carousel.FilterCount);
+        }
+
+        [Test]
+        public void TestManiaChartSourceButtonUpdatesSelection()
+        {
+            ImportBeatmapForModes("bms");
+            AddStep("show only native charts", () => Config.SetValue(OsuSetting.ConvertedBeatmapsDisplay, ConvertedBeatmapsDisplay.Hidden));
+
+            ConvertedBeatmapsDisplayButton button() => SongSelect.ChildrenOfType<ConvertedBeatmapsDisplayButton>().Single();
+
+            void checkSource(ConvertedBeatmapsDisplay source, int count, string selectedMode)
+            {
+                AddUntilStep($"{count} charts, {selectedMode} selected", () => Carousel.MatchedBeatmapsCount == count
+                    && selectedBeatmap?.Ruleset.ShortName == selectedMode && Beatmap.Value.BeatmapInfo.ID == selectedBeatmap.ID);
+                AddAssert($"button and setting show {source}", () => button().Text.Equals(source.GetLocalisableDescription())
+                    && Config.Get<ConvertedBeatmapsDisplay>(OsuSetting.ConvertedBeatmapsDisplay) == source);
+            }
+
+            void clickSource() => AddStep("cycle chart source", () =>
+            {
+                InputManager.MoveMouseTo(button());
+                InputManager.Click(MouseButton.Left);
+            });
+
+            checkSource(ConvertedBeatmapsDisplay.Hidden, 15, "mania");
+            clickSource();
+            checkSource(ConvertedBeatmapsDisplay.Shown, 18, "mania");
+            clickSource();
+            checkSource(ConvertedBeatmapsDisplay.ConvertedOnly, 3, "bms");
+            clickSource();
+            checkSource(ConvertedBeatmapsDisplay.Hidden, 15, "mania");
+        }
+
+        [Test]
+        public void TestManiaWithoutConvertsCanRestoreNativeChartsFromEmptyResults()
+        {
+            AddStep("show only converts", () => Config.SetValue(OsuSetting.ConvertedBeatmapsDisplay, ConvertedBeatmapsDisplay.ConvertedOnly));
+            NoResultsPlaceholder placeholder() => SongSelect.ChildrenOfType<NoResultsPlaceholder>().Single();
+            AddUntilStep("no converts in this library", () => Carousel.MatchedBeatmapsCount == 0 && placeholder().State.Value == Visibility.Visible);
+            AddStep("show both sources", () => placeholder().ChildrenOfType<DrawableLinkCompiler>().Single().TriggerClick());
+            AddUntilStep("native charts selectable again", () => Carousel.MatchedBeatmapsCount == 15 && selectedBeatmap?.Ruleset.ShortName == "mania");
+            AddAssert("both sources enabled", () => Config.Get<ConvertedBeatmapsDisplay>(OsuSetting.ConvertedBeatmapsDisplay) == ConvertedBeatmapsDisplay.Shown);
         }
 
         [Test]

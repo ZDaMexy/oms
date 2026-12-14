@@ -231,15 +231,10 @@ namespace osu.Game.Screens.Select
                     textFlow.AddText($" the {lowerStar} - {upperStar} star difficulty filter.");
                 }
 
-                // TODO: Add realm queries to hint at which ruleset results are available in (and allow clicking to switch).
-                // TODO: Make this message more certain by ensuring the osu! beatmaps exist before suggesting.
-                // (Skipped when the mania difficulty-table guidance above already prompts enabling converts.)
-                if (!maniaDifficultyTableGrouping && filter is { Ruleset: { ShortName: not "bms", OnlineID: not 0 }, AllowConvertedBeatmaps: false })
+                if (!maniaDifficultyTableGrouping && filter is { Ruleset.ShortName: mania_ruleset_short_name, ConvertedBeatmaps: not ConvertedBeatmapsDisplay.Shown })
                 {
                     addBulletPoint();
-                    textFlow.AddText("Try ");
-                    textFlow.AddLink("enabling", () => config.SetValue(OsuSetting.ConvertedBeatmapsDisplay, ConvertedBeatmapsDisplay.Shown));
-                    textFlow.AddText(" automatic conversion!");
+                    textFlow.AddLink(OmsSongSelectStrings.ShowBothChartSources, () => config.SetValue(OsuSetting.ConvertedBeatmapsDisplay, ConvertedBeatmapsDisplay.Shown));
                 }
             }
 

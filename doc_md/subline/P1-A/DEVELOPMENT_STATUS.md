@@ -1,6 +1,6 @@
 # P1-A 当前状态：Skin V1、产品面与 release gate
 
-> 2026-12-13 更新找谱与下载。
+> 2026-12-14 更新[转谱筛选入口](CHANGELOG.md#2026-12-14-在-osumania-选择谱面来源)。
 > [主线状态](../../mainline/DEVELOPMENT_STATUS.md) · [计划](DEVELOPMENT_PLAN.md) · [技术约束](TECHNICAL_CONSTRAINTS.md) · [日志](CHANGELOG.md)
 
 ## 一句话状态

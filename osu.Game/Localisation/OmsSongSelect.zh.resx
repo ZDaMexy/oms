@@ -11,11 +11,14 @@
   <data name="display_level" xml:space="preserve"><value>展示层级</value></data>
   <data name="display_level_songs" xml:space="preserve"><value>歌曲 → 谱面</value></data>
   <data name="display_level_difficulties" xml:space="preserve"><value>谱面</value></data>
-  <data name="converted_beatmaps_hidden" xml:space="preserve"><value>禁用</value></data>
-  <data name="converted_beatmaps_shown" xml:space="preserve"><value>启用</value></data>
-  <data name="converted_beatmaps_converted_only" xml:space="preserve"><value>仅显示转谱</value></data>
-  <data name="difficulty_table_mania_only_converts" xml:space="preserve"><value>难度表分组只显示 BMS 转谱谱面。</value></data>
-  <data name="difficulty_table_enable_converts" xml:space="preserve"><value>启用「显示转谱」</value></data>
+  <data name="mania_chart_sources" xml:space="preserve"><value>osu!mania 谱面来源</value></data>
+  <data name="mania_chart_sources_hint" xml:space="preserve"><value>BMS 在 osu!mania 中保留原键数，14K 分为左右两组 7K。皿只播放键音，不参与判定。PMS 按 9K 游玩。</value></data>
+  <data name="converted_beatmaps_hidden" xml:space="preserve"><value>仅原生谱</value></data>
+  <data name="converted_beatmaps_shown" xml:space="preserve"><value>原生谱与 BMS 转谱</value></data>
+  <data name="converted_beatmaps_converted_only" xml:space="preserve"><value>仅 BMS 转谱</value></data>
+  <data name="show_both_chart_sources" xml:space="preserve"><value>显示原生谱和 BMS 转谱</value></data>
+  <data name="difficulty_table_mania_only_converts" xml:space="preserve"><value>难度表分组只显示 BMS 转谱。</value></data>
+  <data name="difficulty_table_enable_converts" xml:space="preserve"><value>显示 BMS 转谱</value></data>
   <data name="difficulty_table_no_converts_hint" xml:space="preserve"><value>导入 BMS 谱面后即可在此按难度表分组查看。</value></data>
   <data name="linked_chart_not_found" xml:space="preserve"><value>没找到链接中的难度。请检查当前模式和筛选条件。谱面尚未入库时，请先导入谱包。</value></data>
   <data name="clear_chart_link" xml:space="preserve"><value>清除链接</value></data>

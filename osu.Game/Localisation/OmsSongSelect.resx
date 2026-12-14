@@ -11,11 +11,14 @@
   <data name="display_level" xml:space="preserve"><value>Display Level</value></data>
   <data name="display_level_songs" xml:space="preserve"><value>Songs → Difficulties</value></data>
   <data name="display_level_difficulties" xml:space="preserve"><value>Difficulties</value></data>
-  <data name="converted_beatmaps_hidden" xml:space="preserve"><value>Hidden</value></data>
-  <data name="converted_beatmaps_shown" xml:space="preserve"><value>Shown</value></data>
-  <data name="converted_beatmaps_converted_only" xml:space="preserve"><value>Converts only</value></data>
+  <data name="mania_chart_sources" xml:space="preserve"><value>osu!mania chart sources</value></data>
+  <data name="mania_chart_sources_hint" xml:space="preserve"><value>Play BMS charts in osu!mania with the same key count. 14K uses two 7K sides. Scratches play sounds without judgement. PMS plays as 9K.</value></data>
+  <data name="converted_beatmaps_hidden" xml:space="preserve"><value>Native only</value></data>
+  <data name="converted_beatmaps_shown" xml:space="preserve"><value>Native + BMS</value></data>
+  <data name="converted_beatmaps_converted_only" xml:space="preserve"><value>BMS converts only</value></data>
+  <data name="show_both_chart_sources" xml:space="preserve"><value>Show native charts and BMS converts</value></data>
   <data name="difficulty_table_mania_only_converts" xml:space="preserve"><value>The difficulty table grouping only shows BMS converts.</value></data>
-  <data name="difficulty_table_enable_converts" xml:space="preserve"><value>Enable showing converts</value></data>
+  <data name="difficulty_table_enable_converts" xml:space="preserve"><value>Show BMS converts</value></data>
   <data name="difficulty_table_no_converts_hint" xml:space="preserve"><value>Import BMS charts to browse them by difficulty table here.</value></data>
   <data name="linked_chart_not_found" xml:space="preserve"><value>No local match for this link. Check the play mode and filters, or import the chart first.</value></data>
   <data name="clear_chart_link" xml:space="preserve"><value>Clear the link</value></data>

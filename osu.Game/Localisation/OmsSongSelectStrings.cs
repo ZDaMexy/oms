@@ -59,19 +59,34 @@ namespace osu.Game.Localisation
         public static LocalisableString DisplayLevelDifficulties => new TranslatableString(getKey(@"display_level_difficulties"), @"Difficulties");
 
         /// <summary>
-        /// "Hidden"
+        /// "osu!mania chart sources"
         /// </summary>
-        public static LocalisableString ConvertedBeatmapsHidden => new TranslatableString(getKey(@"converted_beatmaps_hidden"), @"Hidden");
+        public static LocalisableString ManiaChartSources => new TranslatableString(getKey(@"mania_chart_sources"), @"osu!mania chart sources");
 
         /// <summary>
-        /// "Shown"
+        /// "Play BMS charts in osu!mania with the same key count. 14K uses two 7K sides. Scratches play sounds without judgement. PMS plays as 9K."
         /// </summary>
-        public static LocalisableString ConvertedBeatmapsShown => new TranslatableString(getKey(@"converted_beatmaps_shown"), @"Shown");
+        public static LocalisableString ManiaChartSourcesHint => new TranslatableString(getKey(@"mania_chart_sources_hint"), @"Play BMS charts in osu!mania with the same key count. 14K uses two 7K sides. Scratches play sounds without judgement. PMS plays as 9K.");
 
         /// <summary>
-        /// "Converts only"
+        /// "Native only"
         /// </summary>
-        public static LocalisableString ConvertedBeatmapsConvertedOnly => new TranslatableString(getKey(@"converted_beatmaps_converted_only"), @"Converts only");
+        public static LocalisableString ConvertedBeatmapsHidden => new TranslatableString(getKey(@"converted_beatmaps_hidden"), @"Native only");
+
+        /// <summary>
+        /// "Native + BMS"
+        /// </summary>
+        public static LocalisableString ConvertedBeatmapsShown => new TranslatableString(getKey(@"converted_beatmaps_shown"), @"Native + BMS");
+
+        /// <summary>
+        /// "BMS converts only"
+        /// </summary>
+        public static LocalisableString ConvertedBeatmapsConvertedOnly => new TranslatableString(getKey(@"converted_beatmaps_converted_only"), @"BMS converts only");
+
+        /// <summary>
+        /// "Show native charts and BMS converts"
+        /// </summary>
+        public static LocalisableString ShowBothChartSources => new TranslatableString(getKey(@"show_both_chart_sources"), @"Show native charts and BMS converts");
 
         /// <summary>
         /// "The difficulty table grouping only shows BMS converts."
@@ -79,9 +94,9 @@ namespace osu.Game.Localisation
         public static LocalisableString DifficultyTableManiaOnlyConverts => new TranslatableString(getKey(@"difficulty_table_mania_only_converts"), @"The difficulty table grouping only shows BMS converts.");
 
         /// <summary>
-        /// "Enable showing converts"
+        /// "Show BMS converts"
         /// </summary>
-        public static LocalisableString DifficultyTableEnableConverts => new TranslatableString(getKey(@"difficulty_table_enable_converts"), @"Enable showing converts");
+        public static LocalisableString DifficultyTableEnableConverts => new TranslatableString(getKey(@"difficulty_table_enable_converts"), @"Show BMS converts");
 
         /// <summary>
         /// "Import BMS charts to browse them by difficulty table here."
