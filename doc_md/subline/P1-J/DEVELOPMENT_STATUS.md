@@ -1,6 +1,6 @@
 # P1-J 当前状态：BMS gameplay 性能与音频时序
 
-> 2026-12-12 核对 Autoplay 生成与载入。Xecus 实谱对照保留 12 月 10 日的结论，前台长尾与设备听感待验。
+> 2026-12-14 核对[末键之后的伴奏](CHANGELOG.md#2026-12-14-末键之后的伴奏)。前台长尾与设备听感待验。
 > 全局状态见 [../../mainline/DEVELOPMENT_STATUS.md](../../mainline/DEVELOPMENT_STATUS.md)。
 
 ## 当前阶段

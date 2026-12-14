@@ -530,6 +530,11 @@ namespace osu.Game.Rulesets.UI
         public abstract double GameplayStartTime { get; }
 
         /// <summary>
+        /// Time of the final backing sample, when it can play after scoring has completed.
+        /// </summary>
+        public virtual double? LastBackgroundSampleTime => null;
+
+        /// <summary>
         /// The currently loaded replay. Usually null in the case of a local player.
         /// </summary>
         public Score ReplayScore { get; protected set; }

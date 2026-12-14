@@ -19,6 +19,8 @@
 4. autoplay 发声必须与 100% 完美游玩逐次等价：自动音符自己发声时，同 lane 的 armed keysound 必须被抑制；玩家空击语义不受影响。守卫包括 `TestAutoPlayNoteSuppressesRedundantLaneKeysound` 与 lane replay 对照。
 5. full autoplay 的 BMS owner-side 分流不得破坏 core `FramedReplayInputHandler` 的 one-boundary-per-call 合同，也不得让 replay HUD/key counter 失去输入活动。
 
+6. 最后一次判定完成计分。若原生 BMS 还有已解析的 BGM 事件，从最后一次触发起保留原有的 1 秒结算等待。与全连演出共用玩法时钟，取较晚的结束时间，沿用尾奏跳过入口。只计有键音引用的 BGM，未声明的槽位不延长等待，不估算音频文件的实际尾长。
+
 ## 自动键音合同（2026-09-29）
 
 1. BMS `AutoKeysound` 与 mania `AutoKeysoundForBms` 是独立、默认关闭的声音设置，每局初始化时读取；不创建 Mod、不改成绩分组。后者只作用于 BMS 转谱。回放采用当前声音偏好，不记录或伪造输入，不改写成绩。

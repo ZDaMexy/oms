@@ -56,6 +56,8 @@ namespace osu.Game.Rulesets.Bms.UI
 
         public BmsJudgeMode JudgeMode => BmsJudgeModeExtensions.GetJudgeMode(Mods);
 
+        public override double? LastBackgroundSampleTime { get; }
+
         public override int Variant => Beatmap is BmsBeatmap bmsBeatmap
             ? BmsRuleset.GetLaneCount(bmsBeatmap.BmsInfo.Keymode)
             : throw new InvalidOperationException("BMS variant requires parser-owned keymode authority.");
@@ -247,6 +249,7 @@ namespace osu.Game.Rulesets.Bms.UI
                 throw new ArgumentException("Drawable BMS gameplay requires a converted BmsBeatmap.", nameof(beatmap));
 
             BmsBeatmapModApplicator.ApplyToBeatmap(beatmap, mods);
+            LastBackgroundSampleTime = beatmap.HitObjects.LastOrDefault(h => h is BmsBgmEvent { KeysoundSample: not null })?.StartTime;
             selectedSuddenMod = Mods.OfType<BmsModSudden>().SingleOrDefault();
             selectedHiddenMod = Mods.OfType<BmsModHidden>().SingleOrDefault();
             selectedLiftMod = Mods.OfType<BmsModLift>().SingleOrDefault();

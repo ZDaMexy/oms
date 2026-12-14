@@ -632,7 +632,7 @@ namespace osu.Game.Screens.Play
                     {
                         o.RequestSkip = RequestIntroSkip;
                     }),
-                    skipOutroOverlay = new SkipOverlay(GameplayState.Storyboard.LatestEventTime ?? 0)
+                    skipOutroOverlay = new SkipOverlay(Math.Max(GameplayState.Storyboard.LatestEventTime ?? 0, DrawableRuleset.LastBackgroundSampleTime ?? 0))
                     {
                         RequestSkip = () => progressToResults(false),
                         Alpha = 0
@@ -1000,16 +1000,23 @@ namespace osu.Game.Screens.Play
             double completionOutro = withDelay && !GameplayState.HasFailed
                 ? sceneRuntime?.GetCompletionOutroDuration(ScoreProcessor.IsFullCombo) ?? 0
                 : 0;
-            double? completionOutroEnd = completionOutro > RESULTS_DISPLAY_DELAY
+            double? outroEnd = completionOutro > RESULTS_DISPLAY_DELAY
                 ? sceneRuntime.GetCompletionOutroEndTime(GameplayClockContainer.CurrentTime, completionOutro)
                 : null;
+
+            // Backing samples can finish after the final judgement. Give the last cue the usual results
+            // delay, while keeping the score complete and the player's explicit skip immediate.
+            if (withDelay && DrawableRuleset.LastBackgroundSampleTime is double lastSample && lastSample > GameplayClockContainer.CurrentTime)
+            {
+                outroEnd = Math.Max(outroEnd ?? 0, lastSample + RESULTS_DISPLAY_DELAY);
+                skipOutroOverlay.Show();
+            }
 
             resultsDisplayDelegate?.Cancel();
             resultsDisplayDelegate = new ScheduledDelegate(() =>
             {
-                // Author animation follows the existing gameplay clock, including rate and pause. Keep the
-                // normal scheduler delay unchanged; only a validated full-combo outro may hold this transition.
-                if (completionOutroEnd is double end && GameplayClockContainer.CurrentTime < end)
+                // Both the authored animation and the audio tail follow the gameplay clock, including rate and pause.
+                if (outroEnd is double end && GameplayClockContainer.CurrentTime < end)
                     return;
 
                 if (prepareScoreForDisplayTask == null)
