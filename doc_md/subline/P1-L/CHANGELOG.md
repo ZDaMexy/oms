@@ -1,5 +1,22 @@
 # P1-L 变更日志：BMS 演出/Gimmick 谱视觉复刻
 
+## 2026-12-14 默认失误图与普通画面
+
+Ginger Rush 原包《Crisp Day (Pop Summer.Remix)》14K HYPER 10，MD5 `23b94144c0e1446ecdca93f60e691601`，声明 `#BMP00 miss.bmp` 和 `#00004:01`，无 `06` 通道。原实现只读通道事件。第一次漏按已显示 MISS，四角仍画普通图。
+
+按 [BM98 格式](https://bm98.yaneu.com/bm98/bmsformat.html)和[命令资料](https://hitkey.bms.ms/cmds)在转换时补初始图，不改解码结果、判定或计分。对照本机 [beatoraja 0.8.9](../../other/BEATORAJA_IIDX_SKINS_20261107.md) 的解析器，原谱只列失误素材。分别在副本添加 `#01606:0011`、`#00006:11`，才各得到 27,234 ms、0 ms 的 MISS 事件。[该版播放实现](https://github.com/exch-bms2/beatoraja/blob/83574048ba489082eb46df7fe9806b464bf1f526/src/bms/player/beatoraja/play/bga/BGAProcessor.java#L298-L334)消费显式事件。此处按格式兼容老谱，保留实现差异。
+
+- Windows Release 隔离窗口载入原包，普通 Enter 开局，自然漏按后四窗同步切到 `miss.bmp`。游戏内重试后 446 ms 无漏按、无旧图，第二次漏按重现。另用 Ctrl+Enter 回放注入一次失误信号，倒回 240 ms，2,450 至 3,656 ms 的七个采样点均未重闪。普通游玩不作倒带验证。
+- 去掉普通层事件的副本暴露新问题，开局四角全黑。播放器复用现有封面，失误图可绘制才遮住普通层。复验时开局显示 640×480 封面，漏按后显示 256×256 失误图。另三份副本验证缺图、尚未到首次切换和叠加，普通层都保留。关闭失误图时也不把对应视频交给转码。
+- 本机 `artifacts/development-20261214/` 中 `poor-bga/beatoraja089.log` 为解析对照。`mania-compare/` 中以 `real14-` 开头的 `miss-before1` 仅取首次漏按前后，`miss-after1` 为实谱重试，`rewind1` 为回放，`static-red1` 与 `static/late/missing/overlay` 各自的 `-green1` 为受控样本。保留真人与代表设备验收。
+
+### 旧格式视频与静图切换
+
+在上述 14K 谱的本机测试副本中，按 0、3.40、6.81、10.21、11.91 秒依次切换 MPEG-1 MPG、M1V、H.264 MP4、静图和首段 MPG。三段视频来自同一 320×240、25 帧每秒的测试信号。5.11 秒切换失误层，在回放中分别注入一次失误信号，四角先显示初始图，再显示指定图。两次实际成绩统计均无漏按。
+
+- 只对测试进程提供外部 FFmpeg 9.0.2。MPG、M1V 各生成一个 2,054,039 字节缓存，MP4 直接播放。首次采样 712 ms 已解 16 帧，回到首片段时按新起点播放，12,767 ms 时片内 852 ms。倒回 600 ms 后 1,201 ms 位置已恢复。游戏内重试两份缓存的文件名、长度和写入时刻均未改变，888 ms 时已解 22 帧。进程内实际加载的四库 SHA-256 均与[原生清单](../../../native/ffmpeg/runtimes/win-x64/native/runtime-manifest.json)相符。
+- 无外部工具时，同一包的 MPG、M1V、返回、倒带和重试显示 640×480 封面，无缓存产物。MP4 在片内 1,226 ms 时已解 29 帧。证据在本机 `mania-compare/real14-sequence-withtool2` 与 `real14-sequence-notool1`。这是受控媒体与自动回放，不能代签历史作者编码样本、GPU 成本或真人视觉验收。
+
 ## 2026-11-26 最终配方原生重编
 
 从已锁定的 FFmpeg 签名源码和五个维护补丁在空工作目录构建四个 Windows x64 原生库，实际配置包含 -static -static-libgcc，保留既有主 ABI 和 pipe 输入。正常 DNS/网络协议未启用。用随本次头文件构建的探针核对 35 个 ABI 字段和大小，逐项验证导出、格式、运行库导入及 SHA-256。新四件套与 manifest 一起替换；源码、签名、五个补丁及许可沿固定来源。证据在本机 artifacts/release-readiness-20261126 下的 ffmpeg-rebuild.log 和 ffmpeg-native-verify.log。既有库的静态重链记录保留在 10 月 22 日。

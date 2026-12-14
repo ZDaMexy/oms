@@ -202,26 +202,32 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
         {
             beatmap.PoorBgaMode = decodedChart.BeatmapInfo.PoorBgaMode ?? BmsPoorBgaMode.Default;
 
-            if (decodedChart.BgaEvents.Count == 0)
-                return;
-
             var bitmapTable = decodedChart.BeatmapInfo.BitmapTable;
+            bool showPoor = beatmap.PoorBgaMode != BmsPoorBgaMode.Undisplayed;
             var entries = new List<BmsBgaTimelineEntry>(decodedChart.BgaEvents.Count);
 
             foreach (var bgaEvent in decodedChart.BgaEvents)
             {
-                if (!bitmapTable.TryGetValue(bgaEvent.BitmapId, out string? assetFile) || string.IsNullOrWhiteSpace(assetFile))
+                if (bgaEvent.Layer == BmsBgaLayer.Poor && !showPoor)
                     continue;
 
-                if (!eventTimes.TryGetValue(new BmsEventTimeKey(bgaEvent.MeasureIndex, bgaEvent.FractionWithinMeasure), out double time))
-                    continue;
-
-                if (BmsBgaTimelineEntry.TryCreate(time, bgaEvent.Layer, assetFile, BmsBgaTimelineEntry.IsVideoAsset(assetFile), out BmsBgaTimelineEntry entry))
-                    entries.Add(entry);
+                if (bitmapTable.TryGetValue(bgaEvent.BitmapId, out string? assetFile) &&
+                    eventTimes.TryGetValue(new BmsEventTimeKey(bgaEvent.MeasureIndex, bgaEvent.FractionWithinMeasure), out double time))
+                    addEntry(time, bgaEvent.Layer, assetFile);
             }
+
+            // #BMP00 supplies the miss image until the first channel 06 switch, even in charts without BGA events.
+            if (showPoor && bitmapTable.TryGetValue(0, out string? initialPoor) && !entries.Any(e => e.Layer == BmsBgaLayer.Poor && e.StartTime == 0))
+                addEntry(0, BmsBgaLayer.Poor, initialPoor);
 
             if (entries.Count > 0)
                 beatmap.BgaTimeline = entries.OrderBy(entry => entry.StartTime).ToList();
+
+            void addEntry(double time, BmsBgaLayer layer, string assetFile)
+            {
+                if (BmsBgaTimelineEntry.TryCreate(time, layer, assetFile, BmsBgaTimelineEntry.IsVideoAsset(assetFile), out BmsBgaTimelineEntry entry))
+                    entries.Add(entry);
+            }
         }
 
         private static void buildMines(BmsBeatmap beatmap, BmsDecodedChart decodedChart, IReadOnlyDictionary<BmsEventTimeKey, double> eventTimes)

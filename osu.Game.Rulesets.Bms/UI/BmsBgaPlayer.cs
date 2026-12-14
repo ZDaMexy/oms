@@ -139,6 +139,10 @@ namespace osu.Game.Rulesets.Bms.UI
             overlayLayer.SetResolvers(getTexture, createVideo, null);
             overlay2Layer.SetResolvers(getTexture, createVideo, null);
             poorLayer.SetResolvers(getTexture, createVideo, null);
+
+            // A chart with only a miss image still uses its static stage art between misses.
+            if (timeline.All(entry => entry.Layer == BmsBgaLayer.Poor))
+                baseLayer.ShowFallback();
         }
 
         protected override void LoadComplete()
@@ -200,18 +204,23 @@ namespace osu.Game.Rulesets.Bms.UI
             ContentState = contentState;
             ContentRevision = contentRevision;
 
-            bool poorActive = hasPoorLayer
-                              && poorTriggeredAt is double triggered
+            bool poorActive = poorTriggeredAt is double triggered
                               && Time.Current >= triggered
                               && Time.Current < triggered + poor_display_duration;
 
             poorLayer.Alpha = poorActive ? 1 : 0;
+            if (poorActive)
+                poorLayer.UpdateFrame(Time.Current);
 
-            // In Default poor mode the poor layer replaces the normal layers while active; in Overlay mode it sits on top.
-            float normalAlpha = poorActive && poorMode == BmsPoorBgaMode.Default ? 0 : 1;
+            // Replace the normal layers only when this frame has something to draw in their place.
+            bool replace = poorActive && poorMode == BmsPoorBgaMode.Default && poorLayer.HasFrame;
 
             foreach (var layer in normalLayers)
-                layer.Alpha = normalAlpha;
+            {
+                layer.Alpha = replace ? 0 : 1;
+                if (!replace)
+                    layer.UpdateFrame(Time.Current);
+            }
         }
 
         /// <summary>
@@ -248,7 +257,7 @@ namespace osu.Game.Rulesets.Bms.UI
         // FFmpeg probes/seeks a real file far better than the .NET-stream AVIO. For legacy containers the framework
         // can't open (MPEG-1 .mpg etc.) the transcode cache yields a playable .mp4 once ready; while transcoding it
         // reports pending (the caller keeps the static fallback and retries). When transcoding is off/unavailable it
-        // still attempts a direct open (legacy will fault -> static fallback).
+        // legacy containers keep the static fallback. Supported formats open directly.
         private (Video? video, bool pending) createVideo(string assetFile)
         {
             try
@@ -426,14 +435,13 @@ namespace osu.Game.Rulesets.Bms.UI
 
             public void ResetVideoRetryTime() => lastVideoRetryTime = double.NegativeInfinity;
 
-            protected override void Update()
-            {
-                base.Update();
+            public bool HasFrame => imageSprite.Alpha > 0 || activeVideo?.FramesProcessed > 0;
 
+            public void UpdateFrame(double time)
+            {
                 if (entries.Length == 0)
                     return;
 
-                double time = Time.Current;
                 int index = GetActiveIndex(entries, time);
 
                 if (index != activeIndex)
@@ -466,7 +474,7 @@ namespace osu.Game.Rulesets.Bms.UI
                     // decoder rejects every packet of): drop it for good (disposing it stops the decode-error spam)
                     // and show the static fallback instead of a black panel.
                     dropFaultedVideo(entry.AssetFile);
-                    showFallback();
+                    ShowFallback();
                 }
                 else if (activeVideo.FramesProcessed > 0)
                 {
@@ -480,7 +488,7 @@ namespace osu.Game.Rulesets.Bms.UI
                     // static fallback visible (never a black gap) and advance the clock; the grace check above reclaims
                     // it if frames never come.
                     activeVideo.PlaybackPosition = time - entry.StartTime;
-                    showFallback();
+                    ShowFallback();
                 }
             }
 
@@ -509,7 +517,7 @@ namespace osu.Game.Rulesets.Bms.UI
                     // Show the static fallback as a placeholder until the video actually produces a frame (Update reveals
                     // the video once FramesProcessed > 0). Covers pending / unavailable AND a Ready video still spinning
                     // up its decoder, so there is never a black gap.
-                    showFallback();
+                    ShowFallback();
                 }
                 else
                 {
@@ -535,7 +543,7 @@ namespace osu.Game.Rulesets.Bms.UI
                     activeVideo.Alpha = 1;
             }
 
-            private void showFallback()
+            public void ShowFallback()
             {
                 imageSprite.Texture = faultFallbackTexture;
                 imageSprite.Alpha = faultFallbackTexture != null ? 1 : 0;

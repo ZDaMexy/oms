@@ -1,6 +1,6 @@
 # P1-L 当前计划：BMS Gimmick 与 BGA 视觉
 
-> 最后核对：2026-10-25（移除已于10月24日闭合的BMS补验待办；其它门保留）
+> 最后核对：2026-12-14（默认失误图与四窗重试）
 > 当前事实见 [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)，稳定滚动/BGA 合同见 [TECHNICAL_CONSTRAINTS.md](TECHNICAL_CONSTRAINTS.md)，机理背景见 [BMS_GIMMICK_CHART_RENDERING.md](../../other/BMS_GIMMICK_CHART_RENDERING.md)，已完成阶段按日期查 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 子线职责
@@ -24,7 +24,7 @@ P1-L 拥有 BMS Gimmick 的视觉位置旁路、地雷呈现与 BGA decode/timel
 ### 2. 代表谱逐帧/逐功能人工验收
 
 1. DEAD SOUL 等 Gimmick 谱与 beatoraja/LR2 对照 freeze、snap、Auto 检测和 Off 回退。
-2. 代表图序列、POOR、seek、老式视频转码与重进缓存。
+2. [14K 默认失误图与重试](CHANGELOG.md#2026-12-14-默认失误图与普通画面)和[受控连续切图、倒带与转码复用](CHANGELOG.md#旧格式视频与静图切换)已有窗口记录。继续用作者原版老式视频、连续图序和带显式失误层切换的实谱做逐谱人工验收。
 3. 验证无声明时的14K兼容四角布局、作者窗口及none、独立信息区、共享内容比例、C5 BGA frame/viewport scene与状态事件及seek/POOR一致。实际冲突在runtime.log查`bms.layout.bga-viewports-unavailable`，没有专属设置错误面板。
 4. 结果交 P1-G 汇总；自动链不能替代逐谱视觉结论。
 

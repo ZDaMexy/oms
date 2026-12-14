@@ -288,7 +288,7 @@
 | 命令 | 含义 | 关联 channel | 备注 |
 | --- | --- | --- | --- |
 | `#WAVxx` | keysound 文件 | `01`/`11`-`69`/`31`-`49` | 支持 wav/ogg "alternative search"；同小节同 channel 复合见 §6；`#WAV00`=地雷音效 |
-| `#BMPxx` | 图片/视频 | `04`/`06`/`07`/`0A` | `#BMP00`=空/poor 暗化；视频需 `#VIDEOFILE/#VIDEOf,s/#VIDEODLY` |
+| `#BMPxx` | 图片/视频 | `04`/`06`/`07`/`0A` | 表头 `#BMP00` 指定初始失误图，通道数据中的 `00` 是空位。首次有效 `06` 切换后使用新图。见 [BM98 原说明](https://bm98.yaneu.com/bm98/bmsformat.html)、[BMS 命令资料](https://hitkey.bms.ms/cmds) 和 [实谱对照](../subline/P1-L/CHANGELOG.md#2026-12-14-默认失误图与普通画面) |
 | `#BPMxx` | 扩展 BPM（real，可负） | `08` | 索引 `01`-`ZZ`；同 header 重复取最靠 EOF |
 | `#STOPxx` | STOP 时长（1/192 小节单位） | `09` | 见 §4.2 |
 | `#SCROLLxx` | 滚动倍率 | `SC` | beatoraja/bemuse |

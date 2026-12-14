@@ -391,6 +391,54 @@ namespace osu.Game.Rulesets.Bms.Tests
         }
 
         [Test]
+        public void TestDefaultPoorImageIsAvailableWithoutAnyBgaChannel()
+        {
+            var chart = decoder.DecodeText("#TITLE Default miss\n#BPM 120\n#BMP00 miss.bmp\n#WAV01 key.wav\n#00111:01\n", "default.bme");
+            var playable = (BmsBeatmap)new BmsBeatmapConverter(new BmsDecodedBeatmap(chart), new BmsRuleset()).Convert();
+
+            Assert.That(chart.BgaEvents, Is.Empty);
+            Assert.That(playable.BgaTimeline.Single(), Is.EqualTo(new BmsBgaTimelineEntry(0, BmsBgaLayer.Poor, "miss.bmp", false)));
+            Assert.That(playable.HitObjects, Has.Count.EqualTo(1));
+        }
+
+        [TestCase("", "miss.bmp")]
+        [TestCase("#00006:02", "change.bmp")]
+        public void TestFirstPoorImageWithBaseAtStart(string change, string expected)
+        {
+            const string text = "#TITLE Chart\n#BPM 120\n#BMP00 miss.bmp\n#BMP01 bgi.bmp\n#BMP02 change.bmp\n#00004:01\n#00111:01\n";
+            var chart = decoder.DecodeText(text + change, "chart.bme");
+            var playable = (BmsBeatmap)new BmsBeatmapConverter(new BmsDecodedBeatmap(chart), new BmsRuleset()).Convert();
+
+            Assert.That(playable.BgaTimeline.Single(e => e.Layer == BmsBgaLayer.Base).AssetFile, Is.EqualTo("bgi.bmp"));
+            Assert.That(playable.BgaTimeline.Single(e => e.Layer == BmsBgaLayer.Poor), Is.EqualTo(new BmsBgaTimelineEntry(0, BmsBgaLayer.Poor, expected, false)));
+        }
+
+        [Test]
+        public void TestDefaultPoorImageIsReplacedAtTheChartTime()
+        {
+            const string text = "#TITLE Chart\n#BPM 120\n#BMP00 miss.bmp\n#BMP02 change.bmp\n#00111:01\n#00206:0002\n";
+            var chart = decoder.DecodeText(text, "change.bme");
+            var playable = (BmsBeatmap)new BmsBeatmapConverter(new BmsDecodedBeatmap(chart), new BmsRuleset()).Convert();
+
+            Assert.That(playable.BgaTimeline, Is.EqualTo(new[]
+            {
+                new BmsBgaTimelineEntry(0, BmsBgaLayer.Poor, "miss.bmp", false),
+                new BmsBgaTimelineEntry(5000, BmsBgaLayer.Poor, "change.bmp", false)
+            }));
+        }
+
+        [TestCase("#BMP00 ../outside.mpg")]
+        [TestCase("#BMP00 unused.mpg\n#POORBGA 2")]
+        [TestCase("#BMP00 unused.mpg\n#BMP01 later.mpg\n#00106:01\n#POORBGA 2")]
+        public void TestInactivePoorVideoIsNotQueuedForPreloading(string declarations)
+        {
+            var chart = decoder.DecodeText($"#TITLE Chart\n#BPM 120\n{declarations}\n#WAV01 key.wav\n#00111:01\n", "poor.bme");
+            var playable = (BmsBeatmap)new BmsBeatmapConverter(new BmsDecodedBeatmap(chart), new BmsRuleset()).Convert();
+            Assert.That(playable.BgaTimeline, Is.Empty);
+            Assert.That(playable.HitObjects, Has.Count.EqualTo(1));
+        }
+
+        [Test]
         public void TestBuildsBgaTimelineWithLayersTimesAndVideoClassification()
         {
             // Base 04 / layer 07 / poor 06 channels resolve through the BitmapTable to real assets; poor.mpg is a video.

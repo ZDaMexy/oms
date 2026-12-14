@@ -41,6 +41,7 @@
 2. **挂载与旁路隔离**：播放会话与浮窗挂 BMS 侧 `DrawableBmsRuleset.Overlays`（渲染在 playfield 之上）；**不得**重新把可见背景塞回 `BmsPlayfield.playfieldContainer` 内被 lane 背板遮挡的旧位置。不得为BGA改写共享判定、计分、滚动或时间语义；共享作者schema、layout/scene准备与预算仍遵守P1-A的中性合同。
 3. **时间轴复用**：BGA 事件时间必须复用 converter 的 `eventTimes`（与音符/地雷同一时间轴），不得另算一套 timing。
 3a. BGA entry 在转换输入边界校验并冻结谱面目录内相对路径；父目录跳转、绝对路径等坏的可选引用直接省略，不拒绝可玩谱面，程序构造不能绕过该边界。`.m1v/.m2v` 与现有 elementary MPEG 转码清单一致识别为视频。
+3b. [表头 `#BMP00`](../../other/BMS_FORMAT_REFERENCE.md) 是失误层的初始图。时间零的有效 `06` 直接接替它，后续切换沿用事件时间。关闭失误层时，图像和视频都不进入可播放时间线。只有失误层时仍显示静态封面。默认模式只在失误层有画面可画时替换普通层，叠加模式保留普通层。
 4. **资源直读 `chartbms/`**：BGA 图片经 beatmap 作用域 `TextureStore`、视频经 `WorkingBeatmap.GetStream` 加载（同 storyboard），**不经** hash-backed `files/` store、不转 `.osz`（守 mainline 红线）。
 5. **视频时钟同步**：视频 drawable 必须跟随游玩时钟（`PlaybackPosition = clock - eventTime`），pause/seek/retry 同步，复用 `DrawableStoryboardVideo` 范式；不得让视频脱离 frame-stable 时钟自由播放。
 5a. 实际 GameplayClockContainer seek/reset 清除旧 POOR 触发及各层 pending 视频的 retry timestamp，退出时解绑。重新跨过旧 miss 时刻不得重播旧 POOR；回退也不得被旧的未来重试时刻阻塞。普通暂停保留当前演出，不以每帧时间猜测替代 seek 事件。
