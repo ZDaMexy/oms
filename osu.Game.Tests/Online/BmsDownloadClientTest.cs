@@ -863,16 +863,20 @@ namespace osu.Game.Tests.Online
             Assert.That(result.Packages[0].Charts[0].Level, Is.EqualTo(source == BmsDownloadSource.Ginger ? "12" : null));
         }
 
-        [TestCase("月光 & #%?", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
-        [TestCase(" COMPOSER ", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")]
-        [TestCase("CCCCCCCC", "cccccccccccccccccccccccccccccccc")]
+        [TestCase("月光 & #%?", md5_a)]
+        [TestCase(" COMPOSER ", md5_b)]
+        [TestCase("c", md5_b)]
+        [TestCase("3", md5_a)]
+        [TestCase("CCCCCCCC", md5_c)]
+        [TestCase(md5_c, md5_c)]
         public async Task TestGradeKeywordUsesFullTableTitleArtistAndHash(string query, string expectedHash)
         {
             var data = new BmsDownloadTableData("★", new[] { "1" }, new[]
             {
-                new BmsDownloadTableEntry(md5_a, "1", "月光 & #%?", "Writer"),
+                new BmsDownloadTableEntry(md5_a, "1", "月光 & #%? 3", "Writer"),
                 new BmsDownloadTableEntry(md5_b, "1", "Different title", "Composer"),
                 new BmsDownloadTableEntry(md5_c, "1", "Third title", "Writer"),
+                new BmsDownloadTableEntry("3cccccccc00000000000000000000000", "1", "Fourth title", "Writer"),
                 new BmsDownloadTableEntry(hashFor(1), "2", "月光 & #%? Composer", "Writer")
             });
             var requestedHashes = new ConcurrentBag<string>();

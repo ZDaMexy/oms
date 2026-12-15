@@ -155,7 +155,8 @@ namespace osu.Game.Online.Bms
             string keyword = query.Trim();
             BmsDownloadTableEntry[] matchingEntries = data.Entries
                 .Where(entry => entry.Level == level && (entry.Title.Contains(keyword, StringComparison.OrdinalIgnoreCase)
-                    || entry.Artist.Contains(keyword, StringComparison.OrdinalIgnoreCase) || entry.Md5.Contains(keyword, StringComparison.OrdinalIgnoreCase)))
+                    || entry.Artist.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                    || (keyword.Length >= 8 && entry.Md5.StartsWith(keyword, StringComparison.OrdinalIgnoreCase))))
                 .DistinctBy(entry => entry.Md5).ToArray();
             int total = matchingEntries.Length;
             BmsDownloadTableEntry[] pageEntries = matchingEntries.Skip((int)Math.Min(total, (page - 1L) * page_size)).Take(page_size).ToArray();
