@@ -4,10 +4,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using osu.Framework.Bindables;
 using osu.Game.Beatmaps;
 using osu.Game.Configuration;
+using osu.Game.Graphics.Carousel;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Filter;
 using osu.Game.Rulesets.Mods;
@@ -22,6 +25,35 @@ namespace osu.Game.Tests.NonVisual.Filtering
         private const string web_chart = "https://oms.zdamexy.work/beatmaps?";
         private const string chart_md5 = "0123456789abcdef0123456789abcdef";
         private const string chart_sha256 = chart_md5 + chart_md5;
+
+        [TestCase("Precise", 2, 1)]
+        [TestCase("Missing", 0, 0)]
+        [TestCase(web_chart + "ruleset=bms&md5=" + chart_md5, 1, 1)]
+        public async Task TestStarLookupOnlyReadsMatchingVisibleCharts(string query, int lookups, int count)
+        {
+            var target = bmsConvertBeatmap();
+            target.Metadata.Title = "Precise";
+            target.MD5Hash = chart_md5;
+            var easy = bmsConvertBeatmap();
+            easy.Metadata.Title = "Precise";
+            var hidden = bmsConvertBeatmap();
+            hidden.Metadata.Title = "Precise";
+            hidden.Hidden = true;
+            var items = new[] { bmsConvertBeatmap(), hidden, easy, target }.Select(b => new CarouselItem(b)).ToList();
+            var criteria = new FilterCriteria { Ruleset = nativeManiaBeatmap().Ruleset, AllowConvertedBeatmaps = true, SearchText = query };
+            criteria.UserStarDifficulty.Min = 2;
+            var reads = new List<BeatmapInfo>();
+            var matching = new BeatmapCarouselFilterMatching(() => criteria, (charts, _, _) =>
+            {
+                reads.AddRange(charts);
+                return Task.FromResult<IReadOnlyDictionary<Guid, double>>(reads.ToDictionary(b => b.ID, b => b == target ? 3.2 : 1.2));
+            });
+
+            var results = await matching.Run(items, CancellationToken.None);
+            Assert.That(reads, Has.Count.EqualTo(lookups));
+            Assert.That(results.Select(item => item.Model), Is.EqualTo(new[] { target }.Take(count)));
+            Assert.That(matching.BeatmapItemsCount, Is.EqualTo(count));
+        }
 
         [Test]
         public void TestOmsBmsLinkUsesBothHashesWithinTheSelectedModeAndSet()

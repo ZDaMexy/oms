@@ -15,7 +15,7 @@ metadata:
 Carousel.performFilter依次debounce→update线程snapshot→Matching/Sorting/Grouping→updateYPositions→Items ready for display。日志按op ID看最终未被取代请求；旧op被新请求取消是正常情况。
 
 - 全范围star slider使HasFilter=false，可跳过converted difficulty lookup；收紧任意范围才触发。因此“仅受限slider无限加载”先查getStarRatings，不直接归因UI拖拽。
-- matchItems本身是同步遍历；区分等待star lookup、匹配遍历、分组和最终draw/layout，不把总耗时都算到同一阶段。
+- 看 `BeatmapCarouselFilterMatching.Run` 中 `matchesMetadata` 后的候选量，再查 `getEffectiveStarRatingsStrict` 的缓存命中与实际读谱。按歌名、单谱链接或谱包缩小范围时，整库数量已不能代表要查的星数。匹配、排序、分组和绘制分别计时。
 - 记录实际库量、版本、操作、cache hit/miss、时延/GC与线程；不把历史毫秒数或设备上限变成永久门槛。
 
 ## 已踩过的成本与缓存坑

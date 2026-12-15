@@ -37,37 +37,33 @@ namespace osu.Game.Screens.Select
 
         public async Task<List<CarouselItem>> Run(IEnumerable<CarouselItem> items, CancellationToken cancellationToken)
         {
-            var itemList = items as List<CarouselItem> ?? items.ToList();
             var criteria = getCriteria();
-            var starRatings = requiresStarRatingLookup(criteria)
-                ? await getStarRatings(itemList.Select(item => (BeatmapInfo)item.Model), criteria, cancellationToken).ConfigureAwait(false)
-                : empty_star_ratings;
-
-            return await Task.Run(() => matchItems(itemList, criteria, starRatings).ToList(), cancellationToken).ConfigureAwait(false);
-        }
-
-        private IEnumerable<CarouselItem> matchItems(IEnumerable<CarouselItem> items, FilterCriteria criteria, IReadOnlyDictionary<Guid, double> starRatings)
-        {
-            int countMatching = 0;
-
-            foreach (var item in items)
+            // Run on the carousel's filtering worker and discard unrelated charts before
+            // requesting converted ratings, which can require loading the original files.
+            var matched = items.Where(item =>
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var beatmap = (BeatmapInfo)item.Model;
+                return !beatmap.Hidden && matchesMetadata(beatmap, criteria);
+            }).ToList();
 
-                if (beatmap.Hidden)
-                    continue;
-
-                if (!CheckCriteriaMatch(beatmap, criteria, starRatings))
-                    continue;
-
-                countMatching++;
-                yield return item;
+            if (matched.Count > 0 && hasStarFilter(criteria))
+            {
+                var ratings = criteria.Ruleset != null && criteria.AllowConvertedBeatmaps
+                    ? await getStarRatings(matched.Select(item => (BeatmapInfo)item.Model), criteria, cancellationToken).ConfigureAwait(false)
+                    : null;
+                cancellationToken.ThrowIfCancellationRequested();
+                matched.RemoveAll(item => !matchesStars((BeatmapInfo)item.Model, criteria, ratings));
             }
 
-            BeatmapItemsCount = countMatching;
+            BeatmapItemsCount = matched.Count;
+            return matched;
         }
 
         public static bool CheckCriteriaMatch(BeatmapInfo beatmap, FilterCriteria criteria, IReadOnlyDictionary<Guid, double>? starRatings = null)
+            => matchesMetadata(beatmap, criteria) && (!hasStarFilter(criteria) || matchesStars(beatmap, criteria, starRatings));
+
+        private static bool matchesMetadata(BeatmapInfo beatmap, FilterCriteria criteria)
         {
             if (!MatchesBmsPlayMode(beatmap, criteria.BmsPlayMode) || !matchesConvertedBeatmapsDisplay(beatmap, criteria))
                 return false;
@@ -93,13 +89,6 @@ namespace osu.Game.Screens.Select
             }
 
             if (!match) return false;
-
-            if (criteria.StarDifficulty.HasFilter || criteria.UserStarDifficulty.HasFilter)
-            {
-                double stars = beatmap.GetResolvedStarRating(criteria.Ruleset, starRatings);
-                if (stars < 0 || !criteria.StarDifficulty.IsInRange(stars.FloorToDecimalDigits(2)) || !criteria.UserStarDifficulty.IsInRange(stars))
-                    return false;
-            }
 
             match &= !criteria.ApproachRate.HasFilter || criteria.ApproachRate.IsInRange(beatmap.Difficulty.ApproachRate);
             match &= !criteria.DrainRate.HasFilter || criteria.DrainRate.IsInRange(beatmap.Difficulty.DrainRate);
@@ -180,8 +169,14 @@ namespace osu.Game.Screens.Select
             return match;
         }
 
-        private static bool requiresStarRatingLookup(FilterCriteria criteria)
-            => criteria.Ruleset != null && criteria.AllowConvertedBeatmaps && (criteria.StarDifficulty.HasFilter || criteria.UserStarDifficulty.HasFilter);
+        private static bool hasStarFilter(FilterCriteria criteria)
+            => criteria.SelectedBeatmapSet == null && (criteria.StarDifficulty.HasFilter || criteria.UserStarDifficulty.HasFilter);
+
+        private static bool matchesStars(BeatmapInfo beatmap, FilterCriteria criteria, IReadOnlyDictionary<Guid, double>? starRatings)
+        {
+            double stars = beatmap.GetResolvedStarRating(criteria.Ruleset, starRatings);
+            return stars >= 0 && criteria.StarDifficulty.IsInRange(stars.FloorToDecimalDigits(2)) && criteria.UserStarDifficulty.IsInRange(stars);
+        }
 
         internal static bool MatchesBmsPlayMode(IBeatmapInfo beatmap, OmsPlayMode? mode)
             => mode == null || beatmap.GetNativeMode() == mode;
