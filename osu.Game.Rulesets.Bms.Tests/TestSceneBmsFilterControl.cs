@@ -45,6 +45,25 @@ namespace osu.Game.Rulesets.Bms.Tests
             AddAssert("saved grouping corrected", () => Config.Get<GroupMode>(OsuSetting.SongSelectGroupMode) == GroupMode.None);
         }
 
+        [TestCase(GroupMode.None)]
+        [TestCase(GroupMode.Keys)]
+        [TestCase(GroupMode.DifficultyTable)]
+        public void TestManiaGroupingAfterBmsVisit(GroupMode previous)
+        {
+            AddStep("choose mania grouping", () =>
+            {
+                Ruleset.Value = Rulesets.AvailableRulesets.Single(r => r.ShortName == "mania");
+                Config.SetValue(OsuSetting.ConvertedBeatmapsDisplay, ConvertedBeatmapsDisplay.Shown);
+                Config.SetValue(OsuSetting.SongSelectGroupMode, previous);
+            });
+            LoadSongSelect();
+            SelectBmsRuleset();
+            AddAssert("BMS starts with its table", () => filter.CreateCriteria().Group == GroupMode.DifficultyTable);
+            AddStep("back to mania", () => Ruleset.Value = Rulesets.AvailableRulesets.Single(r => r.ShortName == "mania"));
+            AddAssert("mania grouping restored", () => filter.CreateCriteria().Group, () => Is.EqualTo(previous));
+            AddAssert("saved grouping agrees", () => Config.Get<GroupMode>(OsuSetting.SongSelectGroupMode), () => Is.EqualTo(previous));
+        }
+
         [Test]
         public void TestBmsDifficultyTableSelectionIsClearedWhenSwitchingToManiaWithoutConverts()
         {

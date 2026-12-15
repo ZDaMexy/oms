@@ -20,7 +20,11 @@
   <data name="difficulty_table_mania_only_converts" xml:space="preserve"><value>难度表分组只显示 BMS 转谱。</value></data>
   <data name="difficulty_table_enable_converts" xml:space="preserve"><value>显示 BMS 转谱</value></data>
   <data name="difficulty_table_no_converts_hint" xml:space="preserve"><value>导入 BMS 谱面后即可在此按难度表分组查看。</value></data>
-  <data name="linked_chart_not_found" xml:space="preserve"><value>没找到链接中的难度。请检查当前模式和筛选条件。谱面尚未入库时，请先导入谱包。</value></data>
+  <data name="linked_chart_not_found" xml:space="preserve"><value>没找到链接中的难度。请导入谱包或检查曲库。</value></data>
+  <data name="chart_installed" xml:space="preserve"><value>这张谱已入库</value></data>
+  <data name="chart_outside_filters" xml:space="preserve"><value>当前筛选条件隐藏了这张谱。</value></data>
+  <data name="leave_difficulty_table" xml:space="preserve"><value>取消难度表分组</value></data>
+  <data name="switch_to_mode" xml:space="preserve"><value>切换到 {0}</value></data>
   <data name="clear_chart_link" xml:space="preserve"><value>清除链接</value></data>
   <data name="library_unavailable" xml:space="preserve"><value>当前没有可用的歌曲。请把歌曲文件夹放回原位，或重新添加外部谱库，再选择“重建”扫描。</value></data>
   <data name="match_count" xml:space="preserve"><value>{0:#,0} 张谱面</value></data>

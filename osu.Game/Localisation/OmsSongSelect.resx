@@ -20,7 +20,11 @@
   <data name="difficulty_table_mania_only_converts" xml:space="preserve"><value>The difficulty table grouping only shows BMS converts.</value></data>
   <data name="difficulty_table_enable_converts" xml:space="preserve"><value>Show BMS converts</value></data>
   <data name="difficulty_table_no_converts_hint" xml:space="preserve"><value>Import BMS charts to browse them by difficulty table here.</value></data>
-  <data name="linked_chart_not_found" xml:space="preserve"><value>No local match for this link. Check the play mode and filters, or import the chart first.</value></data>
+  <data name="linked_chart_not_found" xml:space="preserve"><value>Difficulty not found. Import the pack or check your library.</value></data>
+  <data name="chart_installed" xml:space="preserve"><value>Chart already installed</value></data>
+  <data name="chart_outside_filters" xml:space="preserve"><value>The current filters hide this chart.</value></data>
+  <data name="leave_difficulty_table" xml:space="preserve"><value>Turn off difficulty table grouping</value></data>
+  <data name="switch_to_mode" xml:space="preserve"><value>Switch to {0}</value></data>
   <data name="clear_chart_link" xml:space="preserve"><value>Clear the link</value></data>
   <data name="library_unavailable" xml:space="preserve"><value>No songs are available. Restore the original folders or add the external library again, then run a full scan.</value></data>
   <data name="match_count" xml:space="preserve"><value>{0:#,0} found</value></data>

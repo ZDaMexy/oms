@@ -1056,7 +1056,7 @@ namespace osu.Game.Screens.Select
                     });
                 }
 
-                noResultsPlaceholder.ShowFor(carousel.Criteria!, FilterControl.ClearSearchAction, FilterControl.DisableCompositionAction);
+                noResultsPlaceholder.ShowFor(carousel.Criteria!, carousel.ExactChartMode, FilterControl.ClearSearchAction, FilterControl.DisableCompositionAction);
 
                 rightGradientBackground.ResizeWidthTo(3, 1000, Easing.OutPow10);
             }

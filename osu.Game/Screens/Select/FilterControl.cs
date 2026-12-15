@@ -296,11 +296,17 @@ namespace osu.Game.Screens.Select
             updateAvailableGroupingModes();
             updateSortDropdownState();
 
-            ruleset.BindValueChanged(_ =>
+            // The BMS default table hides every native chart in mania. Remember the player's mania choice.
+            GroupMode maniaGrouping = GroupMode.None;
+            ruleset.BindValueChanged(change =>
             {
+                if (change.OldValue.ShortName == mania_ruleset_short_name)
+                    maniaGrouping = groupDropdown.Current.Value;
+
                 updateRulesetSpecificFilters();
                 bool sortSelectionChanged = updateAvailableSortingModes();
-                bool groupSelectionChanged = updateAvailableGroupingModes();
+                bool restoreMania = change.NewValue.ShortName == mania_ruleset_short_name && groupDropdown.Current.Value == GroupMode.DifficultyTable;
+                bool groupSelectionChanged = updateAvailableGroupingModes(restoreMania ? maniaGrouping : null);
                 updateSortDropdownState();
                 updateDisplayLevelDropdownState();
 
@@ -684,7 +690,7 @@ namespace osu.Game.Screens.Select
             return $"{textQuery} {visualQuery}";
         }
 
-        private bool updateAvailableGroupingModes()
+        private bool updateAvailableGroupingModes(GroupMode? preferred = null)
         {
             // Mania difficulty tables contain BMS converts only, so hide the grouping while converts are hidden.
             bool hideConvertedDifficultyTables = ruleset.Value.ShortName == mania_ruleset_short_name
@@ -693,10 +699,14 @@ namespace osu.Game.Screens.Select
                 .Where(mode => mode != GroupMode.DifficultyTable || !hideConvertedDifficultyTables).ToArray();
             groupDropdown.Items = availableModes;
 
-            if (availableModes.Contains(groupDropdown.Current.Value))
+            var target = preferred ?? groupDropdown.Current.Value;
+            if (!availableModes.Contains(target))
+                target = availableModes.First();
+
+            if (target == groupDropdown.Current.Value)
                 return false;
 
-            groupDropdown.Current.Value = availableModes.First();
+            groupDropdown.Current.Value = target;
             return true;
         }
 

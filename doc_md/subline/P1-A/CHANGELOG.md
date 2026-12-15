@@ -4,7 +4,7 @@
 
 [客户端谱面列表](../../../osu.Game/Overlays/BeatmapListing/BeatmapBrowserCard.cs)展开 7 张及以上的包后可在包内筛选。短包能在原区域显示完，保留原样。输入后显示首条结果与命中数，点选才换难度。按 Esc 清空后回到选中行。收起再展开，筛选词清空，选中行保留。
 
-用 Ginger《FREEDOM DiVE》的 132 张 7K 原始资料在 Windows Release 隔离回放。从末尾搜 `morio` 剩 7 张。最初首条结果被遮住，修复后首条可见。搜 `ETERNAL_dive.bme` 或 `Grand Finale` 都只留第 5 张，选中后核对 MD5 `c7162d0b3db809c2e562a67ecc321a1a`。mania 用 32 张合成包搜索 `nights`，选中第 30 张。两种玩法均未增加查询或下载。见本机 `artifacts/maintenance-20261215/pack-freedom-selected.trx` 和 `pack-browser-final.trx`，后者 422 项通过。
+用 Ginger《FREEDOM DiVE》的 132 张 7K 原始资料在 Windows Release 隔离回放。从末尾搜 `morio` 剩 7 张。最初首条结果被遮住，修复后首条可见。搜 `ETERNAL_dive.bme` 或 `Grand Finale` 都只留第 5 张，选中后核对 MD5 `c7162d0b3db809c2e562a67ecc321a1a`。mania 用 32 张合成包搜索 `nights`，选中第 30 张。两种玩法均未增加查询或下载。见本机 `artifacts/maintenance-20261215/pack-freedom-selected.trx` 和 `pack-browser-final.trx`，后者 422 项通过。1366 × 768 的隔离窗口截图见同目录 `pc-pack-a-author.png` 和 `pc-pack-a-title.png`。
 
 ## 2026-12-15 长谱包展开定位与分谱署名
 

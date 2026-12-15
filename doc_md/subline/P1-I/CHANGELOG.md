@@ -1,5 +1,15 @@
 # P1-I 变动日志
 
+## 2026-12-15 选回已入库的难度
+
+从 mania 切到 BMS 再回来，BMS 的默认难度表会把原生谱全部藏起来。[分组控件](../../../osu.Game/Screens/Select/FilterControl.cs)现在记住本次选歌离开 mania 时的选择。回到 mania 时若仍停在 BMS 的难度表，恢复此前可用的分组。玩家自己在 mania 选的难度表仍然有效。
+
+在 BMS 7K 粘贴其它模式的官网单谱链接，或输入完整 MD5，[选歌框](../../../osu.Game/Screens/Select/NoResultsPlaceholder.cs)在本地找到原谱才提供切换。使用[本轮匹配结果](../../../osu.Game/Screens/Select/BeatmapCarouselFilterMatching.cs)，不重查曲库。链接保留，另按确认才会开局。若原生 mania 只因难度表被隐藏，可点「取消难度表分组」。
+
+Windows Release 隔离曲库回放中，修复前未分组和按键数分组都被替换，修复后两者和主动选择难度表均能恢复。两份官网原包分别往返，原生 mania 可见数为 32 → 0 → 32，PMS 为 3 → 4 → 3。再从 7K 粘贴目标链接，点击切换后各只剩一张。核对播放器加载的《Crisp Day》HYPER 46 和《Night of Nights》bid 5843600，均与选定原文件一致。冲突链接没有切换入口，确认不启动旧歌。使用隔离剪贴板，普通窗口与公开包仍按[跨端计划](../P3-IR/CLIENT_NATIVE_SERVICES_PLAN.md)复核。
+
+本机 `artifacts/maintenance-20261215/` 留有 `group-mania-displaced.trx`、`group-back-to-mania.trx`、`import-mode-realpacks-release-*.ndjson` 和 `pc-mode-d-*.png`。选歌、导入及下载回归 `client-library-filters.trx` 通过 817 项。同一进程与前版对比 48,000 张合成谱，六组查询的命中数量、排序和星级读取数一致，见 `mode-resolve-speed-b.ndjson`。
+
 ## 2026-12-15 找回被筛掉的歌
 
 仅输入 `bpm>250` 时，旧版把条件从曲名中分离后就丢了「清空搜索」。现在即使没写歌名也能清空。BMS 选歌可单独关闭构成筛选，保留三项上限和搜索框内容。首次导入的歌低于当前星级下限时，列表会提示解除星级筛选，继续用相同条件也会刷新提示。

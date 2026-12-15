@@ -23,12 +23,14 @@ using osu.Framework.Input.Events;
 using osu.Framework.Platform;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
+using osu.Game.Configuration;
 using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Containers.Markdown;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Input.Bindings;
 using osu.Game.Localisation;
 using osu.Game.Online.API;
+using osu.Game.Online.Chat;
 using osu.Game.Online.IR;
 using osu.Game.Overlays;
 using osu.Game.Overlays.News;
@@ -40,6 +42,7 @@ using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Select;
+using osu.Game.Screens.Select.Filter;
 using osu.Game.Tests.Beatmaps.IO;
 using osuTK.Input;
 
@@ -161,6 +164,49 @@ namespace osu.Game.Tests.Visual.Navigation
             AddUntilStep("player opened", () => Game.ScreenStack.CurrentScreen is Player);
             AddAssert("playing the linked chart", () => Game.Beatmap.Value.BeatmapInfo.ID == target.ID);
             AddAssert("local only", () => requests.IsEmpty);
+        }
+
+        [Test]
+        public void TestOfferModeForLocallyInstalledChart()
+        {
+            SoloSongSelect select = null!;
+            BeatmapInfo target = null!;
+            BeatmapCarousel carousel() => select.ChildrenOfType<BeatmapCarousel>().Single();
+            FilterControl filter() => select.ChildrenOfType<FilterControl>().Single();
+            NoResultsPlaceholder empty() => select.ChildrenOfType<NoResultsPlaceholder>().Single();
+            bool targetVisible() => !select.IsFiltering && carousel().MatchedBeatmapsCount == 1 && Game.Beatmap.Value.BeatmapInfo.ID == target.ID;
+            SpriteText? modeLink() => empty().ChildrenOfType<LinkFlowContainer>().Single().ChildrenOfType<SpriteText>()
+                                         .FirstOrDefault(text => text.Text.ToString().Contains("mania", StringComparison.OrdinalIgnoreCase));
+
+            AddStep("import mania chart", () =>
+            {
+                Game.PlayModes.Select(OmsPlayMode.Mania);
+                BeatmapImportHelper.LoadQuickOszIntoOsu(Game).WaitSafely();
+            });
+            PushAndConfirm(() => select = new SoloSongSelect());
+            AddUntilStep("selected", () => select.CarouselItemsPresented && !select.IsFiltering && !Game.Beatmap.IsDefault);
+            AddStep("switch to 7K BMS", () =>
+            {
+                DismissAnyNotifications();
+                target = Game.Beatmap.Value.BeatmapInfo;
+                Game.PlayModes.Select(OmsPlayMode.Bms7K);
+            });
+            AddUntilStep("no BMS charts", () => !select.IsFiltering && carousel().MatchedBeatmapsCount == 0);
+            AddStep("look up a different chart", () => filter().Search(OmsWebsite.ChartBoard(OmsIrService.ServiceOrigin.AbsoluteUri, chart_md5, "mania")!));
+            AddUntilStep("missing link settled", () => !select.IsFiltering && carousel().Criteria!.SearchText.Contains(chart_md5, StringComparison.Ordinal));
+            AddAssert("no suggestion for absent chart", () => modeLink() == null);
+            AddStep("paste link to installed chart", () => filter().Search(OmsWebsite.Chart(OmsIrService.ServiceOrigin.AbsoluteUri, target)!));
+            AddUntilStep("offer mania", () => !select.IsFiltering && modeLink() != null);
+            AddAssert("mode unchanged until clicked", () => Game.PlayModes.Current.Value == OmsPlayMode.Bms7K);
+            AddStep("choose mania", () => click(modeLink()!));
+            AddUntilStep("linked chart selected", targetVisible);
+            AddAssert("query unchanged", () => filter().CreateCriteria().SearchText, () => Is.EqualTo(OmsWebsite.Chart(OmsIrService.ServiceOrigin.AbsoluteUri, target)));
+            AddStep("explicitly choose a table of converts", () => Game.LocalConfig.SetValue(OsuSetting.SongSelectGroupMode, GroupMode.DifficultyTable));
+            AddUntilStep("native chart hidden by table", () => !select.IsFiltering && carousel().MatchedBeatmapsCount == 0
+                                                             && empty().ChildrenOfType<DrawableLinkCompiler>().Count() == 2);
+            AddStep("leave the table", () => click(empty().ChildrenOfType<DrawableLinkCompiler>().First().Parts.First()));
+            AddUntilStep("same chart visible again", targetVisible);
+            AddAssert("still selecting locally", () => Game.PlayModes.Current.Value == OmsPlayMode.Mania && Game.ScreenStack.CurrentScreen == select && requests.IsEmpty);
         }
 
         [Test]

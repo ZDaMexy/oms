@@ -104,9 +104,29 @@ namespace osu.Game.Localisation
         public static LocalisableString DifficultyTableNoConvertsHint => new TranslatableString(getKey(@"difficulty_table_no_converts_hint"), @"Import BMS charts to browse them by difficulty table here.");
 
         /// <summary>
-        /// "No local match for this link. Check the play mode and filters, or import the chart first."
+        /// "Difficulty not found. Import the pack or check your library."
         /// </summary>
-        public static LocalisableString LinkedChartNotFound => new TranslatableString(getKey(@"linked_chart_not_found"), @"No local match for this link. Check the play mode and filters, or import the chart first.");
+        public static LocalisableString LinkedChartNotFound => new TranslatableString(getKey(@"linked_chart_not_found"), @"Difficulty not found. Import the pack or check your library.");
+
+        /// <summary>
+        /// "Chart already installed"
+        /// </summary>
+        public static LocalisableString ChartInstalled => new TranslatableString(getKey(@"chart_installed"), @"Chart already installed");
+
+        /// <summary>
+        /// "The current filters hide this chart."
+        /// </summary>
+        public static LocalisableString ChartOutsideFilters => new TranslatableString(getKey(@"chart_outside_filters"), @"The current filters hide this chart.");
+
+        /// <summary>
+        /// "Turn off difficulty table grouping"
+        /// </summary>
+        public static LocalisableString LeaveDifficultyTable => new TranslatableString(getKey(@"leave_difficulty_table"), @"Turn off difficulty table grouping");
+
+        /// <summary>
+        /// "Switch to {0}"
+        /// </summary>
+        public static LocalisableString SwitchToMode(string mode) => new TranslatableString(getKey(@"switch_to_mode"), @"Switch to {0}", mode);
 
         /// <summary>
         /// "Clear the link"

@@ -22,6 +22,7 @@ namespace osu.Game.Screens.Select
         private readonly Func<IEnumerable<BeatmapInfo>, FilterCriteria, CancellationToken, Task<IReadOnlyDictionary<Guid, double>>> getStarRatings;
 
         public int BeatmapItemsCount { get; private set; }
+        internal OmsPlayMode? ExactChartMode { get; private set; }
 
         public BeatmapCarouselFilterMatching(Func<FilterCriteria> getCriteria)
             : this(getCriteria, static (_, _, _) => Task.FromResult(empty_star_ratings))
@@ -38,13 +39,27 @@ namespace osu.Game.Screens.Select
         public async Task<List<CarouselItem>> Run(IEnumerable<CarouselItem> items, CancellationToken cancellationToken)
         {
             var criteria = getCriteria();
+            OmsPlayMode? exactChartMode = null;
+
             // Run on the carousel's filtering worker and discard unrelated charts before
             // requesting converted ratings, which can require loading the original files.
             var matched = items.Where(item =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var beatmap = (BeatmapInfo)item.Model;
-                return !beatmap.Hidden && matchesMetadata(beatmap, criteria);
+                if (beatmap.Hidden)
+                    return false;
+
+                // A pasted identity can be installed but outside the current play mode.
+                if (criteria.ChartFilter is { } matchesChart)
+                {
+                    if (!matchesChart(beatmap))
+                        return false;
+
+                    exactChartMode ??= beatmap.GetNativeMode();
+                }
+
+                return matchesMetadata(beatmap, criteria);
             }).ToList();
 
             if (matched.Count > 0 && hasStarFilter(criteria))
@@ -56,19 +71,20 @@ namespace osu.Game.Screens.Select
                 matched.RemoveAll(item => !matchesStars((BeatmapInfo)item.Model, criteria, ratings));
             }
 
+            ExactChartMode = exactChartMode;
             BeatmapItemsCount = matched.Count;
             return matched;
         }
 
         public static bool CheckCriteriaMatch(BeatmapInfo beatmap, FilterCriteria criteria, IReadOnlyDictionary<Guid, double>? starRatings = null)
-            => matchesMetadata(beatmap, criteria) && (!hasStarFilter(criteria) || matchesStars(beatmap, criteria, starRatings));
+            => criteria.ChartFilter?.Invoke(beatmap) != false
+               && matchesMetadata(beatmap, criteria)
+               && (!hasStarFilter(criteria) || matchesStars(beatmap, criteria, starRatings));
 
         private static bool matchesMetadata(BeatmapInfo beatmap, FilterCriteria criteria)
         {
-            if (!MatchesBmsPlayMode(beatmap, criteria.BmsPlayMode) || !matchesConvertedBeatmapsDisplay(beatmap, criteria))
-                return false;
 
-            if (criteria.ChartFilter != null && !criteria.ChartFilter(beatmap))
+            if (!MatchesBmsPlayMode(beatmap, criteria.BmsPlayMode) || !matchesConvertedBeatmapsDisplay(beatmap, criteria))
                 return false;
 
             if (criteria.SelectedBeatmapSet != null)

@@ -71,7 +71,7 @@
 
 本地搜索只查曲库。普通搜索无结果时，可以主动用当前玩法在线查谱。只带解析后剩下的关键词，留在本地的 BPM 等条件在返回时仍生效。空关键词打开谱面列表。完整 MD5 在 BMS 玩法可主动交给当前来源精确查包，mania 不把完整 MD5 交给 Sayobot 搜曲名。有效的官网单谱链接只在本地精确匹配。
 
-在单人选歌中主动打开的谱面若被现有条件排除，复用临时谱包视图。打开纯原生 mania 包时，临时视图可以显示原生谱并退出仅收转谱的难度表分组。原搜索、分组与转谱偏好保留，按 Esc 返回。粘贴的官网单谱链接仍受原筛选约束。
+在单人选歌中主动打开的谱面若被现有条件排除，复用临时谱包视图。打开纯原生 mania 包时，临时视图可以显示原生谱并退出仅收转谱的难度表分组。原搜索、分组与转谱偏好保留，按 Esc 返回。粘贴官网单谱链接或输入完整 MD5 时，匹配阶段在检查模式前记下符合身份的可用原谱模式。若列表为空，可由玩家切换模式或解除相关筛选。保持搜索内容，不自动切换、下载或开局。隐藏谱和冲突链接不提供该提示。
 
 ## 实现边界约束
 
@@ -143,8 +143,8 @@
     - **跨 ruleset 取数**：mania ruleset 不引用 BMS ruleset，难度表分组定义改由 osu.Game 共享 `BmsConvertedDifficultyTableGrouping.GetGroupDefinitions` 提供（读 `BmsPersistedMetadataResolver.GetDifficultyTableEntries`＝只读 ExtensionData，见 #19），构 表名→等级 两级树、无条目 Unrated、按 RulesetDataJson 内容键有界缓存。**不得**让 mania 反射进 BMS ruleset 取 `BmsTableGroupMode`。
     - **「只显示转谱」＝grouping 丢弃，禁止改 matching**：`BeatmapCarouselFilterGrouping.addHierarchicalGroups` 对返回**空 group 定义**的谱面直接丢弃，且 `MatchedBeatmapsCount=Filters.Last().BeatmapItemsCount`（grouping 阶段）。故 helper 对**非 BMS** 谱面（`Ruleset.ShortName!="bms"`）返回空 → 原生 mania 被丢弃、计数与列表一致。**不得**为「只显示转谱」去 force `ConvertedOnly` 或改 matching 判据——那会让「N matches」与列表不一致，且与转谱可见性设置纠缠。转谱可见性仍由 #20 的 `ConvertedBeatmaps` 设置在 matching 阶段单独把关；Hidden时按下方入口规则排除难度表分组，不靠该分组清空列表。
     - **mania 接线**：`ManiaRuleset` override `GetAvailableSongSelectGroupModes`（「未分组」后插 `GroupMode.DifficultyTable`）/`IsSongSelectGroupingHierarchical`（→true）/`ShouldResetSongSelectGroupToRoot`（→true）/`GetSongSelectGroupDefinitions`（→helper）。复用既有 `GroupMode.DifficultyTable` enum 与「难度表」文案，**不得**为 mania 新造平行 enum。层级树 + 强制扁平 + 落根行为与 BMS 一致，#16/#17（root-focus 收口）ruleset-agnostic 自动适用。
-    - **可选分组与当前选择同步**：`FilterControl`在初载、规则集切换及转谱可见性变化时统一重算可选分组。mania且`ConvertedBeatmaps==Hidden`时移除`DifficultyTable`；若当前为该项（含旧保存值、从BMS带入），回到`None`并沿原绑定保存。其它有效分组、BMS的难度表入口和转谱匹配保持；恢复Shown/ConvertedOnly只恢复可选项，不自动改回旧选择。
-    - **空结果指导**：`NoResultsPlaceholder` 在 mania+DifficultyTable+空时给专项说明——`ConvertedBeatmaps==Hidden` → 可点「启用「显示转谱」」(设 Shown)；否则 → 「导入 BMS 谱面…」提示。同上下文**抑制**通用「enabling automatic conversion」hint。Hidden时常规入口已先隐藏并清除该分组，不再以空表提示作为正常路径。回归覆盖`TestSceneBmsFilterControl`的初载/模式/三态变化，以及`BmsConvertedDifficultyTableGroupingTest`(4)+`ManiaDifficultyTableGroupingTest`(3，端到端丢原生 mania)。
+    - **可选分组与当前选择同步**：`FilterControl` 在初载、切换玩法和改变转谱可见性时重算分组。离开 mania 时记住当前分组。回到 mania 时若仍为 BMS 的难度表，取本次选歌上次的 mania 分组，首次进入用未分组。两边通用的其它分组沿用当前选择。隐藏转谱会移除难度表，失效选择回到未分组并沿原绑定保存。恢复转谱只恢复入口。
+    - **空结果提示**：若本地精确命中原生 mania，难度表只收转谱，提供「取消难度表分组」。其它情况沿用显示转谱或导入 BMS 的提示。回归见 `TestSceneBmsFilterControl`、`TestOfferModeForLocallyInstalledChart`、`BmsConvertedDifficultyTableGroupingTest` 和 `ManiaDifficultyTableGroupingTest`。
 
 ### BMS 模式难度等级胶囊（替换星级，2026-06-22 其五）
 

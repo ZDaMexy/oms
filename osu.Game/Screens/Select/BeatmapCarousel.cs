@@ -59,6 +59,7 @@ namespace osu.Game.Screens.Select
 
         private readonly LoadingLayer loading;
 
+        private readonly BeatmapCarouselFilterMatching matching;
         private readonly BeatmapCarouselFilterGrouping grouping;
         private CancellationTokenSource? effectiveStarWarmupCancellationSource;
 
@@ -66,6 +67,7 @@ namespace osu.Game.Screens.Select
         /// Total number of beatmap difficulties displayed with the filter.
         /// </summary>
         public int MatchedBeatmapsCount => Filters.Last().BeatmapItemsCount;
+        internal OmsPlayMode? ExactChartMode => matching.ExactChartMode;
 
         protected override float GetSpacingBetweenPanels(CarouselItem top, CarouselItem bottom)
         {
@@ -106,7 +108,7 @@ namespace osu.Game.Screens.Select
 
             Filters = new ICarouselFilter[]
             {
-                new BeatmapCarouselFilterMatching(() => Criteria!, getEffectiveStarRatingsStrict),
+                matching = new BeatmapCarouselFilterMatching(() => Criteria!, getEffectiveStarRatingsStrict),
                 new BeatmapCarouselFilterSorting(() => Criteria!, GetBeatmapInfoGuidToTopLocalScoreMapping, getEffectiveStarRatingsNonBlocking),
                 grouping = new BeatmapCarouselFilterGrouping
                 {
