@@ -275,7 +275,8 @@ namespace osu.Game.Skinning.IO
                 output.Write(buffer, 0, read);
             }
 
-            if (actual != metadata.ExpandedSize)
+            // A stored entry has no compression. The ZIP stream can stop at the declared expanded size.
+            if (actual != metadata.ExpandedSize || (metadata.Method == 0 && actual != metadata.CompressedSize))
                 throw new SkinArchiveImportException(SkinArchiveRejectionReason.ActualSizeMismatch);
 
             if (crc.GetCurrentHash() != metadata.Crc32)
