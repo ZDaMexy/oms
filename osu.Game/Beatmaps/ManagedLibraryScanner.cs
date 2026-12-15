@@ -15,11 +15,7 @@ namespace osu.Game.Beatmaps
 
         public Func<string, string, CancellationToken, Task>? BmsDirectoryImporter { get; set; }
 
-        public Func<string, string, bool>? BmsDirectoryShouldImport { get; set; }
-
         public Func<string, CancellationToken, Task>? ManiaDirectoryImporter { get; set; }
-
-        public Func<string, bool>? ManiaDirectoryShouldImport { get; set; }
 
         public ManagedLibraryScanner(ExternalLibraryScanner scanner, IEnumerable<ExternalLibraryScanner.ScanRootDefinition> roots)
         {
@@ -36,6 +32,6 @@ namespace osu.Game.Beatmaps
 
         public Task<ExternalLibraryScanner.ScanResult> ScanAllRoots(ExternalLibraryScanner.ScanMode mode, IProgress<ExternalLibraryScanner.ScanProgress>? progress = null,
                                                                     CancellationToken cancellationToken = default)
-            => scanner.ScanRoots(roots, mode, progress, cancellationToken, BmsDirectoryImporter, ManiaDirectoryImporter, BmsDirectoryShouldImport, ManiaDirectoryShouldImport);
+            => scanner.ScanRoots(roots, mode, progress, cancellationToken, BmsDirectoryImporter, ManiaDirectoryImporter);
     }
 }

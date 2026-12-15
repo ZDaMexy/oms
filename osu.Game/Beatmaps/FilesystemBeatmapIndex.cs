@@ -68,26 +68,53 @@ namespace osu.Game.Beatmaps
         public void SetDirectoryUnavailable(string directory, ExternalLibraryRootType type, bool external)
             => setUnavailable(directory, type, external, _ => true, includeChildren: false);
 
-        private void setUnavailable(string root, ExternalLibraryRootType type, bool external, Func<BeatmapSetInfo, bool> missing, bool includeChildren = true, Action? beforeCommit = null)
+        // Incremental scans take one snapshot under the scanner's root lock. Keep only paths,
+        // never managed objects or an open Realm across the asynchronous imports.
+        internal IReadOnlySet<string> ActiveDirectories(string root, ExternalLibraryRootType type, bool external, CancellationToken token)
+            => realm.Run(r =>
+            {
+                var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                string registeredRoot = NormalisePath(root);
+                foreach (var set in activeSets(r, registeredRoot, type, external))
+                {
+                    token.ThrowIfCancellationRequested();
+                    string path = resolvePath(set);
+                    if (external && type == ExternalLibraryRootType.BMS
+                        && !string.Equals(NormalisePath(set.ExternalLibraryRootPath ?? path), registeredRoot, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    paths.Add(path);
+                }
+
+                return paths;
+            });
+
+        private IEnumerable<BeatmapSetInfo> activeSets(Realm r, string root, ExternalLibraryRootType type, bool external, bool includeChildren = true)
         {
             string ruleset = type == ExternalLibraryRootType.BMS ? "bms" : "mania";
             string storedRoot = external ? NormalisePath(root) : Path.GetRelativePath(storage.GetFullPath(string.Empty), NormalisePath(root)).Replace(Path.DirectorySeparatorChar, '/');
             string prefix = Path.TrimEndingDirectorySeparator(storedRoot).TrimEnd('/', '\\');
             string windowsPrefix = prefix.Replace('/', '\\') + '\\';
             string standardPrefix = prefix.Replace('\\', '/') + '/';
+
+            // External import stores a full Windows path; managed import stores a standardised relative path.
+            // Include the root itself and use a separator boundary so e.g. "pack2" is never claimed by "pack".
+            const string active = "DeletePending == false AND FilesystemUnavailable == false AND IsExternalFilesystemStorage == $0 AND ";
+            var sets = r.All<BeatmapSetInfo>();
+            var candidates = includeChildren
+                ? sets.Filter(active + "(FilesystemStoragePath ==[c] $1 OR FilesystemStoragePath BEGINSWITH[c] $2 OR FilesystemStoragePath BEGINSWITH[c] $3)",
+                    external, storedRoot, windowsPrefix, standardPrefix)
+                : sets.Filter(active + "FilesystemStoragePath ==[c] $1", external, storedRoot);
+            return candidates.AsEnumerable().Where(set => set.Beatmaps.Any(b => b.Ruleset.ShortName == ruleset));
+        }
+
+        private void setUnavailable(string root, ExternalLibraryRootType type, bool external, Func<BeatmapSetInfo, bool> missing, bool includeChildren = true, Action? beforeCommit = null)
+        {
             realm.Write(r =>
             {
-                // External import stores a full Windows path; managed import stores a standardised relative path.
-                // Include the root itself and use a separator boundary so e.g. "pack2" is never claimed by "pack".
-                const string active = "DeletePending == false AND FilesystemUnavailable == false AND IsExternalFilesystemStorage == $0 AND ";
-                var sets = r.All<BeatmapSetInfo>();
-                var candidates = includeChildren
-                    ? sets.Filter(active + "(FilesystemStoragePath ==[c] $1 OR FilesystemStoragePath BEGINSWITH[c] $2 OR FilesystemStoragePath BEGINSWITH[c] $3)",
-                        external, storedRoot, windowsPrefix, standardPrefix)
-                    : sets.Filter(active + "FilesystemStoragePath ==[c] $1", external, storedRoot);
-                foreach (var set in candidates.ToArray())
+                foreach (var set in activeSets(r, root, type, external, includeChildren).ToArray())
                 {
-                    if (set.Beatmaps.Any(b => b.Ruleset.ShortName == ruleset) && missing(set))
+                    if (missing(set))
                         set.FilesystemUnavailable = true;
                 }
 
@@ -99,19 +126,15 @@ namespace osu.Game.Beatmaps
         private string resolvePath(BeatmapSetInfo set)
             => NormalisePath(set.IsExternalFilesystemStorage ? set.FilesystemStoragePath! : storage.GetFullPath(set.FilesystemStoragePath!));
 
-        private static IEnumerable<BeatmapSetInfo> activeDirectories(Realm r, string path, bool external, string ruleset)
+        private static IEnumerable<BeatmapSetInfo> activeSetsAtPath(Realm r, string path, bool external, string ruleset)
             => r.All<BeatmapSetInfo>()
                 .Filter("FilesystemStoragePath ==[c] $0 AND IsExternalFilesystemStorage == $1 AND DeletePending == false AND FilesystemUnavailable == false", path, external)
                 .AsEnumerable().Where(set => set.Beatmaps.Any(b => b.Ruleset.ShortName == ruleset));
 
-        public bool HasActiveDirectory(string path, bool external, string ruleset, string? registeredRoot = null)
-            => realm.Run(r => activeDirectories(r, path, external, ruleset)
-                              .Any(set => registeredRoot == null || string.Equals(NormalisePath(set.ExternalLibraryRootPath ?? path), registeredRoot, StringComparison.OrdinalIgnoreCase)));
-
         public Live<BeatmapSetInfo>? MatchActiveDirectory(string path, bool external, string ruleset, IReadOnlyList<string> files, Func<string, string> computeHash)
             => realm.Run(r =>
             {
-                var matches = activeDirectories(r, path, external, ruleset).Take(2).ToArray();
+                var matches = activeSetsAtPath(r, path, external, ruleset).Take(2).ToArray();
                 if (matches.Length != 1 || matches[0].Beatmaps.Count != files.Count)
                     return null;
 

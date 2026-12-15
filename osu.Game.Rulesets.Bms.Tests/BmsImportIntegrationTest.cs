@@ -461,25 +461,28 @@ SliderTickRate: 1
 ");
             var bms = new BmsFolderImporter(storage, realm);
             var mania = new ManiaFolderImporter(storage, realm);
+            var index = new FilesystemBeatmapIndex(storage, realm);
+            bool indexed(ExternalLibraryRootType type, string path) => index.ActiveDirectories(path, type, true, default).Contains(directory.ToUpperInvariant());
+
             var maniaSet = await mania.RegisterExternalDirectory(directory).ConfigureAwait(false);
-            Assert.That(bms.ShouldImportExternalDirectory(directory, root), Is.True, "a mania index cannot skip a BMS directory");
+            Assert.That(indexed(ExternalLibraryRootType.BMS, root), Is.False, "a mania index cannot skip a BMS directory");
             var bmsSet = await bms.RegisterExternalDirectory(directory, root).ConfigureAwait(false);
             Assert.Multiple(() =>
             {
-                Assert.That(bms.ShouldImportExternalDirectory(directory.ToUpperInvariant() + Path.DirectorySeparatorChar, root.ToUpperInvariant()), Is.False);
-                Assert.That(mania.ShouldImportExternalDirectory(directory.ToUpperInvariant() + Path.DirectorySeparatorChar), Is.False);
-                Assert.That(bms.ShouldImportExternalDirectory(directory, directory), Is.True, "BMS root snapshots remain part of incremental matching");
+                Assert.That(indexed(ExternalLibraryRootType.BMS, root.ToUpperInvariant() + Path.DirectorySeparatorChar), Is.True);
+                Assert.That(indexed(ExternalLibraryRootType.Mania, root), Is.True);
+                Assert.That(indexed(ExternalLibraryRootType.BMS, directory), Is.False, "the original BMS registration still matters");
             });
             maniaSet.ImportedBeatmapSet!.PerformWrite(set => set.FilesystemUnavailable = true);
-            Assert.That(mania.ShouldImportExternalDirectory(directory), Is.True, "an active BMS index cannot skip mania recovery");
+            Assert.That(indexed(ExternalLibraryRootType.Mania, root), Is.False, "an active BMS index cannot skip mania recovery");
             bmsSet.ImportedBeatmapSet!.PerformWrite(set => set.FilesystemUnavailable = true);
-            Assert.That(bms.ShouldImportExternalDirectory(directory, root), Is.True);
+            Assert.That(indexed(ExternalLibraryRootType.BMS, root), Is.False);
             bmsSet.ImportedBeatmapSet.PerformWrite(set =>
             {
                 set.FilesystemUnavailable = false;
                 set.DeletePending = true;
             });
-            Assert.That(bms.ShouldImportExternalDirectory(directory, root), Is.True);
+            Assert.That(indexed(ExternalLibraryRootType.BMS, root), Is.False);
         }
 
         [Test]
@@ -715,7 +718,6 @@ SliderTickRate: 1
                 var scanner = new ExternalLibraryScanner(config, new FilesystemBeatmapIndex(storage, realm))
                 {
                     BmsDirectoryImporter = (path, root, ct) => importer.RegisterExternalDirectory(path, root, ct),
-                    BmsDirectoryShouldImport = importer.ShouldImportExternalDirectory,
                 };
                 var result = await scanner.ScanAllRoots().ConfigureAwait(false);
                 Assert.That((result.Imported, result.Skipped, result.Errors), Is.EqualTo((0, 1, 0)));
@@ -1261,7 +1263,6 @@ SliderTickRate: 1
             var scanner = new ExternalLibraryScanner(config, new FilesystemBeatmapIndex(storage, realm))
             {
                 BmsDirectoryImporter = (path, registeredRoot, ct) => importer.RegisterExternalDirectory(path, registeredRoot, ct),
-                BmsDirectoryShouldImport = importer.ShouldImportExternalDirectory,
             };
             await scanner.ScanAllRoots().ConfigureAwait(false);
             Guid id = realm.Run(r => r.All<BeatmapSetInfo>().Single().ID);

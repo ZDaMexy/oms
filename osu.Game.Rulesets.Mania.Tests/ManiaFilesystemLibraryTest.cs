@@ -30,16 +30,18 @@ namespace osu.Game.Rulesets.Mania.Tests
             var registered = external
                 ? await importer.RegisterExternalDirectory(directory).ConfigureAwait(false)
                 : await importer.RegisterManagedDirectory(directory).ConfigureAwait(false);
-            bool shouldImport() => external ? importer.ShouldImportExternalDirectory(directory.ToUpperInvariant()) : importer.ShouldImportManagedDirectory(directory.ToUpperInvariant());
-            Assert.That(shouldImport(), Is.False);
+            var index = new FilesystemBeatmapIndex(storage, realm);
+            string root = Path.GetDirectoryName(directory)!;
+            bool indexed() => index.ActiveDirectories(root, ExternalLibraryRootType.Mania, external, default).Contains(directory.ToUpperInvariant());
+            Assert.That(indexed(), Is.True);
             registered.ImportedBeatmapSet!.PerformWrite(set => set.FilesystemUnavailable = true);
-            Assert.That(shouldImport(), Is.True);
+            Assert.That(indexed(), Is.False);
             registered.ImportedBeatmapSet.PerformWrite(set =>
             {
                 set.FilesystemUnavailable = false;
                 set.DeletePending = true;
             });
-            Assert.That(shouldImport(), Is.True);
+            Assert.That(indexed(), Is.False);
             Assert.That(File.Exists(Path.Combine(directory, "chart.osu")), Is.True);
         }
 
@@ -59,7 +61,6 @@ namespace osu.Game.Rulesets.Mania.Tests
                 new[] { new ExternalLibraryScanner.ScanRootDefinition(root, ExternalLibraryRootType.Mania, false) })
             {
                 ManiaDirectoryImporter = (path, ct) => importer.RegisterManagedDirectory(path, ct),
-                ManiaDirectoryShouldImport = importer.ShouldImportManagedDirectory,
             };
             var manager = new ModelManager<BeatmapSetInfo>(storage, realm);
             var original = (await importer.RegisterManagedDirectory(directory).ConfigureAwait(false)).ImportedBeatmapSet!;
@@ -218,7 +219,7 @@ namespace osu.Game.Rulesets.Mania.Tests
                 Assert.That(realm.Run(r => r.All<BeatmapSetInfo>().Count(s => !s.DeletePending && !s.FilesystemUnavailable)), Is.EqualTo(2));
                 var index = new FilesystemBeatmapIndex(storage, realm);
                 index.Reconcile(storage.GetFullPath("chartmania"), ExternalLibraryRootType.Mania, false, Array.Empty<string>());
-                Assert.That(importer.ShouldImportManagedDirectory(managed), Is.True);
+                Assert.That(index.ActiveDirectories(storage.GetFullPath("chartmania"), ExternalLibraryRootType.Mania, false, default), Is.Empty);
                 File.Move(Path.Combine(managed, "chart.osu"), Path.Combine(managed, "renamed.osu"));
                 var recovered = await importer.RegisterManagedDirectory(managed).ConfigureAwait(false);
                 Assert.That(recovered.ImportedBeatmapSet!.PerformRead(s => s.ID), Is.EqualTo(id));

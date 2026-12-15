@@ -80,15 +80,6 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                                                   : folderImporter.RegisterManagedDirectory(directory, ct, selection), registeredRoot);
         }
 
-        public bool ShouldImportExternalDirectory(string path)
-            => folderImporter.ShouldImportExternalDirectory(path);
-
-        public bool ShouldImportExternalDirectory(string path, string rootPath)
-            => folderImporter.ShouldImportExternalDirectory(path, rootPath);
-
-        public bool ShouldImportManagedDirectory(string path)
-            => folderImporter.ShouldImportManagedDirectory(path);
-
         public async Task Import(ImportTask[] tasks, ImportParameters parameters = default)
         {
             foreach (var task in tasks)

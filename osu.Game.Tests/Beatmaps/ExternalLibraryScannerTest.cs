@@ -10,6 +10,9 @@ using Newtonsoft.Json;
 using NUnit.Framework;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
+using osu.Game.Database;
+using osu.Game.Rulesets;
+using osu.Game.Rulesets.Bms.Beatmaps;
 
 namespace osu.Game.Tests.Beatmaps
 {
@@ -360,74 +363,45 @@ namespace osu.Game.Tests.Beatmaps
         }
 
         [Test]
-        public async Task TestIncrementalScanSkipsDirectoriesReportedAsAlreadyIndexed()
+        public async Task TestIncrementalSkipsOnlyRegisteredDirectoriesAndRebuildImportsBoth()
         {
-            using var storage = new TemporaryNativeStorage(nameof(TestIncrementalScanSkipsDirectoriesReportedAsAlreadyIndexed));
+            using var storage = new TemporaryNativeStorage(nameof(TestIncrementalSkipsOnlyRegisteredDirectoriesAndRebuildImportsBoth));
+            using var realm = new RealmAccess(storage, OsuGameBase.CLIENT_DATABASE_FILENAME);
+            using var rulesets = new RealmRulesetStore(realm, storage);
 
             string root = createBmsRoot(storage, "incremental-root", "existing-set", "new-set");
+            string existing = Path.Combine(root, "existing-set");
+            string added = Path.Combine(root, "new-set");
+            const string notes = "#00111:0100\n#00112:0100\n#00113:0100\n#00114:0100\n#00115:0100\n";
+            File.WriteAllText(Path.Combine(existing, "chart.bms"), "#TITLE Existing\n#ARTIST OMS\n#BPM 150\n" + notes);
+            File.WriteAllText(Path.Combine(added, "chart.bms"), "#TITLE New\n#ARTIST OMS\n#BPM 160\n" + notes);
 
             var config = new ExternalLibraryConfig(storage);
             config.AddRoot(root, ExternalLibraryRootType.BMS);
-
-            var importedDirectories = new List<string>();
-            var scanner = new ExternalLibraryScanner(config)
+            var importer = new BmsFolderImporter(storage, realm);
+            await importer.RegisterExternalDirectory(existing, root).ConfigureAwait(false);
+            var imports = new List<string>();
+            var scanner = new ExternalLibraryScanner(config, new FilesystemBeatmapIndex(storage, realm))
             {
-                BmsDirectoryImporter = (directory, _, _) =>
+                BmsDirectoryImporter = (dir, registeredRoot, token) =>
                 {
-                    importedDirectories.Add(directory);
-                    return Task.CompletedTask;
+                    imports.Add(dir);
+                    return importer.RegisterExternalDirectory(dir, registeredRoot, token);
                 },
-                BmsDirectoryShouldImport = (directory, _) => Path.GetFileName(directory) != "existing-set",
             };
 
-            var result = await scanner.ScanAllRoots(ExternalLibraryScanner.ScanMode.Incremental, cancellationToken: CancellationToken.None).ConfigureAwait(false);
+            var result = await scanner.ScanAllRoots(ExternalLibraryScanner.ScanMode.Incremental).ConfigureAwait(false);
+            Assert.That((result.Imported, result.Skipped, result.Errors), Is.EqualTo((1, 1, 0)));
+            Assert.That(imports, Is.EqualTo(new[] { added }));
 
-            Assert.Multiple(() =>
-            {
-                Assert.That(result.Imported, Is.EqualTo(1));
-                Assert.That(result.Skipped, Is.EqualTo(1));
-                Assert.That(result.Errors, Is.Zero);
-                Assert.That(importedDirectories, Is.EquivalentTo(new[]
-                {
-                    Path.Combine(root, "new-set"),
-                }));
-            });
-        }
+            imports.Clear();
+            result = await scanner.ScanAllRoots(ExternalLibraryScanner.ScanMode.Incremental).ConfigureAwait(false);
+            Assert.That((result.Imported, result.Skipped, result.Errors), Is.EqualTo((0, 2, 0)));
+            Assert.That(imports, Is.Empty);
 
-        [Test]
-        public async Task TestRebuildScanReimportsDirectoriesEvenWhenIncrementalFilterWouldSkipThem()
-        {
-            using var storage = new TemporaryNativeStorage(nameof(TestRebuildScanReimportsDirectoriesEvenWhenIncrementalFilterWouldSkipThem));
-
-            string root = createBmsRoot(storage, "rebuild-root", "existing-set", "new-set");
-
-            var config = new ExternalLibraryConfig(storage);
-            config.AddRoot(root, ExternalLibraryRootType.BMS);
-
-            var importedDirectories = new List<string>();
-            var scanner = new ExternalLibraryScanner(config)
-            {
-                BmsDirectoryImporter = (directory, _, _) =>
-                {
-                    importedDirectories.Add(directory);
-                    return Task.CompletedTask;
-                },
-                BmsDirectoryShouldImport = (directory, _) => Path.GetFileName(directory) != "existing-set",
-            };
-
-            var result = await scanner.ScanAllRoots(ExternalLibraryScanner.ScanMode.Rebuild, cancellationToken: CancellationToken.None).ConfigureAwait(false);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(result.Imported, Is.EqualTo(2));
-                Assert.That(result.Skipped, Is.Zero);
-                Assert.That(result.Errors, Is.Zero);
-                Assert.That(importedDirectories, Is.EquivalentTo(new[]
-                {
-                    Path.Combine(root, "existing-set"),
-                    Path.Combine(root, "new-set"),
-                }));
-            });
+            result = await scanner.ScanAllRoots(ExternalLibraryScanner.ScanMode.Rebuild).ConfigureAwait(false);
+            Assert.That((result.Imported, result.Skipped, result.Errors), Is.EqualTo((2, 0, 0)));
+            Assert.That(imports, Is.EquivalentTo(new[] { existing, added }));
         }
 
         [Test]

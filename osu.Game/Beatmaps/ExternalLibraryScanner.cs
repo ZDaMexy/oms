@@ -66,19 +66,6 @@ namespace osu.Game.Beatmaps
         /// </summary>
         public Func<string, CancellationToken, Task>? ManiaDirectoryImporter { get; set; }
 
-        /// <summary>
-        /// Optional predicate used by incremental scans to determine whether a discovered BMS directory
-        /// still needs importing for the current registered root. Returning <see langword="false"/>
-        /// treats the directory as skipped.
-        /// </summary>
-        public Func<string, string, bool>? BmsDirectoryShouldImport { get; set; }
-
-        /// <summary>
-        /// Optional predicate used by incremental scans to determine whether a discovered mania directory
-        /// still needs importing. Returning <see langword="false"/> treats the directory as skipped.
-        /// </summary>
-        public Func<string, bool>? ManiaDirectoryShouldImport { get; set; }
-
         public ExternalLibraryScanner(ExternalLibraryConfig config, FilesystemBeatmapIndex? index = null)
         {
             this.config = config;
@@ -134,7 +121,7 @@ namespace osu.Game.Beatmaps
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var result = await ScanRoot(new ScanRootDefinition(roots[i].Path, roots[i].Type), i, roots.Count, totalImported, totalSkipped, totalErrors,
-                    progress, cancellationToken, mode, BmsDirectoryImporter, ManiaDirectoryImporter, BmsDirectoryShouldImport, ManiaDirectoryShouldImport, registration: roots[i]).ConfigureAwait(false);
+                    progress, cancellationToken, mode, BmsDirectoryImporter, ManiaDirectoryImporter, registration: roots[i]).ConfigureAwait(false);
                 totalImported += result.Imported;
                 totalSkipped += result.Skipped;
                 totalErrors += result.Errors;
@@ -152,11 +139,11 @@ namespace osu.Game.Beatmaps
 
         public async Task<ScanResult> ScanRoot(ExternalLibraryRoot root, ScanMode mode, CancellationToken cancellationToken = default)
             => await ScanRoot(new ScanRootDefinition(root.Path, root.Type), 0, 1, 0, 0, 0, null, cancellationToken, mode,
-                BmsDirectoryImporter, ManiaDirectoryImporter, BmsDirectoryShouldImport, ManiaDirectoryShouldImport).ConfigureAwait(false);
+                BmsDirectoryImporter, ManiaDirectoryImporter).ConfigureAwait(false);
 
         public Task<ScanResult> RescanRegisteredRoot(ExternalLibraryRoot root, IProgress<ScanProgress>? progress, CancellationToken token)
             => ScanRoot(new ScanRootDefinition(root.Path, root.Type), 0, 1, 0, 0, 0, progress, token, ScanMode.Rebuild,
-                BmsDirectoryImporter, ManiaDirectoryImporter, null, null, registration: root);
+                BmsDirectoryImporter, ManiaDirectoryImporter, registration: root);
 
         internal async Task RefreshDirectory(string path, ExternalLibraryRootType type, bool external, IReadOnlyList<ScanRootDefinition> managedRoots,
                                              Func<string, string, CancellationToken, Task>? managedBmsImporter, Func<string, CancellationToken, Task>? managedManiaImporter,
@@ -228,8 +215,7 @@ namespace osu.Game.Beatmaps
             => await ScanRoots(roots, ScanMode.Rebuild, progress, cancellationToken, bmsDirectoryImporter, maniaDirectoryImporter).ConfigureAwait(false);
 
         public async Task<ScanResult> ScanRoots(IEnumerable<ScanRootDefinition> roots, ScanMode mode, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default,
-                                                Func<string, string, CancellationToken, Task>? bmsDirectoryImporter = null, Func<string, CancellationToken, Task>? maniaDirectoryImporter = null,
-                                                Func<string, string, bool>? bmsDirectoryShouldImport = null, Func<string, bool>? maniaDirectoryShouldImport = null)
+                                                Func<string, string, CancellationToken, Task>? bmsDirectoryImporter = null, Func<string, CancellationToken, Task>? maniaDirectoryImporter = null)
         {
             var rootList = roots.ToList();
             int totalImported = 0;
@@ -244,8 +230,7 @@ namespace osu.Game.Beatmaps
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var result = await ScanRoot(rootList[i], i, rootList.Count, totalImported, totalSkipped, totalErrors,
-                    progress, cancellationToken, mode, bmsDirectoryImporter ?? BmsDirectoryImporter, maniaDirectoryImporter ?? ManiaDirectoryImporter,
-                    bmsDirectoryShouldImport ?? BmsDirectoryShouldImport, maniaDirectoryShouldImport ?? ManiaDirectoryShouldImport).ConfigureAwait(false);
+                    progress, cancellationToken, mode, bmsDirectoryImporter ?? BmsDirectoryImporter, maniaDirectoryImporter ?? ManiaDirectoryImporter).ConfigureAwait(false);
 
                 totalImported += result.Imported;
                 totalSkipped += result.Skipped;
@@ -258,7 +243,7 @@ namespace osu.Game.Beatmaps
         private async Task<ScanResult> ScanRoot(ScanRootDefinition root, int rootIndex, int totalRoots, int importedSoFar, int skippedSoFar, int errorsSoFar,
                                                 IProgress<ScanProgress>? progress, CancellationToken cancellationToken, ScanMode mode,
                                                 Func<string, string, CancellationToken, Task>? bmsDirectoryImporter, Func<string, CancellationToken, Task>? maniaDirectoryImporter,
-                                                Func<string, string, bool>? bmsDirectoryShouldImport, Func<string, bool>? maniaDirectoryShouldImport, ExternalLibraryRoot? registration = null)
+                                                ExternalLibraryRoot? registration = null)
         {
             await scanLock.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
@@ -267,7 +252,7 @@ namespace osu.Game.Beatmaps
                     return new ScanResult(0, 0, 0);
 
                 var result = await scanRootCore(root, rootIndex, totalRoots, importedSoFar, skippedSoFar, errorsSoFar,
-                    progress, cancellationToken, mode, bmsDirectoryImporter, maniaDirectoryImporter, bmsDirectoryShouldImport, maniaDirectoryShouldImport).ConfigureAwait(false);
+                    progress, cancellationToken, mode, bmsDirectoryImporter, maniaDirectoryImporter).ConfigureAwait(false);
 
                 if (registration != null && !config.MarkScanned(registration))
                     return new ScanResult(result.Imported, result.Skipped, result.Errors + 1);
@@ -282,8 +267,7 @@ namespace osu.Game.Beatmaps
 
         private async Task<ScanResult> scanRootCore(ScanRootDefinition root, int rootIndex, int totalRoots, int importedSoFar, int skippedSoFar, int errorsSoFar,
                                                   IProgress<ScanProgress>? progress, CancellationToken cancellationToken, ScanMode mode,
-                                                  Func<string, string, CancellationToken, Task>? bmsDirectoryImporter, Func<string, CancellationToken, Task>? maniaDirectoryImporter,
-                                                  Func<string, string, bool>? bmsDirectoryShouldImport, Func<string, bool>? maniaDirectoryShouldImport)
+                                                  Func<string, string, CancellationToken, Task>? bmsDirectoryImporter, Func<string, CancellationToken, Task>? maniaDirectoryImporter)
         {
             if (!Directory.Exists(root.Path))
             {
@@ -303,91 +287,29 @@ namespace osu.Game.Beatmaps
                 return new ScanResult(0, 0, 1);
             }
 
-            var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            Func<string, string, CancellationToken, Task>? bmsImport = bmsDirectoryImporter == null ? null : async (dir, registeredRoot, ct) =>
+            Func<string, CancellationToken, Task>? import = root.Type switch
             {
-                await bmsDirectoryImporter(dir, registeredRoot, ct).ConfigureAwait(false);
-                present.Add(dir);
+                ExternalLibraryRootType.BMS when bmsDirectoryImporter != null => (dir, ct) => bmsDirectoryImporter(dir, root.Path, ct),
+                ExternalLibraryRootType.Mania => maniaDirectoryImporter,
+                _ => null,
             };
-            Func<string, CancellationToken, Task>? maniaImport = maniaDirectoryImporter == null ? null : async (dir, ct) =>
+            if (import == null)
             {
-                await maniaDirectoryImporter(dir, ct).ConfigureAwait(false);
-                present.Add(dir);
-            };
-
-            var result = root.Type switch
-            {
-                ExternalLibraryRootType.BMS => await scanBmsRoot(root.Path, rootIndex, totalRoots, importedSoFar, skippedSoFar, errorsSoFar,
-                    progress, cancellationToken, bmsImport, bmsDirectoryShouldImport, mode).ConfigureAwait(false),
-                ExternalLibraryRootType.Mania => await scanManiaRoot(root.Path, rootIndex, totalRoots, importedSoFar, skippedSoFar, errorsSoFar,
-                    progress, cancellationToken, maniaImport, maniaDirectoryShouldImport, mode).ConfigureAwait(false),
-                _ => new ScanResult(0, 0, 0),
-            };
-
-            cancellationToken.ThrowIfCancellationRequested();
-            bool importerAvailable = root.Type == ExternalLibraryRootType.BMS ? bmsImport != null : maniaImport != null;
-            if (mode == ScanMode.Rebuild && result.Errors == 0 && importerAvailable)
-                index?.Reconcile(root.Path, root.Type, root.External, present);
-            return result;
-        }
-
-        private async Task<ScanResult> scanBmsRoot(string rootPath, int rootIndex, int totalRoots, int importedSoFar, int skippedSoFar, int errorsSoFar,
-                                                   IProgress<ScanProgress>? progress, CancellationToken cancellationToken,
-                                                   Func<string, string, CancellationToken, Task>? importer, Func<string, string, bool>? shouldImport, ScanMode mode)
-        {
-            if (importer == null)
-            {
-                Logger.Log("BMS directory importer not registered; skipping BMS root scan.", LoggingTarget.Database, LogLevel.Important);
+                Logger.Log($"{root.Type} directory importer not registered; skipping root scan.", LoggingTarget.Database, LogLevel.Important);
                 return new ScanResult(0, 0, 0);
             }
 
-            return await scanRootDirectories(
-                rootPath,
-                classifyBmsDirectory,
-                (dir, ct) => importer(dir, rootPath, ct),
-                rootIndex,
-                totalRoots,
-                importedSoFar,
-                skippedSoFar,
-                errorsSoFar,
-                progress,
-                cancellationToken,
-                mode,
-                dir => shouldImport?.Invoke(dir, rootPath) ?? true,
-                "BMS").ConfigureAwait(false);
+            return await scanRootDirectories(root, import, rootIndex, totalRoots, importedSoFar, skippedSoFar, errorsSoFar,
+                progress, cancellationToken, mode).ConfigureAwait(false);
         }
 
-        private async Task<ScanResult> scanManiaRoot(string rootPath, int rootIndex, int totalRoots, int importedSoFar, int skippedSoFar, int errorsSoFar,
-                                                     IProgress<ScanProgress>? progress, CancellationToken cancellationToken,
-                                                     Func<string, CancellationToken, Task>? importer, Func<string, bool>? shouldImport, ScanMode mode)
-        {
-            if (importer == null)
-            {
-                Logger.Log("Mania directory importer not registered; skipping mania root scan.", LoggingTarget.Database, LogLevel.Important);
-                return new ScanResult(0, 0, 0);
-            }
-
-            return await scanRootDirectories(
-                rootPath,
-                classifyManiaDirectory,
-                importer,
-                rootIndex,
-                totalRoots,
-                importedSoFar,
-                skippedSoFar,
-                errorsSoFar,
-                progress,
-                cancellationToken,
-                mode,
-                shouldImport,
-                "mania").ConfigureAwait(false);
-        }
-
-        private async Task<ScanResult> scanRootDirectories(string rootPath, Func<string, DirectoryScanClassification> classifyDirectory, Func<string, CancellationToken, Task> importer,
+        private async Task<ScanResult> scanRootDirectories(ScanRootDefinition root, Func<string, CancellationToken, Task> importer,
                                                            int rootIndex, int totalRoots, int importedSoFar, int skippedSoFar, int errorsSoFar,
-                                                           IProgress<ScanProgress>? progress, CancellationToken cancellationToken, ScanMode mode,
-                                                           Func<string, bool>? shouldImport, string rulesetName)
+                                                           IProgress<ScanProgress>? progress, CancellationToken cancellationToken, ScanMode mode)
         {
+            bool bms = root.Type == ExternalLibraryRootType.BMS;
+            string rootPath = root.Path;
+            string rulesetName = bms ? "BMS" : "mania";
             int imported = 0;
             int skipped = 0;
             int errors = 0;
@@ -413,6 +335,9 @@ namespace osu.Game.Beatmaps
 
             long discoveryMilliseconds = timer.ElapsedMilliseconds;
 
+            var existing = mode == ScanMode.Incremental ? index?.ActiveDirectories(rootPath, root.Type, root.External, cancellationToken) : null;
+            var present = mode == ScanMode.Rebuild && index != null ? new List<string>() : null;
+
             progress?.Report(new ScanProgress(rootPath, rootIndex, totalRoots, null, 0, directories.Length,
                 importedSoFar, skippedSoFar, errorsSoFar + errors));
 
@@ -429,7 +354,7 @@ namespace osu.Game.Beatmaps
 
                 try
                 {
-                    switch (classifyDirectory(dir))
+                    switch (bms ? classifyBmsDirectory(dir) : classifyManiaDirectory(dir))
                     {
                         case DirectoryScanClassification.NotRelevant:
                             completed = true;
@@ -441,7 +366,7 @@ namespace osu.Game.Beatmaps
                             continue;
                     }
 
-                    if (mode == ScanMode.Incremental && shouldImport != null && !shouldImport(dir))
+                    if (existing?.Contains(FilesystemBeatmapIndex.NormalisePath(dir)) == true)
                     {
                         skipped++;
                         completed = true;
@@ -449,6 +374,7 @@ namespace osu.Game.Beatmaps
                     }
 
                     await importer(dir, cancellationToken).ConfigureAwait(false);
+                    present?.Add(dir);
                     imported++;
                     completed = true;
                 }
@@ -480,6 +406,10 @@ namespace osu.Game.Beatmaps
 
             Logger.Log($"Finished {rulesetName} library {mode} scan: {directories.Length} directories, {imported} imported, {skipped} skipped, {errors} errors; "
                        + $"discovery {discoveryMilliseconds} ms, processing {timer.ElapsedMilliseconds - discoveryMilliseconds} ms. Root: {rootPath}", LoggingTarget.Database);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (errors == 0 && present != null)
+                index!.Reconcile(rootPath, root.Type, root.External, present);
+
             return new ScanResult(imported, skipped, errors);
         }
 

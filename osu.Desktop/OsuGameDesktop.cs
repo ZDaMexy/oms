@@ -218,12 +218,8 @@ namespace osu.Desktop
             // Wire scanner delegates to direct-read registration, preserving source directories as read-only.
             ExternalLibraryScanner!.BmsDirectoryImporter = (path, rootPath, ct) => bmsBeatmapImporter.RegisterExternalDirectory(path, rootPath, ct);
             ExternalLibraryScanner!.ManiaDirectoryImporter = (path, ct) => maniaBeatmapImporter.RegisterExternalDirectory(path, ct);
-            ExternalLibraryScanner.BmsDirectoryShouldImport = bmsBeatmapImporter.ShouldImportExternalDirectory;
-            ExternalLibraryScanner.ManiaDirectoryShouldImport = maniaBeatmapImporter.ShouldImportExternalDirectory;
             managedLibraryScanner!.BmsDirectoryImporter = (path, _, ct) => bmsBeatmapImporter.RegisterManagedDirectory(path, ct);
             managedLibraryScanner!.ManiaDirectoryImporter = (path, ct) => maniaBeatmapImporter.RegisterManagedDirectory(path, ct);
-            managedLibraryScanner.BmsDirectoryShouldImport = (path, _) => bmsBeatmapImporter.ShouldImportManagedDirectory(path);
-            managedLibraryScanner.ManiaDirectoryShouldImport = maniaBeatmapImporter.ShouldImportManagedDirectory;
 
             if (OnlineFeaturesEnabled)
                 LoadComponentAsync(new DiscordRichPresence(), Add);

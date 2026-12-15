@@ -47,12 +47,6 @@ namespace osu.Game.Rulesets.Mania.Beatmaps
         public Task<FolderImportResult> RegisterManagedDirectory(string path, CancellationToken cancellationToken = default)
             => Task.Run(() => registerDirectory(path, false, cancellationToken), cancellationToken);
 
-        public bool ShouldImportExternalDirectory(string path)
-            => !index.HasActiveDirectory(FilesystemBeatmapIndex.NormalisePath(path), true, ManiaRuleset.SHORT_NAME);
-
-        public bool ShouldImportManagedDirectory(string path)
-            => !index.HasActiveDirectory(index.GetManagedRelativePath(path, maniaStorage), false, ManiaRuleset.SHORT_NAME);
-
         private FolderImportResult import(ImportTask task, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();

@@ -55,15 +55,6 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
         public Task<FolderImportResult> RegisterManagedDirectory(string path, CancellationToken cancellationToken = default, BmsKeymodeImportReview? review = null)
             => Task.Run(() => registerManagedDirectory(path, cancellationToken, review), cancellationToken);
 
-        public bool ShouldImportExternalDirectory(string path)
-            => ShouldImportExternalDirectory(path, path);
-
-        public bool ShouldImportExternalDirectory(string path, string rootPath)
-            => !index.HasActiveDirectory(FilesystemBeatmapIndex.NormalisePath(path), true, BmsRuleset.SHORT_NAME, FilesystemBeatmapIndex.NormalisePath(rootPath));
-
-        public bool ShouldImportManagedDirectory(string path)
-            => !index.HasActiveDirectory(index.GetManagedRelativePath(path, songsStorage), false, BmsRuleset.SHORT_NAME);
-
         private FolderImportResult import(ImportTask task, CancellationToken cancellationToken, BmsKeymodeImportReview? review)
         {
             cancellationToken.ThrowIfCancellationRequested();
