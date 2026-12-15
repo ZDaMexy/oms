@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using osu.Framework.Extensions;
@@ -19,6 +18,7 @@ using osu.Game.Models;
 using osu.Game.Overlays.Notifications;
 using osu.Game.Rulesets;
 using osu.Game.Scoring;
+using osu.Game.Tests.Beatmaps.IO;
 using osu.Game.Tests.Resources;
 using Realms;
 using SharpCompress.Archives;
@@ -165,7 +165,7 @@ namespace osu.Game.Tests.Database
                 using (new RealmRulesetStore(realm, storage))
                 {
                     var imported = await importer.Import(new ImportTask(TestResources.GetTestBeatmapStream(), "renatus.osz"));
-                    EnsureLoaded(realm.Realm);
+                    BeatmapImportHelper.AssertRenatusImported(realm.Realm);
 
                     Assert.AreEqual(1, realm.Realm.All<BeatmapSetInfo>().Count());
 
@@ -242,7 +242,7 @@ namespace osu.Game.Tests.Database
                 using (var stream = File.OpenRead(tempPath))
                 {
                     importedSet = await importer.Import(new ImportTask(stream, Path.GetFileName(tempPath)));
-                    EnsureLoaded(realm.Realm);
+                    BeatmapImportHelper.AssertRenatusImported(realm.Realm);
                 }
 
                 Assert.NotNull(importedSet);
@@ -347,7 +347,7 @@ namespace osu.Game.Tests.Database
 
                     var importedSecondTime = await importer.Import(new ImportTask(temp));
 
-                    EnsureLoaded(realm.Realm);
+                    BeatmapImportHelper.AssertRenatusImported(realm.Realm);
 
                     Assert.NotNull(importedSecondTime);
                     Debug.Assert(importedSecondTime != null);
@@ -398,7 +398,7 @@ namespace osu.Game.Tests.Database
 
                     var importedSecondTime = await importer.Import(new ImportTask(temp));
 
-                    EnsureLoaded(realm.Realm);
+                    BeatmapImportHelper.AssertRenatusImported(realm.Realm);
 
                     // check the newly "imported" beatmap is not the original.
                     Assert.NotNull(importedSecondTime);
@@ -500,7 +500,7 @@ namespace osu.Game.Tests.Database
 
                 var importedSecondTime = await importer.Import(new ImportTask(temp));
 
-                EnsureLoaded(realm.Realm);
+                BeatmapImportHelper.AssertRenatusImported(realm.Realm);
 
                 // check the newly "imported" beatmap is not the original.
                 Assert.NotNull(importedSecondTime);
@@ -550,7 +550,7 @@ namespace osu.Game.Tests.Database
 
                     var importedSecondTime = await importer.Import(new ImportTask(temp));
 
-                    EnsureLoaded(realm.Realm);
+                    BeatmapImportHelper.AssertRenatusImported(realm.Realm);
 
                     Assert.NotNull(importedSecondTime);
                     Debug.Assert(importedSecondTime != null);
@@ -598,7 +598,7 @@ namespace osu.Game.Tests.Database
 
                     var importedSecondTime = await importer.Import(new ImportTask(temp));
 
-                    EnsureLoaded(realm.Realm);
+                    BeatmapImportHelper.AssertRenatusImported(realm.Realm);
 
                     Assert.NotNull(importedSecondTime);
                     Debug.Assert(importedSecondTime != null);
@@ -987,7 +987,7 @@ namespace osu.Game.Tests.Database
                 string? temp = TestResources.GetTestBeatmapForImport();
                 using (File.OpenRead(temp))
                     await importer.Import(temp);
-                EnsureLoaded(realm.Realm);
+                BeatmapImportHelper.AssertRenatusImported(realm.Realm);
                 File.Delete(temp);
                 Assert.IsFalse(File.Exists(temp), "We likely held a read lock on the file when we shouldn't");
             });
@@ -1020,7 +1020,7 @@ namespace osu.Game.Tests.Database
 
                     await importer.Import(temp);
 
-                    EnsureLoaded(realm.Realm);
+                    BeatmapImportHelper.AssertRenatusImported(realm.Realm);
                 }
                 finally
                 {
@@ -1102,7 +1102,7 @@ namespace osu.Game.Tests.Database
 
                     await importer.Import(temp);
 
-                    EnsureLoaded(realm.Realm);
+                    BeatmapImportHelper.AssertRenatusImported(realm.Realm);
                 }
                 finally
                 {
@@ -1142,7 +1142,7 @@ namespace osu.Game.Tests.Database
                     Assert.NotNull(imported);
                     Debug.Assert(imported != null);
 
-                    EnsureLoaded(realm.Realm);
+                    BeatmapImportHelper.AssertRenatusImported(realm.Realm);
 
                     Assert.IsFalse(imported.PerformRead(s => s.Files.Any(f => f.Filename.Contains("subfolder"))), "Files contain common subfolder");
                 }
@@ -1192,7 +1192,7 @@ namespace osu.Game.Tests.Database
                     Assert.NotNull(imported);
                     Debug.Assert(imported != null);
 
-                    EnsureLoaded(realm.Realm);
+                    BeatmapImportHelper.AssertRenatusImported(realm.Realm);
 
                     Assert.IsFalse(imported.PerformRead(s => s.Files.Any(f => f.Filename.Contains("__MACOSX"))), "Files contain resource fork folder, which should be ignored");
                     Assert.IsFalse(imported.PerformRead(s => s.Files.Any(f => f.Filename.Contains("actual_data"))), "Files contain common subfolder");
@@ -1215,7 +1215,7 @@ namespace osu.Game.Tests.Database
                 string? temp = TestResources.GetTestBeatmapForImport();
                 await importer.Import(temp);
 
-                EnsureLoaded(realm.Realm);
+                BeatmapImportHelper.AssertRenatusImported(realm.Realm);
 
                 // Update via the beatmap, not the beatmap info, to ensure correct linking
                 BeatmapSetInfo setToUpdate = realm.Realm.All<BeatmapSetInfo>().First();
@@ -1229,37 +1229,18 @@ namespace osu.Game.Tests.Database
             });
         }
 
-        public static async Task<BeatmapSetInfo?> LoadQuickOszIntoOsu(BeatmapImporter importer, Realm realm)
+        private static async Task<BeatmapSetInfo> LoadOszIntoStore(BeatmapImporter importer, Realm realm, string? path = null, bool virtualTrack = false, bool batchImport = false)
         {
-            string? temp = TestResources.GetQuickTestBeatmapForImport();
-
-            var importedSet = await importer.Import(new ImportTask(temp));
-
-            Assert.NotNull(importedSet);
-
-            EnsureLoaded(realm);
-
-            waitForOrAssert(() => !File.Exists(temp), "Temporary file still exists after standard import", 5000);
-
-            var set = realm.All<BeatmapSetInfo>().First(beatmapSet => beatmapSet.ID == importedSet!.ID);
-            Assert.That(set.Beatmaps.Select(b => b.OnlineID), Is.EquivalentTo(new[] { 557813, 557819, 557820 }));
-            return set;
-        }
-
-        public static async Task<BeatmapSetInfo> LoadOszIntoStore(BeatmapImporter importer, Realm realm, string? path = null, bool virtualTrack = false, bool batchImport = false)
-        {
-            string? temp = path ?? TestResources.GetTestBeatmapForImport(virtualTrack);
+            string temp = path ?? TestResources.GetTestBeatmapForImport(virtualTrack);
 
             var importedSet = await importer.Import(new ImportTask(temp), new ImportParameters { Batch = batchImport });
 
-            Assert.NotNull(importedSet);
-            Debug.Assert(importedSet != null);
+            Assert.That(importedSet, Is.Not.Null);
 
-            EnsureLoaded(realm);
+            BeatmapImportHelper.AssertRenatusImported(realm);
+            Assert.That(File.Exists(temp), Is.False, "Temporary file still exists after standard import");
 
-            waitForOrAssert(() => !File.Exists(temp), "Temporary file still exists after standard import", 5000);
-
-            var set = realm.All<BeatmapSetInfo>().First(beatmapSet => beatmapSet.ID == importedSet.ID);
+            var set = realm.All<BeatmapSetInfo>().First(beatmapSet => beatmapSet.ID == importedSet!.ID);
             Assert.That(set.Beatmaps.Select(b => b.OnlineID), Is.EquivalentTo(new[] { 557813, 557819, 557820 }));
             return set;
         }
@@ -1314,60 +1295,6 @@ namespace osu.Game.Tests.Database
             }
 
             Assert.AreEqual(expected, singleReferencedCount);
-        }
-
-        internal static void EnsureLoaded(Realm realm, int timeout = 60000)
-        {
-            IQueryable<BeatmapSetInfo>? resultSets = null;
-
-            waitForOrAssert(() =>
-            {
-                realm.Refresh();
-                return (resultSets = realm.All<BeatmapSetInfo>().Where(s => !s.DeletePending && s.OnlineID == 241526)).Any();
-            }, @"BeatmapSet did not import to the database in allocated time.", timeout);
-
-            // ensure we were stored to beatmap database backing...
-            Assert.IsTrue(resultSets?.Count() == 1, $@"Incorrect result count found ({resultSets?.Count()} but should be 1).");
-
-            IEnumerable<BeatmapSetInfo> queryBeatmapSets() => realm.All<BeatmapSetInfo>().Where(s => !s.DeletePending && s.OnlineID == 241526);
-
-            var set = queryBeatmapSets().First();
-
-            // ReSharper disable once PossibleUnintendedReferenceComparison
-            IEnumerable<BeatmapInfo> queryBeatmaps() => realm.All<BeatmapInfo>().Where(s => s.BeatmapSet != null && s.BeatmapSet == set);
-
-            Assert.AreEqual(TestResources.RENATUS_MANIA_BEATMAP_COUNT, queryBeatmaps().Count(), @"Supported mania beatmap count was not correct");
-            Assert.That(queryBeatmaps().Select(b => b.Ruleset.ShortName), Is.All.EqualTo("mania"));
-            Assert.That(queryBeatmaps().Select(b => b.DifficultyName), Is.EquivalentTo(new[] { "Another", "Hyper", "Normal" }));
-            Assert.AreEqual(1, queryBeatmapSets().Count(), @"Beatmapset count was not correct");
-
-            int countBeatmapSetBeatmaps;
-            int countBeatmaps;
-
-            Assert.AreEqual(
-                countBeatmapSetBeatmaps = queryBeatmapSets().First().Beatmaps.Count,
-                countBeatmaps = queryBeatmaps().Count(),
-                $@"Incorrect database beatmap count post-import ({countBeatmaps} but should be {countBeatmapSetBeatmaps}).");
-
-            foreach (BeatmapInfo b in set.Beatmaps)
-                Assert.IsTrue(set.Beatmaps.Any(c => c.OnlineID == b.OnlineID));
-            Assert.IsTrue(set.Beatmaps.Count > 0);
-        }
-
-        private static void waitForOrAssert(Func<bool> result, string failureMessage, int timeout = 60000)
-        {
-            const int sleep = 200;
-
-            while (timeout > 0)
-            {
-                Thread.Sleep(sleep);
-                timeout -= sleep;
-
-                if (result())
-                    return;
-            }
-
-            Assert.Fail(failureMessage);
         }
     }
 }
