@@ -25,7 +25,7 @@
 
 ## 最近一次验证
 
-2026-12-15，[长条回放](../../../osu.Game.Rulesets.Bms.Tests/TestSceneBmsHoldReplayRewind.cs)在 BMS 全量中出现一次 CN 提前松键后倒带超时。第二次前进没有到达尾部，尚未执行结果对比。同一构建定向复跑通过。下次复现先对照曲目、玩法和回放帧时钟，见[全量与复跑记录](../../mainline/CHANGELOG.md#2026-12-15-工作区存储与验收资料)。
+2026-12-15，[长条回放](../../../osu.Game.Rulesets.Bms.Tests/TestSceneBmsHoldReplayRewind.cs)在 BMS Release 全量中出现一次 CN 提前松键后倒带超时。第二次前进没有到达尾部，尚未执行结果对比。[同一构建定向复跑](../../mainline/CHANGELOG.md#2026-12-15-工作区存储与验收资料)和[隔离重编 Debug 的 13 项长条回放](../../mainline/CHANGELOG.md#2026-12-15-夜间清理与旧版恢复)均通过。原因仍待定位，下次复现先对照曲目、玩法和回放帧时钟。
 
 2026-10-21，真实长皿、来源交接、停止期限、回退与录制的修前／修后和完整回归结果集中见 [输入审查](../../other/INPUT_SIGNAL_REVIEW_20261021.md#验证证据)。没有直接写内部 holding 或放宽时差断言；软件结果不替代真实谱与实体设备签收。
 

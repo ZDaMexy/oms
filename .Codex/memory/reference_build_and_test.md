@@ -78,6 +78,7 @@ metadata:
 - 清理构建输出前须查看真实内容：Desktop的`bin/.../data`可能含正在使用的Realm、谱库和配置，应保护整个运行目录；Game的`obj/canonical`还可能残留退役皮肤包，先按内容摘要确认独立保留副本，不能仅凭`bin/obj`名或忽略规则删除。清除`obj`后需正常restore / build；容量复核区分文件逻辑大小与磁盘可用空间差值。实例和边界取[清理日志](../../doc_md/mainline/CHANGELOG.md#确认后清理构建输出)。
 - 动画复用树按device/file ID与link count核物理身份，同一个硬链接文件在多个路径下会反复计入逻辑量。删除某一路径后，其余链接仍占同一份载荷。实际簇分配取`GetFileInformationByHandleEx(FileStandardInfo).AllocationSize`。单链接冷记录原位NTFS压缩后，按原路径核SHA、长度、身份、mtime及除Compressed外的属性，收益取前后分配差。单次操作被拦截时，目标状态以实际回执和只读复核为准。实例见[11月19日存储记录](../../doc_md/mainline/CHANGELOG.md#2026-11-19本机存储复核与冷记录压缩)。
 - 临时目录可能仍被外盘烘焙清单或交付回执引用。先查实际路径。旧 Windows 宿主的非目标平台运行库按相对路径和摘要核对保留件，重跑前按映射还原。原始取景文件和仍被引用的作者输入保留。见[11 月 22 日记录](../../doc_md/mainline/CHANGELOG.md#2026-11-22客户端存储清理与文档记忆复核)。
+- 保留件指向持续重编的目录时，路径存在也要逐批比对摘要。两次验收中的 `build.sh` 和 `runtime-manifest.json` 各有同一路径、不同内容的记录，按路径合并会选错版本。用原路径与 SHA-256 一起查[旧版恢复来源](../../doc_md/mainline/CHANGELOG.md#如何复跑旧版)，优先取已校验的版本包。
 - 如果 Windows 开发构建又带回 Android、iOS 或 Linux 库，先在对应工程用 `dotnet msbuild -t:ResolvePackageAssets -getItem:RuntimeTargetsCopyLocalItems` 看实际复制清单，再对照输出和 `.deps.json`。本机曾在 Windows 上读到空的 `$(OS)`，按该值筛选时多复制了 97 个文件。[开发构建](../../Directory.Build.targets)直接检查 MSBuild 宿主平台，保留原启动目录。
 
 - Windows `DirEntry.stat()`的目录缓存可能给出零`st_ino/st_nlink`，据此按device/inode去重会把不相同文件错误归为同一实体。粗盘只签文件数与逻辑量；物理盘账改用直接`Path.stat/os.stat`并拒绝零身份，再用Win32句柄取link count/AllocationSize。保留错误粗盘并明确撤销其物理合计，不能只换标题使其变成可执行清单；具名案例见[11月16日清理](../../doc_md/mainline/CHANGELOG.md#2026-11-16工作区清理与tricoro来源退役)。

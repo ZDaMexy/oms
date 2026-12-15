@@ -76,5 +76,5 @@ dotnet test osu.Game.Rulesets.Bms.Tests/osu.Game.Rulesets.Bms.Tests.csproj -c Re
 - 不盲目同步上游；按 [UPSTREAM.md](doc_md/other/UPSTREAM.md) 选择性 cherry-pick。
 - 旧 osu! API endpoint 为空、旧在线总开关 false，不把在线预留描述成当前能力；固定 OMSIR 的直接登录、保存后上传与匿名公开查榜沿 [P3-IR](doc_md/subline/P3-IR/TECHNICAL_CONSTRAINTS.md)，不扩张聊天、presence、多人与官网谱包。用户主动添加公共 BMS 难度表 URL、已授权的 Ginger Rush / 616 公共 BMS 浏览下载与 Sayobot 原生 mania 镜像下载仍为独立窄例外。下载合同见 [BMS](doc_md/subline/P1-A/TECHNICAL_CONSTRAINTS.md#第三方-bms-浏览下载) / [mania](doc_md/subline/P1-A/TECHNICAL_CONSTRAINTS.md#sayobot-mania-浏览下载)。
 - BMS 直读 `chartbms/`，mania 直读 `chartmania/`；不转 `.osz`，不经通用 hash-backed `files/`。
-- 发行物不以 osu!lazer 原生默认皮肤作为产品表面；程序化 `OmsSkin` 在 `oms-simple.osk` 通过 parity、完整性、原子恢复与实机 gate 前不得删除，最终产品渲染链必须由只读 canonical 包接管。
+- 发行物不使用 osu!lazer 原生默认皮肤作为产品外观。开发版已由[只读内置包](doc_md/subline/P1-A/TECHNICAL_CONSTRAINTS.md#内置皮肤与星轨退役) `oms-simple.osk` 补齐必要部件。安装原件损坏时提示修复，禁止切回程序化 `OmsSkin`。保留旧代码供历史与人工对照，画面对照、完整性、原子恢复和实机验收全部通过前不得删除。
 - 皮肤异常期归档只能定点取证，禁止整包 cherry-pick/apply。

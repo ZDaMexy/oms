@@ -29,7 +29,9 @@ VS Code 非调试启动曾进入 Autoplay。完整谱库、旧待交与 IR 账�
 
 重跑旧展开包或取景宿主时，按[构建去重](CHANGELOG.md#2026-11-08工作区重复构建与候选资产清理)、[D 盘资料精简](CHANGELOG.md#2026-11-16d盘生成资料再精简)和[旧宿主回执](CHANGELOG.md#2026-11-22客户端存储清理与文档记忆复核)恢复同字节依赖，缺失的 `obj` 由对应工程重建。外置烘焙清单引用的来源沿原路径。
 
-当前 Debug 从 `osu.Desktop/bin/Debug/net10.0` 启动，其 `data/storage.ini` 仍指向原 `net8.0/data`，旧目录中的便携数据仍在使用。开发测试按[对应工程](../../AGENTS.md#常用工程与命令)重新编译。在 Windows 上不指定运行时标识时，[构建步骤](../../Directory.Build.targets)只复制 Windows 平台的原生依赖，VS Code 启动目录不变。重跑临时编译或取景环境前，先查[12 月 15 日的恢复清单](CHANGELOG.md#2026-12-15-晚间存储复核)。旧版隔离演练另查[展开目录与旧宿主](CHANGELOG.md#2026-12-12-本机清理与文档复核)及[工具和运行库副本](CHANGELOG.md#2026-12-12-追加清理与隔离重建)两份恢复清单。
+VS Code 的 Debug 从 `osu.Desktop/bin/Debug/net10.0` 启动，`data/storage.ini` 指向的 `net8.0/data` 仍在使用。Windows 上不指定运行时标识时，[构建步骤](../../Directory.Build.targets)只复制 Windows 原生依赖。BMS 和 mania 的旧 Debug 测试输出已清理，按[对应工程](../../AGENTS.md#常用工程与命令)重新编译。
+
+旧版隔离验收先按[12 月 15 日的恢复步骤](CHANGELOG.md#如何复跑旧版)核对路径和摘要。12 月 12 日的[展开目录与旧宿主](CHANGELOG.md#2026-12-12-本机清理与文档复核)、[工具和运行库副本](CHANGELOG.md#2026-12-12-追加清理与隔离重建)各有清单。
 
 ## 当前执行门与全局风险
 

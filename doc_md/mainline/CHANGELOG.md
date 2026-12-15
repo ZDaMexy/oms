@@ -1,5 +1,19 @@
 # OMS 更新日志
 
+## 2026-12-15 夜间清理与旧版恢复
+
+21:44 至 22:13，D、E、F 三盘可用空间净增 **4.55 GiB**。逐文件核算，本次另回收 **5,107,445,760 B（4.76 GiB）**。删除 6,570 份可重建文件或有同字节来源的副本，计 3,924,086,784 B。原位压缩 6,523 份历史报告、工具输出和重复索引，节约 1,183,358,976 B，复核了内容、长度、文件身份及修改时间。按文件前后占用的完整 4 KiB 计，忽略零头、2,157 个空目录和本次验证临时文件。磁盘快照与八批回执见本机 `E:/OMS-Development/evidence/workspace-cleanup-20261215-night/` 下的 `space-final.json` 与 `verified-final.json`。
+
+[Standard 工具](../../tools/IidxSkinAssets/README.md)生成的 1,130 份重复 JSON 索引只做原位压缩，每组保留一份未改动的参照，见 `indexes.json`。原素材、作者源和所有索引路径均保留。`dotnet clean` 后，自动审批拦截了本次隔离构建剩余 67 个文件（约 11 MiB）和盘点用空目录的清理，路径见 `space-final.json` 的 `excluded`。
+
+### 如何复跑旧版
+
+- [当天早些时候](#2026-12-15-工作区存储与验收资料)的 `staging.json`、`probes.json` 有 479 行引用保留件。测试工程重编后，同一路径下的旧皮肤、视频库脚本和清单可能已经换版。用原行的 `copy` **和** `sha256` 匹配夜间目录 `recovery.json` 中的 `sources[].previous` 和 `sha256`。从新记录的 `copy` 读取，有 `member` 时只取该归档成员。核对原行摘要后在隔离目录还原对应的 `path`。479 行均已回读，包括从 20261211_2 候选包找回的四项旧内容。
+- 旧 Windows 工具的 924 份非目标平台依赖和取景时解压的 1,045 份 libGDX 文件，分别按同目录 `platforms.json`、`graphics.json` 的 `archive` 与 `member` 从 NuGet 包或 JAR 取回。旧作者工具校验目录中的 152 份重复包按 `pack-checks.json` 的 `copy` 取回。均以原行 `sha256` 为准。
+- BMS 与 mania 测试工程 Debug 输出中的 678 个旧文件见 `debug.json`，正常测试按[工程入口](../../AGENTS.md#常用工程与命令)重编。桌面运行目录、便携数据、Release 和取景原件保留。另有 3,771 份可再生成的 Node 与 Python 缓存见 `bytecode.json`。较早移除的旧宿主和 FFmpeg 中间文件见[晚间复核](#2026-12-15-晚间存储复核)。
+
+在 `1b8f191c` 隔离重建 Debug，7 个工程的两款内置皮肤均与日常桌面版一致。BMS 长条回放 13 项、mania 布局与回放 46 项、皮肤 7 项通过。两款作者源从[套件目录](../../skin-authoring/README.md#五步开始)运行 `check` 均通过。见 `artifacts/maintenance-20261215/night-debug-*.trx`、`night-*-user-entry.log` 与夜间目录 `rebuild.json`。下方 Release 全量中的一次超时仍待定位。
+
 ## 2026-12-15 晚间存储复核
 
 19:26 至 20:00，按 NTFS 分配的完整簇核对，另回收 **5,474,045,952 B（5.10 GiB）**。删除 5,935 份副本和中间文件，计 2,428,678,144 B。原位压缩 10,452 份生成记录、取景依赖及临时脚本，节约 3,045,367,808 B，路径、内容、文件身份和修改时间不变。同期 D、E、F 三盘合计可用空间净增 3.42 GiB。各批次、分盘用量和 5,145 个保留来源的摘要复核见本机 `E:/OMS-Development/evidence/workspace-cleanup-20261215/evening-verified.json`。
@@ -24,7 +38,7 @@
 本机汇总见 `E:/OMS-Development/evidence/workspace-cleanup-20261215/reconciled-project-windows.json`。25 份批次清单和逐项回执已复核。2,249 个来源与保留位置中，2,237 个核对了摘要，12 个临时取景依赖的参照文件已随桌面程序重编，前后摘要见 `rebuiltDesktopArtifacts`。`verified-windows.json` 是前 18 批的记录。
 
 - [Windows 开发构建](../../Directory.Build.targets)沿用 VS Code 目录。未指定运行时标识时，每份输出少复制 97 个其他平台的原生文件。桌面、测试和作者工具的 8 份现有输出共回收 3,115,941,888 B，已计入上表。Windows 依赖和两款内置皮肤与重编前逐项匹配。[作者工具](../../skin-authoring/README.md#五步开始)对改名前的 `oms-simple.osk` 与 SimpleTou 的 `check` 均通过。这 97 个非 Windows 文件均可从本机对应版本的 7 个 NuGet 包中提取，逐项路径与摘要见 `platform-build.json`。
-- 复跑旧隔离验收前先看 `staging.json`、`probes.json`、`native.json` 或 `desktop-paired.json`。前两批曾引用的 31 个非 Windows 文件现按 `previousBuildCopies` 查同字节来源。视频库按[重编记录](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)处理。
+- 复跑旧隔离验收前先看 `staging.json`、`probes.json`、`native.json` 或 `desktop-paired.json`。前两批原用 `previousBuildCopies` 查 31 个非 Windows 文件。测试工程重编后，按[旧版恢复步骤](#如何复跑旧版)核对两批的全部保留件。视频库按[重编记录](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)处理。
 - `outside.json` 登记 E 盘六月程序的分片、重复下载与旧演练库。按 `copy` 和分片偏移读取原 ZIP 或同字节运行库，写回前比对该行的 SHA-256。主目录下的版本化成品未清除。
 - 测试生成的字形缓存、只有初始预设的空表和本轮隔离副本已清理。单独核实了 `lookup-md5-original` 中失败用例的执行时间、场景目录与 127 份文件的摘要。其他有导入记录、文件混放或归属不明的目录保留。玩家数据、作者源、回退包、失败记录和[取景证据](../subline/P1-A/CHANGELOG.md#2026-12-15-取景工具与临时存储)保留。
 - D 盘交付回执仍指向本仓 `.dev-cache/temp/iidx-bake-dev/remaining-fc-rest-r1`。虽有 73 个目录的 3,871 个文件能找到相同字节，仍按引用保留。上一批需保留的目录见[11 月记录](#2026-11-22客户端存储清理与文档记忆复核)。网站、服务端和 Shiro 的保留与恢复取[八仓记录](../../../oms-server/dev_bridge_md/doc_md/mainline/changelog.md#2026-12-15-八仓进度与恢复入口)。
