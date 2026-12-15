@@ -7,7 +7,7 @@
 
 当前界面、五个选歌模式与双内置皮肤已进入[当前 Windows 候选](../subline/P1-F/CHANGELOG.md#iidx-转盘-windows-候选)。现场启动、非便携旧库、实体输入与正式发行沿 [P1-F](../subline/P1-F/DEVELOPMENT_PLAN.md#当前剩余验收) 接续。十一月框架、资源和界面来源见[底座接续](CHANGELOG.md#2026-11-25-osulazer-十一月底座接续)与[界面接续](CHANGELOG.md#2026-11-26-稳定版界面接续)。
 
-12 月 15 日[重编视频四库](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)修复偶发加载中止。当前 Windows 候选仍使用上一版四库，下次打包须按 [P1-F](../subline/P1-F/DEVELOPMENT_PLAN.md#当前剩余验收)复核载荷及实际播放。
+12 月 15 日[重编视频四库](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)修复偶发加载中止。当前 Windows 候选仍用旧四库和改名前的皮肤。下次按 [P1-F](../subline/P1-F/DEVELOPMENT_PLAN.md#当前剩余验收)复核四库、实际播放，以及内置皮肤 `oms iidx style` 和 SimpleTou 的显示与安装。
 
 Autoplay跳转、统计及Omni血条/默认FC的既有修复与保留人工门取[P1-A状态](../subline/P1-A/DEVELOPMENT_STATUS.md)，不把原窗口待验列为恢复Omni自动开发的队列。其它设备、长条/键音/BGA和长期门仍沿下方P1-B/P1-E/P1-J/P1-L与P1-G。[既有游玩审查](../other/GAMEPLAY_REVIEW_20261019.md)只作输入，正常窗口、隔离宿主与发行证据分开。
 

@@ -1,6 +1,6 @@
 # P1-F 当前计划：离线发行物与覆盖更新
 
-> 最后核对：2026-12-15（新视频库的发行复验）
+> 2026-12-15 补充新视频库和内置皮肤改名的发行复验。
 > 主线顺序见 [../../mainline/DEVELOPMENT_PLAN.md](../../mainline/DEVELOPMENT_PLAN.md)。当前事实见 [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)，稳定发行红线见 [TECHNICAL_CONSTRAINTS.md](TECHNICAL_CONSTRAINTS.md)，历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 子线职责
@@ -12,6 +12,8 @@ P1-F 负责离线完整发行物、便携与自定义保存位置、覆盖更新
 当前 Windows 包包含五个选歌模式及两套内置皮肤。当前取包和验证见[IIDX 转盘候选](CHANGELOG.md#iidx-转盘-windows-候选)，六月旧包升级见[上一候选记录](CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)。正式发行签收后，再同步官网下载、新闻及版本标识。
 
 下一次获授权打包时，按 [P1-L 视频库记录](../P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)核对新四库。分别核对生成目录和解压后程序的四个摘要、配套 `licenses/ffmpeg/` 与源码，在游戏和使用该依赖的作者工具中复验实际加载和视频播放。旧候选的[原始检查](CHANGELOG.md#2026-11-26-windows-候选及六月升级)保留原结论。
+
+下一包还要用 `20261211_2` 的隔离旧配置核对[皮肤改名](../P1-A/CHANGELOG.md#oms-iidx-style)。游戏、作者工具和随包示例应使用 `oms iidx style`，旧的按键数选择应保留。同名普通导入副本维持原名。
 
 1. 在独立的无 SDK Windows 账户或虚拟机复核应用和工具启动，覆盖保留原账户 AppData 路径的非便携旧包升级与配对回退。已有隔离便携、自定义根和非便携文件保护结果继续有效。
 2. 真实玩家大库、不同设备与缩放、品牌和长期体验沿 [P1-G](../P1-G/DEVELOPMENT_STATUS.md)。实体手台、键盘、音频及主观听感按用户暂缓，两套内置皮肤分别记录实际玩法与显示环境，原 V-001～V-005 的人工记录按原输入保留。

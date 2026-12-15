@@ -9,7 +9,7 @@ OMS 处于 Phase 1.x 后段。osu!mania 首次默认 SimpleTou，BMS/PMS 首次�
 
 ## 产品与仓库基线
 
-[Windows 候选 20261211_2](../subline/P1-F/CHANGELOG.md#iidx-转盘-windows-候选)包含[五个选歌模式](../other/OMS_PLAY_MODES_20261201.md)和两款内置皮肤，并支持独立 IIDX 皮肤的盘贴正反转与回放。公开下载仍为 [20260626](https://github.com/ZDaMexy/oms/releases/tag/delta)。
+[Windows 候选 20261211_2](../subline/P1-F/CHANGELOG.md#iidx-转盘-windows-候选)包含[五个选歌模式](../other/OMS_PLAY_MODES_20261201.md)和两款内置皮肤，并支持独立 IIDX 皮肤的盘贴正反转与回放。12 月 15 日的皮肤改名只在开发版生效。公开下载仍为 [20260626](https://github.com/ZDaMexy/oms/releases/tag/delta)。
 
 判定与性能见[10 月 19 日实测](../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md)，设备、长皿与校准见[输入审查](../other/INPUT_SIGNAL_REVIEW_20261021.md)。
 
@@ -17,7 +17,7 @@ OMS 处于 Phase 1.x 后段。osu!mania 首次默认 SimpleTou，BMS/PMS 首次�
 
 首次设置可按模式找谱或接入已有谱库。BMS 和 PMS 使用 Ginger Rush 或 616，osu!mania 使用 Sayobot。筛选和阅读位置按模式与来源保存。登录固定 OMSIR 后，新局保存即尝试上传。断网或服务退回的成绩可从个人菜单按谱查看，见 [P3-IR](../subline/P3-IR/DEVELOPMENT_STATUS.md)。
 
-- 客户端仅支持 Windows，保留 osu!mania 与 BMS，优先离线使用。旧 osu! API 端点保持空值。公共难度表和镜像下载只按约定接入，见 [BMS](../subline/P1-A/TECHNICAL_CONSTRAINTS.md#第三方-bms-浏览下载) 和 [mania](../subline/P1-A/TECHNICAL_CONSTRAINTS.md#sayobot-mania-浏览下载)。
+- 客户端仅支持 Windows，离线优先，旧 osu! API 端点保持空值。公共难度表和镜像接入见 [BMS](../subline/P1-A/TECHNICAL_CONSTRAINTS.md#第三方-bms-浏览下载) 和 [mania](../subline/P1-A/TECHNICAL_CONSTRAINTS.md#sayobot-mania-浏览下载)。
 - BMS 直读 `chartbms/`，mania 直读 `chartmania/`。支持便携 `data/` 与自定义数据根。
 - 协作分支为 `master`。`SV1-0` 已完成。保留迁移归档和 4 个无法确认归属的孤立文件，扫描器不可认领或清理。见[恢复审计](../other/SKIN_SYSTEM_RECOVERY_20260710.md)及[实机报告](../other/SKIN_SYSTEM_SV1_0_INVENTORY_20260713.md)。
 
@@ -29,7 +29,7 @@ VS Code 非调试启动曾进入 Autoplay。完整谱库、旧待交与 IR 账�
 
 重跑旧展开包或取景宿主时，按[构建去重](CHANGELOG.md#2026-11-08工作区重复构建与候选资产清理)、[D 盘资料精简](CHANGELOG.md#2026-11-16d盘生成资料再精简)和[旧宿主回执](CHANGELOG.md#2026-11-22客户端存储清理与文档记忆复核)恢复同字节依赖，缺失的 `obj` 由对应工程重建。外置烘焙清单引用的来源沿原路径。
 
-当前 Debug 从 `osu.Desktop/bin/Debug/net10.0` 启动，其 `data/storage.ini` 仍指向原 `net8.0/data`，旧目录中的便携数据仍在使用。开发测试按[对应工程](../../AGENTS.md#常用工程与命令)重新编译。在 Windows 上不指定运行时标识时，[构建步骤](../../Directory.Build.targets)只复制 Windows 平台的原生依赖，VS Code 启动目录不变。重跑临时编译或取景环境前，先查[12 月 15 日清理记录](CHANGELOG.md#2026-12-15-工作区存储与验收资料)。旧版隔离演练另查[展开目录与旧宿主](CHANGELOG.md#2026-12-12-本机清理与文档复核)及[工具和运行库副本](CHANGELOG.md#2026-12-12-追加清理与隔离重建)两份恢复清单。
+当前 Debug 从 `osu.Desktop/bin/Debug/net10.0` 启动，其 `data/storage.ini` 仍指向原 `net8.0/data`，旧目录中的便携数据仍在使用。开发测试按[对应工程](../../AGENTS.md#常用工程与命令)重新编译。在 Windows 上不指定运行时标识时，[构建步骤](../../Directory.Build.targets)只复制 Windows 平台的原生依赖，VS Code 启动目录不变。重跑临时编译或取景环境前，先查[12 月 15 日的恢复清单](CHANGELOG.md#2026-12-15-晚间存储复核)。旧版隔离演练另查[展开目录与旧宿主](CHANGELOG.md#2026-12-12-本机清理与文档复核)及[工具和运行库副本](CHANGELOG.md#2026-12-12-追加清理与隔离重建)两份恢复清单。
 
 ## 当前执行门与全局风险
 
@@ -38,14 +38,14 @@ VS Code 非调试启动曾进入 Autoplay。完整谱库、旧待交与 IR 账�
 | 1 | BGA 作者窗口、共享播放会话与完整手册已具软件和桌面证据；oms iidx style 新画面取专项记录。真实素材、窗口/DPI、设备与长时体验待验 | [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md)、[P1-L](../subline/P1-L/DEVELOPMENT_STATUS.md) |
 | 2 | 缺少的必要部件已由内置包补齐；旧OmsSkin只保留历史/人工对照，物理删除仍待实机门 | [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md) |
 | 3 | 输入时间、轴模式与校准软件已接通；真实窗口、跨设备手感与实体HID待签收 | [P1-B](../subline/P1-B/DEVELOPMENT_STATUS.md)、[P1-D](../subline/P1-D/DEVELOPMENT_STATUS.md) |
-| 4 | 真实LN/CN/HCN、音频/特殊谱、BGA、选歌大库与发行组合仍需验收；原生/转谱热路径已优化，BGA多窗已共享内容源，证据与剩余门见记录 | [性能验证](../other/GAMEPLAY_PERFORMANCE_20260930.md) |
+| 4 | [长条回放](../subline/P1-E/DEVELOPMENT_STATUS.md#最近一次验证)超时待查。真实谱面、音频、BGA、多窗与大库仍待验 | [性能验证](../other/GAMEPLAY_PERFORMANCE_20260930.md) |
 | 5 | V-001～V-005及当前完整候选人工签收，承接公共下载与离线启动组合；2026-07-14恢复和旧 ZIP 验收不能代替新增能力的最终包验证 | [集中清单](../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md)、[P1-F](../subline/P1-F/DEVELOPMENT_STATUS.md)、[P1-G](../subline/P1-G/DEVELOPMENT_STATUS.md) |
 
 谱库恢复、稀疏谱面键型确认、无改动扫描和便携日志导出见 [P1-H](../subline/P1-H/DEVELOPMENT_STATUS.md)。待核真实大库响应、现场资源不足原因和 Explorer 选中文件。长伴奏暂停、转谱长条发声与单轨上限筛选见 [P1-I](../subline/P1-I/DEVELOPMENT_STATUS.md) 和 [P1-J](../subline/P1-J/DEVELOPMENT_STATUS.md)。覆盖安装须保持原便携模式。
 
 旧 C7 安装 / 跨版本及保存根保全证据见 [P1-F](../subline/P1-F/DEVELOPMENT_STATUS.md)；首次误入保存根事故没有事前快照，不能追溯宣称无损，也不代签当前发行。
 
-皮肤安全与失败回退取 [P1-A 合同](../subline/P1-A/TECHNICAL_CONSTRAINTS.md)：无游玩中 reload / watcher，external 只读，授权撤销不扩大准入，C6 完成不代签 C7 / 人工门；异常归档只能定点取证。局部自动结果不证明完整选择链、视觉、硬件或特殊 Gimmick。
+皮肤撤权、外部只读和失败回退取 [P1-A 合同](../subline/P1-A/TECHNICAL_CONSTRAINTS.md)。异常归档只可定点取证。
 
 ## 最近一次验证
 
@@ -53,19 +53,19 @@ VS Code 非调试启动曾进入 Autoplay。完整谱库、旧待交与 IR 账�
 
 开发版还修复了[进歌时打开通知](../subline/P1-A/CHANGELOG.md#2026-12-15-进歌时打开通知)卡住、[移走原谱后进歌与恢复](../subline/P1-H/CHANGELOG.md#已登记的谱面变动后进歌与恢复)、[查看旧成绩与回放](../subline/P1-H/CHANGELOG.md#原谱缺失时打开成绩和回放)、[同编号换谱后的音符分布](../subline/P1-I/CHANGELOG.md#2026-12-15-同编号谱面替换后的音符分布)与[转谱覆盖原谱计数](../subline/P1-K/CHANGELOG.md#2026-12-15-原谱转谱与重复读谱)。
 
-最新桌面 Release 和 Debug 构建均为 0 警告、0 错误。Release 全量测试 BMS 3,428 项通过、19 项跳过，mania 1,040 项通过、2 项跳过。选歌、成绩、进歌和下载等定向 856 项通过，2 项需目视。三批均无失败，记录取 `artifacts/maintenance-20261215/{charts-verified-bms,charts-final-mania,charts-core-verified}.trx`。DirectInput 模拟轴轮询 6,000 次，按下和释放各 6,000 次，测得 0 字节。
+Windows 开发版 Release 和 Debug 构建均为 0 警告、0 错误。12 月 15 日最后一轮 BMS 全量测试中 **CN 提前松键后倒带超时**，3,433 项通过、19 项跳过、1 项失败。同一构建两次定向复跑都通过，原因仍待查。复现位置、时钟对照和原始记录见[当天回归记录](CHANGELOG.md#2026-12-15-工作区存储与验收资料)。
+
+同日 mania 全量 1,040 项通过、2 项跳过，核心定向 817 项通过。后续[皮肤改名验证](../subline/P1-A/CHANGELOG.md#oms-iidx-style)覆盖升级、选择和导出，未重跑上述倒带用例。DirectInput 模拟轴轮询 6,000 次，按下和释放各 6,000 次，测得 0 字节。
 
 两套全量测试的 21 项跳过中，4 项已从[独立桌面入口](../subline/P1-A/CHANGELOG.md#2026-12-15-取景工具与临时存储)另验。15 项要求核准的真实资料备份，其中 6 项还要 C6 候选。另 2 项需要指定的 Omni 包和几何参照或 Xecus 谱面。
 
-12 月 12 日的[客户端修正](CHANGELOG.md#2026-12-12-客户端操作与开销)含 7K 玩法切换、难度表重试和[本人查榜](../../../oms-server/oms_client_bridge_md/doc_md/other/oms-history-board-snapshot-20261212.md)。
-
-12 月 11 日的[双盘回放](../subline/P1-A/CHANGELOG.md#iidx-转盘的游玩与回放)和[血条对照](../subline/P1-A/CHANGELOG.md#游玩血条移除-clear-竖线)覆盖独立皮肤。实体手台、反转惯性和延迟待现场核实。
+[12 月 12 日](CHANGELOG.md#2026-12-12-客户端操作与开销)已核玩法切换、难度表重试和[本人查榜](../../../oms-server/oms_client_bridge_md/doc_md/other/oms-history-board-snapshot-20261212.md)。[双盘回放](../subline/P1-A/CHANGELOG.md#iidx-转盘的游玩与回放)已有软件对照，实体手台、反转惯性和延迟待现场核实。
 
 Ginger Rush 的 BMS 7K、PMS 9K 和 Sayobot 的[原生 mania](../subline/P1-A/CHANGELOG.md#2026-12-10-首次向导到-sayobot-原难度结算)均已从空库下载原难度并整曲结算。Ginger 大包、Sayobot 两种包型及 616 当次请求失败见[12 月 10 日候选](../subline/P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)。原谱与结算见[P1-K](../subline/P1-K/CHANGELOG.md#标准-pms-原谱)。
 
 BGA 作者窗口、共享会话和手册见[作者验证](../other/BGA_SKIN_AUTHORING_20260930.md)，原生与转谱见[性能记录](../other/GAMEPLAY_PERFORMANCE_20260930.md)。
 
-正常窗口、真实账号和两端同范围查榜仍待 [P3-IR](../subline/P3-IR/DEVELOPMENT_STATUS.md) 验收。
+正常窗口和两端同范围查榜仍待验。用户已暂缓 OMSIR 原账号与手动游玩验收，公开页面和匿名查榜可独立核对，见 [P3-IR](../subline/P3-IR/DEVELOPMENT_STATUS.md)。
 
 ## 文档治理验证
 

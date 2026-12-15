@@ -177,6 +177,8 @@ Lightning安装为`D:/beatoraja/skin/Lightning Model Skin Omni Until 33.v2611080
 
 ## 开发阶段验证（历史）
 
+复跑下列试包前，按[12 月 15 日清单](../mainline/CHANGELOG.md#2026-12-15-晚间存储复核)补回重复贴图。涉及 `.dev-cache/temp/` 下的 `beatoraja-package-dev/full-{standard,lightning}-r1`、`beatoraja-parameter-cache-r1/fixtures` 和 `beatoraja-final-plan-r1/profile-{standard,lightning}`。直接用已交付的 ZIP 验收无需这一步。
+
 下列记录按各候选当时的覆盖与缺口保留，不能把早期未验项或小包通过直接套用为当前状态；当前同包范围取上节。
 
 Lightning新挡板载体的早期代表候选使用`l341`，当时最终全菜单与实绘待验。原tile128素材重排为167页，实际解码约1806.51MiB；36493格RGBA、268个透明填充、481帧与41047个有序run逐项一致，严格Lift别名不新增资产。生成/核验的Windows已观测内存高水位188.61MiB，不称瞬态绝对峰值或GPU占用。官方CPU选格/显示门、包回归及真实DP开场路由通过；来源资格在D盘专用父目录的`l341-cover-grid-qualified-r1/`。

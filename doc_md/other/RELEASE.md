@@ -7,14 +7,15 @@
 
 ## 当前发行范围
 
-发行入口包含两套 BMS/mania 内置皮肤。osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认 oms iidx style。选择缺件时由 oms iidx style 保底。星轨已退役，旧内置身份迁回 oms iidx style。普通用户导入的同名作品继续保留。
+`build-release.ps1` 目前从两套作者源打包。osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认 oms iidx style。两种玩法缺少必要部件时均由 oms iidx style 补齐。旧内置星轨选择会迁回 oms iidx style，普通导入的同名作品照常保留。
 
-2026-10-03 已形成绑定 clean `63f50c7` 的完整候选，ZIP 与 fresh publish 载荷一致，便携、自定义根、工作副本恢复及同包覆盖后隔离启动通过。随后按用户要求删除生成的 ZIP、publish 与两启动副本的程序/缓存，保留日志、结果、清单和恢复备份，见 [P1-F 状态](../subline/P1-F/DEVELOPMENT_STATUS.md#最近一次验证)及 [IR 发布记录](OMS_IR_CLIENT_RELEASE_20261003.md)。该结果不代签 Windows Shell 解包、跨版本、新版作者套件独立制作、真实下载或真人 IR 游玩；旧 9 月候选不代表当前源码全部行为，设备/长期及整体公开发行仍未完成。日常通过 VS Code 非调试启动验收，发行构建由用户自行执行，不要求再次打包。
+[本地候选 `20261211_2`](../subline/P1-F/CHANGELOG.md#iidx-转盘-windows-候选)含两套内置皮肤，但早于 12 月 15 日的改名和视频库修复。公开下载仍为 `20260626`。现有候选、公开版和待验范围见 [P1-F 状态](../subline/P1-F/DEVELOPMENT_STATUS.md)。日常验收通过 VS Code 非调试启动，发行构建由用户自行执行。
 
 ## 此前人工验收包
 
-以下发行物保留生成时快照；用户已放弃星轨，不能把它们的双包范围当成当前构建要求。两套当前内置皮肤的整体画面、设备及长期体验仍待签收，V-001～V-004 仍为 0/4，V-005 未签收。当前验收范围与操作见[集中清单](SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md)和[验收指南](../../skin-c7-acceptance/README.md)。
+以下记录只适用于当时的候选。9 月的双内置组合含已退役的星轨。两套当前内置皮肤的整体画面、设备及长期体验仍待签收，V-001～V-004 仍为 0/4，V-005 未签收。当前验收范围与操作见[集中清单](SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md)和[验收指南](../../skin-c7-acceptance/README.md)。
 
+- 2026-10-03 的 [IR 候选](OMS_IR_CLIENT_RELEASE_20261003.md#候选包与保留门)对应 `63f50c7`，ZIP 与新生成目录载荷一致，便携、自定义根、工作副本恢复和同包覆盖后均已隔离启动。当时的 ZIP、发布目录与两份启动副本中的程序和缓存已清理，保留日志、结果、清单与恢复备份。升级与实机结论按各版本分别核对。
 - `oms_20260911_startup-fix-final.zip` 与同名集中验收目录：历史双包候选，在 PS5、无 Git/SDK 环境完成组装，验证便携、自定义根、损坏工作副本恢复、同包覆盖后的正常启动和退出；两玩法可用有额外只读检查证据。对旧 `preview-fix` 副本另验证跨版本更新保留用户文件、数据库、模式及两款旧只读原件备份。这些记录见 [C7 验证](SKIN_SYSTEM_C7_VALIDATION_20260909.md)，不证明当前版本已做同样的整包安装复验。
 - `oms_20260912.zip`：历史双内置自动构建候选；`oms_20260912_2.zip`：其后修复已保存星轨配置的冷启动异常。构建、隔离桌面补验及限制见[构建记录](SKIN_BUILTIN_BUILD_20260912.md)。
 - `oms_20260912_4.zip`：9 月单内置完整候选，退役迁移和四轮隔离启动结果见 [P1-F 状态](../subline/P1-F/DEVELOPMENT_STATUS.md)。这些旧制品及其随包空白清单和验证结果保留原身份。

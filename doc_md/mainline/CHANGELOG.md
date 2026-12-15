@@ -1,5 +1,15 @@
 # OMS 更新日志
 
+## 2026-12-15 晚间存储复核
+
+19:26 至 20:00，按 NTFS 分配的完整簇核对，另回收 **5,474,045,952 B（5.10 GiB）**。删除 5,935 份副本和中间文件，计 2,428,678,144 B。原位压缩 10,452 份生成记录、取景依赖及临时脚本，节约 3,045,367,808 B，路径、内容、文件身份和修改时间不变。同期 D、E、F 三盘合计可用空间净增 3.42 GiB。各批次、分盘用量和 5,145 个保留来源的摘要复核见本机 `E:/OMS-Development/evidence/workspace-cleanup-20261215/evening-verified.json`。
+
+- 同目录的 `evening-platform8.json` 登记旧 .NET 8 Debug 与 Release 中的 166 份非 Windows 原生库。保留了 Windows 依赖和仍在使用的 `net8.0/data`。
+- `evening-copies.json` 登记旧取景目录的皮肤、FFmpeg 源包和 [beatoraja 试包](../other/BEATORAJA_IIDX_SKINS_20261107.md#开发阶段验证历史)的重复贴图。复跑旧环境时，按两份清单中所需行的 `copy` 找原件，核对 `sha256` 后还原到 `path`。正式交付回执仍引用的五键素材保留。
+- `evening-ffmpeg-objects.json` 记录两次编译的 762 对 `.o` 和 `.d`。重建按[源码构建与核对](../../native/ffmpeg/README.md#源码构建与核对)执行。源文件、配置、日志和成品还在。
+
+当日较早批次与测试结果见[工作区存储与验收资料](#2026-12-15-工作区存储与验收资料)。
+
 ## 2026-12-15 工作区存储与验收资料
 
 按 NTFS 实占核实，本轮累计回收 **29,837,601,104 B（27.79 GiB）**。F 盘 28,921,653,584 B，E 盘 915,947,520 B。含本轮新增又清除的临时文件。F 盘可用空间从 16.07 GiB 增至 38.83 GiB，净增 22.76 GiB。同期有新构建和验收资料写入。
@@ -13,13 +23,13 @@
 
 本机汇总见 `E:/OMS-Development/evidence/workspace-cleanup-20261215/reconciled-project-windows.json`。25 份批次清单和逐项回执已复核。2,249 个来源与保留位置中，2,237 个核对了摘要，12 个临时取景依赖的参照文件已随桌面程序重编，前后摘要见 `rebuiltDesktopArtifacts`。`verified-windows.json` 是前 18 批的记录。
 
-- [Windows 开发构建](../../Directory.Build.targets)沿用 VS Code 目录。未指定运行时标识时，每份输出少复制 97 个其他平台的原生文件。桌面、测试和作者工具的 8 份现有输出共回收 3,115,941,888 B，已计入上表。Windows 依赖和两款内置皮肤与重编前逐项匹配。[作者工具](../../skin-authoring/README.md#五步开始)对静线与 SimpleTou 的 `check` 均通过。这 97 个非 Windows 文件均可从本机对应版本的 7 个 NuGet 包中提取，逐项路径与摘要见 `platform-build.json`。
+- [Windows 开发构建](../../Directory.Build.targets)沿用 VS Code 目录。未指定运行时标识时，每份输出少复制 97 个其他平台的原生文件。桌面、测试和作者工具的 8 份现有输出共回收 3,115,941,888 B，已计入上表。Windows 依赖和两款内置皮肤与重编前逐项匹配。[作者工具](../../skin-authoring/README.md#五步开始)对改名前的 `oms-simple.osk` 与 SimpleTou 的 `check` 均通过。这 97 个非 Windows 文件均可从本机对应版本的 7 个 NuGet 包中提取，逐项路径与摘要见 `platform-build.json`。
 - 复跑旧隔离验收前先看 `staging.json`、`probes.json`、`native.json` 或 `desktop-paired.json`。前两批曾引用的 31 个非 Windows 文件现按 `previousBuildCopies` 查同字节来源。视频库按[重编记录](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)处理。
 - `outside.json` 登记 E 盘六月程序的分片、重复下载与旧演练库。按 `copy` 和分片偏移读取原 ZIP 或同字节运行库，写回前比对该行的 SHA-256。主目录下的版本化成品未清除。
 - 测试生成的字形缓存、只有初始预设的空表和本轮隔离副本已清理。单独核实了 `lookup-md5-original` 中失败用例的执行时间、场景目录与 127 份文件的摘要。其他有导入记录、文件混放或归属不明的目录保留。玩家数据、作者源、回退包、失败记录和[取景证据](../subline/P1-A/CHANGELOG.md#2026-12-15-取景工具与临时存储)保留。
 - D 盘交付回执仍指向本仓 `.dev-cache/temp/iidx-bake-dev/remaining-fc-rest-r1`。虽有 73 个目录的 3,871 个文件能找到相同字节，仍按引用保留。上一批需保留的目录见[11 月记录](#2026-11-22客户端存储清理与文档记忆复核)。网站、服务端和 Shiro 的保留与恢复取[八仓记录](../../../oms-server/dev_bridge_md/doc_md/mainline/changelog.md#2026-12-15-八仓进度与恢复入口)。
 
-Windows Release 验收记录在本机 `artifacts/maintenance-20261215/`。核心 817 项通过，mania 1,040 项通过、2 项跳过。重编后，官网跳转 15 项、内置皮肤与导入 97 项均通过。BMS 全量 `windows-final-bms.trx` 中普通和全连结算均通过。共 3,433 项通过、19 项跳过、1 项失败。CN 提前松键的回放倒带后第二次跳转超时，时钟停在 4,000 毫秒，目标为 6,100 毫秒。同一构建单跑长条回放 13 项、加入跨轨倒带后 16 项均通过，见 `windows-native-hold.trx` 和 `windows-native-rewind.trx`。尚未确定原因。下次复现时对照跳转前后的曲目时钟、玩法时钟和回放帧时间。
+Windows Release 验收记录在本机 `artifacts/maintenance-20261215/`。`player-final-core.trx` 中核心 817 项通过，`player-final-mania.trx` 中 mania 1,040 项通过、2 项跳过。重编后，官网跳转 15 项、内置皮肤与导入 97 项均通过。BMS 全量 `windows-final-bms.trx` 中普通和全连结算均通过。共 3,433 项通过、19 项跳过、1 项失败。CN 提前松键的回放倒带后第二次跳转超时，时钟停在 4,000 毫秒，目标为 6,100 毫秒。同一构建单跑长条回放 13 项、加入跨轨倒带后 16 项均通过，见 `windows-native-hold.trx` 和 `windows-native-rewind.trx`。尚未确定原因。下次复现时对照跳转前后的曲目时钟、玩法时钟和回放帧时间。
 
 ## 2026-12-12 追加清理与隔离重建
 

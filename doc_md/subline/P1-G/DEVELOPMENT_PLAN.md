@@ -38,7 +38,7 @@ P1-G 只汇总，不实现：发现问题必须回到 owning 子线，修复后�
 
 ### 3. gameplay、长条与音频
 
-- LN/CN/HCN 的 release、tail、HCN regrab、gauge 和可见状态。
+- 按 [P1-E 实谱清单](../P1-E/DEVELOPMENT_PLAN.md#真实谱面长条验收)核对 LN/CN/HCN 松键、尾判、重按、Gauge、同局回放与长皿输入。
 - dense fully-keysounded、layered/long BGM、rapid empty-strike、pause/seek/retry。
 - 原生 BMS 与转谱-mania 对照：长伴奏中途暂停静音、继续从原位置播放，反复暂停与变速试听；手动转谱长条头发声一次、尾部不额外发声。seek/retry 清除旧声部，不补播目标以前已开始的长样本。
 - 自动键音按 [P1-J 待试听清单](../P1-J/DEVELOPMENT_PLAN.md#0-用户指定自动键音2026-09-29)分别验收两模式的开关听感，记录版本、谱面及音频设备；现有软件对照不代签真实听感。

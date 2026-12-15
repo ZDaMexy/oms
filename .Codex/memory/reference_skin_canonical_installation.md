@@ -37,7 +37,8 @@ metadata:
 - Windows PowerShell `-Command`后追加路径不等于脚本参数，路径含空格会被重新解释；native junction测试用独立`.ps1`与`-File`、`ArgumentList`逐个传参。ZipArchiveEntry读流不可seek，使用`ReadAllRemainingBytesToArray()`。
 
 - C7 完整包不能只测槽位ready和原生owner隐藏：hud.text一次接管会同时遮掉准确率/进度，必须观察新的实际文字和状态；同一测试host同时挂两玩法时必须给各自事件子树缓存本玩法processor，并沿Player顺序接NewResult/RevertResult，否则可能只有判定事件而分数恒零。当前证据与剩余门从[P1-A状态](../../doc_md/subline/P1-A/DEVELOPMENT_STATUS.md)进入，暂停检查点只保留历史。
-- PowerShell 5的`Compress-Archive`不会自动携带源文件DOS只读标记，条目名还可能使用反斜杠。发行脚本按规范化条目名定位唯一canonical原件并写`ExternalAttributes`；Windows自带ZIP解包实际保留标记，`Expand-Archive`/`.NET ZipFile.ExtractToDirectory`可能忽略。启动取证不得先补属性掩盖差异。游戏只读捕获与固化摘要验证独立于DOS标记，不能以标记替代完整性。
+- PowerShell 5 的 `Compress-Archive` 可能丢失 DOS 只读位，路径还可能用反斜杠。[发行脚本](../../build-release.ps1)统一分隔符后，在游戏根的 `Skins/Canonical/` 下分别查找 `oms-simple.osk` 和 `oms-simpletou.osk`。每个完整路径必须只命中一次，再写 `ExternalAttributes`。只按文件名搜会把作者工具和示例中的副本也算进去。
+- Windows 资源管理器解压曾保留只读位，`Expand-Archive` 和 `.NET ZipFile.ExtractToDirectory` 可能忽略它。启动前先观察解包结果，勿先补属性。游戏读取和固化摘要验证独立于 DOS 标记。
 - `File.Copy`会把只读发行原件的属性带入更新暂存副本，`File.Replace`消费只读副本/目标时可能Access denied。不得通过临时清掉旧目标只读再恢复来修正：目标若与作者文件hardlink，属性写入也会改变作者原件；即使持有FileShare.None仍可添加新hardlink，链接数双检不能关掉该窗口。canonical安装覆盖只对本次自有new副本设只读，将旧目标no-replace Move到old，再将new no-replace Move到目标，全程不写旧件内容或属性。两次Move之间可能缺目标，不称单次原子替换；Applying收据、old/new与修复说明保留，同一完整更新包再次运行完成覆盖。工作副本的原子恢复合同不变；安装原件缺失时游戏阻止进入谱面。实测必须包含真实只读hardlink、两次Move间目标冲突与定点终止后重试，并核对作者字节/属性及中断现场始终保持。
 - 独立作者工具发布使用每次全新输出目录，并只把该次输出放入发行套件；向既有bin反复publish会混入旧产物或未知文件，不能据“本次publish成功”认为整个旧目录可交付，也不能猜测删除旧bin内容。
 - canonical也由普通`BmsLegacySkin`构造，产品夹具不能以`CurrentSkin is BmsLegacySkin`独自判定一次异步选择完成；它可能在默认外观尚未离开时已为true。应等待本次请求ID、实际实例SkinInfo.ID与current revision owner一致，再保存后续参与者归属；不能改释放次数或放宽等待来隐藏错误revision。

@@ -5,7 +5,7 @@
 ## 项目与协作
 
 - [项目总览](project_oms_overview.md) — 范围、独立 IR 与旧在线链边界、数据根与便携标记。
-- [文档治理](project_oms_docs_governance.md) — 主约束/三语漏同步、版本分支与已删组件范围、跨线交接、已修风险与旧夹具误留当前、历史候选/授权误读、现场新反馈与旧验证范围、清理/网络时效、不可达验收格、开发环境、暂存闭合、锚点漂移及检查器误判。
+- [文档治理](project_oms_docs_governance.md) — 全量与定向结果冲突、候选包与源码混用、三语和随包步骤过期、锚点有效却指错版本。
 - [协作反馈与取证入口](feedback_workflow.md) — 已归 AGENTS 的历史反馈来源与大曲库现场方法回链。
 - [选歌展示与导航](project_oms_songselect_display_nav.md) — 状态分离、祖先可见性、谱卡重绑与大库诊断。
 - [内置音乐播放器](project_oms_music_player.md) — 共用音轨/试听与队列接入、已定展开壳体和 core 依赖方向。
@@ -17,7 +17,7 @@
 
 - [beatoraja原生适配](reference_beatoraja_skin_adapter.md) — MinIR启动黑屏取栈、Lua缓存与菜单JSON扫描、CN声明顺序与有序引用保全、最终namespace/整数crop、Graph柱遮挡与rank取样误判、5KEYS/P2靠皿布局、零clip/负时钟/P2镜像、字体整数余差、原生offset、DP开场分组、Judge owner与Replay读数、动画挡板grid选格、文件映射释放、索引持有链、安装身份与大曲库保全集合、精简交付契约字段、具名适配分类及实际selection缺段。
 
-- [机台底板与跨拓扑 scene](reference_skin_cabinet_surfaces.md) — Global/Stage继承、目录结构与归档配置的独立预算、冻结ID与跨拓扑几何；原字形/字体、横排行宽和透明padding；原生Preview生命周期、挡板/LIFT、失败前景、Gauge、压缩后按槽位定位状态文字与真实PB；Spice时钟、Time Freeze历史范围、教学页资格、实际子进程退出、Hi-Speed/Classic与Demo取景；0/1来源查漏、原名称字节、ARC SCORE复刻/残留美术/组成别名的资格、来源路由、独立DP四窗、数字填零/满分fit与颜色setter、派生clock默认恢复及分场景停表，旧源缺专用预览与原生能力的区别；named底板遗漏与动态实例资格、BGA透明孔/镜像及四框双视频漏检、长条计分诊断预算、静帧program/固定clock复用与组合三路径去重、共像素异动画/双owner路径与state.set压缩引用。
+- [机台底板与跨拓扑 scene](reference_skin_cabinet_surfaces.md) — Global/Stage 继承、预览和取景、BGA 孔位与多窗、字形与时钟、静帧复用、[Classic 原图](reference_skin_cabinet_surfaces.md#classic原图面板与私有receipt边界)与 [Standard 来源](reference_skin_cabinet_surfaces.md#standard-来源与能力诊断)。
 
 - [2026-07-10 皮肤恢复](reference_skin_recovery_20260710.md) — 异常期归档、旧数据处置与重新准入。
 - [2026-07-13 schema 56 皮肤清点](reference_skin_schema56_inventory_20260713.md) — 只读取证、失效类型与 Realm mtime 误判。
@@ -37,7 +37,7 @@
 
 ## 构建、存储与产品面参考
 
-- [构建与测试](reference_build_and_test.md) — 解决方案省略 Core、NUnit 4 与临时 Realm、开发磁盘、硬链接/Windows缓存inode/实际分配量、原位无损压缩与ZIP落盘摘要、缓存空目录重建、占用句柄下的同卷目录归并、外置清单引用与历史运行时按同字节映射还原、宿主deps/satellite所有权与空ENV、TRX跳过计数、音轨跳时/桌面GC、普通/回放Player取景及converted/stored身份、OSR录制收尾/零计数省略、步骤注册捕获与完整计分键、同一步准时输入、初始关闭内门与静态纹理、ruleset共享源码、formatter与输出锁、作者组合异常修正、品牌贴图、退休fixture与混合谱包/Realm快照、内存峰值、许可/审计误判、公钥导入、MSBuild元数据、运行时切换与开发保存根。
+- [构建与测试](reference_build_and_test.md) — Core 漏测、TRX 跳过计数、Realm、回放与桌面时钟、[并发和输出锁](reference_build_and_test.md#formatter-与并发误判)、[存储占用与恢复](reference_build_and_test.md#检查脚本与环境)、许可与签名。
 - [大曲库选歌性能](reference_song_select_perf.md)
 - [谱库路径身份与历史保全](reference_filesystem_library_identity.md) — 同内容不同目录、失效与物删分离、多文件改名、重复素材枚举与增量查询放大器。
 - [谱面构成过滤](reference_bms_composition_filter.md) — 单轨上限、共享额度、零宽入口及无解条件。
