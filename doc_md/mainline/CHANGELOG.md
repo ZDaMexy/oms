@@ -2,21 +2,24 @@
 
 ## 2026-12-15 工作区存储与验收资料
 
-本机按 NTFS 分配量核实回收 **21,871,598,592 B（20.37 GiB）**。F 盘 20,955,651,072 B，E 盘 915,947,520 B。包含本轮测试和重编产生的临时文件。盘符剩余容量还受同时进行的其他操作影响。
+按 NTFS 实占核实，本轮累计回收 **29,837,601,104 B（27.79 GiB）**。F 盘 28,921,653,584 B，E 盘 915,947,520 B。含本轮新增又清除的临时文件。F 盘可用空间从 16.07 GiB 增至 38.83 GiB，净增 22.76 GiB。同期有新构建和验收资料写入。
 
 | 处理范围 | 回收字节 | 复核 |
 | --- | ---: | --- |
-| 18 批临时文件与重复副本 | 14,505,510,552 | 移除 66,901 条文件路径，含 397 条桌面硬链接。保留另一端的硬链接计 0 B。另清空 14,215 个空目录，目录不计回收量 |
+| 25 批临时文件与冗余副本 | 20,719,342,568 | 清除 74,873 条路径。其中 397 条桌面硬链接仍有保留端，计 0 B。另清理 19,709 个空目录和 5 份 0 字节 SDK 日志，不计入回收量 |
 | 1,695 份生成记录与测量报告原位压缩 | 1,710,039,040 | 核对 SHA-256、长度、文件身份、修改时间和压缩后分配量 |
 | 7 仓 Git 对象整理 | 131,102,056 | 对照提交、引用、暂存区、已有差异和 reflog |
-| 两个专用开发虚拟盘 | 5,524,946,944 | 退出后按宿主文件实占比较，重开验证通过。盘内清理不另计 |
+| 两个专用开发虚拟盘 | 7,277,117,440 | 官网一次、Shiro 两次。退出后比较宿主实占，重开核验。盘内释放不另计 |
 
-本机汇总见 `E:/OMS-Development/evidence/workspace-cleanup-20261215/verified-windows.json`。18 份同名批次清单、逐项回执与 1,606 项保留件或来源摘要已核对。用于辨认旧测试代码的 `TestSceneOmniXecusAutoplayCapture.cs` 后来随取景修复改动，清理时的版本取 `ebbaa6d59e`，新版本取 `bcd0580f13`。两版分别按检出字节核对。
+本机汇总见 `E:/OMS-Development/evidence/workspace-cleanup-20261215/reconciled-project-windows.json`。25 份批次清单和逐项回执已复核。2,249 个来源与保留位置中，2,237 个核对了摘要，12 个临时取景依赖的参照文件已随桌面程序重编，前后摘要见 `rebuiltDesktopArtifacts`。`verified-windows.json` 是前 18 批的记录。
 
-- 本轮移除了 `bin/verify-20261214` 中已验证的隔离构建输出、临时视频库编译树和测试宿主副本。按[视频库记录](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)重编。需要复跑旧版时先用 `staging.json`、`probes.json`、`native.json` 或 `desktop-paired.json` 找同字节保留件。原始构建输入、工具与校验报告保留。
+- [Windows 开发构建](../../Directory.Build.targets)沿用 VS Code 目录。未指定运行时标识时，每份输出少复制 97 个其他平台的原生文件。桌面、测试和作者工具的 8 份现有输出共回收 3,115,941,888 B，已计入上表。Windows 依赖和两款内置皮肤与重编前逐项匹配。[作者工具](../../skin-authoring/README.md#五步开始)对静线与 SimpleTou 的 `check` 均通过。这 97 个非 Windows 文件均可从本机对应版本的 7 个 NuGet 包中提取，逐项路径与摘要见 `platform-build.json`。
+- 复跑旧隔离验收前先看 `staging.json`、`probes.json`、`native.json` 或 `desktop-paired.json`。前两批曾引用的 31 个非 Windows 文件现按 `previousBuildCopies` 查同字节来源。视频库按[重编记录](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)处理。
 - `outside.json` 登记 E 盘六月程序的分片、重复下载与旧演练库。按 `copy` 和分片偏移读取原 ZIP 或同字节运行库，写回前比对该行的 SHA-256。主目录下的版本化成品未清除。
-- 无窗口测试只回收已认定的字体缓存和 2,342 份仅有 7 条初始预设的空表等生成物。有导入记录、文件混放或无法绑定到测试的目录保留。桌面取景按本机运行时间、场景和隔离输入核对，结果见[取景与退出](../subline/P1-A/CHANGELOG.md#2026-12-15-取景工具与临时存储)。玩家数据、作者源、原始素材、历史失败与实拍证据保留。
+- 测试生成的字形缓存、只有初始预设的空表和本轮隔离副本已清理。单独核实了 `lookup-md5-original` 中失败用例的执行时间、场景目录与 127 份文件的摘要。其他有导入记录、文件混放或归属不明的目录保留。玩家数据、作者源、回退包、失败记录和[取景证据](../subline/P1-A/CHANGELOG.md#2026-12-15-取景工具与临时存储)保留。
 - D 盘交付回执仍指向本仓 `.dev-cache/temp/iidx-bake-dev/remaining-fc-rest-r1`。虽有 73 个目录的 3,871 个文件能找到相同字节，仍按引用保留。上一批需保留的目录见[11 月记录](#2026-11-22客户端存储清理与文档记忆复核)。网站、服务端和 Shiro 的保留与恢复取[八仓记录](../../../oms-server/dev_bridge_md/doc_md/mainline/changelog.md#2026-12-15-八仓进度与恢复入口)。
+
+Windows Release 验收记录在本机 `artifacts/maintenance-20261215/`。核心 817 项通过，mania 1,040 项通过、2 项跳过。重编后，官网跳转 15 项、内置皮肤与导入 97 项均通过。BMS 全量 `windows-final-bms.trx` 中普通和全连结算均通过。共 3,433 项通过、19 项跳过、1 项失败。CN 提前松键的回放倒带后第二次跳转超时，时钟停在 4,000 毫秒，目标为 6,100 毫秒。同一构建单跑长条回放 13 项、加入跨轨倒带后 16 项均通过，见 `windows-native-hold.trx` 和 `windows-native-rewind.trx`。尚未确定原因。下次复现时对照跳转前后的曲目时钟、玩法时钟和回放帧时间。
 
 ## 2026-12-12 追加清理与隔离重建
 
@@ -1680,7 +1683,7 @@ bms-play 键音链路审查定位并修复：
 
 ### P1-K / P1-A：`K9` 第二刀落地，converted mania 星数 authority 与 Song Select effective-star selector 接通
 
-- [../../osu.Game.Rulesets.Bms/Beatmaps/BmsToManiaBeatmapConverter.cs](../../osu.Game.Rulesets.Bms/Beatmaps/BmsToManiaBeatmapConverter.cs) 现已在 dedicated `BMS -> mania` conversion 完成后，对 converted mania beatmap 先执行 `ApplyDefaults()`，再通过 [../../osu.Game/Beatmaps/DirectPlayableWorkingBeatmap.cs](../../osu.Game/Beatmaps/DirectPlayableWorkingBeatmap.cs) 包装成 direct playable working beatmap，并喂给 `ManiaDifficultyCalculator` 完成 target-ruleset 星数重算；因此 converted beatmap 不再继续沿用 source BMS 星数。
+- [当时的转换器](https://github.com/ZDaMexy/oms/blob/4aa76f004cfecd846ed41eda9e585bc84e39e79d/osu.Game.Rulesets.Bms/Beatmaps/BmsToManiaBeatmapConverter.cs)先执行 `ApplyDefaults()`，再把谱面交给 [DirectPlayableWorkingBeatmap](https://github.com/ZDaMexy/oms/blob/4aa76f004cfecd846ed41eda9e585bc84e39e79d/osu.Game/Beatmaps/DirectPlayableWorkingBeatmap.cs) 和 `ManiaDifficultyCalculator` 重算转谱星级。此处保留 K9 最初的实现依据。[6 月 11 日起](https://github.com/ZDaMexy/oms/commit/2579ea5858801db0b71e29d221931f9a57987f06)由难度计算器统一算星，转换器不再额外计算一次。
 - [../../osu.Game/Screens/Select/BeatmapCarousel.cs](../../osu.Game/Screens/Select/BeatmapCarousel.cs) 现已把 `BeatmapDifficultyCache` 接成 Song Select 的 shared effective-star resolver；[../../osu.Game/Screens/Select/BeatmapCarouselFilterMatching.cs](../../osu.Game/Screens/Select/BeatmapCarouselFilterMatching.cs)、[../../osu.Game/Screens/Select/BeatmapCarouselFilterSorting.cs](../../osu.Game/Screens/Select/BeatmapCarouselFilterSorting.cs) 与 [../../osu.Game/Screens/Select/BeatmapCarouselFilterGrouping.cs](../../osu.Game/Screens/Select/BeatmapCarouselFilterGrouping.cs) 则开始消费这条 resolved-star lookup，因此在 mania 视角下可见的 BMS converted chart，当前已会用 converted mania 星数参与 Song Select 的星数筛选、难度排序与按星数分组，而不再直接吃 raw `BeatmapInfo.StarRating`。
 - [../../osu.Game/Beatmaps/BeatmapInfoExtensions.cs](../../osu.Game/Beatmaps/BeatmapInfoExtensions.cs) 现已新增“是否需要目标 ruleset 星数”和“读取 resolved star rating”的窄 helper，供 dedicated converter 与 Song Select selector 共享同一条 current-ruleset effective-star authority，而不是在各个 surface 内继续手写 `Ruleset.ShortName` / raw star fallback。
 - focused proof 现已扩到两侧：一方面 [../../osu.Game.Rulesets.Mania.Tests/BmsToManiaBeatmapConverterTest.cs](../../osu.Game.Rulesets.Mania.Tests/BmsToManiaBeatmapConverterTest.cs) 已补到 **9/9**，锁住 converted beatmap 的星数会按 mania 难度算法重算；另一方面 [../../osu.Game.Tests/Visual/SongSelect/BeatmapCarouselFilterSortingTest.cs](../../osu.Game.Tests/Visual/SongSelect/BeatmapCarouselFilterSortingTest.cs)、[../../osu.Game.Tests/Visual/SongSelect/BeatmapCarouselFilterGroupingTest.cs](../../osu.Game.Tests/Visual/SongSelect/BeatmapCarouselFilterGroupingTest.cs) 与 [../../osu.Game.Tests/NonVisual/Filtering/FilterMatchingTest.cs](../../osu.Game.Tests/NonVisual/Filtering/FilterMatchingTest.cs) 现已新增 conversion-aware effective-star regressions，锁住 sort / group / filter 三条 selector surface。
