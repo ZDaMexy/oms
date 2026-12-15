@@ -94,7 +94,7 @@ namespace osu.Game.Beatmaps
                 catch (SaveException ex)
                 {
                     root.LastScanTime = previous;
-                    Logger.Error(ex, "Could not record the last external library scan.");
+                    Logger.Error(ex, $"Could not record the last external library scan: {root.Path}", LoggingTarget.Database);
                     return false;
                 }
             }

@@ -188,70 +188,26 @@ namespace osu.Game.Overlays.Settings.Sections.Maintenance
                 (progress, cancellationToken) => libraryScanner.ScanAllRoots(mode, progress, cancellationToken),
                 mode == ExternalLibraryScanner.ScanMode.Rebuild
                     ? ExternalLibrarySettingsStrings.ScanningExternalLibrariesRebuild
-                    : ExternalLibrarySettingsStrings.ScanningExternalLibrariesIncremental,
-                "External library scan failed.",
-                refreshRoots: true);
+                    : ExternalLibrarySettingsStrings.ScanningExternalLibrariesIncremental);
         }
 
-        private void scanLibraries(Func<IProgress<ExternalLibraryScanner.ScanProgress>, CancellationToken, Task<ExternalLibraryScanner.ScanResult>> scanOperation,
-                                   LocalisableString initialText, string failureLogMessage, bool refreshRoots = false)
+        private async void scanLibraries(Func<IProgress<ExternalLibraryScanner.ScanProgress>, CancellationToken, Task<ExternalLibraryScanner.ScanResult>> scanOperation,
+                                         LocalisableString initialText)
         {
             setScanButtonsEnabled(false);
 
-            var notification = new ProgressNotification
-            {
-                Text = initialText,
-                Progress = 0,
-                State = ProgressNotificationState.Active,
-            };
-
+            var notification = new LibraryScanNotification(initialText);
             notificationOverlay?.Post(notification);
+            await notification.Run(scanOperation).ConfigureAwait(false);
 
-            Task.Run(async () =>
+            Schedule(() =>
             {
-                try
-                {
-                    var result = await scanOperation(
-                        new Progress<ExternalLibraryScanner.ScanProgress>(progress => updateProgressNotification(notification, progress, initialText)),
-                        notification.CancellationToken
-                    ).ConfigureAwait(false);
+                if (IsDisposed)
+                    return;
 
-                    notification.CompletionText = ExternalLibrarySettingsStrings.ScanComplete(result.Imported, result.Skipped, result.Errors);
-                    notification.State = ProgressNotificationState.Completed;
-
-                    Schedule(() =>
-                    {
-                        if (IsDisposed)
-                            return;
-
-                        setScanButtonsEnabled(true);
-
-                        if (refreshRoots)
-                            refreshRootsList();
-                    });
-                }
-                catch (OperationCanceledException)
-                {
-                    notification.State = ProgressNotificationState.Cancelled;
-
-                    Schedule(() =>
-                    {
-                        if (!IsDisposed)
-                            setScanButtonsEnabled(true);
-                    });
-                }
-                catch (Exception ex)
-                {
-                    Logger.Error(ex, failureLogMessage);
-
-                    notification.State = ProgressNotificationState.Cancelled;
-
-                    Schedule(() =>
-                    {
-                        if (!IsDisposed)
-                            setScanButtonsEnabled(true);
-                    });
-                }
+                setScanButtonsEnabled(true);
+                if (notification.State == ProgressNotificationState.Completed)
+                    refreshRootsList();
             });
         }
 
@@ -259,38 +215,6 @@ namespace osu.Game.Overlays.Settings.Sections.Maintenance
         {
             scanExternalRebuildButton.Enabled.Value = enabled;
             scanExternalIncrementalButton.Enabled.Value = enabled;
-        }
-
-        private static void updateProgressNotification(ProgressNotification notification, ExternalLibraryScanner.ScanProgress progress, LocalisableString initialText)
-        {
-            if (string.IsNullOrWhiteSpace(progress.CurrentRoot))
-            {
-                notification.Text = initialText;
-                notification.Progress = 0;
-                return;
-            }
-
-            string rootName = getDisplayName(progress.CurrentRoot);
-
-            notification.Text = string.IsNullOrWhiteSpace(progress.CurrentDirectory)
-                ? ExternalLibrarySettingsStrings.ScanningRootProgress(rootName, progress.RootIndex + 1, progress.TotalRoots, progress.TotalDirectories,
-                    progress.ImportedSoFar, progress.SkippedSoFar, progress.ErrorsSoFar)
-                : ExternalLibrarySettingsStrings.ScanningDirectoryProgress(rootName, progress.RootIndex + 1, progress.TotalRoots,
-                    getDisplayName(progress.CurrentDirectory), progress.CurrentDirectoryIndex, progress.TotalDirectories,
-                    progress.ImportedSoFar, progress.SkippedSoFar, progress.ErrorsSoFar);
-
-            notification.Progress = progress.OverallProgress;
-        }
-
-        private static string getDisplayName(string path)
-        {
-            if (string.IsNullOrWhiteSpace(path))
-                return path;
-
-            string trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            string name = Path.GetFileName(trimmed);
-
-            return string.IsNullOrEmpty(name) ? path : name;
         }
 
         private void refreshRootsList()
@@ -308,7 +232,7 @@ namespace osu.Game.Overlays.Settings.Sections.Maintenance
                     {
                         if (libraryScanner != null && scanExternalRebuildButton.Enabled.Value)
                             scanLibraries((progress, token) => libraryScanner.RescanRegisteredRoot(selected, progress, token),
-                                ExternalLibrarySettingsStrings.ScanningExternalLibrariesRebuild, "External library scan failed.", refreshRoots: true);
+                                ExternalLibrarySettingsStrings.ScanningExternalLibrariesRebuild);
                     },
                 });
             }

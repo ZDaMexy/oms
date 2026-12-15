@@ -29,6 +29,7 @@
   <data name="scanning_progress" xml:space="preserve"><value>Scanning: {0} ({1}/{2})</value></data>
   <data name="scanning_root_progress" xml:space="preserve"><value>Scanning {0} ({1}/{2}) · {3} folders · {4} indexed, {5} skipped, {6} errors</value></data>
   <data name="scanning_directory_progress" xml:space="preserve"><value>Scanning {0} ({1}/{2}) · {3} ({4}/{5}) · {6} indexed, {7} skipped, {8} errors</value></data>
+  <data name="locate_scan_log" xml:space="preserve"><value>First error in “{0}”. Click to locate the scan log.</value></data>
   <data name="scan_complete" xml:space="preserve"><value>Scan complete: {0} indexed, {1} skipped, {2} errors</value></data>
   <data name="remove" xml:space="preserve"><value>Remove</value></data>
   <data name="disabled_label" xml:space="preserve"><value>(disabled)</value></data>

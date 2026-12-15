@@ -29,6 +29,7 @@
   <data name="scanning_progress" xml:space="preserve"><value>正在扫描：{0}（{1}/{2}）</value></data>
   <data name="scanning_root_progress" xml:space="preserve"><value>正在扫描 {0}（{1}/{2}）· 共 {3} 个目录 · 已索引 {4}，已跳过 {5}，错误 {6}</value></data>
   <data name="scanning_directory_progress" xml:space="preserve"><value>正在扫描 {0}（{1}/{2}）· {3}（{4}/{5}）· 已索引 {6}，已跳过 {7}，错误 {8}</value></data>
+  <data name="locate_scan_log" xml:space="preserve"><value>首个出错目录为「{0}」。点击定位扫描日志。</value></data>
   <data name="scan_complete" xml:space="preserve"><value>扫描完成：已索引 {0}，已跳过 {1}，错误 {2}</value></data>
   <data name="remove" xml:space="preserve"><value>移除</value></data>
   <data name="disabled_label" xml:space="preserve"><value>（已禁用）</value></data>

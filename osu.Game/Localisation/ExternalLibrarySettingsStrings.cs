@@ -153,6 +153,11 @@ namespace osu.Game.Localisation
         public static LocalisableString ScanComplete(int imported, int skipped, int errors) => new TranslatableString(getKey(@"scan_complete"), @"Scan complete: {0} indexed, {1} skipped, {2} errors", imported, skipped, errors);
 
         /// <summary>
+        /// "First error in “{0}”. Click to locate the scan log."
+        /// </summary>
+        public static LocalisableString LocateScanLog(string folder) => new TranslatableString(getKey(@"locate_scan_log"), @"First error in “{0}”. Click to locate the scan log.", folder);
+
+        /// <summary>
         /// "Remove"
         /// </summary>
         public static LocalisableString Remove => new TranslatableString(getKey(@"remove"), @"Remove");

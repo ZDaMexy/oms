@@ -109,9 +109,7 @@ namespace osu.Game.Beatmaps
         public async Task<ScanResult> ScanAllRoots(ScanMode mode, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default)
         {
             var roots = config.GetEnabledRoots().ToList();
-            int totalImported = 0;
-            int totalSkipped = 0;
-            int totalErrors = 0;
+            var total = new ScanResult();
 
             if (roots.Count == 0)
                 progress?.Report(new ScanProgress(string.Empty, 0, 0, null, 0, 0, 0, 0, 0));
@@ -120,15 +118,12 @@ namespace osu.Game.Beatmaps
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var result = await ScanRoot(new ScanRootDefinition(roots[i].Path, roots[i].Type), i, roots.Count, totalImported, totalSkipped, totalErrors,
+                var result = await ScanRoot(new ScanRootDefinition(roots[i].Path, roots[i].Type), i, roots.Count, total,
                     progress, cancellationToken, mode, BmsDirectoryImporter, ManiaDirectoryImporter, registration: roots[i]).ConfigureAwait(false);
-                totalImported += result.Imported;
-                totalSkipped += result.Skipped;
-                totalErrors += result.Errors;
-
+                total = total.Include(result);
             }
 
-            return new ScanResult(totalImported, totalSkipped, totalErrors);
+            return total;
         }
 
         /// <summary>
@@ -138,11 +133,11 @@ namespace osu.Game.Beatmaps
             => await ScanRoot(root, ScanMode.Rebuild, cancellationToken).ConfigureAwait(false);
 
         public async Task<ScanResult> ScanRoot(ExternalLibraryRoot root, ScanMode mode, CancellationToken cancellationToken = default)
-            => await ScanRoot(new ScanRootDefinition(root.Path, root.Type), 0, 1, 0, 0, 0, null, cancellationToken, mode,
+            => await ScanRoot(new ScanRootDefinition(root.Path, root.Type), 0, 1, default, null, cancellationToken, mode,
                 BmsDirectoryImporter, ManiaDirectoryImporter).ConfigureAwait(false);
 
         public Task<ScanResult> RescanRegisteredRoot(ExternalLibraryRoot root, IProgress<ScanProgress>? progress, CancellationToken token)
-            => ScanRoot(new ScanRootDefinition(root.Path, root.Type), 0, 1, 0, 0, 0, progress, token, ScanMode.Rebuild,
+            => ScanRoot(new ScanRootDefinition(root.Path, root.Type), 0, 1, default, progress, token, ScanMode.Rebuild,
                 BmsDirectoryImporter, ManiaDirectoryImporter, registration: root);
 
         internal async Task RefreshDirectory(string path, ExternalLibraryRootType type, bool external, IReadOnlyList<ScanRootDefinition> managedRoots,
@@ -218,9 +213,7 @@ namespace osu.Game.Beatmaps
                                                 Func<string, string, CancellationToken, Task>? bmsDirectoryImporter = null, Func<string, CancellationToken, Task>? maniaDirectoryImporter = null)
         {
             var rootList = roots.ToList();
-            int totalImported = 0;
-            int totalSkipped = 0;
-            int totalErrors = 0;
+            var total = new ScanResult();
 
             if (rootList.Count == 0)
                 progress?.Report(new ScanProgress(string.Empty, 0, 0, null, 0, 0, 0, 0, 0));
@@ -229,18 +222,15 @@ namespace osu.Game.Beatmaps
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var result = await ScanRoot(rootList[i], i, rootList.Count, totalImported, totalSkipped, totalErrors,
+                var result = await ScanRoot(rootList[i], i, rootList.Count, total,
                     progress, cancellationToken, mode, bmsDirectoryImporter ?? BmsDirectoryImporter, maniaDirectoryImporter ?? ManiaDirectoryImporter).ConfigureAwait(false);
-
-                totalImported += result.Imported;
-                totalSkipped += result.Skipped;
-                totalErrors += result.Errors;
+                total = total.Include(result);
             }
 
-            return new ScanResult(totalImported, totalSkipped, totalErrors);
+            return total;
         }
 
-        private async Task<ScanResult> ScanRoot(ScanRootDefinition root, int rootIndex, int totalRoots, int importedSoFar, int skippedSoFar, int errorsSoFar,
+        private async Task<ScanResult> ScanRoot(ScanRootDefinition root, int rootIndex, int totalRoots, ScanResult previous,
                                                 IProgress<ScanProgress>? progress, CancellationToken cancellationToken, ScanMode mode,
                                                 Func<string, string, CancellationToken, Task>? bmsDirectoryImporter, Func<string, CancellationToken, Task>? maniaDirectoryImporter,
                                                 ExternalLibraryRoot? registration = null)
@@ -249,13 +239,13 @@ namespace osu.Game.Beatmaps
             try
             {
                 if (registration != null && (!registration.Enabled || !config.Roots.Contains(registration)))
-                    return new ScanResult(0, 0, 0);
+                    return default;
 
-                var result = await scanRootCore(root, rootIndex, totalRoots, importedSoFar, skippedSoFar, errorsSoFar,
+                var result = await scanRootCore(root, rootIndex, totalRoots, previous,
                     progress, cancellationToken, mode, bmsDirectoryImporter, maniaDirectoryImporter).ConfigureAwait(false);
 
                 if (registration != null && !config.MarkScanned(registration))
-                    return new ScanResult(result.Imported, result.Skipped, result.Errors + 1);
+                    return result.Include(new ScanResult(0, 0, 1, root.Path));
 
                 return result;
             }
@@ -265,15 +255,15 @@ namespace osu.Game.Beatmaps
             }
         }
 
-        private async Task<ScanResult> scanRootCore(ScanRootDefinition root, int rootIndex, int totalRoots, int importedSoFar, int skippedSoFar, int errorsSoFar,
+        private async Task<ScanResult> scanRootCore(ScanRootDefinition root, int rootIndex, int totalRoots, ScanResult previous,
                                                   IProgress<ScanProgress>? progress, CancellationToken cancellationToken, ScanMode mode,
                                                   Func<string, string, CancellationToken, Task>? bmsDirectoryImporter, Func<string, CancellationToken, Task>? maniaDirectoryImporter)
         {
             if (!Directory.Exists(root.Path))
             {
                 Logger.Log($"External library root not found, skipping: {root.Path}", LoggingTarget.Database, LogLevel.Important);
-                progress?.Report(new ScanProgress(root.Path, rootIndex, totalRoots, null, 0, 0, importedSoFar, skippedSoFar, errorsSoFar + 1));
-                return new ScanResult(0, 0, 1);
+                progress?.Report(new ScanProgress(root.Path, rootIndex, totalRoots, null, 0, 0, previous.Imported, previous.Skipped, previous.Errors + 1));
+                return new ScanResult(0, 0, 1, root.Path);
             }
 
             try
@@ -283,8 +273,8 @@ namespace osu.Game.Beatmaps
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Logger.Error(ex, $"Failed to inspect library root: {root.Path}");
-                return new ScanResult(0, 0, 1);
+                Logger.Error(ex, $"Failed to inspect library root: {root.Path}", LoggingTarget.Database);
+                return new ScanResult(0, 0, 1, root.Path);
             }
 
             Func<string, CancellationToken, Task>? import = root.Type switch
@@ -296,15 +286,15 @@ namespace osu.Game.Beatmaps
             if (import == null)
             {
                 Logger.Log($"{root.Type} directory importer not registered; skipping root scan.", LoggingTarget.Database, LogLevel.Important);
-                return new ScanResult(0, 0, 0);
+                return default;
             }
 
-            return await scanRootDirectories(root, import, rootIndex, totalRoots, importedSoFar, skippedSoFar, errorsSoFar,
+            return await scanRootDirectories(root, import, rootIndex, totalRoots, previous,
                 progress, cancellationToken, mode).ConfigureAwait(false);
         }
 
         private async Task<ScanResult> scanRootDirectories(ScanRootDefinition root, Func<string, CancellationToken, Task> importer,
-                                                           int rootIndex, int totalRoots, int importedSoFar, int skippedSoFar, int errorsSoFar,
+                                                           int rootIndex, int totalRoots, ScanResult previous,
                                                            IProgress<ScanProgress>? progress, CancellationToken cancellationToken, ScanMode mode)
         {
             bool bms = root.Type == ExternalLibraryRootType.BMS;
@@ -312,7 +302,8 @@ namespace osu.Game.Beatmaps
             string rulesetName = bms ? "BMS" : "mania";
             int imported = 0;
             int skipped = 0;
-            int errors = 0;
+            int errors;
+            string? firstErrorPath;
             string[] directories;
             var timer = Stopwatch.StartNew();
 
@@ -320,7 +311,7 @@ namespace osu.Game.Beatmaps
 
             try
             {
-                (directories, errors) = enumerateDirectories(rootPath, rulesetName, cancellationToken);
+                (directories, errors, firstErrorPath) = enumerateDirectories(rootPath, rulesetName, cancellationToken);
             }
             catch (OperationCanceledException)
             {
@@ -328,9 +319,9 @@ namespace osu.Game.Beatmaps
             }
             catch (Exception ex)
             {
-                Logger.Error(ex, $"Failed to enumerate {rulesetName} root: {rootPath}");
-                progress?.Report(new ScanProgress(rootPath, rootIndex, totalRoots, null, 0, 0, importedSoFar, skippedSoFar, errorsSoFar + 1));
-                return new ScanResult(0, 0, 1);
+                Logger.Error(ex, $"Failed to enumerate {rulesetName} root: {rootPath}", LoggingTarget.Database);
+                progress?.Report(new ScanProgress(rootPath, rootIndex, totalRoots, null, 0, 0, previous.Imported, previous.Skipped, previous.Errors + 1));
+                return new ScanResult(0, 0, 1, root.Path);
             }
 
             long discoveryMilliseconds = timer.ElapsedMilliseconds;
@@ -339,49 +330,41 @@ namespace osu.Game.Beatmaps
             var present = mode == ScanMode.Rebuild && index != null ? new List<string>() : null;
 
             progress?.Report(new ScanProgress(rootPath, rootIndex, totalRoots, null, 0, directories.Length,
-                importedSoFar, skippedSoFar, errorsSoFar + errors));
+                previous.Imported, previous.Skipped, previous.Errors + errors));
 
-            int processedDirectories = 0;
-
-            foreach (string dir in directories)
+            for (int i = 0; i < directories.Length; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                progress?.Report(new ScanProgress(rootPath, rootIndex, totalRoots, dir, processedDirectories, directories.Length,
-                                                  importedSoFar + imported, skippedSoFar + skipped, errorsSoFar + errors));
-
-                bool completed = false;
+                string dir = directories[i];
+                progress?.Report(new ScanProgress(rootPath, rootIndex, totalRoots, dir, i, directories.Length,
+                                                  previous.Imported + imported, previous.Skipped + skipped, previous.Errors + errors));
 
                 try
                 {
                     switch (bms ? classifyBmsDirectory(dir) : classifyManiaDirectory(dir))
                     {
                         case DirectoryScanClassification.NotRelevant:
-                            completed = true;
                             continue;
 
                         case DirectoryScanClassification.Rejected:
                             skipped++;
-                            completed = true;
                             continue;
                     }
 
                     if (existing?.Contains(FilesystemBeatmapIndex.NormalisePath(dir)) == true)
                     {
                         skipped++;
-                        completed = true;
                         continue;
                     }
 
                     await importer(dir, cancellationToken).ConfigureAwait(false);
                     present?.Add(dir);
                     imported++;
-                    completed = true;
                 }
                 catch (FilesystemBeatmapIndex.PendingDeletionException)
                 {
                     skipped++;
-                    completed = true;
                 }
                 catch (OperationCanceledException)
                 {
@@ -389,20 +372,14 @@ namespace osu.Game.Beatmaps
                 }
                 catch (Exception ex)
                 {
-                    Logger.Error(ex, $"Failed to import {rulesetName} directory: {dir}");
+                    Logger.Error(ex, $"Failed to import {rulesetName} directory: {dir}", LoggingTarget.Database);
+                    firstErrorPath ??= dir;
                     errors++;
-                    completed = true;
-                }
-                finally
-                {
-                    if (completed)
-                    {
-                        processedDirectories++;
-                        progress?.Report(new ScanProgress(rootPath, rootIndex, totalRoots, dir, processedDirectories, directories.Length,
-                                                          importedSoFar + imported, skippedSoFar + skipped, errorsSoFar + errors));
-                    }
                 }
             }
+
+            progress?.Report(new ScanProgress(rootPath, rootIndex, totalRoots, null, directories.Length, directories.Length,
+                                              previous.Imported + imported, previous.Skipped + skipped, previous.Errors + errors));
 
             Logger.Log($"Finished {rulesetName} library {mode} scan: {directories.Length} directories, {imported} imported, {skipped} skipped, {errors} errors; "
                        + $"discovery {discoveryMilliseconds} ms, processing {timer.ElapsedMilliseconds - discoveryMilliseconds} ms. Root: {rootPath}", LoggingTarget.Database);
@@ -410,7 +387,7 @@ namespace osu.Game.Beatmaps
             if (errors == 0 && present != null)
                 index!.Reconcile(rootPath, root.Type, root.External, present);
 
-            return new ScanResult(imported, skipped, errors);
+            return new ScanResult(imported, skipped, errors, firstErrorPath);
         }
 
         private static readonly string[] bms_extensions = { ".bms", ".bme", ".bml", ".pms" };
@@ -447,11 +424,12 @@ namespace osu.Game.Beatmaps
             return sawOsuFile ? DirectoryScanClassification.Rejected : DirectoryScanClassification.NotRelevant;
         }
 
-        private static (string[] Directories, int Errors) enumerateDirectories(string rootPath, string rulesetName, CancellationToken cancellationToken)
+        private static (string[] Directories, int Errors, string? FirstErrorPath) enumerateDirectories(string rootPath, string rulesetName, CancellationToken cancellationToken)
         {
             var directories = new List<string> { rootPath };
             var queue = new Queue<string>();
             int errors = 0;
+            string? firstErrorPath = null;
 
             queue.Enqueue(rootPath);
 
@@ -468,7 +446,8 @@ namespace osu.Game.Beatmaps
                 }
                 catch (Exception ex)
                 {
-                    Logger.Error(ex, $"Failed to enumerate {rulesetName} directory: {current}");
+                    Logger.Error(ex, $"Failed to enumerate {rulesetName} directory: {current}", LoggingTarget.Database);
+                    firstErrorPath ??= current;
                     errors++;
                     continue;
                 }
@@ -480,13 +459,15 @@ namespace osu.Game.Beatmaps
                         if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) != 0)
                         {
                             Logger.Log($"Skipping linked library directory: {child}", LoggingTarget.Database, LogLevel.Important);
+                            firstErrorPath ??= child;
                             errors++;
                             continue;
                         }
                     }
                     catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                     {
-                        Logger.Error(ex, $"Failed to inspect library directory: {child}");
+                        Logger.Error(ex, $"Failed to inspect library directory: {child}", LoggingTarget.Database);
+                        firstErrorPath ??= child;
                         errors++;
                         continue;
                     }
@@ -495,7 +476,7 @@ namespace osu.Game.Beatmaps
                 }
             }
 
-            return (directories.ToArray(), errors);
+            return (directories.ToArray(), errors, firstErrorPath);
         }
 
         public readonly struct ScanProgress
@@ -531,18 +512,10 @@ namespace osu.Game.Beatmaps
             }
         }
 
-        public readonly struct ScanResult
+        public readonly record struct ScanResult(int Imported, int Skipped, int Errors, string? FirstErrorPath = null)
         {
-            public int Imported { get; }
-            public int Skipped { get; }
-            public int Errors { get; }
-
-            public ScanResult(int imported, int skipped, int errors)
-            {
-                Imported = imported;
-                Skipped = skipped;
-                Errors = errors;
-            }
+            internal ScanResult Include(ScanResult other)
+                => new ScanResult(Imported + other.Imported, Skipped + other.Skipped, Errors + other.Errors, FirstErrorPath ?? other.FirstErrorPath);
         }
     }
 }

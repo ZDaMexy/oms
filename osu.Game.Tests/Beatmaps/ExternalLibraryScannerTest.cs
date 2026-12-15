@@ -58,6 +58,7 @@ namespace osu.Game.Tests.Beatmaps
                 var result = await scanner.ScanAllRoots().ConfigureAwait(false);
                 Assert.That(result.Imported, Is.EqualTo(2));
                 Assert.That(result.Errors, Is.EqualTo(2));
+                Assert.That(result.FirstErrorPath, Is.EqualTo(first));
                 Assert.That(config.Roots.All(r => r.LastScanTime == null), Is.True);
                 Assert.That(File.ReadAllBytes(filename), Is.EqualTo(original));
                 Assert.That(new ExternalLibraryConfig(storage).Roots.Select(r => r.Path), Is.EqualTo(new[] { first, second }));
@@ -253,6 +254,9 @@ namespace osu.Game.Tests.Beatmaps
             var secondRootActiveDirectory = progressEvents.First(p => p.RootIndex == 1 && p.CurrentDirectory != null && p.ProcessedDirectories == 1);
 
             Assert.That(secondRootActiveDirectory.OverallProgress, Is.LessThan(1f));
+            Assert.That(progressEvents.Where(p => p.RootIndex == 1 && p.CurrentDirectory != null)
+                                      .Select(p => (Path.GetFileName(p.CurrentDirectory), p.CurrentDirectoryIndex)).Distinct(),
+                Is.EqualTo(new[] { ("root-b", 1), ("set-b1", 2), ("set-b2", 3) }));
             Assert.That(progressEvents.Last().OverallProgress, Is.EqualTo(1f).Within(0.0001f));
         }
 
@@ -286,6 +290,7 @@ namespace osu.Game.Tests.Beatmaps
             Assert.That(result.Skipped, Is.EqualTo(1));
             Assert.That(result.Errors, Is.EqualTo(1));
 
+            Assert.That(result.FirstErrorPath, Is.EqualTo(Path.Combine(root, "error-me")));
             Assert.That(progressEvents.Any(p => p.ImportedSoFar == 1), Is.True);
             Assert.That(progressEvents.Any(p => p.SkippedSoFar == 1), Is.True);
             Assert.That(progressEvents.Any(p => p.ErrorsSoFar == 1), Is.True);
