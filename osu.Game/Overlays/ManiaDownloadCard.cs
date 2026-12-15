@@ -53,7 +53,7 @@ namespace osu.Game.Overlays
             ArtistText.Text = Set.Artist;
             CreatorText.Text = BmsDownloadStrings.CreatedBy(Set.Creator);
             string details = GetBeatmapDetails(selected);
-            SelectedText.Text = details;
+            SelectedText.Text = selected.DifficultyName;
             DifficultyText.Text = LocalisableString.Interpolate($"{statusLabel(Set.Status)} · {selected.KeyCount}K · ★{selected.StarRating.ToString("0.##", CultureInfo.InvariantCulture)} · {BmsDownloadStrings.MatchingChartsCount(Set.Beatmaps.Count)}");
             ExtraText.Text = BmsDownloadStrings.OriginalIds(Set.Id, selected.Id);
             TooltipText = LocalisableString.Interpolate($"{Set.Title}\n{Set.Artist}\n{BmsDownloadStrings.CreatedBy(Set.Creator)}\n{details}\n{BmsDownloadStrings.MatchingChartsCount(Set.Beatmaps.Count)}");

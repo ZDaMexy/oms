@@ -48,9 +48,14 @@ namespace osu.Game.Overlays
             RefreshCharts();
         }
 
+        // The card displays the pack title and the chosen difficulty. Two rows can have the same
+        // difficulty even if their full song titles differ.
+        private static (string Name, int? Keys, int? BrowseKeys, string? Level) difficultyKey(BmsDownloadChart chart)
+            => (chart.DifficultyName.Length == 0 ? chart.Title : chart.DifficultyName, chart.KeyCount, chart.BrowseKeyCount, chart.Level);
+
         protected override void AddChartRows()
         {
-            var ambiguous = Package.Charts.GroupBy(c => (c.Title, c.DifficultyName, c.KeyCount, c.BrowseKeyCount, c.Level))
+            var ambiguous = Package.Charts.GroupBy(difficultyKey)
                                    .Where(group => group.Count() > 1).SelectMany(group => group).ToHashSet();
             foreach (var chart in Package.Charts)
                 ChartList.Add(new BmsDownloadChartRow(chart, ambiguous.Contains(chart)) { Action = () => SelectChart(chart.Md5) });
@@ -61,7 +66,10 @@ namespace osu.Game.Overlays
             TitleText.Text = Package.Name;
             ArtistText.Text = selected.Artist;
             var details = GetChartDetails(selected);
-            SelectedText.Text = details == string.Empty ? selected.DifficultyName : details;
+            var key = difficultyKey(selected);
+            var label = key.Name == selected.Title ? LocalisableString.Interpolate($"{selected.Title} · {details}") : details;
+            SelectedText.Text = Package.Charts.Any(c => c.Md5 != selected.Md5 && difficultyKey(c) == key)
+                ? LocalisableString.Interpolate($"{selected.Md5[..8]}… · {label}") : label;
             DifficultyText.Text = LocalisableString.Interpolate($"BMS · {BmsDownloadStrings.MatchingChartsCount(Package.Charts.Count)}");
             ExtraText.Text = Package.Size.HasValue
                 ? LocalisableString.Interpolate($"{selected.Title} · {Package.Size.Value / 1048576.0:0.##} MiB") : selected.Title;

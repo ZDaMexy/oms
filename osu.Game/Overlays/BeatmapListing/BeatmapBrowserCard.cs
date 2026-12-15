@@ -104,7 +104,6 @@ namespace osu.Game.Overlays.BeatmapListing
                             textArea = new Container
                             {
                                 RelativeSizeAxes = Axes.Both,
-                                Padding = new MarginPadding { Horizontal = 10, Vertical = 4 },
                                 Children = new Drawable[]
                                 {
                                     new FillFlowContainer
@@ -116,13 +115,13 @@ namespace osu.Game.Overlays.BeatmapListing
                                             TitleText = text(18, FontWeight.SemiBold),
                                             ArtistText = text(14, FontWeight.SemiBold),
                                             CreatorText = text(11, FontWeight.SemiBold),
-                                            SelectedText = text(11),
+                                            SelectedText = text(11, FontWeight.SemiBold),
                                             ExtraText = text(11),
                                         },
                                     },
                                     summary = new DifficultySummary(content)
                                     {
-                                        RelativeSizeAxes = Axes.X, Height = 16,
+                                        RelativeSizeAxes = Axes.X,
                                         Anchor = Anchor.BottomLeft, Origin = Anchor.BottomLeft,
                                         Action = ToggleCharts,
                                         TooltipText = BmsDownloadStrings.Expand,
@@ -178,7 +177,6 @@ namespace osu.Game.Overlays.BeatmapListing
             };
             ArtistText.Colour = colour.Light2;
             CreatorText.Colour = colour.Light2;
-            SelectedText.Colour = colour.Light1;
             ExtraText.Colour = colour.Light2;
             DifficultyText.Colour = colour.Light1;
             StatusText.Colour = colour.Light2;
@@ -278,9 +276,15 @@ namespace osu.Game.Overlays.BeatmapListing
         {
             bool extra = cardSize.Value == BeatmapCardSize.Extra;
             CreatorText.Alpha = CreatorText.Text == string.Empty ? 0 : 1;
-            SelectedText.Alpha = SelectedText.Text == string.Empty || (!extra && CreatorText.Alpha > 0) ? 0 : 1;
+            SelectedText.Alpha = SelectedText.Text == string.Empty ? 0 : 1;
             ExtraText.Alpha = extra && ExtraText.Text != string.Empty ? 1 : 0;
-            summary.Margin = new MarginPadding { Bottom = StatusText.Text == string.Empty ? 0 : 12 };
+
+            // Keep the selected difficulty between the mapper and the download summary on an 80px card.
+            bool hasStatus = StatusText.Text != string.Empty;
+            bool compact = !extra && hasStatus && CreatorText.IsPresent;
+            textArea.Padding = new MarginPadding { Horizontal = 10, Vertical = compact ? 2 : 4 };
+            summary.Height = compact ? 11 : 16;
+            summary.Margin = new MarginPadding { Bottom = hasStatus ? 11 : 0 };
         }
 
         private void updateLayout()

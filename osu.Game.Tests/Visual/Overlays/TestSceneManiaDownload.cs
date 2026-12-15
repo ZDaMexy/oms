@@ -984,6 +984,7 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("clicked row selects original bid", () => overlay.Cards.Single().SelectedBeatmapId, () => Is.EqualTo(another_bid));
             AddStep("click download icon", () => click(cardButton(overlay.Cards.Single(), "Download")));
             AddUntilStep("download offers cancel", () => packages.Requests == 1 && hasCardAction("Cancel"));
+            AddAssert("download keeps the selected difficulty visible", () => showsSelectedDifficulty(overlay.Cards.Single(), "Another 4K"));
             WeakReference<ProgressNotification>? dismissed = null;
             if (notification)
                 AddUntilStep("download progress is visible", () => Game.Notifications.AllNotifications.OfType<ProgressNotification>().Any(n => n.Ongoing));
@@ -1059,8 +1060,7 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("downloaded card can open", () => hasCardAction("Open in song select"));
             AddAssert("library state keeps the actual category and matching count", () => overlay.Cards.Single().ChildrenOfType<SpriteText>().Any(text => text.IsPresent
                 && text.Text.ToString().Contains("Ranked", StringComparison.Ordinal) && text.Text.ToString().Contains("matching charts", StringComparison.Ordinal)));
-            AddAssert("creator and footer stay in separate rows", () => overlay.Cards.Single().ChildrenOfType<SpriteText>().Single(text => text.Text.ToString().StartsWith("mapped by ", StringComparison.Ordinal)).ScreenSpaceDrawQuad.BottomRight.Y
-                <= overlay.Cards.Single().ChildrenOfType<SpriteText>().Single(text => text.Text.ToString().Contains("matching charts", StringComparison.Ordinal)).ScreenSpaceDrawQuad.TopLeft.Y);
+            AddAssert("installed chart stays between mapper and footer", () => showsSelectedDifficulty(overlay.Cards.Single(), "Another 4K"));
             AddStep("capture completed card if requested", () => screenshot = captureScreenshot("-completed"));
             AddUntilStep("completed screenshot completes", () => screenshot!.IsCompleted);
             AddStep("surface completed screenshot failure", () => screenshot!.GetAwaiter().GetResult());
@@ -1153,6 +1153,7 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("selected matching BID", () => card().SelectedBeatmapId == 5830);
             AddStep("close", () => card().ToggleCharts());
             AddUntilStep("search cleared", () => search().Text.Length == 0);
+            AddAssert("same-key and same-star charts stay distinguishable when collapsed", () => showsSelectedDifficulty(card(), "Night of Nights"));
             AddStep("reopen", () => card().ToggleCharts());
             AddUntilStep("all rows return", () => card().ChildrenOfType<ManiaDownloadDifficultyRow>().Count(row => row.IsPresent) == 32);
             AddUntilStep("chosen row fully visible after reopening", () =>
@@ -1218,6 +1219,15 @@ namespace osu.Game.Tests.Visual.Overlays
             AddStep("capture Chinese long-title layout if requested", () => screenshot = captureScreenshot(narrow ? "-narrow" : "-multi-row"));
             AddUntilStep("layout screenshot completes", () => screenshot!.IsCompleted);
             AddStep("surface layout screenshot failure", () => screenshot!.GetAwaiter().GetResult());
+        }
+
+        private static bool showsSelectedDifficulty(ManiaDownloadCard card, string name)
+        {
+            var labels = card.ChildrenOfType<SpriteText>().Where(text => text.IsPresent).ToArray();
+            float top = labels.Single(text => text.Text.ToString().StartsWith("mapped by ", StringComparison.Ordinal)).ScreenSpaceDrawQuad.BottomRight.Y;
+            float bottom = labels.Single(text => text.Text.ToString().Contains("matching charts", StringComparison.Ordinal)).ScreenSpaceDrawQuad.TopLeft.Y;
+            return labels.Any(text => text.Text.ToString().StartsWith(name, StringComparison.Ordinal)
+                                      && text.ScreenSpaceDrawQuad.TopLeft.Y >= top - 0.5f && text.ScreenSpaceDrawQuad.BottomRight.Y <= bottom + 0.5f);
         }
 
         private void showMania()

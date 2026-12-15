@@ -1710,6 +1710,18 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("the tooltip has the full digest", () => row(another_md5).TooltipText.ToString().Contains(another_md5, StringComparison.Ordinal));
             AddStep("choose the second chart", () => click(row(another_md5)));
             AddUntilStep("the exact chart is selected", () => overlay.Cards.Single().SelectedMd5 == another_md5);
+            AddStep("close the chart list", () => overlay.Cards.Single().ToggleCharts());
+            AddAssert("collapsed card identifies the selected HYPER", () => summaryIncludes(another_md5[..8]));
+            AddStep("select distinct level", () => overlay.Cards.Single().SelectChart(easier));
+            AddAssert("the unique HYPER needs only its name and level", () => summaryIncludes("Song [HYPER]") && !summaryIncludes(easier[..8]));
+
+            bool summaryIncludes(string value)
+            {
+                var card = overlay.Cards.Single();
+                return card.ChildrenOfType<TruncatingSpriteText>().Any(text => text.IsPresent
+                    && text.ScreenSpaceDrawQuad.BottomRight.Y <= card.ScreenSpaceDrawQuad.BottomRight.Y
+                    && text.Text.ToString().Contains(value, StringComparison.Ordinal));
+            }
         }
 
         [TestCase(".bmson", "BEAT_7K")]

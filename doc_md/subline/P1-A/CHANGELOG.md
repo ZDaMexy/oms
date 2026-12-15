@@ -1,5 +1,13 @@
 # P1-A 变动日志
 
+## 2026-12-15 收起卡片后仍能看出所选难度
+
+Windows 1366 × 768 隔离窗口回放中，从 32 张 4K、2.5 星的模拟 mania 谱中由第 1 张切到第 30 张，原普通卡收起后两张截图字节完全相同。现在能直接看到 Stream 1 换成 Night of Nights。谱师、难度名和下载状态各占一行。模拟下载、取消和大卡均已看图核对。
+
+Ginger 搜索 FREEDOM 的 16 个谱包有 421 张谱，其中 18 张在同包有相同的作者、难度、键型和等级，分 7 组。用《Freedom is Invisible》的 13 张 7K 资料搜 `abnormal`，两张同名难度分别显示 `aea93a88`、`0c27ac6f`。选第二张收起，卡片保留后者。唯一的难度不加短码。匹配与下载仍用完整 MD5。
+
+本机 `artifacts/maintenance-20261215/` 的 `pc-mania-a-*.png` 和 `pc-mania-c-*.png` 可比对选前选后，`pc-same-a-*.png` 记录 BMS 操作。修复前 `mania-choice-original.trx` 和 `bms-choice-original.trx` 共 4 项未通过，修复后 `header-bms-chosen.trx` 的 7 项通过。保留[长谱包](#2026-12-15-长谱包展开定位与分谱署名)的按需展开。15 包 273 张的初次显示没有预建难度行，8 轮中位数 8.91 毫秒，见 `header-bms-chosen.ndjson`。这些结果仅覆盖本机回放。
+
 ## 2026-12-15 在长谱包里找难度
 
 [客户端谱面列表](../../../osu.Game/Overlays/BeatmapListing/BeatmapBrowserCard.cs)展开 7 张及以上的包后可在包内筛选。短包能在原区域显示完，保留原样。输入后显示首条结果与命中数，点选才换难度。按 Esc 清空后回到选中行。收起再展开，筛选词清空，选中行保留。
