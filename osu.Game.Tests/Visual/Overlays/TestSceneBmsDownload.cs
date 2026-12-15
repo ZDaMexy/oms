@@ -1056,10 +1056,11 @@ namespace osu.Game.Tests.Visual.Overlays
         [TestCase("search", "Could not search the selected BMS download source.")]
         [TestCase("levels", "Could not read the selected BMS table's levels.")]
         [TestCase("download", "BMS package download or import failed.")]
+        [TestCase("transport", "BMS package download or import failed.")]
         public void TestHandledFailureKeepsFullNetworkLogWithoutDuplicateSystemNotification(string kind, string context)
         {
             var failure = new HttpRequestException("Full BMS source diagnostic " + new string('x', 400) + " end marker",
-                new IOException("Full underlying source diagnostic."), HttpStatusCode.ServiceUnavailable);
+                new IOException("Full underlying source diagnostic."), kind == "transport" ? null : HttpStatusCode.ServiceUnavailable);
             BmsDownloadTask? task = null;
             AddUntilStep("browser loaded", () => overlay.IsLoaded);
             AddStep("observe full logging and use Chinese feedback", () =>
@@ -1080,6 +1081,8 @@ namespace osu.Game.Tests.Visual.Overlays
                 };
                 if (kind == "download")
                     packages.Response = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+                else if (kind == "transport")
+                    packages.Response = (_, _) => Task.FromException<HttpResponseMessage>(failure);
             });
             AddStep("open browser", () => overlay.Show());
             switch (kind)
@@ -1099,8 +1102,9 @@ namespace osu.Game.Tests.Visual.Overlays
                     break;
 
                 case "download":
+                case "transport":
                     AddUntilStep("original package loaded", () => overlay.Cards.Count == 1);
-                    AddStep("download a package whose server returns 503", () => task = manager.Download(overlay.Cards.Single().Package, normal_md5));
+                    AddStep("start failing package request", () => task = manager.Download(overlay.Cards.Single().Package, normal_md5));
                     AddUntilStep("package failure settles", () => task!.Completion.IsCompleted && task.Progress.State == BmsDownloadState.Failed);
                     AddUntilStep("package failure is explained in Chinese", () => Game.Notifications.AllNotifications.OfType<SimpleErrorNotification>().Any(notification =>
                         Game.Dependencies.Get<LocalisationManager>().GetLocalisedString(notification.Text).Contains("来源暂时无法提供此谱包，请稍后重试或更换来源。", StringComparison.Ordinal)));
@@ -1112,10 +1116,12 @@ namespace osu.Game.Tests.Visual.Overlays
                                                          ? entry.Message.StartsWith(context + "\nSystem.Net.Http.HttpRequestException:", StringComparison.Ordinal)
                                                            && entry.Message.Contains("503", StringComparison.Ordinal) && entry.Message.Contains(" at ", StringComparison.Ordinal)
                                                          : entry.Message == $"{context}\n{failure}")));
+            if (kind == "transport")
+                AddAssert("stack includes the original package request", () => failure.StackTrace, () => Does.Contain("requestPackage"));
             AddWaitStep("allow general diagnostic forwarding", 3);
             AddAssert("handled failure has no raw system diagnostic", () => !Game.Notifications.AllNotifications.OfType<SimpleErrorNotification>().Any(notification =>
                 notification.Text.ToString().Contains(context, StringComparison.Ordinal)));
-            if (kind == "download")
+            if (kind is "download" or "transport")
                 AddAssert("only one actionable download failure notification is posted", () => Game.Notifications.AllNotifications.OfType<SimpleErrorNotification>().Count(notification =>
                     Game.Dependencies.Get<LocalisationManager>().GetLocalisedString(notification.Text).Contains("来源暂时无法提供此谱包，请稍后重试或更换来源。", StringComparison.Ordinal)), () => Is.EqualTo(1));
         }
