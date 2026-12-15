@@ -345,7 +345,7 @@ Container可静态声明 `layout: horizontal`，只排列普通Sprite与图片�
 
 轨迹可选 `trigger: judgement.hit` 以目标真实判定的AppliedTime起播；省略仍使用全局游玩时间。局部目标不借用其它车道事件，池化击打实例各自保留起点，CN头尾可同时播放；暂停冻结，reset/epoch替换及复用清理旧起点。BMS滚动内容保留自身蒙版，击打效果可越过单车道和落键区边缘，仍使用原生目标、既有池上限与同一场景预算。
 
-`gameplay.full-combo` 取真实 `HasCompleted && MaximumCombo > 0 && Combo == MaximumCombo`，空谱、首判失败及中途断连不能触发；`gameplay.complete` 轨迹使用留存的原完成时刻，重附着及演出内seek不得重新起播。scene可声明0～3500ms的 `completionOutro`，正值必须有对应全连可见绑定与覆盖尾段的非循环完成轨迹；仅健康选定场景的真实全连适用，暂停/速率继续使用游玩时钟，默认包仍走原结算等待。
+`gameplay.full-combo` 取真实 `HasCompleted && MaximumCombo > 0 && Combo == MaximumCombo`，空谱、首判失败及中途断连不能触发；`gameplay.complete` 轨迹使用留存的原完成时刻，重附着及演出内seek不得重新起播。scene可声明0～3500ms的 `completionOutro`，正值必须有对应全连可见绑定与覆盖尾段的非循环完成轨迹；仅健康选定场景的真实全连适用。未主动跳过时，普通结算按 Player 自身的时钟至少等待 1000 毫秒。演出超过 1000 毫秒时还要等到游玩时钟抵达演出终点，暂停和变速影响这段演出。另有[伴奏尾声](../P1-J/TECHNICAL_CONSTRAINTS.md)时按较晚的终点处理。
 
 `projective-sprite` 只消费已校验的四角坐标、正倒数W与透明度帧，使用同一准备、资源、帧和时钟预算；不提供作者shader、相机或任意几何。坐标有限且在±4内，倒数W为1/256～256，采用固定完整UV和双面绘制。纹理清单可选 `filter: nearest/linear`，默认linear，按具体已准备资源隔离采样设置；nearest只上传原始层，不由图形后端自动生成缩小平均层。公开语法及不适用的属性见[四角动画参考](../../../skin-authoring/docs/REFERENCE.md#已投影纹理的四角动画)。
 

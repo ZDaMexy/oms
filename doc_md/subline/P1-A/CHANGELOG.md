@@ -1,5 +1,11 @@
 # P1-A 变动日志
 
+## 2026-12-15 普通结算和全连演出的计时
+
+[结算测试](../../../osu.Game.Rulesets.Bms.Tests/Skinning/TestSceneBmsCompletionOutro.cs)曾用曲目进度检查普通结算的 1000 毫秒。全量测试中曲目只前进了约 960 毫秒，停住曲目后同一项检查再次失败。现在从计分完成到进入成绩页按 [Player](../../../osu.Game/Screens/Play/Player.cs) 的时钟核实 1000 毫秒，声明 2500 毫秒全连演出时另核曲目进度。两项均按下限检查，保留演出暂停和跳转。游戏结算行为未改。
+
+本机 `artifacts/maintenance-20261215/` 里的 `player-final-bms.trx` 和 `windows-stopped-original.trx` 保留原错误。`windows-results-clock.trx` 中普通结算、全连演出、等待或跳过伴奏尾声和解码器检查均通过。
+
 ## 2026-12-15 收起卡片后仍能看出所选难度
 
 Windows 1366 × 768 隔离窗口回放中，从 32 张 4K、2.5 星的模拟 mania 谱中由第 1 张切到第 30 张，原普通卡收起后两张截图字节完全相同。现在能直接看到 Stream 1 换成 Night of Nights。谱师、难度名和下载状态各占一行。模拟下载、取消和大卡均已看图核对。

@@ -35,6 +35,8 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             GameplayClockContainer clock = null!;
             ScoreProcessor score = null!;
             double origin = double.NaN;
+            double? completedAt = null;
+            double? resultsDelay = null;
             double resultsTime = double.NaN;
             double frozenTime = double.NaN;
 
@@ -68,7 +70,17 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 drawable = player.ChildrenOfType<DrawableBmsRuleset>().Single();
                 clock = player.ChildrenOfType<GameplayClockContainer>().Single();
                 score = drawable.Dependencies.Get<ScoreProcessor>();
-                player.OnShowingResults += () => resultsTime = clock.CurrentTime;
+                // Player schedules the ordinary delay on its own clock. An authored outro also waits for the song.
+                score.HasCompleted.BindValueChanged(change =>
+                {
+                    if (change.NewValue)
+                        completedAt = player.Time.Current;
+                });
+                player.OnShowingResults += () =>
+                {
+                    resultsDelay = player.Time.Current - completedAt;
+                    resultsTime = clock.CurrentTime;
+                };
                 Assert.That(drawable.GameplaySkinSceneRuntime!.PreparedScene.Program.CompletionOutro, Is.EqualTo(authoredOutro ? 2500 : 0));
                 Assert.That(drawable.GameplaySkinSceneRuntime.GetCompletionOutroDuration(false), Is.Zero);
             });
@@ -104,11 +116,15 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 });
                 AddStep("resume the remaining original outro", () => clock.Start());
             }
+            else
+                AddStep("stop the song clock during the ordinary results delay", () => clock.Stop());
 
             AddUntilStep("Player reaches the real result transition", () => double.IsFinite(resultsTime));
             AddStep("result transition honoured only the selected bounded duration", () =>
             {
-                Assert.That(resultsTime, Is.GreaterThanOrEqualTo(origin + (authoredOutro ? 2500 : Player.RESULTS_DISPLAY_DELAY) - 1));
+                Assert.That(resultsDelay, Is.GreaterThanOrEqualTo(Player.RESULTS_DISPLAY_DELAY));
+                if (authoredOutro)
+                    Assert.That(resultsTime, Is.GreaterThanOrEqualTo(origin + 2500));
                 Assert.That(score.IsFullCombo, Is.True);
                 Assert.That(drawable.GameplaySkinSceneRuntime!.RuntimeFaults, Is.Empty);
             });
