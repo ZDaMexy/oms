@@ -1,6 +1,6 @@
-# OMS Simple · 静线
+# oms iidx style
 
-这是同包支持 BMS 与 mania 的完整静线作者目录。视觉素材在 `bms/`、`mania/`、`scene/`，普通击打与持续音在根目录 WAV，配置在 `skin.ini`。`author.json` 是可重复绘制的配色输入。可以直接修改素材和配置，再通过制作套件检查、打包和普通导入。
+这套皮肤同时支持 BMS、PMS 和 osu!mania。视觉素材在 `bms/`、`mania/`、`scene/`，普通击打与持续音在根目录 WAV，配置在 `skin.ini`。`author.json` 是可重复绘制的配色输入。可以直接修改素材和配置，再通过制作套件检查、打包和普通导入。
 
 原生 BMS 用青蓝刻线、浅色键面、短黑键和玫红皿轨。分数、Hi-Speed 和血槽跟随控制台，曲目信息、判定统计及 MIN/BPM/MAX 围绕 BGA 布置。mania 使用紫色和暖色中键，顶部显示血量、分数、准确率和 BPM。两玩法均以无框文字显示判定结果和有效的 FAST/SLOW 提示。
 
@@ -8,7 +8,7 @@
 
 BMS 的 BGA 最大宽高和竖直位置由 `[Bms]` 中的 `BgaWidth`、`BgaHeight`、`BgaVerticalPosition` 控制。单舞台设置 `BgaSidePanel: 1`，曲名、BGA 和统计沿同一列贴近读谱区。无素材时也画外框。独立键区高度由 `KeyAreaHeight` 控制。轨道底色、分隔线、音符和长条分文件绘制。
 
-转盘、底板、键帽和仪表由离线配方绘制。`notes/` 保存已适配的 SimpleTou 音符、长条和 Beam，以及静线的皿红素材。`Author.ps1 generate` 会更新配方管理的文件。修改过美术的作者应先保留副本。游戏以等比显示方形转盘纹理，正常构建直接打包作者源中的现有文件。
+转盘、底板、键帽和仪表由离线配方绘制。`notes/` 保存已适配的 SimpleTou 音符、长条和 Beam，以及本作的皿红素材。`Author.ps1 generate` 会更新配方管理的文件。修改过美术的作者应先保留副本。游戏以等比显示方形转盘纹理，正常构建直接打包作者源中的现有文件。
 
 BMS 的独立键区使用 `BmsScratchKeyRotation: Input`，盘面绕圆心按各自皿轴的方向和位移转动。键盘打皿和没有方向数据的回放在按住期间使用固定转速，松开后停在当前角度。mania 的按下态沿 `KeyImageD`。
 

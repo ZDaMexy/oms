@@ -45,7 +45,7 @@
 | 启动、设置、菜单和网络入口 | Windows 上只加载 mania 和 BMS。旧 osu! API 地址为空、在线总开关关闭。固定 OMSIR 保持原账号、真实谱面身份及保存后交分。已批准下载和用户主动添加的公共难度表按原合同工作。见 [P3-IR](../subline/P3-IR/TECHNICAL_CONSTRAINTS.md)、[P1-A](../subline/P1-A/TECHNICAL_CONSTRAINTS.md)。 |
 | 谱库、Realm 和选歌 | `chartbms/`、`chartmania/` 原位直读。用可恢复的隔离数据根证明升级、重扫及回退保住旧成绩、回放、收藏、外部库、谱面可用性和当前选谱。Realm schema 及数据根由 OMS 负责。见 [P1-H](../subline/P1-H/TECHNICAL_CONSTRAINTS.md)、[P1-I](../subline/P1-I/TECHNICAL_CONSTRAINTS.md)、[P1-F](../subline/P1-F/TECHNICAL_CONSTRAINTS.md)。 |
 | 计分、难度、演奏和回放 | 分别对照原生 BMS、原生 mania、BMS→mania。检查历史成绩身份、同谱旧回放、新局成绩保存及结算。涉及长条、输入或时钟时加入真实设备、LN/CN/HCN、暂停、回退和 seek。见 [P1-B](../subline/P1-B/TECHNICAL_CONSTRAINTS.md)、[P1-C](../subline/P1-C/TECHNICAL_CONSTRAINTS.md)、[P1-E](../subline/P1-E/TECHNICAL_CONSTRAINTS.md)、[P1-K](../subline/P1-K/TECHNICAL_CONSTRAINTS.md)。 |
-| 皮肤、音频、BGA 和发行 | 静线是内置、默认和保底。保有现行皮肤选择、缺件回落、外部只读和作者权限。音频保有 BMS 键音与 BGM 的时序及 BGA 共用播放链。涉及依赖时验证实际 Windows 运行库、许可旁带及 portable / 自定义根。见 [P1-A](../subline/P1-A/TECHNICAL_CONSTRAINTS.md)、[P1-J](../subline/P1-J/TECHNICAL_CONSTRAINTS.md)、[P1-L](../subline/P1-L/TECHNICAL_CONSTRAINTS.md)。 |
+| 皮肤、音频、BGA 和发行 | BMS/PMS 首次默认 oms iidx style，osu!mania 首次默认 SimpleTou。缺少的必要部件由 oms iidx style 补齐。保有现行皮肤选择、缺件回落、外部只读和作者权限。音频保有 BMS 键音与 BGM 的时序及 BGA 共用播放链。涉及依赖时验证实际 Windows 运行库、许可旁带及 portable / 自定义根。见 [P1-A](../subline/P1-A/TECHNICAL_CONSTRAINTS.md)、[P1-J](../subline/P1-J/TECHNICAL_CONSTRAINTS.md)、[P1-L](../subline/P1-L/TECHNICAL_CONSTRAINTS.md)。 |
 
 ## 复查命令
 

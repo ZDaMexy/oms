@@ -176,6 +176,8 @@ namespace osu.Game.Tests.Visual.Settings
             AddStep("inspect the built-in skin in this key scope", () => skins.SelectionPreferences!.SetSkin(
                 new SkinSelectionScope("bms", 7), SkinInfo.OMS_SKIN));
             AddUntilStep("the built-in skin is prepared", () => section.IsTargetReady && section.DisplayedSkinId == SkinInfo.OMS_SKIN);
+            AddAssert("the selector shows the installed name", () =>
+                section.ChildrenOfType<FormDropdown<Live<SkinInfo>>>().Single().Current.Value.Value.Name == "oms iidx style");
             AddAssert("the protected skin never gains a delete action", () =>
             {
                 SkinSection.DeleteSkinButton button = section.ChildrenOfType<SkinSection.DeleteSkinButton>().Single();
@@ -345,7 +347,7 @@ namespace osu.Game.Tests.Visual.Settings
         {
             var scope = new SkinSelectionScope("bms", 7);
             Guid still = SkinInfo.OMS_SKIN;
-            AddStep("open the seven-key Still skin settings", () =>
+            AddStep("open the seven-key settings for oms iidx style", () =>
             {
                 skins.SelectionPreferences!.SetSkin(scope, still);
                 Game.Settings.Show();

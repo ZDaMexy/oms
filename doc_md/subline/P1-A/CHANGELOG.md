@@ -1,5 +1,13 @@
 # P1-A 变动日志
 
+## oms iidx style
+
+2026-12-15 起，设置列表、导出和作者源统一使用 `oms iidx style`。此前文档中的“静线”是旧称，旧作者包标作 `OMS Simple · 静线`，客户端保护记录则写作 `OMS 简洁`。内置编号与安装路径 `Skins/Canonical/oms-simple.osk` 不变。启动时先按完整保护记录恢复未完操作，再更新显示名。旧选择和按键数保存的选项继续使用，普通导入副本不改名。新安装的 BMS/PMS 默认用这款，osu!mania 默认用 SimpleTou。
+
+两个桌面构建与[独立包](../../../skin-authoring/dist/oms-simple.osk)解压内容一致。与同日改名前相比，175 项中只变了 `skin.ini`、`author.json` 和 `README.md`。SimpleTou 的 287 项均未变。作者工具现在从当前音符目录生成[拼合预览](../../../skin-authoring/dist/oms-simple-preview.png)，布局检查按已交付的计数器和进度条位置核对 SimpleTou。
+
+本机 `artifacts/maintenance-20261215/` 下的 `iidx-name-upgrade.trx` 覆盖旧记录重启、设置列表、导出再导入和按玩法选择。`iidx-name-settings/list.png` 与 `mania.png` 是空白配置下 BMS 7K 的下拉列表和 osu!mania 4K 的默认选择。`iidx-name-packages-check.log` 保留桌面构建和作者包的内容对照，`iidx-name-author-final.json` 记录作者工具的重复制作与错误拒绝。历史版本与其验收记录保留原名。
+
 ## 2026-12-15 普通结算和全连演出的计时
 
 [结算测试](../../../osu.Game.Rulesets.Bms.Tests/Skinning/TestSceneBmsCompletionOutro.cs)曾用曲目进度检查普通结算的 1000 毫秒。全量测试中曲目只前进了约 960 毫秒，停住曲目后同一项检查再次失败。现在从计分完成到进入成绩页按 [Player](../../../osu.Game/Screens/Play/Player.cs) 的时钟核实 1000 毫秒，声明 2500 毫秒全连演出时另核曲目进度。两项均按下限检查，保留演出暂停和跳转。游戏结算行为未改。

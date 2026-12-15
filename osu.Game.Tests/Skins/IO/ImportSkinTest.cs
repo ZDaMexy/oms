@@ -384,6 +384,7 @@ namespace osu.Game.Tests.Skins.IO
                 Assert.That(imported.PerformRead(info => info.Protected), Is.False);
                 Assert.That(imported.ID, Is.Not.EqualTo(SkinInfo.OMS_SKIN));
                 Assert.That(imported.ID, Is.Not.EqualTo(SkinInfo.OMS_SIMPLETOU_SKIN));
+                Assert.That(imported.PerformRead(info => info.Name), Does.StartWith(installed.PerformRead(info => info.Name)));
                 Assert.That(imported.PerformRead(info => info.InstantiationInfo), Is.EqualTo(SkinManagedFolderFactory.ALLOWED_INSTANTIATION_INFO));
                 Assert.That(imported.PerformRead(info => info.Files.Count), Is.GreaterThan(1));
             });

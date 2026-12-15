@@ -13,6 +13,9 @@ namespace osu.Game.Tests.Visual.Navigation
     {
         private bool configSeeded;
 
+        [SetUp]
+        public void ResetConfigSeed() => configSeeded = false;
+
         protected override TestOsuGame CreateTestGame()
         {
             if (!configSeeded)

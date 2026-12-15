@@ -831,7 +831,7 @@ namespace osu.Game.Overlays.Settings.Sections
                     : string.Join("、", skins.SelectionPreferences.GetUsages(target.ID));
                 string label = target.PerformRead(info => info.Name);
                 if (!string.IsNullOrEmpty(usages))
-                    label += "\n\n正在用于：" + usages + "\n删除皮肤文件后，这些设置将回落到模式默认或静线。";
+                    label += $"\n\n正在用于：{usages}\n删除皮肤文件后，这些设置将使用模式默认皮肤或 {skins.DefaultOmsSkin.SkinInfo.Value.Name}。";
                 dialogOverlay?.Push(new SkinDeleteDialog(target.ID, label)
                 {
                     DeleteRequested = startDeletion,

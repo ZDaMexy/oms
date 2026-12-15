@@ -43,7 +43,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             string archive = findC7AuthorPackage(package);
             string name = package switch
             {
-                "oms-simple" => "OMS Simple · 静线",
+                "oms-simple" => "oms iidx style",
                 "oms-complex" => "OMS Complex · 星轨",
                 "aurora-study" => "Aurora Study · 作者演练",
                 _ => throw new ArgumentOutOfRangeException(nameof(package)),

@@ -407,7 +407,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
 
                 var flash = new GameplaySkinResolvedMaterialKey(GameplaySkinSlotCatalog.KeyFlash, target);
                 Assert.That(scene.MaterialSet.TryGet(flash, out GameplaySkinResolvedMaterialEntry? entry), Is.True);
-                // Still's native beam requires an explicit delegation. These author skins either omit it or suppress it.
+                // The native beam in oms iidx style requires an explicit delegation. These author skins either omit it or suppress it.
                 Assert.That(entry!.State, Is.EqualTo(GameplaySkinResolvedMaterialState.Suppress));
                 Assert.That(entry.Source.Kind, Is.EqualTo(selected ? GameplaySkinResolvedMaterialSourceKind.SelectedPackage : GameplaySkinResolvedMaterialSourceKind.CanonicalPackage));
                 Assert.That(scene.TryGetHostedDrawable(flash, out _), Is.False);

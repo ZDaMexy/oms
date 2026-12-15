@@ -195,7 +195,7 @@ OMS manual update guide / OMS 手动更新说明
 - 自定义保存位置由基础保存目录中的 storage.ini 决定：便携时在 data/storage.ini，非便携时在系统默认的游戏保存目录；它不在程序旁，也不随数据迁移到自定义目标目录。
 - 不删除或替换原 storage.ini、自定义保存目录、谱面或皮肤。普通手动全包覆盖会带入 portable.ini，使原非便携安装改变保存位置，请使用随包工具。
 - 更新前的程序文件与中断修复说明保留在原安装的 .oms-update-backup-*；不要猜测清理。
-- 游戏内置默认皮肤静线与可选的 SimpleTou。两款随游戏更新，完整源文件、可分发副本和作者工具见 skin-authoring/。集中体验说明见 skin-c7-acceptance/。
+- 新安装时，BMS 和 PMS 默认使用 oms iidx style，osu!mania 默认使用 SimpleTou。两款随游戏更新，完整源文件、可分发副本和作者工具见 skin-authoring/。集中体验说明见 skin-c7-acceptance/。
 - 首次启动可能升级本地存档。回退时让旧程序读取升级前的备份副本，并另外保管升级后的资料。
 - 正确的手动覆盖更新不会要求重新导入本地谱面或重建现有用户数据。
 
@@ -217,7 +217,7 @@ Notes:
 - Preserve storage.ini in the bootstrap storage root: data/storage.ini in portable mode, or the host's default game storage in non-portable mode. It is neither beside the executable nor moved into the custom data root.
 - User data, custom storage, charts and skins are not copied over. Plain extraction over a non-portable install would add portable.ini and switch its bootstrap storage; use the supplied updater.
 - Original program files and interruption recovery instructions remain in .oms-update-backup-* in the target installation. Do not guess which old data to remove.
-- OMS includes Still by default and SimpleTou as a second choice. Both update with the game. Their sources, distributable copies and author tools are in skin-authoring/. See skin-c7-acceptance/ for gameplay checks.
+- Fresh installs use oms iidx style for BMS and PMS, and SimpleTou for osu!mania. Both update with the game. Their sources, distributable copies and author tools are in skin-authoring/. See skin-c7-acceptance/ for gameplay checks.
 - The first launch may upgrade local data. To roll back, open the old game with a copy of the pre-update backup and keep the upgraded data separately.
 - A correct manual overwrite update does not require re-importing local beatmaps or rebuilding existing user data.
 '@

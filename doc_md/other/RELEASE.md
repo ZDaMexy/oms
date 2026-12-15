@@ -7,7 +7,7 @@
 
 ## 当前发行范围
 
-发行入口包含两套 BMS/mania 内置皮肤。osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。选择缺件时由静线保底。星轨已退役，旧内置身份迁回静线。普通用户导入的同名作品继续保留。
+发行入口包含两套 BMS/mania 内置皮肤。osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认 oms iidx style。选择缺件时由 oms iidx style 保底。星轨已退役，旧内置身份迁回 oms iidx style。普通用户导入的同名作品继续保留。
 
 2026-10-03 已形成绑定 clean `63f50c7` 的完整候选，ZIP 与 fresh publish 载荷一致，便携、自定义根、工作副本恢复及同包覆盖后隔离启动通过。随后按用户要求删除生成的 ZIP、publish 与两启动副本的程序/缓存，保留日志、结果、清单和恢复备份，见 [P1-F 状态](../subline/P1-F/DEVELOPMENT_STATUS.md#最近一次验证)及 [IR 发布记录](OMS_IR_CLIENT_RELEASE_20261003.md)。该结果不代签 Windows Shell 解包、跨版本、新版作者套件独立制作、真实下载或真人 IR 游玩；旧 9 月候选不代表当前源码全部行为，设备/长期及整体公开发行仍未完成。日常通过 VS Code 非调试启动验收，发行构建由用户自行执行，不要求再次打包。
 
@@ -38,7 +38,7 @@
 
 `build-release.ps1` 当前执行 self-contained、多文件 `dotnet publish`（`PublishSingleFile=false`），保留完整运行文件与玩法 DLL，补齐 `lazer.ico` / `beatmap.ico`、写入 `portable.ini` 后打包到 `release-repo/oms_YYYYMMDD(.zip)`。解压完整 ZIP 后直接运行 `osu!.exe`，无需另装 .NET。
 2026-09-11 的实际启动揭示旧完整自解压方式会把程序基准目录移到 TEMP，未读到实际安装旁的便携标记并误入已有保存位置。因此游戏改为多文件发行；仅取消完整自解压、仍将玩法 DLL 留在 single-file 内也不能满足现有玩法发现方式。修正后的 `_4` 与 `preview-fix` 历史包已有隔离启动记录；历史 `oms_20260911_startup-fix-final.zip` 已完成 Windows 标准解压、便携与自定义保存、坏工作副本恢复、同包覆盖及上述跨版本更新后正常启动。两玩法可用及实际保存/缓存位置均有各自证据。这些自动安装结果不代表 Skin V1 或公开发行的人工门已经签收。
-发布无需 SDK 的作者工具、静线与 SimpleTou 的源文件、完整制作手册、Aurora 练习与验收工具；`build-release.ps1` 递归复制 `skin-authoring/docs/`，其中包括基础教程、脚本指南及 First Scene / BGA Layout / Reference Study。候选包需在无源码仓库的目录中复查文档链接、素材与练习，不能用仓库内验证代替实际发行内容检查。complex 源和旧 dist 仅在仓库保留历史参考，不随当前发行构建；发行根的中英双语 `how to update.txt` 和 `Update-OMS.ps1` 已提供保留原便携模式与基础目录 `storage.ini` 的实际更新入口。
+发布无需 SDK 的作者工具、oms iidx style 与 SimpleTou 的源文件、完整制作手册、Aurora 练习与验收工具；`build-release.ps1` 递归复制 `skin-authoring/docs/`，其中包括基础教程、脚本指南及 First Scene / BGA Layout / Reference Study。候选包需在无源码仓库的目录中复查文档链接、素材与练习，不能用仓库内验证代替实际发行内容检查。complex 源和旧 dist 仅在仓库保留历史参考，不随当前发行构建；发行根的中英双语 `how to update.txt` 和 `Update-OMS.ps1` 已提供保留原便携模式与基础目录 `storage.ini` 的实际更新入口。
 
 > `portable.ini` 是一个空标记文件；只要它存在于 `osu!.exe` 同级目录，游戏便以便携模式启动。
 
@@ -56,7 +56,7 @@
 | `lazer.ico` / `beatmap.ico` | Windows 文件关联图标 |
 | `how to update.txt` | 中英双语手动覆盖更新说明 |
 | `Update-OMS.ps1` / `release-files.json` | 保留原运行模式的离线更新工具与逐文件完整性清单 |
-| `Skins/Canonical/oms-simple.osk` | 静线只读原件。BMS/PMS 首次默认，所有选定皮肤的必要部件最终回落到此 |
+| `Skins/Canonical/oms-simple.osk` | oms iidx style 只读原件。BMS/PMS 首次默认，所有选定皮肤的必要部件最终回落到此 |
 | `Skins/Canonical/oms-simpletou.osk` | SimpleTou 只读原件。osu!mania 首次默认，BMS/PMS 也可在设置中选择 |
 | `skin-authoring/` | 两款内置的普通可导入包与完整源文件、模板、完整离线手册/素材/例子和无需 SDK 的制作工具 |
 | `skin-c7-acceptance/` | 集中人工验收说明、记录表、输入生成及隔离副本工具 |
@@ -69,11 +69,11 @@
 
 从 **Phase 1.1 皮肤系统专项** 开始，OMS 的公开发行物需要逐步满足以下约束：
 
-1. 内置静线和 SimpleTou 各自同包覆盖 BMS 与 mania。首次默认按玩法采用各自配置，静线负责必要部件保底。complex 源保留历史参考。旧 `OmsSkin` 仅为人工对照。
+1. 内置 oms iidx style 和 SimpleTou 各自同包覆盖 BMS 与 mania。首次默认按玩法采用各自配置，oms iidx style 负责必要部件保底。complex 源保留历史参考。旧 `OmsSkin` 仅为人工对照。
 2. `Argon`、`Triangles`、`DefaultLegacy`、`Retro` 以及其他仅属于 osu!lazer 原生产品表面的内建默认皮肤，不再作为 OMS 的正式内建皮肤对外暴露。
 3. mania 与 BMS 的规则集默认 fallback 必须统一逐组件回落到 `oms-simple.osk`，而不是上游原生默认皮肤或长期程序化主题层。
-4. 用户皮肤缺少必要组件时按组件粒度补齐 canonical 内容，作者明确关闭的可选装饰不恢复；静线安装原件缺失或损坏时明确提示修复安装并阻止进入谱面，不以临时外观掩盖问题。
-5. 两个安装原件分别校验和恢复工作副本。若仅 SimpleTou 原件失效，该选项不可用，静线和普通用户皮肤仍可游玩。旧内置 complex 配置迁回静线，保留普通用户导入包。
+4. 用户皮肤缺少必要组件时按组件粒度补齐 canonical 内容，作者明确关闭的可选装饰不恢复；oms iidx style 安装原件缺失或损坏时明确提示修复安装并阻止进入谱面，不以临时外观掩盖问题。
+5. 两个安装原件分别校验和恢复工作副本。若仅 SimpleTou 原件失效，该选项不可用，oms iidx style 和普通用户皮肤仍可游玩。旧内置 complex 配置迁回 oms iidx style，保留普通用户导入包。
 6. 在 Phase 1.1 完成前，仓库里即使仍保留上游默认皮肤实现或资源，也只视为过渡态，不构成公开发行标准。
 
 公开发行前的皮肤验收至少应覆盖：

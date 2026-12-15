@@ -28,7 +28,7 @@ Ginger Rush 与 Sayobot 的实网下载、首次入库和整曲自动演奏见 [
 交付Windows-only、离线优先OMS。Phase 1.x完成必须同时满足：
 
 1. BMS/mania主流程与本地数据升级不阻断用户。
-2. Skin V1 静线、SimpleTou 及第三方包、公开三态作者能力及canonical fallback通过P1-A全部门，程序化主题视觉退出产品链；用户包缺件/损坏仍可玩。
+2. Skin V1 oms iidx style、SimpleTou 及第三方包、公开三态作者能力及canonical fallback通过P1-A全部门，程序化主题视觉退出产品链；用户包缺件/损坏仍可玩。
 3. 输入、LN/CN/HCN、键音/BGA经真实设备与谱面验收。
 4. portable、自定义根及覆盖更新保全用户内容。
 5. Release及约定focused/full测试达到有效基线，已知失败逐项归因。
@@ -43,11 +43,11 @@ Ginger Rush 与 Sayobot 的实网下载、首次入库和整曲自动演奏见 [
 
 ### R4：完成 Skin V1 sandbox 与 canonical 发行闭环
 
-当前按[两套作品的验收范围](../subline/P1-A/DEVELOPMENT_PLAN.md#当前执行门与冻结输入)核对各玩法、键数和工作副本。静线旧版的 Global 背景、转盘和固定血槽设计留在[9 月机台记录](../other/SKIN_SIMPLE_CABINET_20260912.md)，供历史对照。
+当前按[两套作品的验收范围](../subline/P1-A/DEVELOPMENT_PLAN.md#当前执行门与冻结输入)核对各玩法、键数和工作副本。oms iidx style 旧版的 Global 背景、转盘和固定血槽设计留在[9 月机台记录](../other/SKIN_SIMPLE_CABINET_20260912.md)，供历史对照。
 
 1. **C6已闭合**：可选脚本、真实作者入口/consumer与隔离能力、最终整包reload/G1自动门见[P1-A结果](../subline/P1-A/DEVELOPMENT_STATUS.md)。
-2. **C7 作品迭代**。按两套内置皮肤分别验证，覆盖各玩法首次默认与静线最终保底。当前作品、画面和待验项见 [P1-A 状态](../subline/P1-A/DEVELOPMENT_STATUS.md)。
-3. 修改验证后按[集中清单](../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md)签收 V-001～V-005 并分别观察静线与 SimpleTou；自动结果不得代签实际画面与设备体验。未签收不得称Skin V1/release完成。
+2. **C7 作品迭代**。按两套内置皮肤分别验证，覆盖各玩法首次默认与 oms iidx style 最终保底。当前作品、画面和待验项见 [P1-A 状态](../subline/P1-A/DEVELOPMENT_STATUS.md)。
+3. 修改验证后按[集中清单](../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md)签收 V-001～V-005 并分别观察 oms iidx style 与 SimpleTou；自动结果不得代签实际画面与设备体验。未签收不得称Skin V1/release完成。
 
 具体source、权限、预算、回退与journal迁移条件均以[P1-A C6/C7退出门](../subline/P1-A/DEVELOPMENT_PLAN.md)为准。P1-L继续拥有BGA内容/timeline/seek；不扩大beatmap-local作者面或移植LR2/beatoraja runtime。
 
@@ -73,7 +73,7 @@ TOTAL 的作者声明、家族缺省与新旧成绩版本合同由 [P1-C](../sub
 P1-F结合P1-G统一复核：
 
 - 当前客户端品牌、启动字标、窗口标题与应用图标；正常窗口及后续实际候选按 [P1-A 品牌计划](../subline/P1-A/DEVELOPMENT_PLAN.md#客户端品牌正常窗口验收)验收，旧候选不覆盖新增美术。
-- P1-A全部Skin V1门、静线、SimpleTou 与第三方包、公开选择面、canonical完整性/原子恢复及无程序化主题fallback。
+- P1-A全部Skin V1门、oms iidx style、SimpleTou 与第三方包、公开选择面、canonical完整性/原子恢复及无程序化主题fallback。
 - `portable.ini → data/`、bootstrap storage中的`storage.ini`与自定义根；保持已验证的完整包、覆盖工具与保存位置合同，补独立账户非便携及设备/长时发行体验。
 - Release build/publish、BMS full、mania/core relevant及各子线要求的测试；失败逐项稳定归因。
 - 发布说明区分code-provider/ini/scene/script能力，不宣称未通过门的G1、脚本、格式兼容或在线能力。
@@ -95,7 +95,7 @@ P1-F结合P1-G统一复核：
 | 局部界面文案、独立视图或定向测试，未改变底层规则或跨模块行为 | 受影响工程编译及对应行为测试。改文案核对显示与占位参数，改测试确认实际执行 | 影响显示时查对应页面和布局 |
 | BMS parser/gameplay | BMS full，核对受影响用例的执行与结果 | 命中特殊谱时逐谱验收 |
 | 仅 BMS ruleset 内皮肤组件且不改 shared/mania/fallback authority | BMS skin focused + BMS relevant/full + Release | 对应 keymode、选择/回落与新增视觉实机 |
-| shared skin、mania compatibility、scene/event 或 fallback authority | core skin focused + mania/BMS relevant + 所属子线要求的 full + Release | 受影响 keymode/style/选择/fallback；静线与 canonical 恢复按 C7 合同复验 |
+| shared skin、mania compatibility、scene/event 或 fallback authority | core skin focused + mania/BMS relevant + 所属子线要求的 full + Release | 受影响 keymode/style/选择/fallback；oms iidx style 与 canonical 恢复按 C7 合同复验 |
 | 输入 | `oms.Input`/bridge focused + BMS relevant | 真实控制器 edge/hold/轴 |
 | 存储/Realm | importer/scanner focused + Release | 备份数据根上的升级/重扫/恢复 |
 | 音频/BGA | 对应 player/store/cache focused + BMS full | pause/seek、长样本、逐谱视听 |

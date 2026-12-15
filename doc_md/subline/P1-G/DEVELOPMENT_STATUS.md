@@ -7,7 +7,7 @@
 
 P1-G 仍处于分项收集与最终汇总待闭合阶段。它不实现功能，只记录无法由 headless tests 证明的设备、真实谱、视觉、交互和发行结果，并把缺陷重新归回 owning 子线。
 
-静线和 SimpleTou 的人工验收均从[集中清单](../../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md#c7-集中体验)进入，按实际 build、玩法、键数和设备逐项记录。9 月对星轨的否定、对静线当时局部调整的接受保留为当时反馈。星轨已退役。
+oms iidx style 和 SimpleTou 的人工验收均从[集中清单](../../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md#c7-集中体验)进入，按实际 build、玩法、键数和设备逐项记录。9 月对星轨的否定、对 oms iidx style 当时局部调整的接受保留为当时反馈。星轨已退役。
 
 9 月 30 日[性能验证](../../other/GAMEPLAY_PERFORMANCE_20260930.md)与[作者能力验证](../../other/BGA_SKIN_AUTHORING_20260930.md)分别证明热路径改善、共享播放会话及作者窗口投影；桌面合成图像通过不等于真实歌曲、全部设备/DPI 或最终发行组合已验收。
 
@@ -25,7 +25,7 @@ P1-G 仍处于分项收集与最终汇总待闭合阶段。它不实现功能，
 | 面 | 当前待人工项 | owning 子线 |
 | --- | --- | --- |
 | 客户端品牌 / 启动 | 共用徽章、启动字标、窗口标题 / 图标、用户主题 / DPI 与 Windows 图标缓存；正常工作区及后续候选分别验，软件 / 隔离绘制不代签 | [P1-A 品牌计划](../P1-A/DEVELOPMENT_PLAN.md#客户端品牌正常窗口验收)、P1-F |
-| 皮肤 | 静线与 SimpleTou 分别观察两玩法的键数、单双舞台、窄宽屏与设备体验，另留第三方兼容观察。星轨已退役。原 `V-001`～`V-004` 仍 0/4，`V-005` 未签收 | P1-A |
+| 皮肤 | oms iidx style 与 SimpleTou 分别观察两玩法的键数、单双舞台、窄宽屏与设备体验，另留第三方兼容观察。星轨已退役。原 `V-001`～`V-004` 仍 0/4，`V-005` 未签收 | P1-A |
 | 输入/控制器 | analog scratch、跨设备 edge/hold、deadzone/sensitivity、真实 HID | P1-B/P1-D |
 | gameplay/长条/音频 | LN/CN/HCN、手动转谱长条、长 BGM 暂停保位与 seek/retry 清旧声、dense keysound、empty-strike；两模式自动键音开关听感见 [P1-J](../P1-J/DEVELOPMENT_PLAN.md#0-用户指定自动键音2026-09-29) | P1-C/P1-E/P1-J |
 | Song Select/导入 | 单轨筛选手感与窄窗口、大库分组/搜索、当前页难度表刷新；真实大库交互与不同现场的缺失/解除恢复 | P1-H/P1-I |
@@ -43,7 +43,7 @@ P1-G 仍处于分项收集与最终汇总待闭合阶段。它不实现功能，
 
 ## 下一检查点
 
-1. 当前仅完成已授权收尾；后续有新的静线改动或验收安排时，按[集中视觉清单](../../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md)记录受影响结果及原 V-001～V-005，不重开星轨。保留[确定性短键素材说明](../../other/SKIN_BMS_NOTE_ANIMATION_MANUAL_GATE.md)的原输入与步骤，不扩大成 beatmap-local public authoring 证明，不恢复逐组件串行开工门。
+1. 当前仅完成已授权收尾；后续有新的 oms iidx style 改动或验收安排时，按[集中视觉清单](../../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md)记录受影响结果及原 V-001～V-005，不重开星轨。保留[确定性短键素材说明](../../other/SKIN_BMS_NOTE_ANIMATION_MANUAL_GATE.md)的原输入与步骤，不扩大成 beatmap-local public authoring 证明，不恢复逐组件串行开工门。
 2. 按 [当前计划](DEVELOPMENT_PLAN.md) 逐项吸收 P1-A/B/D/E/H/I/J/L/F 的可验收切片，不等待所有代码线同时结束才建账。
 3. 所有 release gate 就绪后执行一次候选发行物总清单；阻塞项归线修复后只重测受影响矩阵格。
 

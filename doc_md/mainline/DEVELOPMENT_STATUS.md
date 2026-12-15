@@ -5,11 +5,11 @@
 
 ## 当前阶段
 
-OMS 处于 Phase 1.x 后段。osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线，两套均可按键数选择。静线负责必要部件保底。外观、下载及 BGA 作者能力见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md)。真实设备、长期体验、Skin V1 与正式发行待签收。性能与听感见 [P1-J](../subline/P1-J/DEVELOPMENT_STATUS.md)。
+OMS 处于 Phase 1.x 后段。osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认 oms iidx style，两套均可按键数选择。oms iidx style 负责必要部件保底。外观、下载及 BGA 作者能力见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md)。真实设备、长期体验、Skin V1 与正式发行待签收。性能与听感见 [P1-J](../subline/P1-J/DEVELOPMENT_STATUS.md)。
 
 ## 产品与仓库基线
 
-[Windows 候选 20261211_2](../subline/P1-F/CHANGELOG.md#iidx-转盘-windows-候选)包含[五个选歌模式](../other/OMS_PLAY_MODES_20261201.md)、静线和 SimpleTou，并支持独立 IIDX 皮肤的盘贴正反转与回放。公开下载仍为 [20260626](https://github.com/ZDaMexy/oms/releases/tag/delta)。
+[Windows 候选 20261211_2](../subline/P1-F/CHANGELOG.md#iidx-转盘-windows-候选)包含[五个选歌模式](../other/OMS_PLAY_MODES_20261201.md)和两款内置皮肤，并支持独立 IIDX 皮肤的盘贴正反转与回放。公开下载仍为 [20260626](https://github.com/ZDaMexy/oms/releases/tag/delta)。
 
 判定与性能见[10 月 19 日实测](../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md)，设备、长皿与校准见[输入审查](../other/INPUT_SIGNAL_REVIEW_20261021.md)。
 
@@ -35,8 +35,8 @@ VS Code 非调试启动曾进入 Autoplay。完整谱库、旧待交与 IR 账�
 
 | 顺序 | 当前事实与下一道门 | 归属 |
 | --- | --- | --- |
-| 1 | BGA 作者窗口、共享播放会话与完整手册已具软件和桌面证据；静线新画面取专项记录。真实素材、窗口/DPI、设备与长时体验待验 | [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md)、[P1-L](../subline/P1-L/DEVELOPMENT_STATUS.md) |
-| 2 | canonical普通简洁包接管已实现；旧OmsSkin只保留历史/人工对照，物理删除仍待实机门 | [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md) |
+| 1 | BGA 作者窗口、共享播放会话与完整手册已具软件和桌面证据；oms iidx style 新画面取专项记录。真实素材、窗口/DPI、设备与长时体验待验 | [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md)、[P1-L](../subline/P1-L/DEVELOPMENT_STATUS.md) |
+| 2 | 缺少的必要部件已由内置包补齐；旧OmsSkin只保留历史/人工对照，物理删除仍待实机门 | [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md) |
 | 3 | 输入时间、轴模式与校准软件已接通；真实窗口、跨设备手感与实体HID待签收 | [P1-B](../subline/P1-B/DEVELOPMENT_STATUS.md)、[P1-D](../subline/P1-D/DEVELOPMENT_STATUS.md) |
 | 4 | 真实LN/CN/HCN、音频/特殊谱、BGA、选歌大库与发行组合仍需验收；原生/转谱热路径已优化，BGA多窗已共享内容源，证据与剩余门见记录 | [性能验证](../other/GAMEPLAY_PERFORMANCE_20260930.md) |
 | 5 | V-001～V-005及当前完整候选人工签收，承接公共下载与离线启动组合；2026-07-14恢复和旧 ZIP 验收不能代替新增能力的最终包验证 | [集中清单](../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md)、[P1-F](../subline/P1-F/DEVELOPMENT_STATUS.md)、[P1-G](../subline/P1-G/DEVELOPMENT_STATUS.md) |

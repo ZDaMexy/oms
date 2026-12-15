@@ -1,6 +1,6 @@
 # 实际制作演练：Aurora Study
 
-本演练使用静线模板，展示如何复制、修改、检查与打包。下文记录 2026-09-11 在独立目录使用随包工具制作 Aurora Study 的过程。静线、SimpleTou 和 Aurora 最近一次制作检查的日期和结果见[作者工具验证记录](authoring-tool-verification.json)，其中包含 SimpleTou 原件及透明键图比对。
+本演练使用 oms iidx style 模板，展示如何复制、修改、检查与打包。下文记录 2026-09-11 在独立目录使用随包工具制作 Aurora Study 的过程。[11 月 29 日的验证记录](authoring-tool-verification.json)保存当时的原件及透明键图比对。验证当前版本时，从源码仓库执行 `skin-authoring/Test-Authoring.ps1`，核对两款内置皮肤、配色练习和预览。
 
 2026-09-11 已用随默认皮肤提示修复版提供的制作工具 `bin/SkinAuthoring.exe`，在独立复制的套件目录里重新制作 Aurora Study。入口是 Windows PowerShell 5 下的 `Author.ps1`；演练期间 PATH 中没有 Git 或 .NET SDK，使用随包工具即可完成。完整作者文件保留在 `sources/aurora-study/`，成品为 `dist/aurora-study.osk`。
 
@@ -21,11 +21,11 @@
 
 上述制作步骤已实际执行；新作品产生自己的双玩法素材、完整设置和普通包。演练还故意损坏一张音符图片，确认检查准确指出 `bms/note-white.png`，恢复该文件后重新检查通过。随后 `import` 和 `update` 各准备一份可消耗导入副本，正式成品与上一版本均保留。完整命令结果、修改前后的作品资料和发行工具摘要见 [authoring-workflow-verification.json](authoring-workflow-verification.json)。这次制作命令没有启动游戏，也没有执行鼠标拖入。
 
-同一最终工具也实际检查了静线、星轨和 Aurora Study：源文件检查、重复打包、从作品资料重新生成后再打包，均与各自随包成品逐字节一致。这组检查执行于 `2026-09-11T15:56:37.8010969Z`。未知设置会给出文件行号，过大的目录说明文件和损坏图片会被拒绝；未完成的打包文件、已有作品目录及上一版本得到保留。该次旧验证文件保存在仓库 `artifacts/skin-startup-warning-20260911/standalone-author/docs/authoring-tool-verification.json`（已核对执行时间相同）；当前同名 JSON 与 `dist/` 的摘要已随后续作者配方更新，不能作为当次三包的字节证明。Aurora Study 不携带可选脚本权限请求。
+同一最终工具也实际检查了 oms iidx style、星轨和 Aurora Study：源文件检查、重复打包、从作品资料重新生成后再打包，均与各自随包成品逐字节一致。这组检查执行于 `2026-09-11T15:56:37.8010969Z`。未知设置会给出文件行号，过大的目录说明文件和损坏图片会被拒绝；未完成的打包文件、已有作品目录及上一版本得到保留。该次旧验证文件保存在仓库 `artifacts/skin-startup-warning-20260911/standalone-author/docs/authoring-tool-verification.json`（已核对执行时间相同）；当前同名 JSON 与 `dist/` 的摘要已随后续作者配方更新，不能作为当次三包的字节证明。Aurora Study 不携带可选脚本权限请求。
 
-首次独立复做只编辑作品资料，保留下来的静线 `README.md` 与 Aurora Study 原件不同，因此整包没有逐字节一致。第二次把作品说明也明确列为作者编辑步骤，结果与随包 Aurora Study 完全一致。这是生成工具保留作者文字的既定行为，两次演练的原始记录都保留在仓库验收证据目录；没有通过覆盖作者说明或改变比对要求来消除差异。
+首次独立复做只编辑作品资料，保留下来的 oms iidx style `README.md` 与 Aurora Study 原件不同，因此整包没有逐字节一致。第二次把作品说明也明确列为作者编辑步骤，结果与随包 Aurora Study 完全一致。这是生成工具保留作者文字的既定行为，两次演练的原始记录都保留在仓库验收证据目录；没有通过覆盖作者说明或改变比对要求来消除差异。
 
-同一份 Aurora Study 成品已在本轮游戏检查中经过普通包导入、选择、双玩法装载、普通导出及再次导入；静线和星轨同样覆盖普通导入、游戏管理目录和作者外部目录三种来源。对应记录是 `CanonicalSkinBackupRootProductTest` 的 G1 用例与成品玩法矩阵。制作演练通过逐字节一致的成品与这条游戏路径相连。
+同一份 Aurora Study 成品已在本轮游戏检查中经过普通包导入、选择、双玩法装载、普通导出及再次导入；oms iidx style 和星轨同样覆盖普通导入、游戏管理目录和作者外部目录三种来源。对应记录是 `CanonicalSkinBackupRootProductTest` 的 G1 用例与成品玩法矩阵。制作演练通过逐字节一致的成品与这条游戏路径相连。
 
 预览反馈前的游戏自动复验记录为：BMS 全部通过，mania 与核心皮肤检查只保留逐条核对名称和完整消息均一致的既有失败，文件存储检查、规定格式检查和 Release 编译也已完成。准确记录为 BMS `2215/2215`、mania `863/867`（原有 4 项）、核心皮肤 `1314/1319`（原有 5 项）、文件存储 `11/11`；证据保留在仓库 `artifacts/skin-c7-evidence/tests/c7-closure-*.trx` 与 `artifacts/skin-c7-evidence/closure-failure-comparison.json`，解释与范围见仓库 `doc_md/other/SKIN_SYSTEM_C7_VALIDATION_20260909.md`。这些仓库开发证据不影响独立套件中的制作步骤。这证明制作成品与当时游戏自动路径相通，不代替最终安装包组装和实际发行启动检查。
 

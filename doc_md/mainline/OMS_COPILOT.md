@@ -792,7 +792,7 @@ OMS continues to use osu!lazer's `ISkin` / `ISkinSource` / `SkinnableDrawable` a
 
 ### 13.1 Product Direction
 
-- The built-in choices are **`oms-simple` (静线)** and **`oms-simpletou` (SimpleTou)**. Both cover BMS and mania. 静线 alone supplies the initial default and final fallback. If the SimpleTou original is unavailable, omit that choice and keep the other usable skins available. Migrate only the retired `oms-complex` built-in identity. Preserve ordinary user imports.
+- The built-in choices are **`oms-simple` (oms iidx style)** and **`oms-simpletou` (SimpleTou)**. Fresh installs use oms iidx style for BMS and PMS, and SimpleTou for osu!mania. Both skins support all modes. oms iidx style supplies missing required components. If the SimpleTou original is unavailable, omit that choice and keep the other usable skins available. Keep saved skin IDs when the installed name changes. Redirect the retired `oms-complex` built-in selection to `oms-simple`. Preserve ordinary user imports.
 - Automated rendering, campaign closure and local improvement feedback do not constitute complete visual acceptance. Preserve outstanding matrix/device gates and current product feedback in [P1-A STATUS](../subline/P1-A/DEVELOPMENT_STATUS.md), without resuming complex or inferring release approval.
 - Each package contains a **global layer plus separate mania and BMS ruleset layers**.
 - Mania and BMS do not need to share the same gameplay asset semantics; they are integrated into each package, but remain independent ruleset skin implementations.
@@ -1053,7 +1053,7 @@ Offline gameplay and local scores remain fully functional. A persistent pending 
 
 ### Phase 1.1 — OMS Skin System
 
-mania/BMS 共享外部 ini/asset/scene/event/script runtime、唯一 layout、三态组件解析、安全存储/reload、两套内置与第三方共用公开作者路径、静线唯一保底、Authoring Kit、程序化主题渲染退出及 release gate。完成定义见 §13.10，当前未完成项见 P1-A PLAN。
+mania/BMS 共享外部 ini/asset/scene/event/script runtime、唯一 layout、三态组件解析、安全存储/reload、两套内置与第三方共用公开作者路径、oms iidx style 负责必要部件保底、Authoring Kit、程序化主题渲染退出及 release gate。完成定义见 §13.10，当前未完成项见 P1-A PLAN。
 
 ### Phase 2 — BMS Feature Complete
 

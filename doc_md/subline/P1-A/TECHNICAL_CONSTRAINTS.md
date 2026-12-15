@@ -95,7 +95,7 @@
 
 冷启动的配置皮肤恢复必须在 update thread 的 LoadComplete 阶段、初始画面图构造之前进入既有 selection publication；BackgroundDependencyLoader 不得直接发布选择。验证必须包含顶层 GameHost bootstrap 的已配置非默认皮肤，不能以 update thread 上嵌套重建 Game 的视觉测试代替。
 
-静线与 SimpleTou 必须随正常开发启动、build、publish 从当前作者源文件更新；不得要求玩家导入或开发者先手工打包。安装与发行路径见[发行说明](../../other/RELEASE.md#内置皮肤发行约束)。普通构建不重生成覆盖作者美术，发行作者副本须与本次安装原件一致。
+oms iidx style 与 SimpleTou 必须随正常开发启动、build、publish 从当前作者源文件更新；不得要求玩家导入或开发者先手工打包。安装与发行路径见[发行说明](../../other/RELEASE.md#内置皮肤发行约束)。普通构建不重生成覆盖作者美术，发行作者副本须与本次安装原件一致。
 
 1. P1-A 拥有 shared skin package/runtime/fallback、BMS playfield/BGA skin boundary、G1 和 release gate；判定/反馈、输入、BGA 时间线、存储底层语义仍分别归 P1-C/P1-E、P1-B/P1-D、P1-L、P1-H。
 2. 不得借 Skin V1 提前带入dan、1P/2P binding flip、BSS/MSS、联网或其它 Phase 2/3 功能。本轮用户明确授权的Start/Floating/甩盘与挡板专项按[游玩调速记录](../../other/OMNI_GAMEPLAY_CONTROLS_20261025.md)推进，不扩大为未验证的整套IIDX FHS等价声明。5K/7K 的 P1/P2/center style 是视觉 lane order/停靠，不是 binding flip。
@@ -107,7 +107,7 @@
 
 ## 皮肤配置项与显式舞台
 
-2026-10-18用户授权以皮肤配置项替代旧全局BMS游玩区域样式。作者声明choice/toggle/number、默认值与玩法/键数适用范围；玩家覆盖按皮肤记录、规则集和可选键数保存在用户配置。键数未设置的选项继承同一皮肤的模式配置，再取作者默认；不同皮肤不互借配置，不写包或external源。旧全局PlayfieldStyle只保留历史配置键。静线的四种站位用于 BMS 5K/7K，默认居中左皿。当前作品其他配置与证据见[状态](DEVELOPMENT_STATUS.md)。
+2026-10-18用户授权以皮肤配置项替代旧全局BMS游玩区域样式。作者声明choice/toggle/number、默认值与玩法/键数适用范围；玩家覆盖按皮肤记录、规则集和可选键数保存在用户配置。键数未设置的选项继承同一皮肤的模式配置，再取作者默认；不同皮肤不互借配置，不写包或external源。旧全局PlayfieldStyle只保留历史配置键。oms iidx style 的四种站位用于 BMS 5K/7K，默认居中左皿。当前作品其他配置与证据见[状态](DEVELOPMENT_STATUS.md)。
 
 1. 选项在每次root准备时验证并冻结于同一LayoutContext；偏好改变只影响下一次游玩/重新打开预览，不监听或修改活跃publication。无声明/失效覆盖使用作者默认或原有布局，不增设reload、watcher、publication authority。
    有效作者layout可用可选`modsRect`给已有原生Mod提示指定安全区矩形，同一snapshot发布为`hud.mods`；原生HUD按同C5全画布坐标移动并必要时等比缩小现有控件，保留真实Mods、回放/悬停/HUD可见性，不生成视觉、资源、离屏缓冲或输入轨道。live在实际开谱`Reset(startClock:true)`后给予原生提示2秒可见期，不能被加载或C5准备消耗；Replay guard与HUD父显隐不变。缺省和不匹配layout保留原几何；字段只在[作者参考](../../../skin-authoring/docs/REFERENCE.md#显式舞台与留空位置)维护。
@@ -131,7 +131,7 @@ Omni的Key beam是逐轨动态背景，使用现有`playfield.lane-surface`及Un
 3. 原版素材、源清单、摘要和作者作品只存本地忽略目录或仓库外；Omni仅独立私下分享，不内置OMS或进入公开发行/制作套件。公共仓库只收工具、名称/尺寸/语义映射和文档，不含原PNG精确摘要或美术，不并入canonical。Header公开构建入口必填外部私有`--art-inventory`：JSON须恰含18个指定name→64hex，边界一次校验名称/格式并逐图核摘要，不能退成仅文件名检查。保留玩家的皮肤包和已保存的选择。[首次默认与保底](#内置皮肤与星轨退役)沿用各玩法的规则。
 4. 纹理须保留原始图和 `imgrect/uvrect`，按有效区域解码，不靠缩放或重绘掩盖裁切问题；动画、几何、关联清单同源保留。PNG尺寸不代替GEO网格/UV，画布投影须明示来源与比例，共用素材按自身stage处理；单个数字占位符不证明原版动态排布，视频裸矩形不代替框体遮挡后的开口。文件名与素材编号只提供候选归属，解包成功和PNG有效不证明组件齐全、动画还原或完整可玩。
 5. 允许补齐真实缺少的作者表现和页面能力；版本、资源、布局、事件与性能边界仍沿既有唯一 authority。每项新增能力同时指定第一个真实组件 / 作者包 / 页面消费者，验证原包、BMS / mania、canonical 回落和实际画面；不由皮肤改判定、计分、输入或 BGA 时钟，不引入整个 IIDX 运行时。
-6. 游玩候选按用户指定代数与已确认资源推进；可导入、真实 Player 可玩和经原版完整歌曲校准须分别记录，未完成还原不伪称完成，也不阻止用户指定下一代的资源尝试。完整选曲 / 结算界面属于后续增量页面，保留原界面可选和共用数据；当前 gameplay V1 不因本授权被描述为已经支持这些页面。静线采用独立原创美术，原设备及发行门按各自证据。
+6. 游玩候选按用户指定代数与已确认资源推进；可导入、真实 Player 可玩和经原版完整歌曲校准须分别记录，未完成还原不伪称完成，也不阻止用户指定下一代的资源尝试。完整选曲 / 结算界面属于后续增量页面，保留原界面可选和共用数据；当前 gameplay V1 不因本授权被描述为已经支持这些页面。oms iidx style 采用独立原创美术，原设备及发行门按各自证据。
 7. CUSTOM的设计选择、视觉尺寸/厚度及光束长度分别核原素材与实际消费者；CN头尾外观不能缩放长条时间主体或改判定/HCN机制。原图/动画存在、菜单预览存在、实际可选与OMS已接入不是同一状态，不能用单一默认设计、开关或近似缩放代签全部设计。Graph Area须有真实数据消费者；Omni按用户2026-10-20反馈仅提供主屏，移除Lightning副屏、展开/专注/亮度及专属Premium背景/图标、Concentration背景，发布闭包不含专用资源。此取舍属于作者包，公共辅助屏接口及其它皮肤不变。
 8. Lightning时期统一作品名称为Lightning Model Skin Omni Until 33（2026-11-05更正此前Lighting拼写）；27～33与八支BPL作为Game Frame，默认目标是33整套表现，不限于框体，不扩展未来Until34。历史成品文件名、包内名称和验证记录保持原字节，不借更名重包。source00等素材编号不能作为当代默认依据；现有作者组合、主题来源确认与原host菜单默认映射分别记证，未确认部分不得冒称原版完整默认。独立作品的私下分享边界按第3项。
 8a. 用户2026-11-05授权以26 HDD制作独立的Standard Model Skin Omni Until 26，后续按新提供的24、22、21、20 HDD接续；名称、原版美术库、作者源、配置身份及交付与Lightning作品分开，不接入27～33或BPL美术来补缺。制作初衷沿原图、几何、动画与真实数据，完成范围取对应Standard来源及其实际软件证据，不能用Lightning功能清单定义对齐目标。当前来源含20原版tricoro、21原版SPADA、22的PRESENT/FUTURE、三个较早CUSTOM主题，23保留美术、24、25保留美术、26及八款26 ARC SCORE复刻；裸22 gmframe0仅作不完整档案保留，不是3～26完整原版覆盖；23/25原程序未取得，资源名及旧作复刻不能代签。可复用通用解析与公共作者算法，不能把仅经26确认的尺寸、偏移、默认配方或调用时序写成24或更早软件事实。未取得来源的缺口按后续HDD阶段处理，初版可玩或已交付不代表已完成本代可核部件。禁止computer use，运行观察沿spice2x API与真实Player取景接口；不使用真实卡或账号，不恢复Lightning停止的开发队列。
@@ -311,7 +311,7 @@ L12. lane-resource candidate/snapshot与configuration candidate已经接入BMS e
 1q. 最终整包prepare须覆盖ini/manifest/scene/script/全部素材，即使菜单没有gameplay participant也不得推迟验证；脚本编译结果属于同一prepared package，不能由host另读live源。当前完成边界与证据只见[STATUS](DEVELOPMENT_STATUS.md)。
 1r. runtime 的 raw/decoded/frame/texture cap 不等于 `.osk` importer 的总压缩/解压字节、解压比或 zip-bomb 防护；两道 gate 必须分别实现和验收。
 1s. BMS C4 production material覆盖ordinary note、LongNoteHead/Body/Tail，mania覆盖Note/Hold head/body/tail/KeyVisual；均按public catalog slot + exact keymode + stable LaneId/scratch/stage target解析同一package revision。BMS静态与连续`name-0`、`name-1`…固定60 FPS合同无损保持；Required slot不可Suppress，声明失败进入确定可见fallback，不能由低层裸同名texture拼件。
-1s1. 普通BMS公共`KeyVisual`只有texture、没有作者scene节点时，native hit-target host仍须投影真实按键状态：松开时该Sprite alpha为0.65，按下时为1，初次挂载即应用当前状态。该反馈属于按键本体，不恢复作者明确Suppress的独立`KeyFlash`；有scene节点时由作者的公共输入绑定控制，不追加或覆盖上述alpha。此合同对普通第三方包与静线成品相同，不新增视觉provider、权限、时钟或输入规则。真实验证须检查native specialised visual内的实际Sprite及按下/松开过程，不能用外围gate或wrapper的alpha代替。
+1s1. 普通BMS公共`KeyVisual`只有texture、没有作者scene节点时，native hit-target host仍须投影真实按键状态：松开时该Sprite alpha为0.65，按下时为1，初次挂载即应用当前状态。该反馈属于按键本体，不恢复作者明确Suppress的独立`KeyFlash`；有scene节点时由作者的公共输入绑定控制，不追加或覆盖上述alpha。此合同对普通第三方包与 oms iidx style 成品相同，不新增视觉provider、权限、时钟或输入规则。真实验证须检查native specialised visual内的实际Sprite及按下/松开过程，不能用外围gate或wrapper的alpha代替。
 1t. `LongNoteTail`保持Optional：未声明为Inherit，有效静态/连续编号帧为Provide，public document可显式Suppress；empty/invalid/坏资源不得解释为Suppress。legacy beatmap direct visual仍优先；tail host、判定和LN/CN/HCN规则不变。
 1u. `LongNoteBody` 只消费 decoder-time accepted `[Bms] NoteImage{lane}L` / `NoteImageSL` / `NoteImageS2L`，可为静态图或 60 FPS 连续编号帧。它必须经过唯一共享标量 geometry resolver：`LongNoteBodyWidth` 默认 `0.5775`，只接受 finite 且 `0 < width <= 1`；absent、non-finite、小于等于零和大于一分别保留稳定 typed rejection reason并逐字段回落默认。有效 body + 非法 width 仍发布同组件默认宽，只有 body 资源整体失败才 `Inherit`；selected 失败后低层裸同名文件或裸 width 均不得拼件，低层自己的完整 body 组件可接管。
 1v. body texture/frames与accepted/default width须携同一exact parsed skin.ini内容身份及package revision进入prepared material并一起发布；renderer不得从aggregate skin反查width。managed/default共用的状态投影、alpha/tint/regrab和异步挂载规则只见[LN视觉状态合同](#既有-ln-视觉状态合同)，不得改变body拉伸/裁剪或LN/CN/HCN规则；body单字段policy不替代完整layout/screen-space validation。
@@ -327,13 +327,13 @@ L12. lane-resource candidate/snapshot与configuration candidate已经接入BMS e
 7a. 发行原件固定在程序目录`Skins/Canonical/oms-simple.osk`，内容SHA-256锚点嵌入游戏assembly；旁置可改manifest不授予信任。启动先验证只读原件，再读取或恢复当前数据根`skin-canonical/oms-simple.osk`，原件缺失/损坏时不得信任完好工作副本继续进入游玩。所有安装源只读，不更改其内容/属性，不因普通导入自动删除发行原件；独立作者分发包仍遵守既有`.osk`导入语义。
 7b. 原件及工作副本读取使用Windows受支持版本上的held no-follow父链和稳定文件句柄，capsule仍经过普通archive准入、字节预算、CRC与规范路径验证。工作副本恢复先完整写入同目录exclusive临时archive并`Flush(true)`；既存坏件以held no-follow文件句柄no-replace改名到`*.preserved-*`保全，最终新archive以no-replace rename原子发布。中断可留下完整旧件/完整临时件，重启只从原件重建，不按名称、年龄或hash外观清扫未知遗留。目录/reparse/冲突/锁定拒绝并保全，hardlink其它名字对应的内容不变；外部作者目录始终零写入。
 7c. canonical视觉authority只属于完整安装校验、immutable capsule、普通`BmsLegacySkin` factory及共享author-package preparation均成功的具体实例；`CanonicalSkinPackage.IsCanonicalSkin`使用实例信任表，固定ID、`Protected`、名字、CLR类型或record hash均不能伪造该authority。两ruleset与generic public slot provider只在该真实实例存在时移除程序化末端，canonical自身必要件仍无法提供则明确失败；用户缺件继续逐槽补齐，作者合法Suppress先终止可选槽，不能被canonical装饰复活。无manifest第三方包从canonical补齐的公共HUD替代也必须进入同一prepared HUD分区/就绪控制，隐藏被替代的原生命、组合与判定owner，不能仅因来源不是selected declaration而漏接。补齐不改变来源身份、不载入其它作者的整套scene、不扩大权限，原有完整global/stage路由和预算约束继续生效。
-7d. protected记录沿用OMS固定ID，exact新元数据由`CanonicalSkinPackage.CreateInfo()`维护；`Hash=oms.skin.canonical.simple.v1`只表示跨发行稳定记录版本，真实运行内容用capsule revision、发行内容用SHA-256。已有完整旧`OmsSkin.CreateInfo()`记录须先用于受支持旧journal恢复，恢复解决后才显式改为新元数据。unknown同ID记录或带用户files/路径的记录不得覆盖、claim或删除；未解journal原本缺失protected row时也不得新增row制造恢复证据。缺authority字段的旧intent继续Invalid并进入保全/修复指引，不能用canonical迁移补字段或猜删数据。
+7d. protected记录沿用OMS固定ID，exact新元数据由`CanonicalSkinPackage.CreateInfo()`维护；`Hash=oms.skin.canonical.simple.v1`只表示跨发行稳定记录版本，真实运行内容用capsule revision、发行内容用SHA-256。旧版 `OMS 简洁` 与 `OmsSkin.CreateInfo()` 的保护记录仅在全部字段匹配且不含文件时参与旧操作恢复。恢复完成后，启动流程按原 ID 更新为 `oms iidx style`，保留玩法和键数选择。unknown同ID记录或带用户files/路径的记录不得覆盖、claim或删除；未解journal原本缺失protected row时也不得新增row制造恢复证据。缺authority字段的旧intent继续Invalid并进入保全/修复指引，不能用canonical迁移补字段或猜删数据。
 7e. `SkinManager`初始/current/config失败pair、current managed Delete/current external Unregister/current ordinary Delete均使用同一已验证canonical实例与C2 publication/detach协议。安装不可用或旧操作仍冻结时，玩家入口与ruleset容器（含预览）必须阻止进入并显示修复说明；修复界面的空资源占位实例没有gameplay authority，不是备用主题。设置中的安装/恢复提示须随journal状态变化刷新，原V-001～V-005人工未签收事实不因该提示或自动检查改变。
 7e1. 安装失败或未解journal导致protected row缺失时，设置下拉列表及前后轮换仍须保留既有用户项；列表只使用现有`DefaultOmsSkin.SkinInfo`内存占位，不能在Realm补行、改变恢复证据或解除游玩限制。菜单检查普通用户包继续服从既有选择规则，不代表旧操作已恢复。精确已知protected默认项的导出按钮及`ExportSkin`实际入口在该修复状态均拒绝；普通用户包及unknown同ID真实files的保全/导出路径不因此关闭。
 7e2. 真实旧数据中已定点确认的`BmsOmsReferenceSkin`保护记录，只允许启动期迁移其元数据：依据`refs/archive/pre-recovery-20260710/dirty-stash^3:osu.Game.Rulesets.Bms/Skinning/BmsOmsReferenceSkin.cs`的`CreateInfo`及同一dirty-stash的manager写入路径，必须完整匹配固定OMS ID、`Name=OMS Reference Skin`、`Creator=OMS Dev Team`、exact旧type/assembly、Protected=true、Hash空、Files空、DeletePending=false、path/owner=null及external=false，并且journal已resolved。只更新既有同ID行到canonical元数据，不恢复旧class或视觉，不给该旧记录增加journal恢复authority。任何字段偏差、用户files或未解journal仍原样保全并保持修复状态；不得将此定点证据扩为按name/type宽泛认领。
-7f. 安装与恢复均可用时，正式简洁款的设置导出按钮必须可用，输出完整普通`.osk`原内容，导入后得到新ID且非protected的普通作者包。只有exact已知fileless保护记录允许导出canonical原件；unknown同ID记录的真实用户files必须原样按普通export保存，不能仅按ID替换为simple。`EnsureMutableSkin`对canonical也必须普通导入完整原archive，不能只造无文件的同类型记录；其成功只表示可编辑副本已创建，实际选择仍等待既有异步整包publication。此复制能力不开放 current 原位修改或 folder 通用 export；已恢复的编辑器另按 3j 使用独立草稿。
+7f. 安装与恢复均可用时，oms iidx style 的设置导出按钮必须可用，输出完整普通`.osk`原内容，导入后得到新ID且非protected的普通作者包。只有exact已知fileless保护记录允许导出canonical原件；unknown同ID记录的真实用户files必须原样按普通export保存，不能仅按ID替换为simple。`EnsureMutableSkin`对canonical也必须普通导入完整原archive，不能只造无文件的同类型记录；其成功只表示可编辑副本已创建，实际选择仍等待既有异步整包publication。此复制能力不开放 current 原位修改或 folder 通用 export；已恢复的编辑器另按 3j 使用独立草稿。
 7g. 首次登记作者目录时，允许在当前数据根安全建立原本缺失的自有`chartskin`目录，但必须在operation lease下再次确认journal确实Missing、恢复未冻结、Realm不存在任何既有filesystem声明（含旧external与未知authority），并先持有/验证作者目录，确认创建位置不在作者目录内。初始化仅用held no-follow父链上的`CreateChildNoFollowNoReplace`，验证新目录身份再打开；普通scanner/recovery `Open`仍绝不创建缺失目录。已有记录但根缺失时保全记录/文件并提示恢复原目录或获取修复指引；junction/reparse/名称冲突拒绝且不得写入作者目录。创建空自有根不产生mutation journal、不授予已有旧操作恢复证据。
-8. 静线使用公共 package/scene/script API，保留完整作者源与可重复打包步骤；历史 complex 作者文件仅作参考，不是内置或验收依赖，第三方作者仍可使用相同公开能力。
+8. oms iidx style 使用公共 package/scene/script API，保留完整作者源与可重复打包步骤；历史 complex 作者文件仅作参考，不是内置或验收依赖，第三方作者仍可使用相同公开能力。
 
 ## scene、事件与脚本约束
 
@@ -365,7 +365,7 @@ Container可静态声明 `layout: horizontal`，只排列普通Sprite与图片�
 
 演奏曲目信息的 `song.table-classification` 独立于 `song.difficulty/level`（作者难度/标级）。从 PlayerLoader 锁定的原谱 WorkingBeatmap 持久资料只读取得已启用表归类，按既有表序、每表一项，显示“表名 等级标签”，多项以 ` / ` 连接，无归类为空。转换器重建的游玩元数据不能替代该来源；BMS与转谱mania共用读侧，原生mania无表资料即空。该文字沿用256 UTF-16单元及ellipsis预算，DTO保持规则中立，不更改难度表导入、启停或选歌归类合同。
 
-C5声明式scene/animation、只读event及全部适用slot host与C6可选脚本共用production publication；C7 canonical静线与完整Authoring Kit继续使用同一公开合同。以下各节描述现行行为合同，实际自动验证和campaign完成状态只见[STATUS](DEVELOPMENT_STATUS.md)。
+C5声明式scene/animation、只读event及全部适用slot host与C6可选脚本共用production publication；C7 canonical oms iidx style 与完整Authoring Kit继续使用同一公开合同。以下各节描述现行行为合同，实际自动验证和campaign完成状态只见[STATUS](DEVELOPMENT_STATUS.md)。
 
 C7 必要信息补齐：公开 `score.accuracy` 和 `timing.progress` 数值均为0～1，绑定text分别显示两位准确率百分数（如`99.50%`）和四舍五入的整数进度百分数（如`25%`），使用固定格式，不改变数值绑定的单位。准确率沿已有ScoreSnapshot；进度由唯一EventRuntimeHost按 `CalculatePlayableBounds` 的首物件开始时间、末物件结束时间及同一gameplay时间投影，首物件前0、末物件后1、空谱或零时长0，包含长条尾部，不另建时钟或规则。TimingSnapshot、inline payload、完整重建与晚订阅保留同值，暂停保持既有时间采样，seek/retry沿原完整Reset屏障更新。普通semantic TextHud用单行显示分数、准确率、连击和进度，prepare与runtime都预留64字形，并按真实宿主宽高等比缩小，不能通过截断隐去必要信息；纯timing变化未改变实际显示的整数进度时不重复格式化这行文字，数值绑定继续保留连续精度。作者可通过同一公开scene布局。实际验证结论只见[STATUS](DEVELOPMENT_STATUS.md)，历史未验范围见[暂停检查点](../../other/SKIN_SYSTEM_C7_RESUME_20260909.md)，不能把已实现合同写成已通过。
 
@@ -437,19 +437,19 @@ BMS原生挡板的覆盖范围、上下位置和透明度继续由原生owner控
 
 ## 内置皮肤与星轨退役
 
-清洁配置下，BMS 5K、7K、14K 和 PMS 9K 首次默认静线（`oms-simple.osk`），osu!mania 首次默认 SimpleTou（`oms-simpletou.osk`）。升级时保留已保存的玩法及键数选择，旧版仅有全局选择时仍可迁入玩法默认。玩家可为各玩法及键数选择两套皮肤。两者均从各自普通作者源打包，安装原件只读，各有与本次构建配对的校验和及工作副本。玩家可以导出内置皮肤，或在编辑器里保存独立副本。SimpleTou 缺失或损坏时回落到静线，必要部件也由静线保底。静线原件故障时提示修复安装，阻止游玩和预览。
+清洁配置下，BMS 5K、7K、14K 和 PMS 9K 首次默认 oms iidx style（`oms-simple.osk`），osu!mania 首次默认 SimpleTou（`oms-simpletou.osk`）。升级时保留已保存的玩法及键数选择，旧版仅有全局选择时仍可迁入玩法默认。玩家可为各玩法及键数选择两套皮肤。两者均从各自普通作者源打包，安装原件只读，各有与本次构建配对的校验和及工作副本。玩家可以导出内置皮肤，或在编辑器里保存独立副本。SimpleTou 缺失或损坏时回落到 oms iidx style，必要部件也由 oms iidx style 保底。oms iidx style 原件故障时提示修复安装，阻止游玩和预览。
 
-星轨已退役。只将旧内置星轨的固定身份迁回静线，同名或内容相似的普通用户导入包继续保留。内置固定身份不能登记为外部或受管目录。静线经 publication/lease/detach 协议提供最终回落。
+星轨已退役。只将旧内置星轨的固定身份迁回 oms iidx style，同名或内容相似的普通用户导入包继续保留。内置固定身份不能登记为外部或受管目录。oms iidx style 经 publication/lease/detach 协议提供最终回落。
 
 作者可在原皮肤的 `skin.ini` 显式启用 `[OMS]` 下的 `GameplayVisuals: Legacy`。未声明的公共视觉槽交给原游玩宿主，作者指定的单槽 Provide/Suppress 仍优先。舞台边缘、提示线和判定省略文件名时，先使用包内标准名或其动画首帧；透明图也算已有素材。必要的音符和长条继续按现有规则查找。SimpleTou 的 BMS 判定使用原包判定图。BMS 和 mania 都用原作的透明键图隐藏装饰键盘。内置与普通导入共用这份适配包。
 
-静线在两种规则集明确关闭 `effect.hit-explosion` 和 `effect.long-note`。静线对 `effect.key-flash` 声明 Inherit，由原生按键灯处理输入和判定位置，图片来自包内 SimpleTou Beam。原生 Beam 由所选皮肤显式启用，缺少该槽声明的其他皮肤不借此打开发光。静线的两项尺寸走普通皮肤内容目录，可按模式和键数设定。长音符尺寸作用于两端，持续时间仍决定条身长度。
+oms iidx style 在两种规则集明确关闭 `effect.hit-explosion` 和 `effect.long-note`。对 `effect.key-flash` 声明 Inherit，由原生按键灯处理输入和判定位置，图片来自包内 SimpleTou Beam。原生 Beam 由所选皮肤显式启用，缺少该槽声明的其他皮肤不借此打开发光。两项尺寸走普通皮肤内容目录，可按模式和键数设定。长音符尺寸作用于两端，持续时间仍决定条身长度。
 
 ## playfield 与 BGA 布局约束
 
 `[OMS] ManiaPlayfieldHudAnchor: StageTop` 将 `Playfield.json` 的定位矩形扩展至舞台顶边。缺省沿用原布局。此声明只定位皮肤信息层，判定位置和音符起始位置仍由原游玩几何决定。
 
-BMS选定包`BlackLaneWidth`是与NormalLaneWidth同单位的0.25..4横向权重，缺失/非法回到已解析普通宽度，不继承canonical的新黑键权重。5K/7K/14K按每deck规范键序2/4/6识别黑键，不以palette颜色或当前显示位置识别；9K/PMS不应用。该参数不能改变场高、TimeRange、GN、判定或输入身份。静线参考比例与实际验证见[轨道记录](../../other/SKIN_SIMPLE_LANE_PROPORTIONS_20260913.md)。
+BMS选定包`BlackLaneWidth`是与NormalLaneWidth同单位的0.25..4横向权重，缺失/非法回到已解析普通宽度，不继承canonical的新黑键权重。5K/7K/14K按每deck规范键序2/4/6识别黑键，不以palette颜色或当前显示位置识别；9K/PMS不应用。该参数不能改变场高、TimeRange、GN、判定或输入身份。oms iidx style 参考比例与实际验证见[轨道记录](../../other/SKIN_SIMPLE_LANE_PROPORTIONS_20260913.md)。
 
 选定包可额外声明 `PlayfieldSideInset`（0..0.5、缺省0.05，仅5K/7K侧置）、`LaneSidePadding`（0..0.25、缺省0，每deck外框的左右内边距）和 `DualStageGap`（0..0.5，仅14K整体外框的中间空隙比例）。缺省/非法保留既有间距，显式0才取消双deck空隙；先分deck再收进内边距。全部由唯一solver写入同一neutral快照，保留外框、BGA避让及真实lane身份，不由renderer重新求几何或继承canonical的新声明。
 
@@ -474,7 +474,7 @@ BMS选定包`BlackLaneWidth`是与NormalLaneWidth同单位的0.25..4横向权重
 8b2. `fit/fill/stretch` 对完整只读合成画面执行留边、居中裁剪或拉伸。BMS timeline 的合成画布保持4:3，各层内部仍按原Fit合成；不能把裁剪合成画布宣称为自动去除素材自身或内部letterbox黑边。无timeline的静态背景按自身比例。旧式键图继续随真实Lift与滚动方向移动，独立键区转盘按比例居中；公共HUD避让保持。
 8b3. BGA native scene 池按实际窗口数保留。Global源在各窗口显示，显式BGA索引只显示在对应窗口；准备期按每个实际窗口投影累计节点/文字/效果面积及动画、绑定、状态赋值的source fanout。不得按首窗面积统一估算不同大小的窗口，也不把所有显式索引节点再次乘总窗数。零窗仍完整校验作者声明、所有者和资源，再省略专属装饰与其宿主。
 
-8b4. 在选中包的非 14K 桶设置 `BgaSidePanel: 1`，自动布局将 BGA 和信息带贴近读谱区并保持内容 `fit`。`BgaWidth`、`BgaHeight` 与 `BgaVerticalPosition` 仍作用于 BGA，显式 `BgaViewports` 优先。静线框体随窗口存在显示，无素材仍保留外框。
+8b4. 在选中包的非 14K 桶设置 `BgaSidePanel: 1`，自动布局将 BGA 和信息带贴近读谱区并保持内容 `fit`。`BgaWidth`、`BgaHeight` 与 `BgaVerticalPosition` 仍作用于 BGA，显式 `BgaViewports` 优先。oms iidx style 框体随窗口存在显示，无素材仍保留外框。
 9. playfield顶边默认贴屏幕顶边；`HitTargetVerticalOffset=0`时保持`scrollLengthRatio == 1`。皮肤改变视觉尺寸不得改变GN、判定窗口、scroll transform或input authority。BGA decode、content、timeline、seek、POOR/gimmick播放与唯一content authority继续归P1-L/引擎；C3只冻结最终只读viewport/rect，多个mirror viewport也只能引用同一content authority。
 10. package/current+layout+material+scene只作为一个immutable publication进入[C2 publication](#c2-current-revision与publication)的3m4～3m5；不得先发neutral后补adapter/material/scene，或先改provider再逐consumer Apply。
 11. fresh attach barrier、commit前detach、delayed/late child、跨revision holder、失败保exact A及provisional回收统一见[C2 publication](#c2-current-revision与publication)。renderer子树完成detach/dispose后才能释放publication retirement；不得以Skin开始Dispose、worker已join或画面已切B替代最后lease退出。
@@ -501,9 +501,9 @@ BMS选定包`BlackLaneWidth`是与NormalLaneWidth同单位的0.25..4横向权重
 
 3h. folder selection只允许authoritative Realm记录满足对应managed exact-owner或external exact service-owner声明，并完整通过resolver/native capture/factory合同。请求必须在update thread进入且在线程门通过前不得递增generation或取消既有pending；普通Realm `.osk`保留既有线程兼容。所有请求的generation bump、authoritative Realm重读与final pair commit必须串在共享coordinator边界内；capture/factory前后双重复核record/path/owner/freeze，final commit只能使用本Realm重新取得的`Live<SkinInfo>`。configured managed/external preparation保留typed startup completion与generic mutation epoch fresh retry；external只进入显式dropdown，不得进入random/next/previous或hotkey隐式候选。same-value selection仍为no-op；同 ID 新内容只允许 Settings 的“刷新皮肤”在扫描后经 current reload 进入 C2 协议。任何invalid/unregistered/owner drift、capture/factory异常、stale generation、mutation race、reentrant或scheduler fault均保留旧pair并回收provisional owner；shutdown先封门/推进generation/cancel，再join所有capture/waiter/completion worker，晚到callback只能no-op且诊断不得泄露路径。
 3i. committed skin selection bindable必须封闭binding graph：只能与同类guarded bindable建立受控同步，不得向普通`Bindable`、generic Dropdown或lease暴露可双向写入的提交面。全局current的UI镜像只从committed副本单向读取，变更经本地bindable和显式request surface；独立设置目标另按3i2。disabled/same-value请求不得启动capture，reentrant请求不得绕过precommit gate。
-3i1. `OsuSetting.SkinBms/SkinMania` 保留独立模式默认与旧全局值首次迁移；`SkinKeyOverrides`只存BMS5/7/9/14、mania实际支持键数的稀疏覆盖。缺失/删除的键数皮肤依次取模式默认、已验证静线，保留原指定ID供显示与恢复；模式默认的启动规范化仍沿原合同。Player在转换及Mod确定最终键数后、live root挂载前应用该scope；mania双舞台取总列数，BMS不把皿算入键数，不按IIDX作品特判。异步准备/取消/提交通过既有selection与C2 authority，取消和提交以单一claim决定胜者，失败保旧pair、不保存失败目标，也不把临时projection写回模式默认。同current快速成功也须废弃旧候选generation；已claim提交的observer重入只拒绝内层请求，不把已提交外层报失败。
+3i1. `OsuSetting.SkinBms/SkinMania` 保留独立模式默认与旧全局值首次迁移；`SkinKeyOverrides`只存BMS5/7/9/14、mania实际支持键数的稀疏覆盖。缺失/删除的键数皮肤依次取模式默认、已验证 oms iidx style，保留原指定ID供显示与恢复；模式默认的启动规范化仍沿原合同。Player在转换及Mod确定最终键数后、live root挂载前应用该scope；mania双舞台取总列数，BMS不把皿算入键数，不按IIDX作品特判。异步准备/取消/提交通过既有selection与C2 authority，取消和提交以单一claim决定胜者，失败保旧pair、不保存失败目标，也不把临时projection写回模式默认。同current快速成功也须废弃旧候选generation；已claim提交的observer重入只拒绝内层请求，不把已提交外层报失败。
 3i2. 设置浏览scope独立于玩法、谱面与current pair，以manager跟踪的只读prepared owner/精确revision lease展示单一卡片；切换设置目标、改偏好不发布全局选择。模式默认加紧凑键数选择器，皮肤选择与配置各自恢复继承，不能把选中同值误作清除。管理、重命名、导出、删除与editor都绑定卡片目标，可用操作直接展示，不置于默认折叠容器；全局搜索可命中可见删除入口。删除确认仅保留immutable ID/label，影响范围列出已配置用途。编辑器只在当前玩法/谱面兼容且无活跃游玩时打开，保存独立副本到发起scope，不暗切模式或谱面。卡片销毁取消自身读取并回收迟到owner，不取消已开始的durable mutation；空脚本与不可用操作按需隐藏。Workspace不重新挂入，后端恢复与安全拒绝保留。
-3i3. 内部保护fallback/rollback投影只更新旧全局兼容投影，不覆写用户的模式/键数选择；独立provenance只包共同helper的真实pair投影，不借较晚C1 SourceChanged deferral推断。当前键数皮肤删除后保留原指定ID，解析依次回模式默认/静线；失败回滚恢复exact原pair且偏好字节不变。恢复键数继承在准备或读取失败时仍可用，并取消迟到目标；不能要求坏目标先准备成功才允许恢复。
+3i3. 内部保护fallback/rollback投影只更新旧全局兼容投影，不覆写用户的模式/键数选择；独立provenance只包共同helper的真实pair投影，不借较晚C1 SourceChanged deferral推断。当前键数皮肤删除后保留原指定ID，解析依次回模式默认/oms iidx style；失败回滚恢复exact原pair且偏好字节不变。恢复键数继承在准备或读取失败时仍可用，并取消迟到目标；不能要求坏目标先准备成功才允许恢复。
 3i4. 设置页新建的tracked read worker使用独立只读coordinator入口，等待既有owner真正释放后取得普通short scope；异步mutation持有的线程ID不能把后来复用该pool线程的独立读取误判成重入。该入口不得在逻辑上已持有scope时调用，不授予filesystem权限；原mutation/selection/同步嵌套保护不变。取得scope后fresh重读目标，已移除或DeletePending以typed不可用异常返回；卡片仅对该状态或删除成功刷新update Realm视图并重新解析继承，不保存已删除目标或重试一般准备故障；旧删除完成不得取消正在准备的另一个新目标。目标发布先禁用，管理按钮延后启用至新Value发布之后，不能读取已hard-remove的旧行。
 3j. folder原位editor/export/旧rename/delete/undelete/file add-delete-replace/update-import/external-edit等通用Realm/package入口继续冻结。任何通用mutation即使经base/interface dispatch也必须在真正Realm事务内按ID重新获取authoritative记录后再判定；调用方传入的detached、stale或同ID伪造`SkinInfo`字段永远不能授权，旧importer也必须在清空文件前于同一事务复核。原 Skin Editor 可通过独立非 current Realm 草稿编辑既有组件布局、属性和图片；复制须读取固定 revision 的完整资源，保存不修改 published owner 或源目录，关闭后只在原 revision/模式未改变且参与者允许时正常选择副本。原 current/folder 通用 mutation 防护不放开，完整 scene/script 图形编辑不在恢复范围。`ExternalEditOverlay`、manager/importer的external-edit和update-import在mount/store/current pair变化前稳定拒绝，base/interface dispatch也不得绕过。directory-only rename与fixed-source staged import只能由本线专用operation消费既有authority/coordinator/journal/recovery；managed delete只能由fresh record-ID `CanDelete(Guid)`与manager-owned `DeleteSkinAsync(Guid)`消费，旧`CanModify/Delete`不得解冻。设置页移除 Folder Skin Workspace 和外部注册入口，既有记录及后端恢复保护保留；设置卡片的删除按钮使用显式目标，复用同一确认语义和专用surface；共享确认面只接record ID与immutable display label，不接`Skin`、`Live<SkinInfo>`、path或authority proof。保留但未挂入设置的 Workspace 行仍只持 committed ID/label/kind/capability hint并由manager fresh重读；Workspace不提供Reload，三源current reload只能从Settings唯一入口触发。
 3k. Workspace records与journal support inspection属于manager-owned只读worker：它们可并发且不得占用mutation slot，但必须在同一shutdown封门下登记、取消、观察并同步join，确保Realm/native authority释放前无晚到读取；UI关闭只取消自身刷新lifetime，不得取消已开始的durable mutation。managed Open的row capability只是hint，执行时必须在初始与final Realm view都fresh证明record字段、owner、freeze及normalized path唯一；重复同路径声明一律不得把path交给host。
@@ -614,7 +614,7 @@ BMS选定包`BlackLaneWidth`是与NormalLaneWidth同单位的0.25..4横向权重
 
 用户对作品整体动画、美术安排或精细度的明确否定是产品修改依据，不能降格为“尚未观察”，也不能被可导入、渲染链/自动检查通过或历史 campaign 关闭记录抵消。总体反馈不自动提供特定玩法、键数、分辨率、设备或矩阵单项结果；未证实项继续未签收，不凭它为另一款皮肤签收或推断具体实现根因。当前状态和修改时机分别由 STATUS/PLAN 维护；用户明确结束本轮时只完成获准收尾，不借未达质量目标越过停止边界继续开发。
 
-1. 验证按实际改动面分层：仅改BMS ruleset组件且未触碰shared skin、mania compatibility或fallback authority时，至少覆盖用户package、Provide/Inherit/Suppress、BMS relevant/full与Release；修改shared skin、mania compatibility、scene/event或fallback authority时，必须追加core skin focused、mania relevant/full、BMS relevant/full与Release。C4还必须覆盖shared codec/catalog/resolver、三源exact material，C5还必须覆盖scene codec/runtime、event Snapshot/Reset、全部适用slot与revision并发矩阵；C6追加真实source/CLI bytecode作者包、Settings授权/拒绝/撤销/重启、版本失效、暂停及并发授权、预算熔断、三源无host整包验证与备份数据根G1。C7 的静线、SimpleTou、第三方缺件、canonical完整性/工作副本恢复、旧journal和保护记录迁移、真实设置导出、portable/custom-root/覆盖更新均属于自动gate；实际结论见STATUS，原人工签收门前仍保留`OmsSkin`隔离对照。
+1. 验证按实际改动面分层：仅改BMS ruleset组件且未触碰shared skin、mania compatibility或fallback authority时，至少覆盖用户package、Provide/Inherit/Suppress、BMS relevant/full与Release；修改shared skin、mania compatibility、scene/event或fallback authority时，必须追加core skin focused、mania relevant/full、BMS relevant/full与Release。C4还必须覆盖shared codec/catalog/resolver、三源exact material，C5还必须覆盖scene codec/runtime、event Snapshot/Reset、全部适用slot与revision并发矩阵；C6追加真实source/CLI bytecode作者包、Settings授权/拒绝/撤销/重启、版本失效、暂停及并发授权、预算熔断、三源无host整包验证与备份数据根G1。C7 的 oms iidx style、SimpleTou、第三方缺件、canonical完整性/工作副本恢复、旧journal和保护记录迁移、真实设置导出、portable/custom-root/覆盖更新均属于自动gate；实际结论见STATUS，原人工签收门前仍保留`OmsSkin`隔离对照。
 2. parser/type assertion 不能替代真实 `SkinManager`、选择链、folder authority、event order 和生产 host 测试。进入画面必须另有真实 `OsuGame` → `PlayerLoader` → 普通 Player/自动演示的回归：宿主不得预先缓存具体 ruleset config；需要玩法配置的 layout preparer（如 mania 方向）从游戏的 `IRulesetConfigCache` 读取与实际 renderer 相同的最终配置，不能依赖后加载的 drawable 子树；BMS 外观样式只取选定包声明与该包配置覆盖。以非默认样式/方向验证进入、重试、退出及 live reload 拒绝；`OsuTestScene.CreateRuleset()` 自动注入的 `DrawableRulesetDependencies` 不能充当这一入口证据。
 3. layout最低矩阵：P1-K decode/override→converter→manager/layout owner→真实renderer；5K/7K × P1/P2/CenterP1/CenterP2、9K BMS、9K PMS、14K及mania single/dual。每格覆盖stable identity、explicit logical/visual/global/group-local index、lane order/bounds/scratch/deck/centre gap、BGA viewport、gauge/combo/HUD safe slot、aspect/DPI/safe-area、逐字段fallback、mod后LaneId与时序不变，并证明全部production consumer持同一snapshot reference。
 4. sandbox 最低矩阵：权限拒绝、无限循环、内存/节点超限、异常熔断、replay determinism、seek/retry/pause/reload 和 profiler。

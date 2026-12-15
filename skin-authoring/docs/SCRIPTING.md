@@ -94,7 +94,7 @@ halt
 
 ## 进阶：记住最近几次击打
 
-[Reference Study](examples/reference-study/README.md)给出完整制作命令。复制静线后替换清单、场景和脚本，图片仍来自完整模板。脚本在事件40时增加heap中的近期判定数（最多8），每个tick乘0.9衰减，再计算：
+[Reference Study](examples/reference-study/README.md)给出完整制作命令。复制 oms iidx style 后替换清单、场景和脚本，图片仍来自完整模板。脚本在事件40时增加heap中的近期判定数（最多8），每个tick乘0.9衰减，再计算：
 
 ```text
 缩放 = 1 + 近期判定数 × 0.05 + 当前血量 × 0.15

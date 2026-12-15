@@ -5,7 +5,7 @@
 
 ## 子线目标
 
-交付mania/BMS共用公开作者路径的Windows-only、离线优先Skin V1；静线和 SimpleTou 均同包支持两玩法，使用与第三方相同的文件、配置和公开演出能力。当前实现与已完成工程结果只在STATUS维护，不重复开发。
+交付 Windows 离线优先的 Skin V1。oms iidx style 和 SimpleTou 均同包支持 BMS 和 mania，共用第三方作者的文件、配置与演出接口。
 
 ## IIDX 历代皮肤作品
 
@@ -74,11 +74,11 @@ P1-A拥有浏览产品面，P1-H/P1-K提供谱库及导入合同；两源授权�
 
 ## 当前执行门与冻结输入
 
-验收静线和 SimpleTou 的安装原件、工作副本恢复、各玩法首次默认、按键数保存、静线保底和用户包保全。当前素材及两款作品的最近验证见 [STATUS](DEVELOPMENT_STATUS.md#当前产品能力与剩余门)。complex 仅作历史参考。编辑器仍限原组件布局。BGA 作者窗口、游戏持有的播放会话和手册沿用 2026-09-30 起的已有实现。
+按[当前状态](DEVELOPMENT_STATUS.md#当前产品能力与剩余门)核对两款内置原件、工作副本恢复、分玩法默认、按键数保存、缺件补齐和用户包保全。complex 仅作历史参考。编辑器仍限原组件布局。BGA 作者窗口、游戏持有的播放会话和手册沿用 2026-09-30 起的已有实现。
 
-## 静线当前迭代验收与后续
+## oms iidx style 验收
 
-2026-11-27 恢复静线外观打磨，后续素材变化见[静线作者源](../../../skin-authoring/sources/oms-simple/README.md)。以下事项留待正式验收或具体反馈，不自行启动新的作品改动。
+2026-11-27 恢复外观打磨，当前素材见[作者源](../../../skin-authoring/sources/oms-simple/README.md)。仅在正式验收或收到具体反馈时推进。
 
 - 用完整歌曲核对黑白/皿轨比例与note边界、14K第二侧键序、小窗口判定/连击、键区/血槽/仪表衔接；维持旧包等宽兼容和横向布局不改变滚动时间。旧版比例测量见[9 月轨道记录](../../other/SKIN_SIMPLE_LANE_PROPORTIONS_20260913.md)。
 - 核对曲名和多表归类截断、作者标级独立性、实时判定读数、BPM变速与HiSpeed、不同宽高比/单双舞台。9 月的[信息区记录](../../other/SKIN_SIMPLE_INFORMATION_20260913.md)仅说明当时的数据接入。
@@ -101,9 +101,9 @@ P1-A拥有浏览产品面，P1-H/P1-K提供谱库及导入合同；两源授权�
 
 ### `C7` canonical双包、Authoring Kit与自动release收口
 
-标题沿用原 campaign 任务名，原两款为静线和星轨。当前交付静线和 SimpleTou，原 C7 证据保留其当时的范围。映射：`SV1-7`并汇总`SV1-1`～`SV1-7`。
+原 C7 只验了 `oms-simple` 和星轨。当前交付 oms iidx style 和 SimpleTou。`SV1-7` 汇总 `SV1-1`～`SV1-7`。
 
-**作品验收**覆盖静线、SimpleTou 的两种玩法与公开作者链。核对按玩法选择的首次默认、升级后的已存选择及静线最终保底。SimpleTou 独立适配原作，重点核对各键数的读谱、短键和长条、按键反馈、皿轨及双舞台。作者从随包源文件完成修改、检查、打包、导入和游玩验证。
+**作品验收**覆盖 oms iidx style、SimpleTou 的两种玩法与公开作者链。核对按玩法选择的首次默认、升级后的已存选择及 oms iidx style 最终保底。SimpleTou 独立适配原作，重点核对各键数的读谱、短键和长条、按键反馈、皿轨及双舞台。作者从随包源文件完成修改、检查、打包、导入和游玩验证。
 
 **已完成工程输入：** canonical接管、作者/安装/更新链及手册练习分别取[C7证据](../../other/SKIN_SYSTEM_C7_VALIDATION_20260909.md)与[作者能力记录](../../other/BGA_SKIN_AUTHORING_20260930.md)，恢复后不重复开发。旧双包、较早安装包与[WORKSHOP](../../../skin-authoring/docs/WORKSHOP.md)只保留各自历史身份，不能签收后续运行时或作者源改动；最终发行复验归[P1-F](../P1-F/DEVELOPMENT_STATUS.md)。
 
@@ -133,6 +133,6 @@ P1-A拥有浏览产品面，P1-H/P1-K提供谱库及导入合同；两源授权�
 
 目录管理变更同时覆盖真实设置卡片和独立保留组件的后端安全合同。异步选择夹具须等前一请求的目标与当前owner实际提交，再发同值重选，保留same-ID no-op；不得用固定等待或改变选择语义掩盖竞态。删除回落/重入、失败恢复及外来节点保护按实际路径复验，历史红绿只取[收尾记录](CHANGELOG.md#2026-10-20选曲与皮肤遗留软件问题收尾)。
 
-基础改动面验收按[主线矩阵](../../mainline/DEVELOPMENT_PLAN.md#改动验收矩阵)，皮肤专项宽测、真实caller/consumer矩阵及精确失败比较按[测试与发布约束](TECHNICAL_CONSTRAINTS.md#测试与发布约束)。G1另覆盖importer/scanner/containment/selection与备份根重启删改；layout另覆盖topology/BGA、keymode/style/宽高比/DPI/逐轨；scene/script、两款内置与第三方输入按上方C6/C7门验收，原静线/星轨双包结果只保留历史身份，不能只用局部focused替代。
+基础改动面验收按[主线矩阵](../../mainline/DEVELOPMENT_PLAN.md#改动验收矩阵)，皮肤专项宽测、真实caller/consumer矩阵及精确失败比较按[测试与发布约束](TECHNICAL_CONSTRAINTS.md#测试与发布约束)。G1另覆盖importer/scanner/containment/selection与备份根重启删改；layout另覆盖topology/BGA、keymode/style/宽高比/DPI/逐轨；scene/script、两款内置与第三方输入按上方C6/C7门验收，原 `oms-simple` 与星轨的验收结果仅供回查，不能只用局部focused替代。
 
-.osk/[Mania]/[Bms]、nullable ISkin 与普通选择链继续保持；当前必要缺件由普通简洁包补齐，作者明确关闭的可选内容保持关闭。旧程序化实现仅作隔离历史合同与人工对照，不能因检查适配或发行故障重新接入默认外观。旧F/G术语只用于历史检索，当前执行只按本页C6/C7门，SV1编号仅表示能力依赖。
+.osk/[Mania]/[Bms]、nullable ISkin 与普通选择链继续保持；缺少的必要部件由内置包补齐，作者明确关闭的可选内容保持关闭。旧程序化实现仅作隔离历史合同与人工对照，不能因检查适配或发行故障重新接入默认外观。旧F/G术语只用于历史检索，当前执行只按本页C6/C7门，SV1编号仅表示能力依赖。

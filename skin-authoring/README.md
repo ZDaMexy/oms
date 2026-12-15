@@ -30,17 +30,17 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Author.ps1 -Action imp
 
 把工具提示的**导入副本**拖入 OMS，在设置 → 皮肤分别选择 BMS 与 osu!mania 的皮肤。只改图片、INI、场景或脚本时直接 `check → import`；`generate` 会按配方重新生成文件，会覆盖手写改动。
 
-静线成品的 `sources/oms-simple/notes/` 是自包含作者素材。Beam 和长条图序列取自随包的 SimpleTou。音符和端头在 `notes/art/` 内沿用 SimpleTou 图形，`notes/content.json` 选择四档高度，直接编辑这些文件后执行 `check`。同名的 `notes/` 根目录音符和端头图片为不使用场景时的标准尺寸素材。
+oms iidx style 的 `sources/oms-simple/notes/` 是自包含作者素材。Beam 和长条图序列取自随包的 SimpleTou。音符和端头在 `notes/art/` 内沿用 SimpleTou 图形，`notes/content.json` 选择四档高度，直接编辑这些文件后执行 `check`。同名的 `notes/` 根目录音符和端头图片为不使用场景时的标准尺寸素材。
 
 反复修改可使用设置中的“打开皮肤文件夹”，把作品放入 `chartskin/<作品名>/`，退出游玩/预览后点“刷新皮肤”。不需要注册外部目录，没有自动文件监视或游玩中重载。原组件编辑器可保存独立副本，完整场景与脚本仍在文件中编辑。
 
 ## 文件去哪里找
 
-静线和 SimpleTou 都支持 BMS、PMS 和 osu!mania。可按玩法或键数选择，升级时保留已有选择。修改作者源后用 `check` 检查，再用 `pack` 打包。
+oms iidx style 和 SimpleTou 都支持 BMS、PMS 和 osu!mania。可按玩法或键数选择，升级时保留已有选择。修改作者源后用 `check` 检查，再用 `pack` 打包。
 
 | 路径 | 内容 |
 | --- | --- |
-| `sources/oms-simple/` | 静线的作者源。BMS 和 PMS 首次默认选用静线，所有玩法缺少必要部件时由静线补齐 |
+| `sources/oms-simple/` | [oms iidx style](sources/oms-simple/README.md) 的作者源。BMS 和 PMS 首次默认使用这款皮肤，各玩法缺少的必要部件也由它补齐 |
 | `sources/oms-simpletou/` | SimpleTou 的作者源。osu!mania 首次默认选用 SimpleTou |
 | `sources/aurora-study/` | 完整改色范例；过程见[演练](docs/WORKSHOP.md) |
 | `docs/examples/` | 带操作步骤和预期效果的学习文件；按各自 README 使用 |
@@ -48,7 +48,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Author.ps1 -Action imp
 | `bin/SkinAuthoring.exe` | 发行套件自带的工具 |
 | `dist/` | 普通导入用的 `.osk` 示例。保留作者源文件，更新示例时用 `pack` 生成包，并将该包的 SHA-256 写入同名 `.sha256` 文件 |
 
-仓库中的 `sources/oms-complex/` 和旧包仅保留历史参考，不随当前套件发行。静线素材与许可见[素材说明](docs/SIMPLE_ARTWORK.md)；原创素材、配方与文档按仓库 MIT 许可发布。
+仓库中的 `sources/oms-complex/` 和旧包仅保留历史参考，不随当前套件发行。oms iidx style 素材与许可见[素材说明](docs/SIMPLE_ARTWORK.md)；原创素材、配方与文档按仓库 MIT 许可发布。
 
 ## 仓库开发者
 
@@ -59,4 +59,4 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Author.ps1 -Action imp
 dotnet build tools/SkinAuthoring -c Release
 ```
 
-此开发存储入口不属于发行套件。普通作者直接使用附带工具即可。游戏正常 build/run/publish 会从静线与 SimpleTou 的作者源准备两套内置包；不需要为了制作自己的作品覆盖安装原件或运行构建脚本。开发验证状态在源码仓库 `doc_md/subline/P1-A/` 维护，不是制作套件的使用前提。
+此开发存储入口不属于发行套件。普通作者直接使用附带工具即可。游戏正常 build/run/publish 会从 oms iidx style 与 SimpleTou 的作者源准备两套内置包；不需要为了制作自己的作品覆盖安装原件或运行构建脚本。开发验证状态在源码仓库 `doc_md/subline/P1-A/` 维护，不是制作套件的使用前提。

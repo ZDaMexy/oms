@@ -1,6 +1,6 @@
 # 从零做出第一款皮肤
 
-目标：做出一份有自己名字和配色的完整 BMS / mania 皮肤，在游戏内使用，并能继续修改和分享。先从静线复制，音符、长条、键帽、舞台和声音都已配好；不用先学完整 JSON。
+目标：做出一份有自己名字和配色的完整 BMS / mania 皮肤，在游戏内使用，并能继续修改和分享。先从 oms iidx style 复制，音符、长条、键帽、舞台和声音都已配好；不用先学完整 JSON。
 
 ## 1. 准备一个自己的目录
 
@@ -35,7 +35,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Author.ps1 -Action new
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Author.ps1 -Action generate -Source .\work\my-skin
 ```
 
-静线的新名字和作者会写入 `skin.ini`。修改 `bmsAccent` 或 `maniaAccent` 会分别重绘对应玩法的键面、仪表和舞台配色。生成后的普通音符与长条仍可在游戏中调节大小。
+新作品的名称和作者会写入 `skin.ini`。修改 `bmsAccent` 或 `maniaAccent` 会分别重绘对应玩法的键面、仪表和舞台配色。生成后的普通音符与长条仍可在游戏中调节大小。
 
 从 SimpleTou 的原作图片起步，可在 `new` 命令中加 `-Source .\sources\oms-simpletou`。新作品保留原有图片、布局和作者署名。它没有 `author.json` 配方，直接编辑副本后执行 `check` 和 `pack`。
 
@@ -43,7 +43,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Author.ps1 -Action gen
 
 ## 3. 替换第一张图片
 
-打开 `notes/art/note-white.png`，在图片编辑器里改色并另存为同名 PNG。它是静线四档大小共用的白键短音符，原图为 256×120。先改颜色，进入 BMS 和 mania 确认结果，再调整厚度和透明边缘。
+打开 `notes/art/note-white.png`，在图片编辑器里改色并另存为同名 PNG。它是 oms iidx style 四档大小共用的白键短音符，原图为 256×120。先改颜色，进入 BMS 和 mania 确认结果，再调整厚度和透明边缘。
 
 同色长条头、尾采用 `notes/art/head-white.png` 和 `notes/art/tail-white.png`。长条身体采用 `notes/body-white-0.png` 起的连续编号帧。具体文件和字段见[逐字段参考](REFERENCE.md)与模板 `skin.ini`。
 

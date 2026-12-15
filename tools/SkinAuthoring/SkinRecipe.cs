@@ -25,9 +25,7 @@ namespace SkinAuthoring
             Directory.CreateDirectory(root);
             Rgba32 background = colour(profile.Background);
             Rgba32 highlight = colour(profile.Highlight);
-            // Older compact recipes have their own per-ruleset notes. The current Still template supplies its
-            // note artwork and size options through a shared author content catalogue.
-            bool catalogNotes = profile.CompactLayout && File.Exists(Path.Combine(root, "notes", "content.json"));
+            bool catalogNotes = profile.UsesNoteCatalog(root);
             foreach (string ruleset in new[] { "bms", "mania" })
             {
                 bool bms = ruleset == "bms";
@@ -110,7 +108,7 @@ namespace SkinAuthoring
         }
 
         private static Stream openStillSource(string name) => typeof(SkinRecipe).Assembly.GetManifestResourceStream("Still." + name)
-                                                             ?? throw new InvalidDataException("缺少静线配方素材：" + name);
+                                                             ?? throw new InvalidDataException("缺少 oms iidx style 配方素材：" + name);
 
         internal static string SetGeneralMetadata(string ini, string name, string? author = null)
         {

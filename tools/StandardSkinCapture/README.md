@@ -71,7 +71,7 @@ BMS 支持 5/7/14K，mania 支持 5/6/7/8/14/16K；单舞台使用 `p1/p2`，14/
 
 数值配置按实际数值核对，保留浮点档位归一化允许的舍入误差，不把`0.7`与其G17保存串不同误判为未应用。预览预期可见的读谱图还核对两条原生预览音符已有实际纹理、至少一条进入当前实际视口，并记录各音符可见纹理数与屏幕矩形；侧窗和原生音轨预览都不能只凭父对象active或phase变化证明可见。
 
-常规全连取景要求包提供 `gameplay.complete` 触发的录制动画，且全连至少 300 毫秒后仍有可见的纹理片段。沿自然时钟输出 `full-combo-outro.png`、游玩状态与 `full-combo-observation.json`，随后进入 Results。全程不跳转、不暂停、不改透明度。静线和 SimpleTou 未声明这段动画。检查它们的普通导入和演奏请走[作者包取景入口](../../doc_md/subline/P1-A/CHANGELOG.md#2026-12-15-作者示例与内置包)。
+常规全连取景要求包提供 `gameplay.complete` 触发的录制动画，且全连至少 300 毫秒后仍有可见的纹理片段。沿自然时钟输出 `full-combo-outro.png`、游玩状态与 `full-combo-observation.json`，随后进入 Results。全程不跳转、不暂停、不改透明度。oms iidx style 和 SimpleTou 未声明这段动画。检查它们的普通导入和演奏请走[作者包取景入口](../../doc_md/subline/P1-A/CHANGELOG.md#2026-12-15-作者示例与内置包)。
 
 `chart.json` 的 `rawWrapperObjects` 是转换前包装对象数，BMS 解码包装在此阶段为零；实际 Player 转换后的 `convertedHitObjects` 单独写入 `player-chart.json` 并要求大于零。该回执另记实际 Mods、曲目元数据、原生 BMS 长条模式及每条长条的模式；捕获要求原生模式符合请求、没有 NoFail，并在普通 Results 确认真正通过。异常日志保留异常链中键名明确的有限数值 `Data`，便于核对引擎给出的场景预算计数，不改变引擎限制。
 

@@ -628,7 +628,7 @@ namespace SkinAuthoring
 
     internal sealed class AuthorProfile
     {
-        public string Name { get; set; } = "OMS Simple";
+        public string Name { get; set; } = "oms iidx style";
         public string Author { get; set; } = "OMS contributors";
         public bool Complex { get; set; }
         public bool CompactLayout { get; set; }
@@ -636,5 +636,8 @@ namespace SkinAuthoring
         public string ManiaAccent { get; set; } = "b7a3ff";
         public string Highlight { get; set; } = "f3ca78";
         public string Background { get; set; } = "0b1019";
+
+        // Older compact recipes keep their notes in each ruleset's directory.
+        public bool UsesNoteCatalog(string root) => CompactLayout && File.Exists(Path.Combine(root, "notes", "content.json"));
     }
 }

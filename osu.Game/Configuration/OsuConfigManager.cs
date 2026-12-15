@@ -575,7 +575,7 @@ namespace osu.Game.Configuration
         DashboardDisplayStyle,
 
         /// <summary>
-        /// Skin default for the BMS ruleset. At startup an empty value migrates the saved global choice or uses Still.
+        /// Skin default for the BMS ruleset. At startup an empty value migrates the saved global choice or uses oms iidx style.
         /// </summary>
         SkinBms,
 

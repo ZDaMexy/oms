@@ -1,6 +1,6 @@
 # Aurora Study · 作者演练
 
-这是用作者套件从完整静线模板实际制作的独立作品，BMS 改为薄荷绿色，mania 改为杏色，特殊键使用浅柠檬色。名字、作者和色彩均在 author.json 中编辑，然后通过 generate、check、pack 完成普通 .osk。
+这是用作者套件从完整的 `oms-simple` 模板制作的独立作品，BMS 改为薄荷绿色，mania 改为杏色，特殊键使用浅柠檬色。名字、作者和色彩均在 author.json 中编辑，然后通过 generate、check、pack 完成普通 .osk。
 
 制作过程中不修改游戏源码、不读取隐藏素材，也不取得安装原件的特殊权限。作品仍含 BMS 全部支持键数和样式、mania 单双舞台完整素材，可由任何作者使用同一入口继续修改。
 

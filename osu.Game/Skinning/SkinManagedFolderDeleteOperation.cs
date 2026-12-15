@@ -522,8 +522,15 @@ namespace osu.Game.Skinning
                                           StringComparison.OrdinalIgnoreCase));
 
         internal static bool IsExactProtectedFallbackRecord(SkinInfo? record)
-            => IsExactProtectedRecord(record, OmsSkin.CreateInfo())
-               || IsExactProtectedRecord(record, CanonicalSkinPackage.CreateInfo());
+        {
+            SkinInfo canonical = CanonicalSkinPackage.CreateInfo();
+            if (IsExactProtectedRecord(record, canonical) || IsExactProtectedRecord(record, OmsSkin.CreateInfo()))
+                return true;
+
+            // Startup recovers outstanding operations before updating the installed skin's display name.
+            canonical.Name = "OMS 简洁";
+            return IsExactProtectedRecord(record, canonical);
+        }
 
         internal static bool IsExactProtectedRecord(SkinInfo? record, SkinInfo expected)
         {

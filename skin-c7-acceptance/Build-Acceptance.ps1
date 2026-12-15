@@ -107,4 +107,4 @@ $facts = [ordered]@{ CreatedUtc = [DateTime]::UtcNow.ToString('O'); VisualAccept
 if ($releaseManifest.PSObject.Properties.Name -contains 'Build') { $facts.ReleaseBuild = $releaseManifest.Build }
 [IO.File]::WriteAllText((Join-Path $outputRoot 'build-evidence.json'), ($facts | ConvertTo-Json), [Text.UTF8Encoding]::new($true))
 Write-Host "人工验收包已生成：$outputRoot"
-Write-Host '运行 Start-Acceptance.ps1 打开隔离便携副本，默认皮肤为静线，可在设置中选择 SimpleTou。体验普通作者包时从 import-copies 导入。'
+Write-Host '运行 Start-Acceptance.ps1 打开隔离便携副本，BMS 和 PMS 首次默认使用 oms iidx style，osu!mania 首次默认使用 SimpleTou。体验普通作者包时从 import-copies 导入。'

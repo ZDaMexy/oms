@@ -1,6 +1,6 @@
 # 内置双皮肤随构建更新（2026-09-12）
 
-2026-09-12 验证的两套内置为静线与星轨。星轨后来退役，当前构建使用静线与 SimpleTou，见[作者示例与内置包](../subline/P1-A/CHANGELOG.md#2026-12-15-作者示例与内置包)。构建输入仍是 `skin-authoring/sources/` 中的作者文件。修改素材、配置或场景后，下一次正常开发启动、build 或 publish 自动生成包与配对摘要，无需先更新 `dist/`。
+2026-09-12 验证的两套内置为 `oms-simple` 与星轨。星轨后来退役，当前构建使用 oms iidx style 与 SimpleTou，见[作者示例与内置包](../subline/P1-A/CHANGELOG.md#2026-12-15-作者示例与内置包)。构建输入仍是 `skin-authoring/sources/` 中的作者文件。修改素材、配置或场景后，下一次正常开发启动、build 或 publish 自动生成包与配对摘要，无需先更新 `dist/`。
 
 ## 构建边界
 

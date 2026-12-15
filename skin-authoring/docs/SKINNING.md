@@ -10,7 +10,7 @@ OMS 皮肤可以改变 **BMS 与 osu!mania 的游玩画面**：音符、长条�
 | [内容目录与大型备选库](REFERENCE.md#按选项组合内容) | 同一皮肤组合框体和部件，只准备冻结选择，旧包保持原路径 |
 | [记录动画与辅助屏](REFERENCE.md#记录动画) | 保留复杂源几何和逐帧数据；辅助屏与主BGA分别承载 |
 | [显式舞台与留空位置](REFERENCE.md#显式舞台与留空位置) | 给真实轨道指定位置、预留空槽；未声明的皮肤仍用原有布局 |
-| [第一次制作](START_HERE.md) | 从静线复制，改名字/配色，检查、导入、刷新 |
+| [第一次制作](START_HERE.md) | 从 oms iidx style 复制，改名字/配色，检查、导入、刷新 |
 | [按画面元素查文件](#3-按画面元素查找文件) | 实际位置、素材、尺寸起点、动画与注意事项 |
 | [布局和玩法差异](#5-布局与-bmsmania-差异) | 轨宽、键盘、HUD、BGA、多舞台 |
 | [场景动画与信息](#6-从图片到动画和实时信息) | 节点、轨迹、绑定、状态机、变体、模板 |
@@ -28,7 +28,7 @@ OMS 皮肤可以改变 **BMS 与 osu!mania 的游玩画面**：音符、长条�
 | 根据最近数次击打、随机种子、多个数值组合演出 | `oms-script 1` 数值脚本 | 是，玩家可拒绝或撤销 |
 | 拖动已有可编辑组件、改属性和图片 | 游戏原组件布局编辑器，保存独立副本 | 否；该编辑器不直接编辑完整 scene/script |
 
-皮肤只改变表现：不能改输入、判定、计分、音符到达时刻、谱面键音、BGA内容或播放时钟。脚本不是 Lua/JavaScript，不运行系统程序。新作品从[静线作者源](../sources/oms-simple/)复制最方便；静线也是缺失必要部件时的默认外观。
+皮肤只改变表现：不能改输入、判定、计分、音符到达时刻、谱面键音、BGA内容或播放时钟。脚本不是 Lua/JavaScript，不运行系统程序。新作品从[oms iidx style 作者源](../sources/oms-simple/)复制最方便；oms iidx style 也是缺失必要部件时的默认外观。
 
 ## 2. 皮肤包结构
 
@@ -51,13 +51,13 @@ my-skin/
 
 ## 3. 按画面元素查找文件
 
-下图是**静线的原样游戏截图**（2026-09-13，合成7K，保留测试边栏，无BGA媒体），用来辨认位置，不表示本轮重新拍摄或所有尺寸都已验收。右上是曲目资料，右中是BGA区域，右下是判定统计/BPM，左侧为落键区、控制台和血槽。
+下图是**oms iidx style 的原样游戏截图**（2026-09-13，合成7K，保留测试边栏，无BGA媒体），用来辨认位置，不表示本轮重新拍摄或所有尺寸都已验收。右上是曲目资料，右中是BGA区域，右下是判定统计/BPM，左侧为落键区、控制台和血槽。
 
-![静线原样游戏截图](images/17-simple-lane-proportions-runtime.png)
+![oms iidx style 原样游戏截图](images/17-simple-lane-proportions-runtime.png)
 
-另有[素材拼合预览](../dist/oms-simple-preview.png)，它是作者工具绘制的示意图，**不是游戏截图**。原始PNG均可在[静线源目录](../sources/oms-simple/)查看。下表的尺寸是当前真实文件的宽×高，适合作为修改起点，不是引擎要求或所有皮肤的统一推荐尺寸。
+另有[素材拼合预览](../dist/oms-simple-preview.png)，它是作者工具绘制的示意图，**不是游戏截图**。原始PNG均可在[oms iidx style 源目录](../sources/oms-simple/)查看。下表的尺寸是当前真实文件的宽×高，适合作为修改起点，不是引擎要求或所有皮肤的统一推荐尺寸。
 
-| 玩家看到的元素 | 静线实际素材 / 起始尺寸 | 配置或公开部件 | 动画、缩放与定位 |
+| 玩家看到的元素 | oms iidx style 实际素材 / 起始尺寸 | 配置或公开部件 | 动画、缩放与定位 |
 | --- | --- | --- | --- |
 | 普通短音符 | `bms/note-white.png`、`note-accent.png`；128×24；mania同类也为128×24 | `NoteImage{lane}` / `object.note` | 支持连续编号帧；按车道宽度显示，过多透明边会使可见音符显得细窄 |
 | 长条头与尾 | `head-white.png`、`tail-white.png`；128×24 | `NoteImage{lane}H/T` / `object.long-note.head/tail` | 各自独立图或编号帧；尾部可显式关闭，头不能关闭 |
@@ -144,7 +144,7 @@ hud.text: resource Provide "scene/white"
 | `HitTargetHeight / HitTargetBarHeight / HitTargetLineHeight` | 区域1～128，条/线0.5～区域高度；是布局尺寸，不能更改实际判定偏移 |
 | `HitTargetGlowRadius / BarLineHeight` | 0～96 / 0.5～32 |
 
-空间不足时布局会同时处理键区、血条和信息区的避让，不能把一个比例当作最终像素保证。上述三个新增宽度字段只取选定包对应键数块，不继承静线的布局；均要求有限数，非法值会产生对应诊断并使用表中缺省行为。比如每侧外框宽400像素且 `LaneSidePadding: 0.01` 时，两边各留4像素，轨道内容宽392像素；`DualStageGap` 先划分两deck，再分别应用内边距。输入身份、滚动时间和BGA内容时钟仍由游戏控制。`HitTargetVerticalOffset` 不是公开INI字段。实际默认值和更多说明见[参考](REFERENCE.md#真实车道布局与-ini)。
+空间不足时布局会同时处理键区、血条和信息区的避让，不能把一个比例当作最终像素保证。上述三个新增宽度字段只取选定包对应键数块，不继承 oms iidx style 的布局；均要求有限数，非法值会产生对应诊断并使用表中缺省行为。比如每侧外框宽400像素且 `LaneSidePadding: 0.01` 时，两边各留4像素，轨道内容宽392像素；`DualStageGap` 先划分两deck，再分别应用内边距。输入身份、滚动时间和BGA内容时钟仍由游戏控制。`HitTargetVerticalOffset` 不是公开INI字段。实际默认值和更多说明见[参考](REFERENCE.md#真实车道布局与-ini)。
 
 mania沿对应 `[Mania] Keys` 块的 `ColumnWidth`、`ColumnSpacing`、`HitPosition` 等兼容设置；数组项数须匹配该块。不能把它们复制进 `[Bms]` 期待生效。当前原生mania谱面的产品入口最高18K；内部目录上限或模板组合不等于20K谱面可用。
 
@@ -278,7 +278,7 @@ variants接受 `object.state / object.long-note-mode / object.long-note-appearan
 
 先做[First Scene](examples/first-scene/README.md)：它是可以直接检查和打包的独立小包，只用一张白色PNG，展示分数绑定、进度、运行状态、循环旋转和可选血量缩放。README列出每个node id、预期效果、修改练习和一个应被拒绝的坏字段。
 
-再做[Reference Study](examples/reference-study/README.md)：先复制完整静线，再覆盖三个完整文件，保留音符等全部基础素材。它增加判定换图、模板实例、最近击打与血量的组合，分别展示“当前事实”和“有限历史”。不要直接把只有三个文件的目录打成皮肤，也不要用`generate`覆盖已经手写的练习。
+再做[Reference Study](examples/reference-study/README.md)：先复制完整 oms iidx style，再覆盖三个完整文件，保留音符等全部基础素材。它增加判定换图、模板实例、最近击打与血量的组合，分别展示“当前事实”和“有限历史”。不要直接把只有三个文件的目录打成皮肤，也不要用`generate`覆盖已经手写的练习。
 
 脚本并非这些效果的前提：旋转、分数、进度和状态无需授权。只有额外组合缩放请求权限，拒绝后仍应保持基本游玩与必要信息。语言、完整程序、编译与预算见[脚本指南](SCRIPTING.md)。
 

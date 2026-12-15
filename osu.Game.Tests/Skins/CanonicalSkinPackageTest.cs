@@ -75,6 +75,8 @@ namespace osu.Game.Tests.Skins
             Assert.That(CanonicalSkinPackage.IsBuiltInSkin(simple!), Is.True);
             Assert.That(CanonicalSkinPackage.IsCanonicalSkin(simple!), Is.True);
             Assert.That(simple!.SkinInfo.ID, Is.EqualTo(SkinInfo.OMS_SKIN));
+            Assert.That(simple.SkinInfo.Value.Name, Is.EqualTo("oms iidx style"));
+            Assert.That(simple.Configuration.SkinInfo.Name, Is.EqualTo(simple.SkinInfo.Value.Name));
             Assert.That(File.ReadAllBytes(working), Is.EqualTo(bytes));
             Assert.That(Directory.GetFiles(Path.GetDirectoryName(working)!), Has.Length.EqualTo(1));
             using var output = new MemoryStream();
@@ -270,6 +272,10 @@ namespace osu.Game.Tests.Skins
             SkinInfo legacy = OmsSkin.CreateInfo();
             SkinInfo canonical = CanonicalSkinPackage.CreateInfo();
             Assert.That(SkinManagedFolderDeleteOperation.IsExactProtectedFallbackRecord(legacy), Is.True);
+            Assert.That(SkinManagedFolderDeleteOperation.IsExactProtectedFallbackRecord(canonical), Is.True);
+            canonical.Name = "user copy";
+            Assert.That(SkinManagedFolderDeleteOperation.IsExactProtectedFallbackRecord(canonical), Is.False);
+            canonical.Name = "OMS 简洁";
             Assert.That(SkinManagedFolderDeleteOperation.IsExactProtectedFallbackRecord(canonical), Is.True);
             canonical.Hash = "unknown old package";
             Assert.That(SkinManagedFolderDeleteOperation.IsExactProtectedFallbackRecord(canonical), Is.False);

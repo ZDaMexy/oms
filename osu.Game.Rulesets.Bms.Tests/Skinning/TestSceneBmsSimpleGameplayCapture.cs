@@ -144,7 +144,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                     Assert.That(owner.PackageRevision.RetainsExact(skins.CurrentRevision), Is.True);
                     Assert.That(CanonicalSkinPackage.IsCanonicalSkin(skins.CurrentSkin.Value), Is.True);
                     var runtime = ((IGameplaySkinSceneRuntimeSource)renderer).GameplaySkinSceneRuntime
-                                  ?? throw new InvalidOperationException("Still must publish a gameplay skin scene.");
+                                  ?? throw new InvalidOperationException("oms iidx style must publish a gameplay skin scene.");
                     foreach (GameplaySkinSlotDescriptor slot in new[] { GameplaySkinSlotCatalog.HitExplosion, GameplaySkinSlotCatalog.LongNoteEffect })
                     {
                         Assert.That(runtime.HostedSlots.Where(gate => gate.Key.Slot == slot).Select(gate => gate.Route),

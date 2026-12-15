@@ -26,7 +26,7 @@
 
 ## 当前反馈与 HUD 边界
 
-1. 全局`JudgementCounterDisplay`与皮肤scene的只读`GameplaySkinJudgementStatistics`共同消费score statistics；静线显示PG/GR/GD/BD/PR/EP/CB，COMBO BREAK不伪造judgement event。GN由原生只读状态和皮肤承接，旧调速toast及常驻card已退出；当前宿主合同取[P1-A](../P1-A/TECHNICAL_CONSTRAINTS.md#既有产品面硬约束未被-skin-v1-取代)，不复活旧fallback。
+1. 全局`JudgementCounterDisplay`与皮肤scene的只读`GameplaySkinJudgementStatistics`共同消费score statistics；oms iidx style 显示PG/GR/GD/BD/PR/EP/CB，COMBO BREAK不伪造judgement event。GN由原生只读状态和皮肤承接，旧调速toast及常驻card已退出；当前宿主合同取[P1-A](../P1-A/TECHNICAL_CONSTRAINTS.md#既有产品面硬约束未被-skin-v1-取代)，不复活旧fallback。
 2. 新反馈不得通过遍历 wrapped HUD 子节点、修改 `GaugeBar`/`ComboCounter` 或暗改 `IBmsHudLayoutDisplay` 三件套宿主植入。
 3. 任何新常驻反馈都必须先在独立专题冻结产品价值、数据 authority、P1-A 宿主、fallback、验收和删除路径；不得复活旧 aggregate 规避设计审查。
 4. `Sudden/Hidden/Lift` target/cycle/remember 行为与判定正交；`Lift` 是 geometry control，`Hidden` 是下遮挡，两者不得混写。

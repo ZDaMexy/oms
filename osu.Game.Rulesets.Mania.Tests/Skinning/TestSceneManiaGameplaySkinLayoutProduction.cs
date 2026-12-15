@@ -2774,7 +2774,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                 string contentRevision = canonical.GetGameplaySkinDocument(publication.Snapshot.Context).Identity.ContentRevision;
                 Assert.That(scene.RuntimeFaults, Is.Empty);
                 Assert.That(omsRuleset.Playfield.Stages, Has.Count.EqualTo(2));
-                // Still delegates only its key beams to the per-lane native visual, including both stage edges.
+                // oms iidx style delegates only its key beams to the per-lane native visual, including both stage edges.
                 var expectedBeams = GameplaySkinPublicSlotMaterialTargets.Enumerate(GameplaySkinSlotCatalog.KeyFlash, omsRuleset.LayoutSnapshot)
                     .Select(target => new GameplaySkinResolvedMaterialKey(GameplaySkinSlotCatalog.KeyFlash, target));
                 Assert.That(publication.MaterialSet.Entries.Where(entry => entry.Source.Kind == GameplaySkinResolvedMaterialSourceKind.ProgrammaticFallback)

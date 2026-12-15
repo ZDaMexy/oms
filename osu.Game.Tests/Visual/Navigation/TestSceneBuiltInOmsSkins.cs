@@ -50,10 +50,20 @@ namespace osu.Game.Tests.Visual.Navigation
             AddUntilStep("retired selection resolves to simple", () => manager.CurrentSkinInfo.Value.ID == SkinInfo.OMS_SKIN);
             AddUntilStep("configuration records the replacement", () => Game.LocalConfig.Get<string>(OsuSetting.Skin) == SkinInfo.OMS_SKIN.ToString());
             AddStep("save selection", () => Game.LocalConfig.Save());
+            AddStep("restore the previous installed name before restart", () => Game.Realm.Write(realm =>
+            {
+                realm.Find<SkinInfo>(SkinInfo.OMS_SKIN)!.Name = "OMS 简洁";
+            }));
             AddStep("remove game", () => Remove(Game, true));
             AddStep("create game again", CreateGame);
             AddUntilStep("wait for restart", () => Game.IsLoaded);
             AddUntilStep("simple selected after restart without import", () => Game.Dependencies.Get<SkinManager>().CurrentSkinInfo.Value.ID == SkinInfo.OMS_SKIN);
+            AddStep("the previous installation keeps its selection under the new name", () =>
+            {
+                var restarted = Game.Dependencies.Get<SkinManager>();
+                restarted.EnsureGameplaySkinInstallationAvailable();
+                Assert.That(restarted.GetAllUsableSkins().Select(skin => skin.Value.Name), Is.EqualTo(new[] { "oms iidx style", "SimpleTou" }));
+            });
         }
     }
 }

@@ -5,9 +5,9 @@
 
 ## 一句话状态
 
-本地导入和外链可用，旧在线关闭。BMS 在“读谱设置”统一调整 Sudden、Hidden、Lift 和 Hi-Speed，可成组记忆。见[最近一次验证](#最近一次验证)。
+本地导入和外链可用，旧在线关闭。BMS“读谱设置”可成组记忆 Sudden、Hidden、Lift 和 Hi-Speed。
 
-osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键数选择，静线保底。V-001～V-005、设备、长时体验及正式发行待验。
+首次默认按玩法区分，osu!mania 用 SimpleTou，BMS/PMS 用 oms iidx style。两款均可按键数选用。V-001～V-005、设备、长时体验及正式发行待验。
 
 ## IIDX 作品与平台维护状态
 
@@ -19,7 +19,7 @@ osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键�
 | Standard Model Skin Omni Until 26 | OMS | `v26121101`，19 个主题已去线，22 种盘贴支持常转、皿键、回放与轴输入。[主题来源](../../other/STANDARD_MODEL_SKIN_20261105.md#20-来源-oms-交付) |
 | Lightning Until33 | beatoraja | `v26121100`。Lightning 33 和 BPL TAITO STATION Tradz 已验单人左右与双打 |
 | Standard Until26 | beatoraja | `v26121100`，19 个主题。20 tricoro 已验单人左右与双打 |
-| 静线 IIDX 通用素材版 | OMS | `v261211` 固定键座皿圈，盘贴独立转动。已验 5K、7K 右皿和 14K 双盘 |
+| IIDX 通用素材版（独立候选） | OMS | `v261211` 固定键座皿圈，盘贴独立转动。已验 5K、7K 右皿和 14K 双盘 |
 
 安装与缺口取[适配记录](../../other/BEATORAJA_IIDX_SKINS_20261107.md)。OMS选曲/Results沿[原界面决定](CHANGELOG.md#2026-10-28omni两页拟真硬门)。
 
@@ -32,11 +32,11 @@ osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键�
 | 客户端品牌 | 主菜单、选歌/加载及节拍残影、普通/节日启动、窗口标题与应用图标共用圆润 OMS 字标；启动/退出男声已移除，退出短淡出 | 同源稿见[品牌资源](../../../assets/branding/README.md)；正常窗口、用户主题/曲库与 DPI 待观察，不代签 gameplay 或发行 |
 | 公共 BMS 浏览下载 | Ginger BMS 7K、PMS 9K 已从首下原谱走到结算 | 进入才联网，chartbms 直读。缩放待验 |
 | Sayobot mania 镜像 | 支持编号、关键词、键数。向导首下 Easy 并结算，混合包已核 MD5 | 进入才联网 |
-| 导入、选择与管理 | 普通.osk、固定chartskin目录；单一卡片按BMS/mania→模式默认或键数设置，未指定键数继承默认；可用的重命名、导出、删除与编辑直接显示并指向卡片皮肤 | 浏览不切模式/谱面/current；失效键数指定依次取模式默认/静线，原ID保留。旧external只读；手动刷新发现目录，编辑需兼容当前谱面 |
+| 导入、选择与管理 | 支持 .osk 和 `chartskin` 目录。卡片按玩法或键数设置，键数未指定时继承玩法默认。重命名、导出、删除和编辑只作用于当前卡片 | 浏览不切模式/谱面/current；失效键数指定依次取模式默认/oms iidx style，原ID保留。旧external只读；手动刷新发现目录，编辑需兼容当前谱面 |
 | 皮肤配置项 | 作者下拉/开关/数值按皮肤、模式和键数保存并逐层继承；预览整行/箭头可浏览、搜索分页，点图才保存。美术预览按包提供，无预览保留文字 | 下次游玩/重开预览冻结同一选项/INI/布局/美术publication，无进行中换包。图卡可见才解码，每页最多12款，换页/收起释放旧卡；普通包原几何保持 |
 | 更新与失败保护 | 设置“刷新皮肤”重新发现固定目录并重载当前整包，失败保留此前外观；开局布局未准备完成时提示重试并回原页，回收未挂资源 | 游玩/预览期间不可 reload；无 watcher 或游玩中替换，不将半载规则集当作成功 |
-| 内置选择与恢复 | 分别校验两套原件并准备工作副本。旧内置星轨选择迁回静线，用户包保留 | 静线原件故障需修复安装。仅 SimpleTou 原件故障时其余皮肤仍可用 |
-| 静线游玩外观 | Beam 与音符取自 SimpleTou，皿红及两项四档尺寸见[12 月 5 日记录](CHANGELOG.md#2026-12-05-静线-scratch-皿红)。BGA 有框，判定无框、红线贴底，皿盘随输入旋转。双皿边轨[裁切已修复](CHANGELOG.md#2026-12-05-静线读谱区边框) | 实体皿及完整歌曲待验 |
+| 内置选择与恢复 | 两款独立恢复。升级保留玩法、键数选择和用户包。旧内置星轨迁回 oms iidx style | 缺件由 oms iidx style 补齐，其原件损坏须修复安装。仅 SimpleTou 损坏不影响其余皮肤 |
+| oms iidx style 游玩外观 | Beam 与音符取自 SimpleTou，皿红及两项四档尺寸见[12 月 5 日记录](CHANGELOG.md#2026-12-05-静线-scratch-皿红)。BGA 有框，判定无框、红线贴底，皿盘随输入旋转。双皿边轨[裁切已修复](CHANGELOG.md#2026-12-05-静线读谱区边框) | 实体皿及完整歌曲待验 |
 | SimpleTou 游玩外观 | 支持 mania 1～16K、BMS 5K/7K 四站位、9K BMS/PMS 与 14K 双皿。mania 信息贴顶，进度条贴底横贯全屏，[按键光柱](CHANGELOG.md#2026-11-29-simpletou-的-mania-按键光柱开关)默认开启 | [作者源](../../../skin-authoring/sources/oms-simpletou/) |
 | 实时演奏信息 | 实时判定与断连统计、EX SCORE/HiSpeed、MIN/当前/MAX BPM；曲名、作者标级与独立的表名/表内等级 | 读取规则真实状态；表归类不替代作者难度，皮肤不改变判定/计分、时间或难度表导入 |
 | 皮肤布局与公共页面 | 作者声明stage/lane位置、留空槽和键区，不创建输入；BMS最多16个`BgaViewports`，逐窗fit/fill/stretch或none。通用选曲/Results接口共用真实数据及原操作，默认原界面 | 显式field不被旧BGA自适应挪动；冲突整组零窗并诊断，9K/PMS不套黑白比。BGA归[P1-L](../P1-L/DEVELOPMENT_STATUS.md)；Omni当前两页方案取消、保留OMS原界面 |
@@ -44,11 +44,9 @@ osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键�
 | Lightning 与 BPL 第三方作品 | 默认33，27～33与八支BPL共15框体；1271款美术/539图，13模块/32项配置。BMS5/7/14、mania5/6/7/8/14/16与两侧/DP保持；当前行为和交付身份取上方作品记录 | 原机数学/变速谱、实体手感、转盘/Graph/外框时序、FAST/SLOW、PG、lane345、CUSTOM、默认/滤镜及DP末端仍有未验项，HCN不由教学代签。26属独立Standard，Until34不在范围；继续独立私下分享 |
 | 安装与发行 | [当前候选与升级记录](../P1-F/DEVELOPMENT_STATUS.md#最近一次验证) | 独立账户非便携、真实设备、长期体验与公开发行待验 |
 
-装载和脚本见[技术约束](TECHNICAL_CONSTRAINTS.md)。
-
 ## 最近一次验证
 
-12 月 15 日[内置取景与键盘取色](CHANGELOG.md#2026-12-15-桌面键盘与内置皮肤取景)、[独立导入](CHANGELOG.md#2026-12-15-作者示例与内置包)与[退出清理](CHANGELOG.md#2026-12-15-取景工具与临时存储)通过。
+12 月 15 日[改名与旧配置升级](CHANGELOG.md#oms-iidx-style)、[内置取景与键盘取色](CHANGELOG.md#2026-12-15-桌面键盘与内置皮肤取景)、[独立导入](CHANGELOG.md#2026-12-15-作者示例与内置包)与[退出清理](CHANGELOG.md#2026-12-15-取景工具与临时存储)通过。
 
 12 月 10 日 [Ginger PMS](../P1-K/CHANGELOG.md#标准-pms-原谱) 与 [Sayobot mania](CHANGELOG.md#2026-12-10-首次向导到-sayobot-原难度结算) 实网结算，[候选](../P1-F/CHANGELOG.md#2026-12-10-windows-候选与六月升级回退)另验大包和混合包。
 
@@ -60,7 +58,7 @@ osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认静线。两套可按键�
 
 Lightning 自动推进的停止范围见[10 月 29 日决定](CHANGELOG.md#2026-10-29omni候选核验收尾与停止推进)。
 
-原版动作与依赖的十月样本见[历史记录](CHANGELOG.md)。正常窗口、前台性能、长期内存和原机时序待验。
+正常窗口、前台性能、长期内存和原机时序待验。
 
 [向导](CHANGELOG.md#2026-12-10-向导找谱与下载失败反馈)可找谱或[注册和扫描旧库](../P1-H/DEVELOPMENT_STATUS.md)。12 月 12 日[复验](../../mainline/CHANGELOG.md#2026-12-12-客户端操作与开销) 7K 切键、表重试及禁用下载。来源失败时 BMS 可换源，mania 可重试。
 

@@ -1,6 +1,6 @@
 # First Scene：第一份可运行场景
 
-这是**完整可打包的小皮肤**，不是 JSON 片段。目录含 `skin.ini`、清单、完整场景、可选脚本和 `scene/white.png`。普通音符、长条、键帽等未改部件继承 OMS 静线；这里只替换公共文字信息层，适用于 BMS 和 mania。没有 `author.json`，因此直接 `check / pack / import`，不用 `new / generate`。
+这是**完整可打包的小皮肤**，不是 JSON 片段。目录含 `skin.ini`、清单、完整场景、可选脚本和 `scene/white.png`。普通音符、长条、键帽等未改部件继承 oms iidx style；这里只替换公共文字信息层，适用于 BMS 和 mania。没有 `author.json`，因此直接 `check / pack / import`，不用 `new / generate`。
 
 在制作套件目录运行：
 

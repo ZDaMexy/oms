@@ -33,14 +33,27 @@ function Assert-SimpleTouSource([string]$Reference, [string]$Source) {
         $adapted = $files[$name]
         $null = $files.Remove($name)
         if ($name -ceq 'skin.ini' -or $original.Extension -eq '.json') {
-            # Git stores LF in these legacy text blobs. Compare their Windows release bytes, including any BOM.
+            # Reconstruct the Windows text (including its BOM) before applying the documented layout edits.
             $expected = $utf8.GetString([IO.File]::ReadAllBytes($original.FullName)).Replace("`r`n", "`n").Replace("`n", "`r`n")
             $actual = $utf8.GetString([IO.File]::ReadAllBytes($adapted))
-            if ($name -ceq 'MainHUDComponents.json') {
-                $progress = [regex]::Match($expected, '(?s)"Type": "osu\.Game\.Screens\.Play\.HUD\.DefaultSongProgress,.*?"UsesFixedAnchor":')
-                if (-not $progress.Success) { throw 'SimpleTou 原布局缺少歌曲进度组件。' }
-                $leftCorner = $progress.Value.Replace('"Width": 1.0', '"Width": 0.125').Replace('"Anchor": 20', '"Anchor": 12').Replace('"Origin": 20', '"Origin": 12')
-                $expected = $expected.Replace($progress.Value, $leftCorner)
+            if ($name -cin @('MainHUDComponents.json', 'Playfield.json')) {
+                # Windows PowerShell preserves the decimal scale of JSON positions (26.0 and 26 serialize differently).
+                $layout = $expected | ConvertFrom-Json
+                if ($name -ceq 'MainHUDComponents.json') {
+                    $progress, $score = $layout.DrawableInfo.global[0..1]
+                    $progress.Anchor = $progress.Origin = 12
+                    $progress.Settings.show_graph = $progress.Settings.show_time = $false
+                    $score.Position.y = [decimal]'26.0'
+                    $score.Scale.x = $score.Scale.y = 0.75
+                } else {
+                    $combo, $pp, $clicks = $layout.DrawableInfo.mania[2..4]
+                    $combo.Position.y = $pp.Position.y = $clicks.Position.y = [decimal]'0.0'
+                    $pp.Position.x = [decimal]'-12.0'
+                    $clicks.Position.x = [decimal]'12.0'
+                    $pp.Origin, $clicks.Origin = 33, 9
+                }
+                $expected = $layout | ConvertTo-Json -Depth 10 -Compress
+                $actual = $actual | ConvertFrom-Json | ConvertTo-Json -Depth 10 -Compress
             }
             if ($name -ceq 'skin.ini') {
                 # The original 4K/7K hide the flash at y=0. Only those flash settings may differ in the original sections.
@@ -160,6 +173,7 @@ foreach ($name in @('oms-simple', 'oms-simpletou', 'aurora-study')) {
         Assert-PackageContentsEqual $first $directPackage
         continue
     }
+    Invoke-Expected "$name artwork preview" 0 @('preview', $source, (Join-Path $verificationRoot ($name + '-preview.png')))
     $regenerated = Join-Path $verificationRoot ($name + '-regenerated')
     Copy-Item -LiteralPath $source -Destination $regenerated -Recurse
     Invoke-Expected "$name regenerate artwork from author profile" 0 @('generate', $regenerated)
@@ -179,16 +193,16 @@ $profile = [IO.File]::ReadAllText($profilePath) | ConvertFrom-Json
 $profile.bmsAccent = 'e38142'
 $profile.author = 'Author Exercise'
 [IO.File]::WriteAllText($profilePath, ($profile | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
-Invoke-Expected 'Still changes BMS palette and author with the selected catalog' 0 @('generate', $newAuthor)
+Invoke-Expected 'oms iidx style changes BMS palette and author with the selected catalog' 0 @('generate', $newAuthor)
 $iniText = [IO.File]::ReadAllText((Join-Path $newAuthor 'skin.ini'))
 if (-not $iniText.Contains('Name: LF Author Exercise') -or -not $iniText.Contains('Author: Author Exercise')) { throw '改名或改作者未进入作品。' }
 if ((Get-ContentHash (Join-Path $newAuthor 'bms/plate.png')) -eq (Get-ContentHash (Join-Path $template 'bms/plate.png')) -or
     (Get-ContentHash (Join-Path $newAuthor 'bms/gauge.png')) -eq (Get-ContentHash (Join-Path $template 'bms/gauge.png')) -or
-    (Get-ContentHash (Join-Path $newAuthor 'mania/plate.png')) -ne (Get-ContentHash (Join-Path $template 'mania/plate.png'))) { throw '静线配色没有独立应用到两种玩法。' }
+    (Get-ContentHash (Join-Path $newAuthor 'mania/plate.png')) -ne (Get-ContentHash (Join-Path $template 'mania/plate.png'))) { throw 'oms iidx style 配色没有独立应用到两种玩法。' }
 Copy-Item -LiteralPath (Join-Path $template 'author.json') -Destination $profilePath -Force
-Invoke-Expected 'Still restores original palette and artwork' 0 @('generate', $newAuthor)
+Invoke-Expected 'oms iidx style restores original palette and artwork' 0 @('generate', $newAuthor)
 $restored = Join-Path $verificationRoot 'new-restored.osk'
-Invoke-Expected 'Still restored profile packs' 0 @('pack', $newAuthor, $restored)
+Invoke-Expected 'oms iidx style restored profile packs' 0 @('pack', $newAuthor, $restored)
 Assert-PackageContentsEqual (Join-Path $PSScriptRoot 'dist/oms-simple.osk') $restored
 $copy = Join-Path $verificationRoot 'damaged-author'
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'sources/aurora-study') -Destination $copy -Recurse

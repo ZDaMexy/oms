@@ -56,8 +56,8 @@ BMS 物理皿输入可能同时产生方向位移、持续 held 状态和攻击�
 - `hud.text` 容器下的显式 `global` 子节点不会自然继承 HUD 坐标区，而是沿安全屏幕定位；顶部信息跨入落键区时先看实际 prepared target/slot 路由。平级节点可各自拥有 `hud.text`，也可由一个 owner 容器组织无 slot 子节点，位置取决于实际 target 与 layout-surface；不能把合法 owner 容器误禁，也不能嵌套 slot owner 来修位置，后者被 preparation 拒绝是合同保护。
 - BMS 原键图在落键区的裁剪链中。只把键图画高或扩 `HitTargetHeight` 既不能得到独立控制台，还可能侵占判定附近；应在唯一 solver 产生独立键区，保留缺省旧包位置，不改判定/滚动长度。
 - BGA 的 scene 外框放大不等于真实播放器 viewport 放大；应从公开尺寸参数进入唯一 solver，再由现有播放宿主消费。外部截图只用于比较视觉关系，不能推导出播放/timeline 新 authority。
-- 原图凭据见[静线 1P 参考](../../doc_md/other/references/simple-1p-20260912/README.md)。底部 HUD 的公共几何变化也会影响未改作者文件的包，回归不能只观察 simple。
-- 作者生成器的 `Complex=false` 同时覆盖静线与旧 Aurora 演练，不能据此把新布局应用到所有旧作品。静线通过 `author.json` 的 `compactLayout` 明确选择新模板；未声明的作品保持旧生成字节。必须实际运行 `Test-Authoring.ps1` 的重新生成与重复打包检查，只有源包一致性检查不足以发现这个问题。
+- 原图凭据见[oms iidx style 1P 参考](../../doc_md/other/references/simple-1p-20260912/README.md)。底部 HUD 的公共几何变化也会影响未改作者文件的包，回归不能只观察 simple。
+- 作者生成器的 `Complex=false` 同时覆盖 oms iidx style 与旧 Aurora 演练，不能据此把新布局应用到所有旧作品。oms iidx style 通过 `author.json` 的 `compactLayout` 明确选择新模板；未声明的作品保持旧生成字节。必须实际运行 `Test-Authoring.ps1` 的重新生成与重复打包检查，只有源包一致性检查不足以发现这个问题。
 - `SkinAuthoring pack` 输出普通作者包与控制台摘要，作者交付的 `dist/oms-simple.osk/.sha256` 仍须配对更新。正常 Game 构建已从 sources 另生成 `obj/canonical/<Configuration>` 原件及嵌入摘要，不再把 dist 作为安装信任输入；只手工覆盖运行目录包而不重编配对摘要仍会触发完整性保护。不要把这类失配误判为布局或异步 ownership 回归；两条打包链按解压内容核同源，见 [[reference_skin_canonical_installation]]。
 - 提交前用 `git ls-files --eol` 核作者输入的实际换行。相同 CRLF 工作树重复打包也会通过，但提交按 `.gitattributes` 规范成 LF 后重做不一致；`Test-Authoring.ps1` 的 LF 检查必须包含 `author.json`，不能只检查生成的 manifest/scene。
 

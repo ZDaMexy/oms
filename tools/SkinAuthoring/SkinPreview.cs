@@ -14,8 +14,9 @@ namespace SkinAuthoring
         public static void Create(string root, string output)
         {
             var profile = JsonSerializer.Deserialize<AuthorProfile>(File.ReadAllText(Path.Combine(root, "author.json")), json_options)!;
+            bool catalogNotes = profile.UsesNoteCatalog(root);
             using var image = new Image<Rgba32>(1600, 1000, new Rgba32(7, 11, 19));
-            text(image, profile.Complex ? "OMS COMPLEX / ASTRAL" : "OMS SIMPLE / STILL", 55, 45, 5, new Rgba32(233, 242, 251));
+            text(image, profile.Complex ? "OMS COMPLEX / ASTRAL" : profile.Name.ToUpperInvariant(), 55, 45, 5, new Rgba32(233, 242, 251));
             text(image, "BMS", 65, 124, 3, new Rgba32(82, 223, 223));
             text(image, "MANIA", 850, 124, 3, new Rgba32(191, 154, 255));
             rect(image, 54, 106, 1492, 2, new Rgba32(67, 90, 110));
@@ -40,7 +41,11 @@ namespace SkinAuthoring
                     rect(image, panel, 224, stageWidth * 2 / 5, 2, new Rgba32(255, 211, 138));
                     rect(image, panel, 229, stageWidth * 3 / 4, 2, new Rgba32(82, 223, 223));
                 }
-                blit(image, Path.Combine(root, ruleset, compactBms ? "stage.png" : "plate.png"), panel, top, stageWidth, 660);
+                string notes = Path.Combine(root, catalogNotes ? "notes" : ruleset);
+                if (catalogNotes)
+                    blit(image, Path.Combine(root, ruleset, "plate.png"), panel - 6, top, stageWidth + 12, 660);
+                else
+                    blit(image, Path.Combine(root, ruleset, compactBms ? "stage.png" : "plate.png"), panel, top, stageWidth, 660);
                 if (compactBms)
                     rect(image, panel, top + fieldHeight, stageWidth, keyHeight, new Rgba32(11, 16, 25));
                 for (int lane = 0; lane < count; lane++)
@@ -54,34 +59,38 @@ namespace SkinAuthoring
                     string dividerImage = compactBms && role != "white" ? $"divider-{role}.png" : "divider.png";
                     blit(image, Path.Combine(root, ruleset, laneImage), x, top, laneWidth, fieldHeight);
                     blit(image, Path.Combine(root, ruleset, dividerImage), x, top, laneWidth, fieldHeight);
-                    int noteY = top + 50 + lane * 61 % 420;
-                    if (lane % 3 == 1)
+                    // Keep the longer samples above the unframed judgement label.
+                    bool hold = lane % 3 == 1;
+                    int noteY = top + 50 + lane * 61 % (hold ? 150 : 420);
+                    if (hold)
                     {
-                        blit(image, Path.Combine(root, ruleset, $"body-{role}.png"), x, noteY, laneWidth - 1, 210);
-                        blit(image, Path.Combine(root, ruleset, $"head-{role}.png"), x, noteY + 200, laneWidth - 1, 19);
-                        blit(image, Path.Combine(root, ruleset, $"tail-{role}.png"), x, noteY - 2, laneWidth - 1, 19);
+                        blit(image, Path.Combine(notes, $"body-{role}.png"), x, noteY, laneWidth - 1, 210);
+                        blit(image, Path.Combine(notes, $"head-{role}.png"), x, noteY + 200, laneWidth - 1, 19);
+                        blit(image, Path.Combine(notes, $"tail-{role}.png"), x, noteY - 2, laneWidth - 1, 19);
                     }
                     else
                     {
-                        blit(image, Path.Combine(root, ruleset, $"note-{role}.png"), x, noteY, laneWidth - 1, 19);
+                        string note = Path.Combine(notes, $"note-{role}.png");
+                        blit(image, note, x, noteY, laneWidth - 1, 19);
                         int repeatedNoteY = compactBms ? Math.Min(noteY + 170, top + fieldHeight - 30) : noteY + 170;
-                        blit(image, Path.Combine(root, ruleset, $"note-{role}.png"), x, repeatedNoteY, laneWidth - 1, 19);
+                        blit(image, note, x, repeatedNoteY, laneWidth - 1, 19);
                     }
                     if (compactBms && lane == 0)
                     {
-                        int diameter = Math.Min(laneWidth * 2 - 8, keyHeight - 8);
+                        int diameter = Math.Min(laneWidth, keyHeight) - 8;
                         blit(image, Path.Combine(root, ruleset, "scratch-platter.png"),
-                            x + laneWidth - diameter - 4, top + fieldHeight + (keyHeight - diameter) / 2, diameter, diameter);
+                            x + (laneWidth - diameter) / 2, top + fieldHeight + (keyHeight - diameter) / 2, diameter, diameter);
                     }
                     else
                         blit(image, Path.Combine(root, ruleset, $"key-{role}.png"), x, top + fieldHeight, laneWidth - 1, keyHeight);
                 }
                 for (int bar = 0; bar < 4; bar++)
                     blit(image, Path.Combine(root, ruleset, "bar.png"), panel, compactBms ? top + 70 + bar * (fieldHeight - 90) / 4 : top + 100 + bar * 140, stageWidth, 16);
-                blit(image, Path.Combine(root, ruleset, "target.png"), panel, top + fieldHeight - 9, stageWidth, 26);
-                blit(image, Path.Combine(root, ruleset, "frame.png"), panel - 6, top, stageWidth + 12, 660);
+                if (!catalogNotes)
+                    blit(image, Path.Combine(root, ruleset, "frame.png"), panel - 6, top, stageWidth + 12, 660);
                 if (compactBms)
                 {
+                    blit(image, Path.Combine(root, ruleset, "judgement-line.png"), panel, top + fieldHeight - 2, stageWidth, 2);
                     const int gaugeTop = 896;
                     const int gaugeHeight = 34;
                     rect(image, panel, gaugeTop, stageWidth, gaugeHeight, new Rgba32(8, 11, 15));
@@ -89,9 +98,10 @@ namespace SkinAuthoring
                     blit(image, Path.Combine(root, "scene", "gauge-cells.png"), panel + 10, gaugeTop + 17, stageWidth - 20, 13);
                 }
                 else
+                {
+                    blit(image, Path.Combine(root, ruleset, "target.png"), panel, top + fieldHeight - 9, stageWidth, 26);
                     blit(image, Path.Combine(root, ruleset, "gauge.png"), panel, 922, stageWidth * 3 / 4, 12);
-                if (profile.CompactLayout)
-                    blit(image, Path.Combine(root, "scene", "judgement-cool.png"), panel + stageWidth / 2 - 115, 663, 230, 45);
+                }
                 text(image, "PERFECT", panel + stageWidth / 2 - 70, 675, 3, new Rgba32(243, 247, 255));
                 text(image, "128", panel + stageWidth / 2 - 27, 720, 3, new Rgba32(243, 247, 255));
                 if (!profile.Complex)

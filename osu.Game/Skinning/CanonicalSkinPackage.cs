@@ -43,7 +43,7 @@ namespace osu.Game.Skinning
         internal static SkinInfo CreateInfo() => new SkinInfo
         {
             ID = SkinInfo.OMS_SKIN,
-            Name = "OMS 简洁",
+            Name = "oms iidx style",
             Creator = "OMS 开发组",
             Protected = true,
             InstantiationInfo = SkinManagedFolderFactory.ALLOWED_INSTANTIATION_INFO,

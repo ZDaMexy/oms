@@ -1,12 +1,12 @@
 # 普通作者参考：布局、场景、事件与可选脚本
 
-第一次制作从[入门](START_HERE.md)开始；按画面找素材用[图解手册](SKINNING.md)，最小完整动态例子用[First Scene](examples/first-scene/README.md)。本页用于查具体字段，完整静线源在[sources/oms-simple](../sources/oms-simple/)；普通作者无需阅读游戏源码、编译游戏或编写插件。
+第一次制作从[入门](START_HERE.md)开始；按画面找素材用[图解手册](SKINNING.md)，最小完整动态例子用[First Scene](examples/first-scene/README.md)。本页用于查具体字段，完整 oms iidx style 源在[sources/oms-simple](../sources/oms-simple/)；普通作者无需阅读游戏源码、编译游戏或编写插件。
 
 本页对应 `oms-gameplay-skin-manifest.v1`、`oms-gameplay-skin-scene.v1`、`oms-gameplay-skin-event.v1` 和 `oms-script 1`。字段区分大小写，不接受自创字段。
 
 ## 一份可以直接重做的完整练习
 
-练习仍复制完整静线，保留两种玩法的全部音符、长条、舞台、声音和必要部件。以下三个文件共同演示信息绑定、真实谱面进度、循环旋转、判定换图、模板实例、运行/暂停状态和可选的近期击打组合：
+练习仍复制完整 oms iidx style，保留两种玩法的全部音符、长条、舞台、声音和必要部件。以下三个文件共同演示信息绑定、真实谱面进度、循环旋转、判定换图、模板实例、运行/暂停状态和可选的近期击打组合：
 
 - [完整清单](examples/reference-study/gameplay-skin.json)引用完整模板已有的三张图片，并声明脚本。
 - [完整场景](examples/reference-study/gameplay-skin.scene.json)包含节点、动画、状态机、绑定、图片变体和模板实例的完整字段。
@@ -25,7 +25,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Author.ps1 -Action imp
 
 只拖入最后提示的导入副本，在设置选择新作品。分别游玩 BMS 和 mania，先拒绝额外效果，再授权、暂停、撤销和重试。修改 `ref.rotate.end` 的时间改变旋转周期；修改 `ref.panel` 和文字节点的位置调整信息布局；修改脚本的 `0.05`、`0.15` 调整击打和能量的视觉权重。每次直接 `check → import`，不要再 `generate` 覆盖手写文件。重做时换新目录，不删除已有作者内容。
 
-2026-09-11 已将三个完整文件覆盖到静线独立副本，实际通过作者工具的设置、图片、场景、脚本检查，见 [检查记录](reference-verification.json)。这不表示游戏画面或真实设备已验收。
+2026-09-11 已将三个完整文件覆盖到 oms iidx style 独立副本，实际通过作者工具的设置、图片、场景、脚本检查，见 [检查记录](reference-verification.json)。这不表示游戏画面或真实设备已验收。
 
 ## 文件和完整结构
 
@@ -124,7 +124,7 @@ id 使用稳定 ASCII 名字，如 `my.hud.score`。场景中的节点、轨迹�
 }
 ```
 
-可见节点必须属于同包明确 `Provide` 的槽。通常在父容器写 `"slot": "hud.text"` 或 `"slot": "decoration"`，子节点沿用；已有槽位所有者的子节点不能再写另一个 slot，也不能切到不同的轨道/舞台身份。分派多个槽位的最外层是无资源、无属性、无效果、无程序控制且 `blend: inherit` 的 container；静线完整源已采用此结构。
+可见节点必须属于同包明确 `Provide` 的槽。通常在父容器写 `"slot": "hud.text"` 或 `"slot": "decoration"`，子节点沿用；已有槽位所有者的子节点不能再写另一个 slot，也不能切到不同的轨道/舞台身份。分派多个槽位的最外层是无资源、无属性、无效果、无程序控制且 `blend: inherit` 的 container；oms iidx style 完整源已采用此结构。
 
 sprite 和 projective-sprite 可引用资源；省略 resource 时使用所属槽位已提供的普通图片，能沿 INI 为两种玩法选不同图片。其它节点不能写 resource。给 Inherit、Suppress 或无效资源槽添加场景，不会把它变成自己提供的内容。
 
@@ -434,7 +434,7 @@ keyAreaHeight / gaugeHeight 相对安全区高度，分别限0..0.18 / 0..0.25�
 
 BMS 不接受 mania 的 HitPosition、逐列 ColumnWidth 或自创 HitTargetVerticalOffset。例如略减新作品每个 BMS 块的 PlayfieldWidth，检查后比较5K/7K四样式与14K，不能只改第一块就当作全键数完成。
 
-BMS 在底部保留 8% 的独立信息区；落键区、独立键盘区、血条与 BGA 共同避让，旧自动布局空间不足时可缩短落键区，显式窗口冲突则按下文整组关闭。**未声明BgaViewports时**，BGA按1P/2P放旁侧，14K默认两侧上下四窗，侧边不足时使用底部小窗。PlayfieldSideInset、LaneSidePadding、DualStageGap、KeyAreaHeight、ScratchKeyWidth、GaugeHeight、BgaInformationHeight和BGA布局参数只读取当前选定包对应键数块，缺项不继承静线的作者布局。三个新宽度字段都要求有限数；非法值产生 `bms.layout.invalid-playfield-side-inset`、`bms.layout.invalid-lane-side-padding` 或 `bms.layout.invalid-dual-stage-gap` 诊断，并沿上表缺省行为。布局仍由同一个求解器提供真实车道、键区、外框与BGA区域，不改变输入身份、滚动/判定时序或视频时钟。独立转盘键图按原图比例居中；旧键图继续随Lift与滚动方向移动，独立控制台保持在落键区下方。
+BMS 在底部保留 8% 的独立信息区；落键区、独立键盘区、血条与 BGA 共同避让，旧自动布局空间不足时可缩短落键区，显式窗口冲突则按下文整组关闭。**未声明BgaViewports时**，BGA按1P/2P放旁侧，14K默认两侧上下四窗，侧边不足时使用底部小窗。PlayfieldSideInset、LaneSidePadding、DualStageGap、KeyAreaHeight、ScratchKeyWidth、GaugeHeight、BgaInformationHeight和BGA布局参数只读取当前选定包对应键数块，缺项不继承 oms iidx style 的作者布局。三个新宽度字段都要求有限数；非法值产生 `bms.layout.invalid-playfield-side-inset`、`bms.layout.invalid-lane-side-padding` 或 `bms.layout.invalid-dual-stage-gap` 诊断，并沿上表缺省行为。布局仍由同一个求解器提供真实车道、键区、外框与BGA区域，不改变输入身份、滚动/判定时序或视频时钟。独立转盘键图按原图比例居中；旧键图继续随Lift与滚动方向移动，独立控制台保持在落键区下方。
 
 `BgaViewports`按声明顺序给scene索引0..N-1。x/y非负，宽高为正，x+width与y+height不超过1；只接受有限、使用小数点的数值，mode小写。fit完整显示并留边，fill中心裁切填满，stretch拉伸。谱面时间线先在共享4:3画布合成，再适配各个矩形；没有时间线的静态背景按自然比例适配。语法/数值/越界/mode/超16窗会被CLI拒绝；实际与键区、血槽或信息区冲突则整组0窗，不改作者数量或位置。这个冲突必须进入当前样式与屏幕比例下检查，在日志目录的`runtime.log`搜索`bms.layout.bga-viewports-unavailable`；设置没有专属布局错误面板，离线check不证明实际布局可用。`none`明确0窗，不等于缺省；`BgaInformationHeight`大于0仍独立保留四类信息区域，不因关闭BGA而删掉歌曲/HUD。原生BMS无窗口时省略BGA专属场景装饰，仍完整校验声明、素材和所属部件；mania及BMS转谱不因此获得BGA支持。完整小包见[BGA Layout](examples/bga-layout/README.md)。
 
@@ -442,7 +442,7 @@ BMS 在底部保留 8% 的独立信息区；落键区、独立键盘区、血条
 
 纯纹理 `hud.gauge` 资源是一张完整满槽图：引擎固定显示其25%亮度暗槽，再按真实血量从左揭露原色图，不缩放图内格距。零血量仍显示全长暗槽；作者可在文件里绘制分段和边框。有scene节点的血条保持作者自己的绑定表现。
 
-静线的信息元素各自使用 `slot: "hud.text"`，从对应玩法的信息区域定位；无槽位的共同父容器保持 `blend: "inherit"`，不嵌套槽位。BMS 因而位于底部，mania 保留顶部；显式 global 且无槽位的子节点仍使用整屏，不能据父节点属于 HUD 就假定它不会遮挡落键区。
+oms iidx style 的信息元素各自使用 `slot: "hud.text"`，从对应玩法的信息区域定位；无槽位的共同父容器保持 `blend: "inherit"`，不嵌套槽位。BMS 因而位于底部，mania 保留顶部；显式 global 且无槽位的子节点仍使用整屏，不能据父节点属于 HUD 就假定它不会遮挡落键区。
 
 mania 在对应 [Mania] Keys 块修改 ColumnWidth、ColumnSpacing、HitPosition 等既有设置，数组项数必须对应该块，双舞台和特殊键保持模板映射。KeyImageN/KeyImageND 分别提供松开/按下图片，模板对 playfield.key 保留 Inherit 才能使用同包这对素材。关闭可选闪光不会关闭按下图片；BMS普通按键图片也沿真实输入反馈。
 
@@ -480,7 +480,7 @@ Target: Lane ruleset=bms keymode=7k stage-mode=single presentation=p2 group=bms.
 
 使用该字段须配套支持 presentation 的皮肤样式提示修复版 OMS 与作者工具；较旧客户端会把它当未知字段拒绝。已有作品若包含未限定样式的左右两组声明，应在自己的作者副本中补齐四种样式，检查、打包后正常导入新版本；放在固定 `chartskin/` 下的作者目录，可在退出游玩与预览后点击设置 → 皮肤 → “刷新皮肤”；旧版已登记的外部目录仍可重新载入，但设置不再提供注册入口。游戏不会替作者改写原包或外部目录。
 
-资源行是 `槽位ID: resource Provide "图片基名"`、`槽位ID: resource Inherit` 或 `槽位ID: resource Suppress`。精确玩法优先，再比较键数、舞台模式、精确 presentation、Lane/Group/Stage/Global和同等级后行；错误的精确声明不回头拼本包更宽声明。必备/推荐部分不能关闭，明确关闭的可选部分不会偷偷恢复。缺少必要部分由正式静线补齐。全部资源名和适用范围见 [CATALOG](CATALOG.md)。
+资源行是 `槽位ID: resource Provide "图片基名"`、`槽位ID: resource Inherit` 或 `槽位ID: resource Suppress`。精确玩法优先，再比较键数、舞台模式、精确 presentation、Lane/Group/Stage/Global和同等级后行；错误的精确声明不回头拼本包更宽声明。必备/推荐部分不能关闭，明确关闭的可选部分不会偷偷恢复。缺少的必要部件由 oms iidx style 补齐。全部资源名和适用范围见 [CATALOG](CATALOG.md)。
 
 ## 有界数值计算
 

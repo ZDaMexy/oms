@@ -407,7 +407,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             Assert.That(scene.MaterialSet.Entries, Is.Not.Empty);
             Assert.That(scene.MaterialSet.Entries.Any(entry => entry.Source.Kind == GameplaySkinResolvedMaterialSourceKind.ProgrammaticFallback
                                                                  && entry.Slot != GameplaySkinSlotCatalog.KeyFlash), Is.False,
-                "Complete skin and missing user parts resolve to package content. Still explicitly uses the native beam host.");
+                "Complete skin and missing user parts resolve to package content. oms iidx style explicitly uses the native beam host.");
             Assert.That(scene.HostedSlots.Any(slot => slot.Route == GameplaySkinSceneHostRoute.Programmatic
                                                       && slot.Key.Slot != GameplaySkinSlotCatalog.KeyFlash), Is.False);
             foreach (GameplaySkinResolvedMaterialEntry entry in scene.MaterialSet.Entries)

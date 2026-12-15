@@ -1,6 +1,6 @@
 # BGA Layout：两窗与三种适配
 
-这是完整最小INI皮肤，普通素材继承静线，不需要另附图片。只改变原生BMS的7K/14K窗口，不给mania或BMS转谱增加BGA。没有制作配方，不使用`generate`。
+这是完整最小INI皮肤，普通素材继承 oms iidx style，不需要另附图片。只改变原生BMS的7K/14K窗口，不给mania或BMS转谱增加BGA。没有制作配方，不使用`generate`。
 
 在套件目录运行：
 

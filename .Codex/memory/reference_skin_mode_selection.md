@@ -15,7 +15,7 @@ metadata:
 - 选曲页切到BMS根分组时可保留原mania播放曲目，不能从它的CircleSize误取BMS键数覆盖。独立页面预览须先用现有`AllowGameplayWithRuleset(..., true)`核兼容；不兼容取模式默认，不能简单按source!=mode或空carousel选中清键数，否则会破坏真实BMS→mania转谱和已播放BMS的键数。见[P1-A记录](../../doc_md/other/OMNI_GAMEPLAY_COMPLETION_20261026.md#2026-10-27omni持续完善读谱回放与结果页)。
 
 - `OsuSetting.Skin` 继续作为旧版全局值和兼容投影；新增 `SkinBms`、`SkinMania` 两个 mode override。
-- 新安装或旧配置首次进入 `OsuGame.LoadComplete` 时，先迁移旧内置 complex 并规范化失效配置，再把结果复制到空的 mode key。仍有效的普通用户皮肤选择保持；旧内置 complex、缺失或不合资格的记录回到静线，不能笼统承诺所有旧外观不变。之后两个 key 独立保存，修改一个不会改另一个。
+- `OsuGame.LoadComplete` 先处理已有选择。玩法选项留空时继承旧全局选择，旧内置 complex、缺失或不合资格的记录回到 `oms iidx style`。全局选择也为空时才用新安装默认值，BMS/PMS 使用 `oms iidx style`，osu!mania 使用 SimpleTou。以后两个玩法独立保存。
 - 启动与规则集切换均在 update thread 的既有 `SkinManager` selection publication 入口应用对应 key。SkinManager 仍独占 current pair、revision、filesystem capture 与失败回退 authority；UI 只保留本地展示 bindable。
 - 无法解析的 ID、缺失记录、受保护或已删除的配置回到已验证的 `oms-simple`；记录有效但整包准备失败沿用 SkinManager 的保留旧 pair 语义，不能把两种失败都归为自动回退。异步文件夹选择完成时必须按发起的 ruleset 绑定，防止 BMS 的晚到结果写入 mania 偏好。
 
@@ -34,7 +34,7 @@ metadata:
 - RoundedButton基类有40px绝对Height；改RelativeSizeAxes=Both时必须同时Size=Vector2.One，否则实际按钮高度变成40倍，headless行为测试也可能通过。视觉回归核实际DrawHeight，并取真实桌面图；图卡搜索的空字符串初值可为null，边界统一为空。
 - `GridContainer.Content`换页时为复用而移除旧子项、不替调用方Dispose。一次性图库须先从实际cell父容器Remove并释放旧卡；尚未挂载的卡直接Dispose，再发布新页。只核新页数量会漏掉遗留图片，应保留旧卡引用断言换页和收起后已Dispose；当前合同取[P1-A约束](../../doc_md/subline/P1-A/TECHNICAL_CONSTRAINTS.md#皮肤配置项与显式舞台)。
 - 真实PlayerLoader原先先登记initial Live屏障，再加载Player；把最终键数换肤塞进Player.load会被自身屏障拒绝。当前在唯一转谱/Mod之后准备scope，再登记同一pending ownership持有的屏障，注册后核revision ID；窄窗被抢先只重准备皮肤，不重复转换。只测manager会漏掉这个生产顺序，需真实进曲/重试/退出。
-- current删除的保护投影不是玩家选择。OsuGame原全局镜像订阅会把它写成当前键数静线覆盖，阻断删除→模式默认；较晚C1的SourceChanged deferral不包真实C2投影。共同fallback/rollback helper用独立provenance供订阅抑制，只保留全局兼容投影；真实OsuGame的Realm/managed删除与失败回滚见[本轮记录](../../doc_md/subline/P1-A/CHANGELOG.md#2026-10-19按键数皮肤设置与素材预览)。
+- current删除的保护投影不是玩家选择。OsuGame原全局镜像订阅会把它写成当前键数 oms iidx style 覆盖，阻断删除→模式默认；较晚C1的SourceChanged deferral不包真实C2投影。共同fallback/rollback helper用独立provenance供订阅抑制，只保留全局兼容投影；真实OsuGame的Realm/managed删除与失败回滚见[本轮记录](../../doc_md/subline/P1-A/CHANGELOG.md#2026-10-19按键数皮肤设置与素材预览)。
 - 同current的scope快速成功也必须取消旧候选并废弃generation，否则迟到managed回调会改回旧scope。CurrentSkin投影标记在SourceChanged前已清零，需另核pending scope的commit claim，重入只能拒绝内层，不能finish已提交外层。隔离fixture应明确清空稀疏配置，避免前例保存值冒充重入写入。
 - 管理动作现直接展示，仍按CanBeShown隐藏不可用项；真实点击测试先等卡片目标和可见动作IsLoaded，不能用默认Enabled=true或单个子节点IsPresent证明整条父链可见。设置卡片可能持有当前revision的只读lease；shutdown测试需沿OsuGameBase先销毁视觉图再关闭manager，避免把仍活着的卡片租约误判成背景work泄漏。
 - 删除回归不能停在确认框取消，也不能只在主菜单直接调用manager：需从实际SongSelect设置卡片长按到记录删除及卡片回落。空选曲layout原先因无staged receipt被拒绝；补空→空证明后，隐藏主菜单sample的pending swap又会因不Update卡detach。真实修复由各owner完成维护，不能让manager代放lease；同步退出需从已提交fallback的真实Delete任务验证，而非用Reload替代。current变更仅重读同ID的设置preview，保护fallback不抢先重读尚未删除的managed源；成功完成和Realm通知再解析已删除目标。target先Disabled=false会同步触发Rename/Export读取旧已删Live；必须立即禁用、延后重新启用到新Value发布之后，不能吞RealmInvalidObjectException。合同及证据取[P1-A记录](../../doc_md/subline/P1-A/CHANGELOG.md#2026-10-19选曲设置确认删除修复)。

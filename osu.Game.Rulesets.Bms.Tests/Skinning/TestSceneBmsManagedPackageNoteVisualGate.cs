@@ -437,7 +437,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             AddStep($"cycle {cycle}: verify the complete fallback package resource", () =>
                 CanonicalNoteFallbackAssertions.AssertMatches(skinManager.DefaultOmsSkin, noteHost.Drawable!, noteHost.Lookup));
             AddStep($"cycle {cycle}: begin broken dwell", () =>
-                beginDwell(cycle, "缺件已补齐 · OMS 简洁音符", new Color4(156, 55, 24, 255)));
+                beginDwell(cycle, "缺件已补齐 · oms iidx style 音符", new Color4(156, 55, 24, 255)));
             AddUntilStep($"cycle {cycle}: broken dwell complete", () => Clock.CurrentTime >= phaseDwellEnd);
         }
 
