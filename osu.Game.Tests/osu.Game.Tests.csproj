@@ -32,7 +32,6 @@
       Beatmaps/TestSceneBeatmapDifficultyCache.cs;
       Beatmaps/TestSceneEditorBeatmap.cs;
       Beatmaps/WorkingBeatmapTest.cs;
-      Beatmaps/WorkingBeatmapManagerTest.cs;
       Editing/BeatmapEditorChangeHandlerTest.cs;
       Editing/LegacyEditorBeatmapPatcherTest.cs;
       Editing/TestSceneEditorBeatmapProcessor.cs;

@@ -31,11 +31,6 @@ namespace osu.Game.Tests.Database
     [TestFixture]
     public class BeatmapImporterTests : RealmTest
     {
-        // The shared Renatus archive contains three valid charts for each of the four upstream
-        // rulesets. OMS imports its three real mania charts while preserving all archive files.
-        internal const int RENATUS_MANIA_BEATMAP_COUNT = 3;
-        internal const string RENATUS_MANIA_DIFFICULTY_NAME = "Another";
-
         [Test]
         public void TestDetachBeatmapSet()
         {
@@ -385,14 +380,14 @@ namespace osu.Game.Tests.Database
                 {
                     var imported = await LoadOszIntoStore(importer, realm.Realm);
 
-                    await createScoreForBeatmap(realm.Realm, imported.Beatmaps.Single(b => b.DifficultyName == RENATUS_MANIA_DIFFICULTY_NAME));
+                    await createScoreForBeatmap(realm.Realm, imported.Beatmaps.Single(b => b.DifficultyName == TestResources.RENATUS_MANIA_DIFFICULTY_NAME));
 
                     using (var zip = ZipArchive.OpenArchive(temp))
                         zip.WriteToDirectory(extractedFolder);
 
                     // arbitrary write to hashed file
                     // this triggers the special BeatmapManager.PreImport deletion/replacement flow.
-                    using (var sw = GetRenatusManiaDifficultyFile(new DirectoryInfo(extractedFolder)).AppendText())
+                    using (var sw = TestResources.GetRenatusManiaDifficultyFile(new DirectoryInfo(extractedFolder)).AppendText())
                         await sw.WriteLineAsync("// changed");
 
                     using (var zip = ZipArchive.CreateArchive())
@@ -411,8 +406,8 @@ namespace osu.Game.Tests.Database
 
                     Assert.That(importedSecondTime.PerformRead(s => s.Beatmaps.Select(b => b.OnlineID).ToArray()), Is.All.EqualTo(-1));
                     Assert.IsTrue(imported.ID != importedSecondTime.ID);
-                    Assert.IsTrue(imported.Beatmaps.Single(b => b.DifficultyName == RENATUS_MANIA_DIFFICULTY_NAME).ID
-                                  != importedSecondTime.PerformRead(s => s.Beatmaps.Single(b => b.DifficultyName == RENATUS_MANIA_DIFFICULTY_NAME).ID));
+                    Assert.IsTrue(imported.Beatmaps.Single(b => b.DifficultyName == TestResources.RENATUS_MANIA_DIFFICULTY_NAME).ID
+                                  != importedSecondTime.PerformRead(s => s.Beatmaps.Single(b => b.DifficultyName == TestResources.RENATUS_MANIA_DIFFICULTY_NAME).ID));
                 }
                 finally
                 {
@@ -592,7 +587,7 @@ namespace osu.Game.Tests.Database
                         zip.WriteToDirectory(extractedFolder);
 
                     // change filename
-                    var firstFile = GetRenatusManiaDifficultyFile(new DirectoryInfo(extractedFolder));
+                    var firstFile = TestResources.GetRenatusManiaDifficultyFile(new DirectoryInfo(extractedFolder));
                     firstFile.MoveTo(Path.Combine(firstFile.DirectoryName.AsNonNull(), $"{firstFile.Name}-changed{firstFile.Extension}"));
 
                     using (var zip = ZipArchive.CreateArchive())
@@ -685,68 +680,80 @@ namespace osu.Game.Tests.Database
         }
 
         [Test]
+        public void TestEmptyDifficultyLeavesExistingSetUntouched()
+        {
+            RunTestWithRealmAsync(async (realm, storage) =>
+            {
+                var importer = new BeatmapImporter(storage, realm);
+                using var store = new RealmRulesetStore(realm, storage);
+                var original = await LoadOszIntoStore(importer, realm.Realm);
+
+                using var archive = new MemoryStream();
+                using (var zip = new System.IO.Compression.ZipArchive(archive, System.IO.Compression.ZipArchiveMode.Create, true))
+                    zip.CreateEntry("broken.osu");
+                archive.Position = 0;
+
+                var databaseEntries = new List<LogEntry>();
+
+                void captureImport(LogEntry entry)
+                {
+                    if (entry.Target == LoggingTarget.Database)
+                        databaseEntries.Add(entry);
+                }
+
+                Logger.NewEntry += captureImport;
+                try
+                {
+                    Assert.That(await importer.Import(new ImportTask(archive, "empty.osz")), Is.Null);
+                }
+                finally
+                {
+                    Logger.NewEntry -= captureImport;
+                }
+
+                Assert.That(databaseEntries.Select(e => e.Message), Has.Some.Contains("broken.osu"));
+                Assert.That(databaseEntries.Select(e => e.Exception), Is.All.Null);
+                realm.Realm.Refresh();
+                Assert.That(realm.Realm.All<BeatmapSetInfo>().Single().ID, Is.EqualTo(original.ID));
+                checkBeatmapCount(realm.Realm, TestResources.RENATUS_MANIA_BEATMAP_COUNT);
+                checkSingleReferencedFileCount(realm.Realm, 18);
+            });
+        }
+
+        [Test]
         public void TestRollbackOnFailure()
         {
             RunTestWithRealmAsync(async (realm, storage) =>
             {
-                int loggedExceptionCount = 0;
-
-                Logger.NewEntry += l =>
-                {
-                    if (l.Target == LoggingTarget.Database && l.Exception != null)
-                        Interlocked.Increment(ref loggedExceptionCount);
-                };
-
                 var importer = new BeatmapImporter(storage, realm);
                 using var store = new RealmRulesetStore(realm, storage);
+                var original = await LoadOszIntoStore(importer, realm.Realm);
+                var originalId = original.ID;
+                var chartIds = original.Beatmaps.Select(b => b.OnlineID).ToArray();
 
-                var imported = await LoadOszIntoStore(importer, realm.Realm);
+                // Force a replacement for the same online set, then fail after the old IDs were detached.
+                realm.Realm.Write(() => original.Hash += "-changed");
+                const string failure = "Failed to finish the replacement.";
+                importer.ProcessBeatmap = (replacement, _) =>
+                {
+                    var displaced = replacement.Realm!.Find<BeatmapSetInfo>(originalId)!;
+                    Assert.That(displaced.DeletePending, Is.True);
+                    Assert.That(displaced.OnlineID, Is.EqualTo(-1));
+                    throw new InvalidOperationException(failure);
+                };
 
-                realm.Realm.Write(() => imported.Hash += "-changed");
+                using var archive = TestResources.GetTestBeatmapStream();
+                await Assert.ThatAsync(() => importer.Import(new ImportTask(archive, "replacement.osz")),
+                    Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo(failure));
 
-                checkBeatmapSetCount(realm.Realm, 1);
-                checkBeatmapCount(realm.Realm, RENATUS_MANIA_BEATMAP_COUNT);
+                realm.Realm.Refresh();
+                var restored = realm.Realm.All<BeatmapSetInfo>().Single();
+                Assert.That(restored.ID, Is.EqualTo(originalId));
+                Assert.That(restored.DeletePending, Is.False);
+                Assert.That(restored.OnlineID, Is.EqualTo(241526));
+                Assert.That(restored.Beatmaps.Select(b => b.OnlineID), Is.EquivalentTo(chartIds));
+                checkBeatmapCount(realm.Realm, TestResources.RENATUS_MANIA_BEATMAP_COUNT);
                 checkSingleReferencedFileCount(realm.Realm, 18);
-
-                string? brokenTempFilename = TestResources.GetTestBeatmapForImport();
-
-                MemoryStream brokenOsu = new MemoryStream();
-                MemoryStream brokenOsz = new MemoryStream(await File.ReadAllBytesAsync(brokenTempFilename));
-
-                File.Delete(brokenTempFilename);
-
-                using (var outStream = File.Open(brokenTempFilename, FileMode.CreateNew))
-                using (var zip = ZipArchive.OpenArchive(brokenOsz))
-                {
-                    foreach (var entry in zip.Entries.ToArray())
-                    {
-                        if (entry.Key!.EndsWith(".osu", StringComparison.InvariantCulture))
-                            zip.RemoveEntry(entry);
-                    }
-
-                    zip.AddEntry("broken.osu", brokenOsu, false);
-                    zip.SaveTo(outStream, CompressionType.Deflate);
-                }
-
-                // this will trigger purging of the existing beatmap (online set id match) but should rollback due to broken osu.
-                try
-                {
-                    await importer.Import(new ImportTask(brokenTempFilename));
-                }
-                catch
-                {
-                }
-
-                EnsureLoaded(realm.Realm);
-
-                checkBeatmapSetCount(realm.Realm, 1);
-                checkBeatmapCount(realm.Realm, RENATUS_MANIA_BEATMAP_COUNT);
-
-                checkSingleReferencedFileCount(realm.Realm, 18);
-
-                Assert.AreEqual(0, loggedExceptionCount);
-
-                File.Delete(brokenTempFilename);
             });
         }
 
@@ -798,7 +805,7 @@ namespace osu.Game.Tests.Database
                         zip.WriteToDirectory(extractedFolder);
 
                     // remove one difficulty before first import
-                    GetRenatusManiaDifficultyFile(new DirectoryInfo(extractedFolder)).Delete();
+                    TestResources.GetRenatusManiaDifficultyFile(new DirectoryInfo(extractedFolder)).Delete();
 
                     using (var zip = ZipArchive.CreateArchive())
                     {
@@ -812,7 +819,7 @@ namespace osu.Game.Tests.Database
                     realm.Run(r => r.Refresh());
 
                     Assert.That(realm.Realm.All<BeatmapSetInfo>().Where(s => !s.DeletePending), Has.Count.EqualTo(1));
-                    Assert.That(realm.Realm.All<BeatmapSetInfo>().First(s => !s.DeletePending).Beatmaps, Has.Count.EqualTo(RENATUS_MANIA_BEATMAP_COUNT - 1));
+                    Assert.That(realm.Realm.All<BeatmapSetInfo>().First(s => !s.DeletePending).Beatmaps, Has.Count.EqualTo(TestResources.RENATUS_MANIA_BEATMAP_COUNT - 1));
 
                     // Second import matches first but contains one extra .osu file.
                     var secondImport = await importer.Import(new ImportTask(pathOriginal));
@@ -820,11 +827,11 @@ namespace osu.Game.Tests.Database
 
                     realm.Run(r => r.Refresh());
 
-                    Assert.That(realm.Realm.All<BeatmapInfo>(), Has.Count.EqualTo((RENATUS_MANIA_BEATMAP_COUNT * 2) - 1));
+                    Assert.That(realm.Realm.All<BeatmapInfo>(), Has.Count.EqualTo((TestResources.RENATUS_MANIA_BEATMAP_COUNT * 2) - 1));
                     Assert.That(realm.Realm.All<BeatmapSetInfo>(), Has.Count.EqualTo(2));
 
                     Assert.That(realm.Realm.All<BeatmapSetInfo>().Where(s => !s.DeletePending), Has.Count.EqualTo(1));
-                    Assert.That(realm.Realm.All<BeatmapSetInfo>().First(s => !s.DeletePending).Beatmaps, Has.Count.EqualTo(RENATUS_MANIA_BEATMAP_COUNT));
+                    Assert.That(realm.Realm.All<BeatmapSetInfo>().First(s => !s.DeletePending).Beatmaps, Has.Count.EqualTo(TestResources.RENATUS_MANIA_BEATMAP_COUNT));
 
                     // check the newly "imported" beatmap is not the original.
                     Assert.That(firstImport?.ID, Is.Not.EqualTo(secondImport?.ID));
@@ -1007,7 +1014,7 @@ namespace osu.Game.Tests.Database
                     using (var zip = ZipArchive.CreateArchive())
                     {
                         zip.AddAllFromDirectory(extractedFolder);
-                        zip.AddEntry("duplicate.osu", GetRenatusManiaDifficultyFile(new DirectoryInfo(extractedFolder)).FullName);
+                        zip.AddEntry("duplicate.osu", TestResources.GetRenatusManiaDifficultyFile(new DirectoryInfo(extractedFolder)).FullName);
                         zip.SaveTo(temp, new ZipWriterOptions(CompressionType.Deflate));
                     }
 
@@ -1050,25 +1057,15 @@ namespace osu.Game.Tests.Database
 
                         zip.SaveTo(temp, new ZipWriterOptions(CompressionType.Deflate));
                     }
+
+                    await Assert.ThatAsync(() => importer.Import(new ImportTask(temp)), Throws.TypeOf<InvalidOperationException>());
+                    Assert.That(realm.Realm.All<BeatmapSetInfo>().Count(), Is.Zero);
                 }
                 finally
                 {
+                    File.Delete(temp);
                     Directory.Delete(extractedFolder, true);
                 }
-
-                Exception? exception = null;
-
-                try
-                {
-                    await importer.Import(new ImportTask(temp));
-                }
-                catch (Exception e)
-                {
-                    exception = e;
-                }
-
-                Assert.That(exception, Is.TypeOf<InvalidOperationException>());
-                Assert.That(realm.Realm.All<BeatmapSetInfo>().Count(), Is.Zero);
             });
         }
 
@@ -1092,7 +1089,7 @@ namespace osu.Game.Tests.Database
 
                     var subdirectory = Directory.CreateDirectory(Path.Combine(extractedFolder, "subdir"));
                     string modifiedCopyPath = Path.Combine(subdirectory.FullName, "duplicate.osu");
-                    File.Copy(GetRenatusManiaDifficultyFile(new DirectoryInfo(extractedFolder)).FullName, modifiedCopyPath);
+                    File.Copy(TestResources.GetRenatusManiaDifficultyFile(new DirectoryInfo(extractedFolder)).FullName, modifiedCopyPath);
 
                     using (var textWriter = new FileInfo(modifiedCopyPath).AppendText())
                         await textWriter.WriteLineAsync("// adding a comment so that the hashes are different");
@@ -1232,9 +1229,6 @@ namespace osu.Game.Tests.Database
             });
         }
 
-        internal static FileInfo GetRenatusManiaDifficultyFile(DirectoryInfo directory) =>
-            directory.GetFiles($"Soleily - Renatus (ExPew) [{RENATUS_MANIA_DIFFICULTY_NAME}].osu").Single();
-
         public static async Task<BeatmapSetInfo?> LoadQuickOszIntoOsu(BeatmapImporter importer, Realm realm)
         {
             string? temp = TestResources.GetQuickTestBeatmapForImport();
@@ -1342,7 +1336,7 @@ namespace osu.Game.Tests.Database
             // ReSharper disable once PossibleUnintendedReferenceComparison
             IEnumerable<BeatmapInfo> queryBeatmaps() => realm.All<BeatmapInfo>().Where(s => s.BeatmapSet != null && s.BeatmapSet == set);
 
-            Assert.AreEqual(RENATUS_MANIA_BEATMAP_COUNT, queryBeatmaps().Count(), @"Supported mania beatmap count was not correct");
+            Assert.AreEqual(TestResources.RENATUS_MANIA_BEATMAP_COUNT, queryBeatmaps().Count(), @"Supported mania beatmap count was not correct");
             Assert.That(queryBeatmaps().Select(b => b.Ruleset.ShortName), Is.All.EqualTo("mania"));
             Assert.That(queryBeatmaps().Select(b => b.DifficultyName), Is.EquivalentTo(new[] { "Another", "Hyper", "Normal" }));
             Assert.AreEqual(1, queryBeatmapSets().Count(), @"Beatmapset count was not correct");

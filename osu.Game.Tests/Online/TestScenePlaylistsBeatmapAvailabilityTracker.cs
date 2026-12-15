@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 using System.Threading;
 using NUnit.Framework;
 using osu.Framework.Allocation;
@@ -37,7 +36,6 @@ namespace osu.Game.Tests.Online
         private TestBeatmapManager beatmaps = null!;
         private TestBeatmapModelDownloader beatmapDownloader = null!;
 
-        private string testBeatmapFile = null!;
         private BeatmapInfo testBeatmapInfo = null!;
         private BeatmapSetInfo testBeatmapSet = null!;
 
@@ -74,9 +72,7 @@ namespace osu.Game.Tests.Online
 
             beatmaps.AllowImport.Reset();
 
-            testBeatmapFile = TestResources.GetQuickTestBeatmapForImport();
-
-            testBeatmapInfo = getTestBeatmapInfo(testBeatmapFile);
+            testBeatmapInfo = getTestBeatmapInfo();
             testBeatmapSet = testBeatmapInfo.BeatmapSet!;
 
             Realm.Write(r => r.RemoveAll<BeatmapSetInfo>());
@@ -124,7 +120,7 @@ namespace osu.Game.Tests.Online
             AddStep("set progress 40%", () => ((TestDownloadRequest)beatmapDownloader.GetExistingDownload(testBeatmapSet)!).SetProgress(0.4f));
             addAvailabilityCheckStep("state downloading 40%", () => BeatmapAvailability.Downloading(0.4f));
 
-            AddStep("finish download", () => ((TestDownloadRequest)beatmapDownloader.GetExistingDownload(testBeatmapSet)!).TriggerSuccess(testBeatmapFile));
+            AddStep("finish download", () => ((TestDownloadRequest)beatmapDownloader.GetExistingDownload(testBeatmapSet)!).TriggerSuccess(TestResources.GetQuickTestBeatmapForImport()));
             addAvailabilityCheckStep("state importing", BeatmapAvailability.Importing);
 
             AddStep("allow importing", () => beatmaps.AllowImport.Set());
@@ -137,7 +133,7 @@ namespace osu.Game.Tests.Online
         public void TestTrackerRespectsSoftDeleting()
         {
             AddStep("allow importing", () => beatmaps.AllowImport.Set());
-            AddStep("import beatmap", () => beatmaps.Import(testBeatmapFile).WaitSafely());
+            AddStep("import beatmap", () => beatmaps.Import(TestResources.GetQuickTestBeatmapForImport()).WaitSafely());
             addAvailabilityCheckStep("state locally available", BeatmapAvailability.LocallyAvailable);
 
             AddStep("delete beatmap", () => beatmaps.Delete(beatmaps.QueryBeatmapSet(b => b.OnlineID == testBeatmapSet.OnlineID)!.Value));
@@ -151,7 +147,7 @@ namespace osu.Game.Tests.Online
         public void TestTrackerRespectsChecksum()
         {
             AddStep("allow importing", () => beatmaps.AllowImport.Set());
-            AddStep("import beatmap", () => beatmaps.Import(testBeatmapFile).WaitSafely());
+            AddStep("import beatmap", () => beatmaps.Import(TestResources.GetQuickTestBeatmapForImport()).WaitSafely());
             addAvailabilityCheckStep("initially locally available", BeatmapAvailability.LocallyAvailable);
 
             AddStep("import altered beatmap", () =>
@@ -172,12 +168,12 @@ namespace osu.Game.Tests.Online
             AddUntilStep(description, () => availabilityTracker.Availability.Value.Equals(expected.Invoke()));
         }
 
-        private static BeatmapInfo getTestBeatmapInfo(string archiveFile)
+        private static BeatmapInfo getTestBeatmapInfo()
         {
             BeatmapInfo info;
 
-            using (var archive = new ZipArchiveReader(File.OpenRead(archiveFile)))
-            using (var stream = archive.GetStream("Soleily - Renatus (ExPew) [Another].osu"))
+            using (var archive = new ZipArchiveReader(TestResources.GetQuickTestBeatmapStream()))
+            using (var stream = archive.GetStream(TestResources.RENATUS_MANIA_FILE))
             using (var reader = new LineBufferedReader(stream))
             {
                 var decoder = Decoder.GetDecoder<Beatmap>(reader);

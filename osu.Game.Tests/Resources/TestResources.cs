@@ -9,7 +9,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using NUnit.Framework;
 using osu.Framework.Extensions;
 using osu.Framework.IO.Stores;
 using osu.Framework.Logging;
@@ -29,6 +28,11 @@ namespace osu.Game.Tests.Resources
     {
         public const double QUICK_BEATMAP_LENGTH = 10000;
 
+        // Renatus contains four rulesets. OMS imports its three mania charts and keeps the other files.
+        internal const int RENATUS_MANIA_BEATMAP_COUNT = 3;
+        internal const string RENATUS_MANIA_DIFFICULTY_NAME = "Another";
+        internal const string RENATUS_MANIA_FILE = $"Soleily - Renatus (ExPew) [{RENATUS_MANIA_DIFFICULTY_NAME}].osu";
+
         public const string COVER_IMAGE_1 = "https://assets.ppy.sh/user-cover-presets/1/df28696b58541a9e67f6755918951d542d93bdf1da41720fcca2fd2c1ea8cf51.jpeg";
         public const string COVER_IMAGE_2 = "https://assets.ppy.sh/user-cover-presets/7/4a0ccb7b7fdd5c4238b11f0e7c686760fe2c99c6472b19400e82d1a8ff503e31.jpeg";
         public const string COVER_IMAGE_3 = "https://assets.ppy.sh/user-cover-presets/12/6e8d3402c8080c2d9549a98321e1bff111dd9c94603ccdb237597479cab6e8a7.jpeg";
@@ -42,41 +46,34 @@ namespace osu.Game.Tests.Resources
 
         public static Stream GetTestBeatmapStream(bool virtualTrack = false) => OpenResource($"Archives/241526 Soleily - Renatus{(virtualTrack ? "_virtual" : "")}.osz");
 
+        public static Stream GetQuickTestBeatmapStream() => OpenResource("Archives/241526 Soleily - Renatus_virtual_quick.osz");
+
+        internal static FileInfo GetRenatusManiaDifficultyFile(DirectoryInfo directory) => directory.GetFiles(RENATUS_MANIA_FILE).Single();
+
         /// <summary>
         /// Retrieve a path to a copy of a shortened (~10 second) beatmap archive with a virtual track.
         /// </summary>
         /// <remarks>
         /// This is intended for use in tests which need to run to completion as soon as possible and don't need to test a full length beatmap.</remarks>
         /// <returns>A path to a copy of a beatmap archive (osz). Should be deleted after use.</returns>
-        public static string GetQuickTestBeatmapForImport()
-        {
-            string tempPath = getTempFilename();
-            using (var stream = OpenResource("Archives/241526 Soleily - Renatus_virtual_quick.osz"))
-            using (var newFile = File.Create(tempPath))
-                stream.CopyTo(newFile);
-
-            Assert.IsTrue(File.Exists(tempPath));
-            return tempPath;
-        }
+        public static string GetQuickTestBeatmapForImport() => writeBeatmapForImport(GetQuickTestBeatmapStream());
 
         /// <summary>
         /// Retrieve a path to a copy of a full-fledged beatmap archive.
         /// </summary>
         /// <param name="virtualTrack">Whether the audio track should be virtual.</param>
         /// <returns>A path to a copy of a beatmap archive (osz). Should be deleted after use.</returns>
-        public static string GetTestBeatmapForImport(bool virtualTrack = false)
-        {
-            string tempPath = getTempFilename();
+        public static string GetTestBeatmapForImport(bool virtualTrack = false) => writeBeatmapForImport(GetTestBeatmapStream(virtualTrack));
 
-            using (var stream = GetTestBeatmapStream(virtualTrack))
+        private static string writeBeatmapForImport(Stream stream)
+        {
+            string tempPath = temp_storage.GetFullPath(Guid.NewGuid() + ".osz");
+            using (stream)
             using (var newFile = File.Create(tempPath))
                 stream.CopyTo(newFile);
 
-            Assert.IsTrue(File.Exists(tempPath));
             return tempPath;
         }
-
-        private static string getTempFilename() => temp_storage.GetFullPath(Guid.NewGuid() + ".osz");
 
         private static int testId = 1;
 

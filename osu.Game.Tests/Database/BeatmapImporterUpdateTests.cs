@@ -30,7 +30,7 @@ namespace osu.Game.Tests.Database
     [TestFixture]
     public class BeatmapImporterUpdateTests : RealmTest
     {
-        private const int count_beatmaps = BeatmapImporterTests.RENATUS_MANIA_BEATMAP_COUNT;
+        private const int count_beatmaps = TestResources.RENATUS_MANIA_BEATMAP_COUNT;
 
         [Test]
         public void TestNewDifficultyAdded()
@@ -44,7 +44,7 @@ namespace osu.Game.Tests.Database
                 using var _ = getBeatmapArchiveWithModifications(out string pathMissingOneBeatmap, directory =>
                 {
                     // remove one difficulty before first import
-                    BeatmapImporterTests.GetRenatusManiaDifficultyFile(directory).Delete();
+                    TestResources.GetRenatusManiaDifficultyFile(directory).Delete();
                 });
 
                 var importBeforeUpdate = await importer.Import(new ImportTask(pathMissingOneBeatmap));
@@ -92,7 +92,7 @@ namespace osu.Game.Tests.Database
                 using var _ = getBeatmapArchiveWithModifications(out string pathMissingOneBeatmap, directory =>
                 {
                     // remove one difficulty before first import
-                    BeatmapImporterTests.GetRenatusManiaDifficultyFile(directory).Delete();
+                    TestResources.GetRenatusManiaDifficultyFile(directory).Delete();
                 });
 
                 var importBeforeUpdate = await importer.Import(new ImportTask(pathMissingOneBeatmap));
@@ -145,7 +145,7 @@ namespace osu.Game.Tests.Database
                 using var _ = getBeatmapArchiveWithModifications(out string pathModified, directory =>
                 {
                     // Modify one .osu file with different content.
-                    var firstOsuFile = BeatmapImporterTests.GetRenatusManiaDifficultyFile(directory);
+                    var firstOsuFile = TestResources.GetRenatusManiaDifficultyFile(directory);
 
                     string existingContent = File.ReadAllText(firstOsuFile.FullName);
 
@@ -194,7 +194,7 @@ namespace osu.Game.Tests.Database
                 using var _ = getBeatmapArchiveWithModifications(out string pathMissingOneBeatmap, directory =>
                 {
                     // remove one difficulty before first import
-                    BeatmapImporterTests.GetRenatusManiaDifficultyFile(directory).Delete();
+                    TestResources.GetRenatusManiaDifficultyFile(directory).Delete();
                 });
 
                 var importBeforeUpdate = await importer.Import(new ImportTask(pathOriginal));
@@ -346,7 +346,7 @@ namespace osu.Game.Tests.Database
                 using var _ = getBeatmapArchiveWithModifications(out string pathMissingOneBeatmap, directory =>
                 {
                     // arbitrary beatmap removal
-                    var fileToRemove = BeatmapImporterTests.GetRenatusManiaDifficultyFile(directory);
+                    var fileToRemove = TestResources.GetRenatusManiaDifficultyFile(directory);
 
                     removedFilename = fileToRemove.Name;
                     fileToRemove.Delete();
@@ -525,7 +525,7 @@ namespace osu.Game.Tests.Database
 
                 using var _ = getBeatmapArchiveWithModifications(out string pathMissingOneBeatmap, directory =>
                 {
-                    BeatmapImporterTests.GetRenatusManiaDifficultyFile(directory).Delete();
+                    TestResources.GetRenatusManiaDifficultyFile(directory).Delete();
                 });
 
                 var importBeforeUpdate = await importer.Import(new ImportTask(originalHasUnmatchedDifficulty ? pathOriginal : pathMissingOneBeatmap));
@@ -561,7 +561,7 @@ namespace osu.Game.Tests.Database
                         Assert.That(original, Is.Not.Null);
                         Assert.That(original!.DeletePending, Is.True);
                         Assert.That(original.Beatmaps, Has.Count.EqualTo(1));
-                        Assert.That(original.Beatmaps[0].DifficultyName, Is.EqualTo(BeatmapImporterTests.RENATUS_MANIA_DIFFICULTY_NAME));
+                        Assert.That(original.Beatmaps[0].DifficultyName, Is.EqualTo(TestResources.RENATUS_MANIA_DIFFICULTY_NAME));
                     }
                     else
                     {
@@ -588,7 +588,7 @@ namespace osu.Game.Tests.Database
                 using var _ = getBeatmapArchiveWithModifications(out string pathMissingOneBeatmap, directory =>
                 {
                     // remove one difficulty before first import
-                    BeatmapImporterTests.GetRenatusManiaDifficultyFile(directory).Delete();
+                    TestResources.GetRenatusManiaDifficultyFile(directory).Delete();
                 });
 
                 var importBeforeUpdate = await importer.Import(new ImportTask(pathMissingOneBeatmap));
@@ -649,7 +649,7 @@ namespace osu.Game.Tests.Database
                 using var _ = getBeatmapArchiveWithModifications(out string pathModified, directory =>
                 {
                     // Modify one .osu file with different content.
-                    var firstOsuFile = BeatmapImporterTests.GetRenatusManiaDifficultyFile(directory);
+                    var firstOsuFile = TestResources.GetRenatusManiaDifficultyFile(directory);
 
                     string existingContent = File.ReadAllText(firstOsuFile.FullName);
 
@@ -666,7 +666,7 @@ namespace osu.Game.Tests.Database
                 importBeforeUpdate.PerformWrite(s =>
                 {
                     var beatmapCollection = s.Realm!.Add(new BeatmapCollection("test collection"));
-                    originalHash = s.Beatmaps.Single(b => b.DifficultyName == BeatmapImporterTests.RENATUS_MANIA_DIFFICULTY_NAME).MD5Hash;
+                    originalHash = s.Beatmaps.Single(b => b.DifficultyName == TestResources.RENATUS_MANIA_DIFFICULTY_NAME).MD5Hash;
 
                     beatmapCollection.BeatmapMD5Hashes.Add(originalHash);
                 });
@@ -682,7 +682,7 @@ namespace osu.Game.Tests.Database
                     updated.Realm!.Refresh();
 
                     string[] hashes = updated.Realm.All<BeatmapCollection>().Single().BeatmapMD5Hashes.ToArray();
-                    string updatedHash = updated.Beatmaps.Single(b => b.DifficultyName == BeatmapImporterTests.RENATUS_MANIA_DIFFICULTY_NAME).MD5Hash;
+                    string updatedHash = updated.Beatmaps.Single(b => b.DifficultyName == TestResources.RENATUS_MANIA_DIFFICULTY_NAME).MD5Hash;
 
                     Assert.That(hashes, Has.Length.EqualTo(1));
                     Assert.That(hashes.First(), Is.EqualTo(updatedHash));

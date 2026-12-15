@@ -371,34 +371,38 @@ namespace osu.Game.Tests.Online
         public async Task TestHandledPackageFailureRetainsTheFullNetworkDiagnostic()
         {
             const string diagnostic = "Expected BMS package connection failure with inner transport details.";
-            var receipt = new TaskCompletionSource<LogEntry>(TaskCreationOptions.RunContinuationsAsynchronously);
+            LogEntry? receipt = null;
+
             void captureLog(LogEntry entry)
             {
                 if (entry.Message.StartsWith("BMS package download or import failed.", StringComparison.Ordinal)
                     && entry.Message.Contains(diagnostic, StringComparison.Ordinal))
-                    receipt.TrySetResult(entry);
+                    receipt = entry;
             }
 
             using var http = new HttpClient(new StubHandler((_, _) => Task.FromException<HttpResponseMessage>(
                 new HttpRequestException(diagnostic, new IOException("Expected inner transport failure.")))));
             using var manager = new BmsDownloadManager(storage, successfulImporter(), downloads: http);
+            bool loggingEnabled = Logger.Enabled;
+            Logger.Enabled = true;
             Logger.NewEntry += captureLog;
             try
             {
                 BmsDownloadTask task = manager.Download(createPackage(), md5_b);
                 await task.Completion.WaitAsync(wait_limit);
-                LogEntry entry = await receipt.Task.WaitAsync(wait_limit);
 
                 Assert.That(task.Progress.State, Is.EqualTo(BmsDownloadState.Failed));
-                Assert.That(entry.Target, Is.EqualTo(LoggingTarget.Network));
-                Assert.That(entry.Level, Is.EqualTo(LogLevel.Verbose));
-                Assert.That(entry.Message, Does.Contain(nameof(HttpRequestException)).And.Contain(nameof(IOException))
+                Assert.That(receipt, Is.Not.Null);
+                Assert.That(receipt!.Target, Is.EqualTo(LoggingTarget.Network));
+                Assert.That(receipt.Level, Is.EqualTo(LogLevel.Verbose));
+                Assert.That(receipt.Message, Does.Contain(nameof(HttpRequestException)).And.Contain(nameof(IOException))
                                                .And.Contain("Expected inner transport failure.").And.Contain("requestPackage"));
                 assertStoragePreservedAndClean();
             }
             finally
             {
                 Logger.NewEntry -= captureLog;
+                Logger.Enabled = loggingEnabled;
             }
         }
 

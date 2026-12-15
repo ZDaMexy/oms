@@ -16,8 +16,8 @@ using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.Formats;
 using osu.Game.Collections;
 using osu.Game.Database;
+using osu.Game.IO;
 using osu.Game.Rulesets;
-using osu.Game.Rulesets.Osu;
 using osu.Game.Tests.Resources;
 using osu.Game.Tests.Visual;
 
@@ -129,11 +129,11 @@ namespace osu.Game.Tests.Beatmaps
             Assert.That(preserveCollection.BeatmapMD5Hashes, Does.Contain(initialHash));
             Assert.That(noNewCollection.BeatmapMD5Hashes, Does.Not.Contain(initialHash));
 
-            beatmaps.Save(working.BeatmapInfo, working.GetPlayableBeatmap(new OsuRuleset().RulesetInfo));
+            beatmaps.Save(working.BeatmapInfo, working.GetPlayableBeatmap(working.BeatmapInfo.Ruleset));
 
             string finalHash = working.BeatmapInfo.MD5Hash;
 
-            Assert.That(finalHash, Is.Not.SameAs(initialHash));
+            Assert.That(finalHash, Is.Not.EqualTo(initialHash));
 
             Assert.That(preserveCollection.BeatmapMD5Hashes, Does.Not.Contain(initialHash));
             Assert.That(preserveCollection.BeatmapMD5Hashes, Does.Contain(finalHash));
@@ -158,11 +158,20 @@ namespace osu.Game.Tests.Beatmaps
                 filesystemBackedSet = createFilesystemBackedBeatmapSetWithoutStoryboard();
                 working = beatmaps.GetWorkingBeatmap(filesystemBackedSet.Beatmaps.Single());
             });
-            AddStep("subscribe logger", () => Logger.NewEntry += handleLog);
-            AddStep("load storyboard", () => _ = working.Storyboard);
+            AddStep("load storyboard", () =>
+            {
+                Logger.NewEntry += handleLog;
+                try
+                {
+                    _ = working.Storyboard;
+                }
+                finally
+                {
+                    Logger.NewEntry -= handleLog;
+                }
+            });
             AddAssert("storyboard loaded", () => working.Storyboard != null);
             AddAssert("no missing storyboard error logged", () => storyboardError == null);
-            AddStep("unsubscribe logger", () => Logger.NewEntry -= handleLog);
         }
 
         private BeatmapSetInfo createFilesystemBackedBeatmapSetWithoutStoryboard()
@@ -170,12 +179,13 @@ namespace osu.Game.Tests.Beatmaps
             string relativePath = $"external-storyboard-test/{Guid.NewGuid()}";
             string fullPath = LocalStorage.GetFullPath(relativePath, true);
 
-            ZipFile.ExtractToDirectory(TestResources.GetQuickTestBeatmapForImport(), fullPath);
+            using (var archive = TestResources.GetQuickTestBeatmapStream())
+                ZipFile.ExtractToDirectory(archive, fullPath);
 
             foreach (string storyboardFile in Directory.GetFiles(fullPath, "*.osb", SearchOption.TopDirectoryOnly))
                 File.Delete(storyboardFile);
 
-            string beatmapPath = Directory.GetFiles(fullPath, "*.osu", SearchOption.TopDirectoryOnly).First();
+            string beatmapPath = Path.Combine(fullPath, TestResources.RENATUS_MANIA_FILE);
 
             BeatmapInfo beatmapInfo;
 
