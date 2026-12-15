@@ -35,7 +35,7 @@ Ginger Rush 与 Sayobot 的实网下载、首次入库和整曲自动演奏见 [
 
 ## 强制执行顺序
 
-恢复与数据安全`SV1-0`、Skin C1～C7既有工程结果作为后续输入保留，不重复开发；星轨最新总体体验不通过，历史关闭记录不表示作品修改已完成。静线原创美术自 2026-11-27 接续至两玩法；设置页收简、按模式皮肤选择、固定目录刷新与原组件编辑功能恢复已完成，作为后续输入，不自行进入视觉下一阶段。星轨已放弃，仅保留历史参考，详见 P1-A 状态。P1-A的**七个持久campaign预算、共同执行规则和剩余人工退出门**只在[P1-A PLAN](../subline/P1-A/DEVELOPMENT_PLAN.md#七个持久campaign预算与剩余退出门)维护；不重计、不拆新阶段。
+保留恢复与数据安全 `SV1-0`、Skin C1～C7 的工程结果。设置页、按玩法选择皮肤、固定目录刷新和原组件编辑器已交付。现行两套内置及星轨退役范围见 [P1-A 状态](../subline/P1-A/DEVELOPMENT_STATUS.md)。七个 campaign 的预算、共同执行规则和人工退出条件只在 [P1-A 计划](../subline/P1-A/DEVELOPMENT_PLAN.md#七个持久campaign预算与剩余退出门)维护。
 
 ### R3：`SV1-2` G1 存储与 revision 冻结输入
 
@@ -43,7 +43,7 @@ Ginger Rush 与 Sayobot 的实网下载、首次入库和整曲自动演奏见 [
 
 ### R4：完成 Skin V1 sandbox 与 canonical 发行闭环
 
-当前静线质量目标、Global背景、独立转盘宽度与固定血槽合同见[机台结构记录](../other/SKIN_SIMPLE_CABINET_20260912.md)；LITONE仅作对照，后续以合格 beatmania style 的读谱、控制区与信息层级为准，不恢复complex。
+当前按[两套作品的验收范围](../subline/P1-A/DEVELOPMENT_PLAN.md#当前执行门与冻结输入)核对各玩法、键数和工作副本。静线旧版的 Global 背景、转盘和固定血槽设计留在[9 月机台记录](../other/SKIN_SIMPLE_CABINET_20260912.md)，供历史对照。
 
 1. **C6已闭合**：可选脚本、真实作者入口/consumer与隔离能力、最终整包reload/G1自动门见[P1-A结果](../subline/P1-A/DEVELOPMENT_STATUS.md)。
 2. **C7 作品迭代**。按两套内置皮肤分别验证，覆盖各玩法首次默认与静线最终保底。当前作品、画面和待验项见 [P1-A 状态](../subline/P1-A/DEVELOPMENT_STATUS.md)。
