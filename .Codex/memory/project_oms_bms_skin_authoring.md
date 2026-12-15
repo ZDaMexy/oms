@@ -16,10 +16,10 @@ metadata:
 - Omni SongSelect/Results按拟真硬门取消当前扩展方案，保留OMS原界面，v44剔除样机，不留现行页面实施待办。原图/font齐全但列表/层级/PlaceCamera转场缺可验证闭环，不能把内部数据/API/原生成功当页面交付或用户认可。不是永久技术不可能；未来只有新可靠拟真路线才重评，届时原美术能直用必须直用。Omni gameplay与通用PageAPI保持，边界取[P1-A](../../doc_md/subline/P1-A/TECHNICAL_CONSTRAINTS.md#非游玩皮肤页面)。
 - mania 普通 .osk 是固定行为宿主 + legacy 素材/参数，不能当作通用作者脚本上限。共享 neutral codec/scene/event/reload/sandbox，ruleset topology adapter 各自保留。
 - 引擎掌握 gameplay truth、layout、滚动/LN 裁剪、池、BGA 内容时钟与安全；作者控制 scene/动画/只读响应。三态按 catalog 的 requirement/applicability 决定，不另列会漂移的 suppress 清单。
-- canonical oms-simple 是唯一内置、默认与保底，覆盖 mania/BMS；用户已放弃 oms-complex，其文件只作历史作者样本，不再作为启动、构建或视觉签收对象。Authoring Kit 是可编辑源、模板、schema/事件/layout/预算说明、validator/diagnostics 与打包文档，不是第二套 SDK/runtime。
+- 排查默认皮肤时先分玩法、键数和已有选择。两套内置的首次默认值及恢复范围见 [P1-A STATUS](../../doc_md/subline/P1-A/DEVELOPMENT_STATUS.md)。用户已放弃 oms-complex，旧作者样本不参与启动、构建或视觉签收。Authoring Kit 提供可编辑源、模板、schema、事件、布局、预算、诊断与打包说明。
 - 手册按普通作者从零制作、可见元素/实际文件/尺寸/帧、布局、绑定/状态机/脚本、上限、失败和刷新打包组织。README只导航；START_HERE、SKINNING、SCRIPTING、REFERENCE及素材/例子必须在发行套件内闭合，不能把不随包复制的doc_md当必要入口。First Scene与BGA Layout是完整小包，Reference Study需复制静线再覆盖三文件；明确片段与整包、工具检查与真实挂载、历史原样截图与素材示意。
 - BGA 窗口属于作者布局，播放内容与时钟仍由游戏持有；不要因作者能布置窗口而另建播放器。窗口、零窗信息区与转谱边界只查 P1-A/P1-L 及 [[reference_bms_bga_chain]]。
-- canonical 普通包已接管产品渲染保底；程序化 OmsSkin 源码仍保留历史证据与人工对照，物理删除须等原实机 gate，不能把代码保留误读为尚未接管。canonical 损坏走明确安装修复，不暗落另一套程序化主题。
+- canonical 普通包已接管产品渲染保底；程序化 OmsSkin 源码仍保留历史证据与人工对照，物理删除须等原实机 gate，不能把代码保留误读为尚未接管。静线原件损坏时提示修复安装，不切回程序化主题。仅 SimpleTou 原件损坏时，检查其余皮肤是否仍可用。
 - 视觉采用集中签收；已获授权的自动可证切片可继续；用户明确暂停时须停止开发，具体边界见 P1-A STATUS。不得把“实现/自动通过，视觉待验收”写成产品/release 完成，或复用 2026-07-14 静态恢复签收。
 
 ## 常见误入口

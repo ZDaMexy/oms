@@ -50,7 +50,7 @@ metadata:
 
 ## 星轨退役与当前边界
 
-当前唯一内置与体验门读 [P1-A STATUS](../../doc_md/subline/P1-A/DEVELOPMENT_STATUS.md)，用户退役决定见 [[project_oms_skin_product_progress]]。迁移诊断只认旧固定内置身份；同名普通用户包不是退役对象，旧双内置报告不能作为当前启动或构建依赖。
+两套内置的现行选择和体验门见 [P1-A STATUS](../../doc_md/subline/P1-A/DEVELOPMENT_STATUS.md)，星轨退役决定见 [[project_oms_skin_product_progress]]。迁移诊断只认星轨的旧固定内置身份。保留同名用户包，不把星轨与静线并存时期的报告当作当前启动或构建依赖。
 
 ## 作者源与构建包一致性
 
