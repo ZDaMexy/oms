@@ -52,11 +52,13 @@ namespace osu.Game.Tests.Online
         };
 
         [BackgroundDependencyLoader]
-        private void load(BeatmapModelDownloader beatmaps)
+        private void load(BeatmapManager manager)
         {
-            this.beatmaps = beatmaps;
-
-            beatmaps.PostNotification = n => recentNotification = n as ProgressNotification;
+            // The game downloader uses the offline provider. Keep requests pending on the scene's test API.
+            beatmaps = new BeatmapModelDownloader(manager, API)
+            {
+                PostNotification = n => recentNotification = n as ProgressNotification
+            };
         }
 
         private static readonly object[][] notification_test_cases =
@@ -73,6 +75,7 @@ namespace osu.Game.Tests.Online
 
             AddUntilStep("wait for notification", () => recentNotification != null);
             AddUntilStep("notification text correct", () => recentNotification.Text.ToString() == "Downloading test author - test title (mapper)");
+            AddStep("cancel pending download", () => recentNotification.Close(true));
         }
 
         [Test]
@@ -91,6 +94,7 @@ namespace osu.Game.Tests.Online
         {
             AddStep("download beatmap", () => beatmaps.Download(test_db_model));
 
+            AddAssert("download pending", () => beatmaps.GetExistingDownload(test_db_model) != null);
             AddStep("cancel download from notification", () => recentNotification.Close(true));
 
             AddUntilStep("is removed from download list", () => beatmaps.GetExistingDownload(test_db_model) == null);

@@ -97,6 +97,23 @@ namespace osu.Game.Tests.Online
             Assert.That(resolved!.Charts.Single(), Is.EqualTo(page.Packages[1].Charts.Single()));
         }
 
+        [TestCase("/var/catalogue/song/normal.bms", "Track / Mix", "", "Track / Mix", "normal.bms")]
+        [TestCase(@"C:\catalogue\song\normal.bms", "", "[SP / HYPER]", "normal.bms", "[SP / HYPER]")]
+        public async Task TestGingerChartDisplaysOnlyTheFileNameForMissingLabels(string path, string title, string subtitle, string expectedTitle, string expectedDifficulty)
+        {
+            JsonNode package = JsonNode.Parse(ginger_package_json)!;
+            JsonNode song = package["songs"]![0]!;
+            song["fileName"] = path;
+            song["title"] = title;
+            song["subTitle"] = subtitle;
+            using var http = httpClientFor(gingerSearch(package.ToJsonString()));
+            using var client = new BmsDownloadClient(http);
+
+            var page = await client.SearchAsync(BmsDownloadSource.Ginger, "Track", 1, null, CancellationToken.None);
+            Assert.That(page.Packages.Single().Charts.Single(),
+                        Is.EqualTo(new BmsDownloadChart(md5_a, expectedTitle, "Author", expectedDifficulty, 7, "12", FileName: "normal.bms")));
+        }
+
         [TestCase("\"\"", "")]
         [TestCase("123", "Track")]
         public void TestGingerChartStillRequiresAUsableNameAndStringMetadata(string rawFileName, string title)

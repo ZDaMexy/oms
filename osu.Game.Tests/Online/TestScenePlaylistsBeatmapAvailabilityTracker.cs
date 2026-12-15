@@ -177,7 +177,7 @@ namespace osu.Game.Tests.Online
             BeatmapInfo info;
 
             using (var archive = new ZipArchiveReader(File.OpenRead(archiveFile)))
-            using (var stream = archive.GetStream("Soleily - Renatus (Gamu) [Insane].osu"))
+            using (var stream = archive.GetStream("Soleily - Renatus (ExPew) [Another].osu"))
             using (var reader = new LineBufferedReader(stream))
             {
                 var decoder = Decoder.GetDecoder<Beatmap>(reader);

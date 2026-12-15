@@ -508,8 +508,8 @@ namespace osu.Game.Online.Bms
         private static BmsDownloadChart readGingerChart(JsonElement item)
         {
             JsonElement chart = requireObject(item, "chart");
-            // Some Ginger archives list each chart by title and MD5 without exposing its internal path.
-            string? fileName = readOptionalString(chart, "fileName");
+            // Ginger can return an absolute path on the source system instead of a bare chart name.
+            string? fileName = Path.GetFileName(readOptionalString(chart, "fileName")?.Replace('\\', '/'));
             if (string.IsNullOrWhiteSpace(fileName)) fileName = null;
             string? title = readOptionalString(chart, "title");
             if (string.IsNullOrWhiteSpace(title))
