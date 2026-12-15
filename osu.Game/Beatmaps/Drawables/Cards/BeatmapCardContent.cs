@@ -8,7 +8,6 @@ using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Effects;
 using osu.Framework.Graphics.Shapes;
 using osu.Framework.Threading;
-using osu.Game.Graphics.Containers;
 using osu.Game.Overlays;
 using osuTK;
 
@@ -25,6 +24,8 @@ namespace osu.Game.Beatmaps.Drawables.Cards
         {
             set => dropdownScroll.Child = value;
         }
+
+        internal void ScrollIntoView(Drawable item) => dropdownScroll.Reveal(item);
 
         public IBindable<bool> Expanded => expanded;
 
@@ -44,7 +45,7 @@ namespace osu.Game.Beatmaps.Drawables.Cards
         private readonly Container content;
         private readonly Container bodyContent;
         private readonly Container dropdownContent;
-        private readonly OsuScrollContainer dropdownScroll;
+        private readonly ExpandedContentScrollContainer dropdownScroll;
         private readonly Container borderContainer;
 
         public BeatmapCardContent(float height)

@@ -13,14 +13,16 @@ namespace osu.Game.Beatmaps.Drawables.Cards
     {
         public const float HEIGHT = 200;
 
+        internal void Reveal(Drawable item) => ScheduleAfterChildren(() => ScrollIntoView(item, animated: false));
+
         protected override ScrollbarContainer CreateScrollbar(Direction direction) => new ExpandedContentScrollbar(direction);
 
-        protected override void Update()
+        protected override void UpdateAfterChildren()
         {
-            base.Update();
-
+            // Size the viewport from the new rows before revealing the selection.
             Height = Math.Min(Content.DrawHeight, HEIGHT);
             ScrollbarVisible = allowScroll;
+            base.UpdateAfterChildren();
         }
 
         private bool allowScroll => !Precision.AlmostEquals(DrawSize, Content.DrawSize);

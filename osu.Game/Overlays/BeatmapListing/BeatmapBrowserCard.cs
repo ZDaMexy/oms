@@ -1,6 +1,8 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
+using System.Linq;
 using osu.Framework.Allocation;
+using osu.Framework.Extensions.Color4Extensions;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
@@ -12,6 +14,7 @@ using osu.Game.Beatmaps.Drawables.Cards;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
+using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
 using osu.Game.Online;
 using osuTK;
@@ -39,7 +42,7 @@ namespace osu.Game.Overlays.BeatmapListing
 
         protected readonly Bindable<DownloadState> ProgressState = new Bindable<DownloadState>();
         protected readonly BindableDouble Progress = new BindableDouble();
-        protected FillFlowContainer ChartList = null!;
+        protected FillFlowContainer<BeatmapBrowserDifficultyRow> ChartList = null!;
         protected TruncatingSpriteText TitleText = null!;
         protected TruncatingSpriteText ArtistText = null!;
         protected TruncatingSpriteText CreatorText = null!;
@@ -162,7 +165,7 @@ namespace osu.Game.Overlays.BeatmapListing
                 RelativeSizeAxes = Axes.X,
                 AutoSizeAxes = Axes.Y,
                 Padding = new MarginPadding { Horizontal = 8, Vertical = 10 },
-                Child = ChartList = new FillFlowContainer
+                Child = ChartList = new FillFlowContainer<BeatmapBrowserDifficultyRow>
                 {
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y,
@@ -207,7 +210,30 @@ namespace osu.Game.Overlays.BeatmapListing
             {
                 expand.ButtonIcon = state.NewValue ? FontAwesome.Solid.ChevronUp : FontAwesome.Solid.ChevronDown;
                 updateHover();
+
+                if (!state.NewValue)
+                    return;
+
+                // Large packs can have hundreds of rows. Keep them after the first expansion until the pack changes.
+                if (ChartList.Count == 0)
+                    RefreshCharts();
+
+                content.ScrollIntoView(ChartList.Single(row => row.Selected));
             });
+        }
+
+        protected abstract void AddChartRows();
+        protected abstract void UpdateDetails();
+
+        protected void RefreshCharts()
+        {
+            if (!IsLoaded)
+                return;
+
+            ChartList.Clear();
+            if (expanded.Value)
+                AddChartRows();
+            UpdateDetails();
         }
 
         protected override void Update()
@@ -280,5 +306,43 @@ namespace osu.Game.Overlays.BeatmapListing
                 base.OnHoverLost(e);
             }
         }
+    }
+
+    public abstract partial class BeatmapBrowserDifficultyRow : OsuAnimatedButton
+    {
+        protected readonly TruncatingSpriteText Label;
+        private readonly Box selection;
+
+        public bool Selected
+        {
+            get => selection.Alpha > 0;
+            set => selection.Alpha = value ? 1 : 0;
+        }
+
+        protected BeatmapBrowserDifficultyRow()
+        {
+            RelativeSizeAxes = Axes.X;
+            Height = 26;
+            AddRange(new Drawable[]
+            {
+                selection = new Box { RelativeSizeAxes = Axes.Both, Alpha = 0 },
+                new SpriteIcon { Icon = OsuIcon.Beatmap, Size = new Vector2(16), Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, X = 4 },
+                new Container
+                {
+                    RelativeSizeAxes = Axes.Both,
+                    Padding = new MarginPadding { Left = 26, Right = 6 },
+                    Child = Label = new TruncatingSpriteText
+                    {
+                        RelativeSizeAxes = Axes.X,
+                        Anchor = Anchor.CentreLeft,
+                        Origin = Anchor.CentreLeft,
+                        Font = OsuFont.Default.With(size: 14, weight: FontWeight.SemiBold),
+                    },
+                },
+            });
+        }
+
+        [BackgroundDependencyLoader]
+        private void load(OverlayColourProvider colour) => selection.Colour = colour.Highlight1.Opacity(0.2f);
     }
 }

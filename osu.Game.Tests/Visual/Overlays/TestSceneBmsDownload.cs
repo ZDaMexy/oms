@@ -382,6 +382,45 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("exact lookup does not fetch the source package", () => packages.Requests, () => Is.Zero);
         }
 
+        [Test]
+        public void TestOpenSelectedDifficultyInLongPackage()
+        {
+            AddUntilStep("browser loaded", () => overlay.IsLoaded);
+            AddStep("find the final difficulty by MD5", () =>
+            {
+                metadata.Response = (request, token) =>
+                {
+                    if (!request.RequestUri!.AbsolutePath.Contains("files/package/", StringComparison.Ordinal))
+                        return defaultMetadata(request, token);
+
+                    var songs = Enumerable.Range(1, 18).Select(i => new
+                    {
+                        md5 = i == 18 ? another_md5 : i.ToString("x32"), fileName = $"{i}.bme",
+                        title = $"Song {i}", artist = $"Artist {i}", mode = "BEAT_7K", playLevel = i.ToString(),
+                    });
+                    return Task.FromResult(json(JsonSerializer.Serialize(new { id = 17, fileName = "Song.7z", downloadURL = "https://gingerrush.com/packages/song.7z", songs })));
+                };
+                overlay.ShowOmsPage(overlay.CurrentOmsRoute with { Query = another_md5 });
+            });
+            AddUntilStep("last chart selected", () => overlay.Cards.SingleOrDefault()?.SelectedMd5 == another_md5 && !overlay.ChildrenOfType<LoadingLayer>().Single().IsPresent);
+            AddAssert("unopened package has no difficulty rows", () => !overlay.Cards.Single().ChildrenOfType<BmsDownloadChartRow>().Any());
+            AddStep("show charts", () => click(cardButton(overlay.Cards.Single(), "Charts")));
+            AddUntilStep("selected difficulty is fully visible", () =>
+            {
+                var card = overlay.Cards.Single();
+                var area = card.ChildrenOfType<ExpandedContentScrollContainer>().Single().ScreenSpaceDrawQuad;
+                var row = card.ChildrenOfType<BmsDownloadChartRow>().Last();
+                var chart = row.ScreenSpaceDrawQuad;
+                return row.IsPresent && row.Selected && row.Chart.Md5 == another_md5
+                    && chart.TopLeft.Y >= area.TopLeft.Y - 0.5f && chart.BottomLeft.Y <= area.BottomLeft.Y + 0.5f;
+            });
+            AddAssert("hover text credits the previous difficulty", () => overlay.Cards.Single().ChildrenOfType<BmsDownloadChartRow>().ElementAt(16)
+                .TooltipText.ToString().Contains("Artist 17", StringComparison.Ordinal));
+            AddStep("choose the difficulty above it", () => click(overlay.Cards.Single().ChildrenOfType<BmsDownloadChartRow>().ElementAt(16)));
+            AddUntilStep("selection changed", () => overlay.Cards.Single().SelectedMd5 == 17.ToString("x32"));
+            AddAssert("no package requested", () => packages.Requests, () => Is.Zero);
+        }
+
         [TestCase(BmsDownloadSource.Ginger)]
         [TestCase(BmsDownloadSource.Konmai)]
         public void TestMissingNativeMd5StaysEmptyWithoutFuzzyFallbackOrPaging(BmsDownloadSource source)
@@ -1506,7 +1545,7 @@ namespace osu.Game.Tests.Visual.Overlays
                             data = new[]
                             {
                                 new { md5 = normal_md5, chart_name = "[NORMAL]", title = "OMS Download Test", artist = "OMS", song_name = "Stable original song", song_url = "https://bms.alvorna.com/package.zip" },
-                                new { md5 = another_md5, chart_name = "[ANOTHER]", title = "Another chart title", artist = "OMS", song_name = "Stable original song", song_url = "https://bms.alvorna.com/package.zip" },
+                                new { md5 = another_md5, chart_name = "[ANOTHER]", title = "Another chart title", artist = "OMS / chart by B", song_name = "Stable original song", song_url = "https://bms.alvorna.com/package.zip" },
                             },
                         }))) : defaultMetadata(request, token);
                 header.Source.Value = source;
@@ -1524,6 +1563,8 @@ namespace osu.Game.Tests.Visual.Overlays
             });
             AddAssert("chosen difficulty does not rename the package", () => card!.ChildrenOfType<SpriteText>().Any(text => text.Text.ToString() == packageName)
                 && card!.SelectedMd5 == another_md5);
+            AddAssert("card credits the selected chart", () => card!.ChildrenOfType<SpriteText>().Any(text => text.IsPresent && text.Text.ToString() == "OMS / chart by B")
+                && card!.TooltipText.ToString().Contains("OMS / chart by B", StringComparison.Ordinal));
             AddAssert("normal card uses the native height and unscaled text", () => card!.Height == BeatmapCardNormal.HEIGHT && card.Scale == Vector2.One);
             AddAssert("matching chart count is independently visible", () => card!.ChildrenOfType<SpriteText>().Any(text => text.IsPresent && text.Text.ToString().Contains("2 matching charts", StringComparison.Ordinal)));
             AddStep("choose actual extra layout", () => header.ChildrenOfType<BeatmapListingCardSizeTabControl>().Single().Current.Value = BeatmapCardSize.Extra);
@@ -1803,7 +1844,7 @@ namespace osu.Game.Tests.Visual.Overlays
                 new
                 {
                     id = 17, fileName = "OMS Download Test.7z", downloadURL = "https://gingerrush.com/packages/song.7z", fileSize = createPackage().Length,
-                    songs = new[] { new { md5 = page == 1 ? normal_md5 : another_md5, fileName = page == 1 ? "normal" + extension : "another.bme", title = "OMS Download Test", artist = "OMS", subTitle = page == 1 ? "[NORMAL]" : "[ANOTHER]", mode = page == 1 ? mode : "BEAT_7K", playLevel = page == 1 ? "3" : "7" } }
+                    songs = new[] { new { md5 = page == 1 ? normal_md5 : another_md5, fileName = page == 1 ? "normal" + extension : "another.bme", title = "OMS Download Test", artist = page == 1 ? "OMS" : "OMS / chart by B", subTitle = page == 1 ? "[NORMAL]" : "[ANOTHER]", mode = page == 1 ? mode : "BEAT_7K", playLevel = page == 1 ? "3" : "7" } }
                 }
             }
         }));

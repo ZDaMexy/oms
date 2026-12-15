@@ -3,20 +3,11 @@
 using System;
 using System.Globalization;
 using System.Linq;
-using osu.Framework.Allocation;
-using osu.Framework.Extensions.Color4Extensions;
-using osu.Framework.Graphics;
-using osu.Framework.Graphics.Containers;
-using osu.Framework.Graphics.Shapes;
-using osu.Framework.Graphics.Sprites;
 using osu.Framework.Localisation;
-using osu.Game.Graphics;
-using osu.Game.Graphics.Sprites;
-using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
 using osu.Game.Online;
 using osu.Game.Online.Sayobot;
-using osuTK;
+using osu.Game.Overlays.BeatmapListing;
 
 namespace osu.Game.Overlays
 {
@@ -47,16 +38,11 @@ namespace osu.Game.Overlays
         public void Merge(SayobotBeatmapSet incoming)
         {
             Set = Set with { Beatmaps = Set.Beatmaps.Concat(incoming.Beatmaps).DistinctBy(beatmap => beatmap.Id).ToArray() };
-            if (IsLoaded)
-            {
-                RebuildCharts();
-                RefreshSelection();
-            }
+            RefreshCharts();
         }
 
-        protected override void RebuildCharts()
+        protected override void AddChartRows()
         {
-            ChartList.Clear();
             foreach (var beatmap in Set.Beatmaps)
                 ChartList.Add(new ManiaDownloadDifficultyRow(beatmap) { Action = () => SelectBeatmap(beatmap.Id) });
         }
@@ -73,7 +59,7 @@ namespace osu.Game.Overlays
             TooltipText = LocalisableString.Interpolate($"{Set.Title}\n{Set.Artist}\n{BmsDownloadStrings.CreatedBy(Set.Creator)}\n{details}\n{BmsDownloadStrings.MatchingChartsCount(Set.Beatmaps.Count)}");
             ExternalButton.Alpha = 0;
             foreach (var row in ChartList.OfType<ManiaDownloadDifficultyRow>())
-                row.SetSelected(row.Beatmap.Id == selected.Id);
+                row.Selected = row.Beatmap.Id == selected.Id;
         }
 
         protected override void UpdateDownload()
@@ -116,40 +102,14 @@ namespace osu.Game.Overlays
         };
     }
 
-    public partial class ManiaDownloadDifficultyRow : OsuAnimatedButton
+    public partial class ManiaDownloadDifficultyRow : BeatmapBrowserDifficultyRow
     {
         public readonly SayobotBeatmap Beatmap;
-        private readonly Box selection;
 
         public ManiaDownloadDifficultyRow(SayobotBeatmap beatmap)
         {
             Beatmap = beatmap;
-            RelativeSizeAxes = Axes.X;
-            Height = 26;
-            TooltipText = ManiaDownloadCard.GetBeatmapDetails(beatmap);
-            AddRange(new Drawable[]
-            {
-                selection = new Box { RelativeSizeAxes = Axes.Both, Alpha = 0 },
-                new SpriteIcon { Icon = OsuIcon.Beatmap, Size = new Vector2(16), Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, X = 4 },
-                new Container
-                {
-                    RelativeSizeAxes = Axes.Both,
-                    Padding = new MarginPadding { Left = 26, Right = 6 },
-                    Child = new TruncatingSpriteText
-                    {
-                        RelativeSizeAxes = Axes.X,
-                        Anchor = Anchor.CentreLeft,
-                        Origin = Anchor.CentreLeft,
-                        Text = TooltipText,
-                        Font = OsuFont.Default.With(size: 14, weight: FontWeight.SemiBold),
-                    },
-                },
-            });
+            Label.Text = TooltipText = ManiaDownloadCard.GetBeatmapDetails(beatmap);
         }
-
-        [BackgroundDependencyLoader]
-        private void load(OverlayColourProvider colour) => selection.Colour = colour.Highlight1.Opacity(0.2f);
-
-        public void SetSelected(bool selected) => selection.Alpha = selected ? 1 : 0;
     }
 }

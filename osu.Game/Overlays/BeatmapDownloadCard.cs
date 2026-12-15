@@ -31,7 +31,6 @@ namespace osu.Game.Overlays
         protected override void LoadComplete()
         {
             base.LoadComplete();
-            RebuildCharts();
             RefreshSelection();
             if (coverUrl != null) loadCover(coverUrl);
         }
@@ -52,8 +51,6 @@ namespace osu.Game.Overlays
             }
         }
 
-        protected abstract void RebuildCharts();
-        protected abstract void UpdateDetails();
         protected abstract void UpdateDownload();
 
         protected void RefreshSelection()

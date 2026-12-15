@@ -5,21 +5,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using osu.Framework.Allocation;
-using osu.Framework.Extensions.Color4Extensions;
-using osu.Framework.Graphics;
-using osu.Framework.Graphics.Containers;
-using osu.Framework.Graphics.Shapes;
-using osu.Framework.Graphics.Sprites;
 using osu.Framework.Localisation;
-using osu.Game.Graphics;
-using osu.Game.Graphics.Sprites;
-using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
 using osu.Game.Online;
 using osu.Game.Online.Bms;
+using osu.Game.Overlays.BeatmapListing;
 using osu.Game.Rulesets;
-using osuTK;
 
 namespace osu.Game.Overlays
 {
@@ -54,16 +45,11 @@ namespace osu.Game.Overlays
         public void Merge(BmsDownloadPackage incoming)
         {
             Package = Package with { Charts = Package.Charts.Concat(incoming.Charts).DistinctBy(c => c.Md5).ToArray() };
-            if (IsLoaded)
-            {
-                RebuildCharts();
-                RefreshSelection();
-            }
+            RefreshCharts();
         }
 
-        protected override void RebuildCharts()
+        protected override void AddChartRows()
         {
-            ChartList.Clear();
             var ambiguous = Package.Charts.GroupBy(c => (c.Title, c.DifficultyName, c.KeyCount, c.BrowseKeyCount, c.Level))
                                    .Where(group => group.Count() > 1).SelectMany(group => group).ToHashSet();
             foreach (var chart in Package.Charts)
@@ -73,7 +59,7 @@ namespace osu.Game.Overlays
         protected override void UpdateDetails()
         {
             TitleText.Text = Package.Name;
-            ArtistText.Text = Package.Charts[0].Artist;
+            ArtistText.Text = selected.Artist;
             var details = GetChartDetails(selected);
             SelectedText.Text = details == string.Empty ? selected.DifficultyName : details;
             DifficultyText.Text = LocalisableString.Interpolate($"BMS · {BmsDownloadStrings.MatchingChartsCount(Package.Charts.Count)}");
@@ -83,7 +69,7 @@ namespace osu.Game.Overlays
             ExternalButton.Alpha = selected.PreviewUrl == null ? 0 : 1;
             ExternalButton.Action = selected.PreviewUrl is { } preview ? () => Game.OpenUrlExternally(preview.AbsoluteUri) : null;
             foreach (var row in ChartList.OfType<BmsDownloadChartRow>())
-                row.SetSelected(row.Chart.Md5 == selected.Md5);
+                row.Selected = row.Chart.Md5 == selected.Md5;
         }
 
         protected override void UpdateDownload()
@@ -135,41 +121,18 @@ namespace osu.Game.Overlays
         }
     }
 
-    public partial class BmsDownloadChartRow : OsuAnimatedButton
+    public partial class BmsDownloadChartRow : BeatmapBrowserDifficultyRow
     {
         public readonly BmsDownloadChart Chart;
-        private readonly Box selection;
 
         public BmsDownloadChartRow(BmsDownloadChart chart, bool showIdentity)
         {
             Chart = chart;
-            RelativeSizeAxes = Axes.X;
-            Height = 26;
             var label = LocalisableString.Interpolate($"{chart.Title} {BmsDownloadCard.GetChartDetails(chart)}");
+            Label.Text = showIdentity ? LocalisableString.Interpolate($"{chart.Md5[..8]}… · {label}") : label;
+            if (chart.Artist.Length > 0)
+                label = LocalisableString.Interpolate($"{label}\n{chart.Artist}");
             TooltipText = showIdentity ? LocalisableString.Interpolate($"{label}\nMD5 · {chart.Md5}") : label;
-            AddRange(new Drawable[]
-            {
-                selection = new Box { RelativeSizeAxes = Axes.Both, Alpha = 0 },
-                new SpriteIcon { Icon = OsuIcon.Beatmap, Size = new Vector2(16), Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, X = 4 },
-                new Container
-                {
-                    RelativeSizeAxes = Axes.Both,
-                    Padding = new MarginPadding { Left = 26, Right = 6 },
-                    Child = new TruncatingSpriteText
-                    {
-                        RelativeSizeAxes = Axes.X,
-                        Anchor = Anchor.CentreLeft,
-                        Origin = Anchor.CentreLeft,
-                        Text = showIdentity ? LocalisableString.Interpolate($"{chart.Md5[..8]}… · {label}") : label,
-                        Font = OsuFont.Default.With(size: 14, weight: FontWeight.SemiBold),
-                    },
-                },
-            });
         }
-
-        [BackgroundDependencyLoader]
-        private void load(OverlayColourProvider colour) => selection.Colour = colour.Highlight1.Opacity(0.2f);
-
-        public void SetSelected(bool selected) => selection.Alpha = selected ? 1 : 0;
     }
 }

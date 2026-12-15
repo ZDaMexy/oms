@@ -1,5 +1,13 @@
 # P1-A 变动日志
 
+## 2026-12-15 长谱包展开定位与分谱署名
+
+在 Ginger 的《FREEDOM DiVE》里，132 张 7K 有 119 张的署名与首张不同。此前卡片把第一张的署名套给了所有难度。现在卡片和悬停提示随所选谱面更新。[展开列表](../../../osu.Game/Overlays/BeatmapListing/BeatmapBrowserCard.cs)时直接显示所选行。原先按 MD5 找到最后一张，还得从头往下翻。
+
+Windows Release 隔离回放这页的 15 个谱包、273 张谱面。预热 2 轮后取 8 轮中位数，卡片创建和首次更新从 32.63 ms 降到 7.36 ms，当前线程分配从 9.11 MB 降到 2.72 MB。难度行改在第一次展开时生成，最大的包从 0.09 ms 增至 12.45 ms，再次展开约 0.06 ms。计时排除网络、封面和本地查库。用原数据定位到第 132 张，再点第 131 张，核对原 MD5 和署名，未下载谱包。证据在本机 `artifacts/maintenance-20261215/` 下的 `cards-scope-original.ndjson`、`cards-combined.ndjson` 与同名 TRX。下载页、来源和卡片回归 421 项通过，见 `card-browser-release.trx`。
+
+用 [My Feelings](https://oms.zdamexy.work/beatmaps?ruleset=mania&sid=2570112&bid=5719425) 核对另一种玩法。Sayobot 无视频原包共 17 张，14 张是 mania。官网 7K 列表打开 Beginner，导入原包后，在隔离选歌框粘贴页面网址进入同一张（5719425）。另在客户端回放镜像详情和这份原包，限定 7K 后只剩两张，点第二张 Intermediate 下载，入库 14 张。通过卡片打开 5719426 并自动演奏，结算 212 连、100 万分。两次均核对原谱散列。见 `mixed-seven.trx`、`import-mixed-seven-mania.ndjson` 和 `mixed-seven-client.ndjson`。常用窗口与真人手感待验。
+
 ## 2026-12-15 表内搜歌排除散列误匹配
 
 在谱面列表选定难度表和等级后，关键词只在曲名与作者中模糊匹配。要按 MD5 找谱，输入从首位开始的 8 至 32 位。未选等级时沿用来源自身的查询。
