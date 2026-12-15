@@ -10,7 +10,6 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
     internal static class BmsImportedBeatmapFactory
     {
         private static readonly BmsBeatmapDecoder decoder = new BmsBeatmapDecoder();
-        private static readonly BmsRuleset ruleset = new BmsRuleset();
 
         /// <summary>
         /// Decodes the raw BMS chart structure ONLY (channel/note events), skipping the expensive playable conversion
@@ -26,33 +25,18 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             var decodedChart = decoder.Decode(stream, filename, options);
 
             var decodedBeatmap = new BmsDecodedBeatmap(decodedChart);
-            var convertedBeatmap = (BmsBeatmap)ruleset.CreateBeatmapConverter(decodedBeatmap).Convert();
-
-            prepareModlessPlayableBeatmap(convertedBeatmap);
+            var convertedBeatmap = decodedBeatmap.GetNativePlayableBeatmap(CancellationToken.None);
 
             if (convertedBeatmap.HitObjects.Count == 0)
                 throw new InvalidDataException($"BMS file {filename} did not produce any playable notes.");
 
             // Reuse the converted timing and hitobject data for raw working-beatmap consumers like
             // Song Select, which read WorkingBeatmap.Beatmap rather than a ruleset-playable conversion.
-            decodedBeatmap.CacheModlessPlayableBeatmap(ruleset.RulesetInfo, convertedBeatmap);
             decodedBeatmap.ControlPointInfo = convertedBeatmap.ControlPointInfo;
             decodedBeatmap.HitObjects = convertedBeatmap.HitObjects;
             decodedBeatmap.Breaks = convertedBeatmap.Breaks;
             decodedBeatmap.BeatmapInfo = createBeatmapInfo(convertedBeatmap);
             return decodedBeatmap;
-        }
-
-        private static void prepareModlessPlayableBeatmap(BmsBeatmap convertedBeatmap)
-        {
-            var processor = ruleset.CreateBeatmapProcessor(convertedBeatmap);
-
-            processor?.PreProcess();
-
-            foreach (var obj in convertedBeatmap.HitObjects)
-                obj.ApplyDefaults(convertedBeatmap.ControlPointInfo, convertedBeatmap.Difficulty, CancellationToken.None);
-
-            processor?.PostProcess();
         }
 
         private static BeatmapInfo createBeatmapInfo(BmsBeatmap convertedBeatmap)
@@ -64,7 +48,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             // never falls into the startup composition backfill's Phase 2 "missing" set.
             metadata.ResolveChartFilterStats(BmsChartFilterStats.FromBeatmap(convertedBeatmap));
 
-            return new BeatmapInfo(ruleset.RulesetInfo.Clone(), new BeatmapDifficulty(convertedInfo.Difficulty), metadata)
+            return new BeatmapInfo(convertedInfo.Ruleset.Clone(), new BeatmapDifficulty(convertedInfo.Difficulty), metadata)
             {
                 StarRating = convertedInfo.StarRating,
                 DifficultyName = convertedInfo.DifficultyName,

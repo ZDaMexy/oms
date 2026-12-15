@@ -2,7 +2,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using NUnit.Framework;
 using osu.Game.Beatmaps;
@@ -451,6 +453,42 @@ namespace osu.Game.Rulesets.Mania.Tests
                 Assert.That(timingPoints.Any(point => point is BmsStopFreezeTimingControlPoint), Is.False);
                 Assert.That(timingPoints.Any(point => Math.Abs(point.BPM - 10000) <= 0.001), Is.True,
                     "extreme-BPM timing point should survive past the STOP-freeze strip even though both share BeatLength = 6 internally.");
+            });
+        }
+
+        [Test]
+        public void TestPlayingManiaLeavesTheCachedNativeNoteAndHoldCountsUntouched()
+        {
+            const string text = @"
+#TITLE Native scratch hold
+#BPM 120
+#WAVAA key.wav
+#WAVBB scratch.wav
+#00111:AA00
+#00156:BBBB
+";
+            var bms = new BmsRuleset().RulesetInfo;
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
+            var working = new FlatWorkingBeatmap(new BmsBeatmapLoader().Load(stream, "scratch.bms",
+                new BeatmapInfo(bms.Clone(), new BeatmapDifficulty(), new BeatmapMetadata()), new BmsBeatmapDecoderOptions(BmsKeymode.Key5K)));
+
+            var native = working.GetPlayableBeatmap(bms);
+            var nativeDifficulty = native.BeatmapInfo.Difficulty;
+            Assert.That(native.BeatmapInfo.TotalObjectCount, Is.EqualTo(2));
+            Assert.That(native.BeatmapInfo.EndTimeObjectCount, Is.EqualTo(1));
+
+            var converted = working.GetPlayableBeatmap(maniaRuleset.RulesetInfo);
+            Assert.That(converted.BeatmapInfo.TotalObjectCount, Is.EqualTo(1));
+            Assert.That(converted.BeatmapInfo.EndTimeObjectCount, Is.Zero);
+
+            var returned = working.GetPlayableBeatmap(bms);
+            Assert.Multiple(() =>
+            {
+                Assert.That(returned, Is.SameAs(native));
+                Assert.That(returned.BeatmapInfo.Difficulty, Is.SameAs(nativeDifficulty));
+                Assert.That(returned.BeatmapInfo.TotalObjectCount, Is.EqualTo(2));
+                Assert.That(returned.BeatmapInfo.EndTimeObjectCount, Is.EqualTo(1));
+                Assert.That(returned.BeatmapInfo, Is.Not.SameAs(converted.BeatmapInfo));
             });
         }
 

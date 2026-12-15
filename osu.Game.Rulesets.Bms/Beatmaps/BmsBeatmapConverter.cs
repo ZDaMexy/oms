@@ -187,7 +187,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
             beatmap.HitObjects = hitObjects.OrderBy(h => h.StartTime).ToList();
 
             foreach (var hitObject in beatmap.HitObjects)
-                hitObject.ApplyDefaults(beatmap.ControlPointInfo, beatmap.Difficulty);
+                hitObject.ApplyDefaults(beatmap.ControlPointInfo, beatmap.Difficulty, cancellationToken);
 
             buildLaneKeysoundTimelines(beatmap, decodedChart, eventTimes, keysoundCache);
             buildMines(beatmap, decodedChart, eventTimes);

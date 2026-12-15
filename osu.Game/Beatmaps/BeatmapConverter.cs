@@ -41,10 +41,15 @@ namespace osu.Game.Beatmaps
         /// </summary>
         public abstract bool CanConvert();
 
+        /// <summary>
+        /// Selects the source before conversion takes a private copy of its mutable data.
+        /// </summary>
+        protected virtual IBeatmap GetConversionSource(CancellationToken cancellationToken) => Beatmap;
+
         public IBeatmap Convert(CancellationToken cancellationToken = default)
         {
-            // We always operate on a clone of the original beatmap, to not modify it game-wide
-            var original = Beatmap.Clone();
+            var source = GetConversionSource(cancellationToken);
+            var original = source.Clone();
 
             // Shallow clone isn't enough to ensure we don't mutate beatmap info unexpectedly.
             // Can potentially be removed after `Beatmap.Difficulty` doesn't save back to `Beatmap.BeatmapInfo`.
@@ -53,7 +58,7 @@ namespace osu.Game.Beatmaps
 
             // Used in osu!mania conversion.
             original.Breaks = new SortedList<BreakPeriod>(Comparer<BreakPeriod>.Default);
-            original.Breaks.AddRange(Beatmap.Breaks);
+            original.Breaks.AddRange(source.Breaks);
 
             return ConvertBeatmap(original, cancellationToken);
         }
