@@ -1,5 +1,11 @@
 # OMS IR 历史
 
+## 2026-12-15 Ginger 原谱名称
+
+开发提交 `7cc954efd98cc830b874ca9bda5043a62d91c4b9`。[下载客户端](../../../osu.Game/Online/Bms/BmsDownloadClient.cs)对 Ginger 谱面只保留文件名，识别正、反斜线。曲名或副标题缺失时用这个名字，作者写的斜线不动。列表搜索和按 MD5 查谱共用这段解析。
+
+用 Windows Release 程序集回放 Ginger 的 `FREEDOM` 搜索与两次 MD5 详情。与目录解析逐包比对，16 包的 421 张原谱在包内顺序、MD5、标题和难度一致。103 张缺少副标题，难度不再带来源目录。未调用真实下载。Debug 和 Release 构建均 0 警告、0 错误。下载回归 239 项通过，2 个目视场景跳过。证据取本机 `artifacts/maintenance-20261215/ginger-public-client.json` 与 `ginger-leaf-final.trx`。
+
 ## 2026-12-15 精确查谱保留下载来源
 
 未选表和等级时，在 Ginger Rush、616 两个页签分别搜索 `bf1c987a7d0f511d5d5ad8deea7844a1` 并点击「在网页查看」。旧版给出相同的地址，公网详情两次都选中「自动」。新版由列表传入 `download_source=ginger` 或 `616`。成绩来源 `sources` 保持独立。新闻、帮助中的详情链接若带网页指定的下载源、SHA-256 或谱包编号，仍用原地址在网页查看。选歌框粘贴链接继续使用[本地匹配](#2026-12-13-从官网链接定位已入库难度)。
