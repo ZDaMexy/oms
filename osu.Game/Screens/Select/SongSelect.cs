@@ -306,10 +306,7 @@ namespace osu.Game.Screens.Select
                                                             RequestRecommendedSelection = requestRecommendedSelection,
                                                             NewItemsPresented = newItemsPresented,
                                                         },
-                                                        noResultsPlaceholder = new NoResultsPlaceholder
-                                                        {
-                                                            RequestClearFilterText = () => FilterControl.Search(string.Empty)
-                                                        }
+                                                        noResultsPlaceholder = new NoResultsPlaceholder()
                                                     }
                                                 },
                                                 FilterControl = new FilterControl
@@ -1059,8 +1056,7 @@ namespace osu.Game.Screens.Select
                     });
                 }
 
-                noResultsPlaceholder.Show();
-                noResultsPlaceholder.Filter = carousel.Criteria!;
+                noResultsPlaceholder.ShowFor(carousel.Criteria!, FilterControl.ClearSearchAction, FilterControl.DisableCompositionAction);
 
                 rightGradientBackground.ResizeWidthTo(3, 1000, Easing.OutPow10);
             }

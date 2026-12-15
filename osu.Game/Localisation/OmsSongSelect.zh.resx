@@ -25,6 +25,7 @@
   <data name="library_unavailable" xml:space="preserve"><value>当前没有可用的歌曲。请把歌曲文件夹放回原位，或重新添加外部谱库，再选择“重建”扫描。</value></data>
   <data name="match_count" xml:space="preserve"><value>{0:#,0} 张谱面</value></data>
   <data name="clear_search" xml:space="preserve"><value>清空搜索</value></data>
+  <data name="disable_composition" xml:space="preserve"><value>关闭构成筛选（保留上限）</value></data>
   <data name="reset_stars" xml:space="preserve"><value>取消 {0:N1}–{1} 星筛选</value></data>
   <data name="browse_online" xml:space="preserve"><value>打开在线谱面列表</value></data>
   <data name="search_online" xml:space="preserve"><value>用当前关键词在线查谱</value></data>

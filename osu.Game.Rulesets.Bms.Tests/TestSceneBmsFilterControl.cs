@@ -7,6 +7,7 @@ using osu.Framework.Testing;
 using osu.Framework.Graphics;
 using osu.Game.Beatmaps;
 using osu.Game.Configuration;
+using osu.Game.Online.Chat;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.DifficultyTable;
 using osu.Game.Screens.Select;
@@ -107,6 +108,50 @@ namespace osu.Game.Rulesets.Bms.Tests
             AddAssert("uses BMS criteria", () => criteria.RulesetCriteria, () => Is.TypeOf<BmsFilterCriteria>());
             AddAssert("hidden star filter ignored", () => criteria.UserStarDifficulty.HasFilter, () => Is.False);
             AddAssert("default composition does not filter", () => BeatmapCarouselFilterMatching.CheckCriteriaMatch(createBeatmap(5, 6, 2, 2), criteria));
+        }
+
+        [TestCase("bpm>250", false)]
+        [TestCase("", true)]
+        [TestCase("Sunrise", true)]
+        public void TestEmptyListOffersToRemoveTheActiveFilter(string search, bool useComposition)
+        {
+            FilterControl.BmsCompositionFilterControl control = null!;
+            NoResultsPlaceholder empty() => SongSelectScreen.ChildrenOfType<NoResultsPlaceholder>().Single();
+
+            SelectBmsRuleset();
+            AddStep("import 150 BPM chart with 60% RC", () =>
+            {
+                var chart = createBeatmap(5, 6, 2, 2);
+                chart.Metadata.Title = "Sunrise";
+                chart.MD5Hash = chart.Hash = Guid.NewGuid().ToString("N");
+                chart.BPM = 150;
+                chart.BeatmapSet = new BeatmapSetInfo { Hash = Guid.NewGuid().ToString("N") };
+                chart.BeatmapSet.Beatmaps.Add(chart);
+                Beatmaps.Import(chart.BeatmapSet);
+            });
+            AddUntilStep("chart imported", () => Beatmaps.GetAllUsableBeatmapSets().Count == 1);
+            LoadSongSelect();
+            AddUntilStep("one chart visible", () => Carousel.MatchedBeatmapsCount == 1);
+            AddStep("exclude the chart", () =>
+            {
+                control = filter.ChildrenOfType<FilterControl.BmsCompositionFilterControl>().Single();
+                filter.Search(search);
+                if (useComposition)
+                    control.SetUpperBound(control.RegularRow, 20);
+            });
+            AddUntilStep("nothing matches", () => Carousel.MatchedBeatmapsCount == 0 && empty().IsPresent && !SongSelectScreen.IsFiltering);
+            AddAssert("offer actions for active filters only", () => empty().ChildrenOfType<DrawableLinkCompiler>().Count(), () => Is.EqualTo(useComposition && search.Length > 0 ? 2 : 1));
+            AddStep("click the action", () =>
+            {
+                InputManager.MoveMouseTo(empty().ChildrenOfType<DrawableLinkCompiler>().First().Parts.First());
+                InputManager.Click(MouseButton.Left);
+            });
+            AddUntilStep("chart returns", () => Carousel.MatchedBeatmapsCount == 1 && !SongSelectScreen.IsFiltering);
+            if (useComposition)
+            {
+                AddAssert("cap is disabled but retained", () => !control.RegularRow.Enabled.Value && control.RegularRow.UpperBound.Value == 20);
+                AddAssert("search was kept", () => filter.CreateCriteria().SearchText, () => Is.EqualTo(search));
+            }
         }
 
         [Test]

@@ -129,6 +129,11 @@ namespace osu.Game.Localisation
         public static LocalisableString ClearSearch => new TranslatableString(getKey("clear_search"), "Clear search");
 
         /// <summary>
+        /// "Disable note composition filters"
+        /// </summary>
+        public static LocalisableString DisableComposition => new TranslatableString(getKey("disable_composition"), "Disable note composition filters");
+
+        /// <summary>
         /// "Remove the {0:N1}–{1} star filter"
         /// </summary>
         public static LocalisableString ResetStars(double min, string max) => new TranslatableString(getKey("reset_stars"), "Remove the {0:N1}–{1} star filter", min, max);

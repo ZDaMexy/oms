@@ -25,6 +25,7 @@
   <data name="library_unavailable" xml:space="preserve"><value>No songs are available. Restore the original folders or add the external library again, then run a full scan.</value></data>
   <data name="match_count" xml:space="preserve"><value>{0:#,0} found</value></data>
   <data name="clear_search" xml:space="preserve"><value>Clear search</value></data>
+  <data name="disable_composition" xml:space="preserve"><value>Disable note composition filters</value></data>
   <data name="reset_stars" xml:space="preserve"><value>Remove the {0:N1}–{1} star filter</value></data>
   <data name="browse_online" xml:space="preserve"><value>Browse charts online</value></data>
   <data name="search_online" xml:space="preserve"><value>Search online with these keywords</value></data>

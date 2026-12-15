@@ -1,6 +1,6 @@
 # P1-I 当前状态：BMS 选歌筛选与搜索
 
-> 2026-12-15 核对音符分布、本地玩法、难度分组和 Mod 选择。
+> 2026-12-15 核对选歌空结果、音符分布、本地玩法、难度分组和 Mod 选择。
 > 全局状态见 [../../mainline/DEVELOPMENT_STATUS.md](../../mainline/DEVELOPMENT_STATUS.md)。
 
 ## 当前阶段
@@ -26,6 +26,8 @@ I1/I2 与 I5–I7 主链存在；**I3 单轨产品面与 I4 单轨/搜索自动�
 
 2026-12-15 [按原谱 MD5 找歌](CHANGELOG.md#2026-12-15-按原谱-md5-找歌)在两个公开谱包中选对并打开了具体难度。
 
+2026-12-15 [找回被筛掉的歌](CHANGELOG.md#2026-12-15-找回被筛掉的歌)覆盖输入条件、构成上限和首次导入低星谱。
+
 2026-12-15 [从本地空结果查谱](CHANGELOG.md#2026-12-15-从本地空结果查谱)已覆盖下载后打开、返回原筛选和主菜单首次进入选歌。
 
 2026-12-15 [歌名或单谱链接加星级](CHANGELOG.md#2026-12-15-按星级和曲名一起筛选)先筛候选，再查星级。48,000 张合成谱的六组匹配结果与原版一致。
@@ -44,7 +46,7 @@ I1/I2 与 I5–I7 主链存在；**I3 单轨产品面与 I4 单轨/搜索自动�
 
 ## 当前代码与测试证据
 
-- [FilterControl](../../../osu.Game/Screens/Select/FilterControl.cs)：单轨分段、共享预算、零宽入口与数值浮层；`appendRangeQuery` 仅输出启用段上限，文本 parser 不变。
+- [FilterControl](../../../osu.Game/Screens/Select/FilterControl.cs) 管理构成上限与搜索输入。[空结果页](../../../osu.Game/Screens/Select/NoResultsPlaceholder.cs) 提供当前可用的解除操作。
 - [TestSceneBmsFilterControl](../../../osu.Game.Rulesets.Bms.Tests/TestSceneBmsFilterControl.cs)：已更新测试源，覆盖默认关闭、上限匹配、完整文本范围、共享额度、零宽恢复、禁用/重启、拖拽、数值编辑和 BMS→mania→BMS 往返；迟到 cache subscriber 回归保留。 12 月 14 日窄轨案例与复跑范围见[相邻分界](CHANGELOG.md#2026-12-14-窄轨的相邻分界)。
 - [shared FilterControl scene](../../../osu.Game.Tests/Visual/SongSelect/TestSceneBeatmapFilterControl.cs)：已补通知依赖，以及真实标题匹配、排除和清空后恢复断言。BMS/mania 往返在能加载两套 ruleset 的 BMS scene 验证，shared scene 专注公共搜索。
 

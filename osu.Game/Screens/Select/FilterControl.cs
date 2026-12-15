@@ -508,6 +508,13 @@ namespace osu.Game.Screens.Select
             searchTextBox.Current.Value = query;
         }
 
+        // SearchText has already had typed conditions such as bpm>250 removed.
+        internal Action? ClearSearchAction => string.IsNullOrWhiteSpace(searchTextBox.Current.Value) ? null : () => Search(string.Empty);
+
+        internal Action? DisableCompositionAction => usingBmsSpecificFilters() && bmsCompositionFilter.Rows.Any(row => row.IsFiltering)
+            ? bmsCompositionFilter.DisableFilters
+            : null;
+
         public void AddToSearch(string query)
         {
             string existingQuery = searchTextBox.Current.Value;
@@ -662,25 +669,9 @@ namespace osu.Game.Screens.Select
 
         private bool usingBmsSpecificFilters() => ruleset.Value.ShortName == bms_ruleset_short_name;
 
-        private string createBmsVisualFilterQuery()
-        {
-            var queryParts = new List<string>();
-
-            appendRangeQuery(queryParts, bmsCompositionFilter.RegularRow);
-            appendRangeQuery(queryParts, bmsCompositionFilter.LongNoteRow);
-            appendRangeQuery(queryParts, bmsCompositionFilter.ScratchRow);
-
-            return string.Join(' ', queryParts);
-        }
-
-        private static void appendRangeQuery(List<string> queryParts, BmsCompositionFilterControl.BmsCompositionRow row)
-        {
-            if (!row.Enabled.Value)
-                return;
-
-            if (row.UpperBound.Value < 100)
-                queryParts.Add($"{row.QueryKey}<={row.UpperBound.Value.ToString("0.#", CultureInfo.InvariantCulture)}");
-        }
+        private string createBmsVisualFilterQuery() => string.Join(' ', bmsCompositionFilter.Rows
+            .Where(row => row.IsFiltering)
+            .Select(row => $"{row.QueryKey}<={row.UpperBound.Value.ToString("0.#", CultureInfo.InvariantCulture)}"));
 
         private static string appendQuery(string textQuery, string visualQuery)
         {
@@ -1098,6 +1089,12 @@ namespace osu.Game.Screens.Select
                     row.UpperBound.MaxValue = remaining + row.UpperBound.Value;
             }
 
+            internal void DisableFilters()
+            {
+                foreach (var row in Rows)
+                    row.Enabled.Value = false;
+            }
+
             internal void SetUpperBound(BmsCompositionRow row, double value)
             {
                 row.UpperBound.Value = value;
@@ -1127,6 +1124,7 @@ namespace osu.Game.Screens.Select
                 public string Label { get; }
                 public string QueryKey { get; }
                 public Color4 AccentColour { get; }
+                internal bool IsFiltering => Enabled.Value && UpperBound.Value < 100;
                 public BindableBool Enabled { get; } = new BindableBool(false);
                 public BindableDouble UpperBound { get; } = new BindableDouble(30) { MinValue = 0, MaxValue = 100, Precision = 1 };
 

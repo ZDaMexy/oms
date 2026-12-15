@@ -83,6 +83,22 @@ namespace osu.Game.Tests.Visual.SongSelect
         }
 
         [Test]
+        public void TestFirstImportExcludedByActiveStars()
+        {
+            NoResultsPlaceholder placeholder() => SongSelect.ChildrenOfType<NoResultsPlaceholder>().Single();
+            AddStep("empty the library", () => Beatmaps.Delete());
+            AddUntilStep("empty", () => Carousel.ItemsTracked == 0 && placeholder().State.Value == Visibility.Visible);
+            AddStep("limit stars before importing", () => Config.SetValue(OsuSetting.DisplayStarsMinimum, 8.0));
+            AddUntilStep("limit applied", () => Carousel.Criteria?.UserStarDifficulty.Min == 8 && !SongSelect.IsFiltering);
+
+            ImportBeatmapForModes(set => set.Beatmaps.Single().StarRating = 2, 1, "mania");
+            AddAssert("the imported chart is filtered out", () => Carousel.MatchedBeatmapsCount == 0);
+            AddAssert("offer to remove the star limit", () => placeholder().ChildrenOfType<DrawableLinkCompiler>().Count(), () => Is.EqualTo(1));
+            AddStep("remove the limit", () => placeholder().ChildrenOfType<DrawableLinkCompiler>().Single().TriggerClick());
+            AddUntilStep("imported chart becomes selectable", () => Carousel.MatchedBeatmapsCount == 1 && selectedBeatmap?.StarRating == 2);
+        }
+
+        [Test]
         public void TestManiaWithoutConvertsCanRestoreNativeChartsFromEmptyResults()
         {
             AddStep("show only converts", () => Config.SetValue(OsuSetting.ConvertedBeatmapsDisplay, ConvertedBeatmapsDisplay.ConvertedOnly));

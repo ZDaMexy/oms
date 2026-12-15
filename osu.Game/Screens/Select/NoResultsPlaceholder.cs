@@ -23,9 +23,9 @@ namespace osu.Game.Screens.Select
     {
         private const string mania_ruleset_short_name = "mania";
 
-        public Action? RequestClearFilterText { get; init; }
-
-        private FilterCriteria? filter;
+        private FilterCriteria filter = null!;
+        private Action? clearSearch;
+        private Action? disableComposition;
 
         private LinkFlowContainer textFlow = null!;
 
@@ -48,16 +48,21 @@ namespace osu.Game.Screens.Select
 
         protected override bool StartHidden => true;
 
-        public FilterCriteria Filter
+        internal void ShowFor(FilterCriteria criteria, Action? clearSearch, Action? disableComposition)
         {
-            set
+            if (filter != criteria || State.Value == Visibility.Hidden)
             {
-                if (filter == value)
-                    return;
-
-                filter = value;
-                Scheduler.AddOnce(updateText);
+                this.ScaleTo(0.9f)
+                    .ScaleTo(1f, 1000, Easing.OutQuint);
+                textFlow.FadeInFromZero(800, Easing.OutQuint);
             }
+
+            // An import can change which suggestions apply even if the same filter still has no matches.
+            filter = criteria;
+            this.clearSearch = clearSearch;
+            this.disableComposition = disableComposition;
+            Scheduler.AddOnce(updateText);
+            Show();
         }
 
         [BackgroundDependencyLoader]
@@ -123,12 +128,7 @@ namespace osu.Game.Screens.Select
             );
         }
 
-        protected override void PopIn()
-        {
-            this.FadeIn(600, Easing.OutQuint);
-
-            Scheduler.AddOnce(updateText);
-        }
+        protected override void PopIn() => this.FadeIn(600, Easing.OutQuint);
 
         protected override void PopOut()
         {
@@ -137,25 +137,11 @@ namespace osu.Game.Screens.Select
 
         private void updateText()
         {
-            // TODO: Refresh this text when new beatmaps are imported. Right now it won't get up-to-date suggestions.
-
-            // Bounce should play every time the filter criteria is updated.
-            this.ScaleTo(0.9f)
-                .ScaleTo(1f, 1000, Easing.OutQuint);
-
-            textFlow.FadeInFromZero(800, Easing.OutQuint);
-
             textFlow.Clear();
 
-            if (filter?.IsChartLink == true)
-            {
+            if (filter.IsChartLink)
                 textFlow.AddParagraph(OmsSongSelectStrings.LinkedChartNotFound);
-                textFlow.NewLine();
-                textFlow.AddLink(OmsSongSelectStrings.ClearChartLink, () => RequestClearFilterText?.Invoke());
-                return;
-            }
-
-            if (beatmaps.QueryBeatmapSet(s => !s.Protected && !s.DeletePending && !s.FilesystemUnavailable) == null)
+            else if (beatmaps.QueryBeatmapSet(s => !s.Protected && !s.DeletePending && !s.FilesystemUnavailable) == null)
             {
                 if (beatmaps.QueryBeatmapSet(s => !s.Protected && !s.DeletePending && s.FilesystemUnavailable) != null)
                 {
@@ -187,13 +173,13 @@ namespace osu.Game.Screens.Select
 
                 // The mania difficulty-table grouping shows only BMS converts, so an empty result has a dedicated cause:
                 // either converts are hidden (offer to enable them), or there simply are none to index.
-                bool maniaDifficultyTableGrouping = filter?.IsManiaDifficultyTable == true;
+                bool maniaDifficultyTableGrouping = filter.IsManiaDifficultyTable;
 
                 if (maniaDifficultyTableGrouping)
                 {
                     textFlow.AddParagraph(OmsSongSelectStrings.DifficultyTableManiaOnlyConverts);
 
-                    if (filter!.ConvertedBeatmaps == ConvertedBeatmapsDisplay.Hidden)
+                    if (filter.ConvertedBeatmaps == ConvertedBeatmapsDisplay.Hidden)
                     {
                         addBulletPoint();
                         textFlow.AddLink(OmsSongSelectStrings.DifficultyTableEnableConverts, () => config.SetValue(OsuSetting.ConvertedBeatmapsDisplay, ConvertedBeatmapsDisplay.Shown));
@@ -205,7 +191,7 @@ namespace osu.Game.Screens.Select
                     }
                 }
 
-                if (filter?.UserStarDifficulty.HasFilter == true)
+                if (filter.UserStarDifficulty.HasFilter)
                 {
                     addBulletPoint();
                     string upperStar = filter.UserStarDifficulty.Max?.ToString("N1") ?? "∞";
@@ -223,14 +209,20 @@ namespace osu.Game.Screens.Select
                 }
             }
 
-            string query = filter?.SearchText.Trim() ?? string.Empty;
-            if (query.Length > 0)
+            if (disableComposition != null)
             {
                 addBulletPoint();
-                textFlow.AddLink(OmsSongSelectStrings.ClearSearch, () => RequestClearFilterText?.Invoke());
+                textFlow.AddLink(OmsSongSelectStrings.DisableComposition, disableComposition);
             }
 
-            if (game == null || filter?.Ruleset == null || (Uri.TryCreate(query, UriKind.Absolute, out var uri) && (uri.IsFile || uri.Host.Length > 0)))
+            if (clearSearch != null)
+            {
+                addBulletPoint();
+                textFlow.AddLink(filter.IsChartLink ? OmsSongSelectStrings.ClearChartLink : OmsSongSelectStrings.ClearSearch, clearSearch);
+            }
+
+            string query = filter.SearchText.Trim();
+            if (filter.IsChartLink || game == null || filter.Ruleset == null || (Uri.TryCreate(query, UriKind.Absolute, out var uri) && (uri.IsFile || uri.Host.Length > 0)))
                 return;
 
             bool bms = filter.Ruleset.ShortName == "bms";
