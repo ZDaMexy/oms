@@ -168,7 +168,7 @@ Gauge 导出提供原 one-shot 与 loop；整合器按真实增加历史和 Clea
 
 当前整合入口为 `build_omni_skin.py`，作者作品基础名称更正为 **Lightning Model Skin Omni Until 33**，默认33；27～33和八支BPL进入同一Game Frame选项。旧版的 Lighting 文件名与字节保留，不借本次名称纠正继续开发该作品。各代及BPL的candidate09目录是整合器当前读取的Frame来源，重建时须保留；它们不再作为多套成品交付。Until34不在本轮范围。
 
-Omni 是供作者使用及熟人间私下分享的独立 `.osk`，不内置到 OMS，也不随客户端公开发行或公开制作套件分发。客户端的通用皮肤能力和素材作品分开交付；默认与保底仍为静线。
+Omni 是供作者使用及熟人间私下分享的独立 `.osk`，不内置到 OMS，也不随客户端公开发行或公开制作套件分发。客户端的通用皮肤能力和素材作品分开交付。制作 Omni 不改变[各玩法的首次选择与缺件处理](../../doc_md/subline/P1-A/TECHNICAL_CONSTRAINTS.md#内置皮肤与星轨退役)。
 
 最终Omni交付文件追加`.vyymmddxx`版本，`xx`为当日从`00`开始递增的两位序号，统一收存在[总工作区入口](../../../AGENTS.md)约定的`deliverables/skins/`中，每版附说明、SHA256与原验证记录；日期按Asia/Shanghai，旧版不改名或覆盖。仅为已验证包改文件名时，逐字节核对并保留原验收日期，不重打包或冒充新产品验收。作者源、独立参照与长期研究证据按[开发磁盘约束](../../AGENTS.md#开发磁盘约束)收存，本机统一在`E:\OMS-Development\sources/`与`evidence/`；历史绝对路径按[归并表](../../doc_md/mainline/CHANGELOG.md#2026-10-27oms外置开发目录归并)换算，原收据与来源快照保持。版本化私有产物不作为源码文档的内容依赖。
 

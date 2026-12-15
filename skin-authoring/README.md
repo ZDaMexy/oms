@@ -36,10 +36,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Author.ps1 -Action imp
 
 ## 文件去哪里找
 
+静线和 SimpleTou 都支持 BMS、PMS 和 osu!mania。可按玩法或键数选择，升级时保留已有选择。修改作者源后用 `check` 检查，再用 `pack` 打包。
+
 | 路径 | 内容 |
 | --- | --- |
-| `sources/oms-simple/` | 默认皮肤静线的完整作者源，可用来创建自己的作品 |
-| `sources/oms-simpletou/` | 第二套内置皮肤 SimpleTou 的 BMS 与 mania 普通作者文件，修改后使用 `check` 和 `pack` |
+| `sources/oms-simple/` | 静线的作者源。BMS 和 PMS 首次默认选用静线，所有玩法缺少必要部件时由静线补齐 |
+| `sources/oms-simpletou/` | SimpleTou 的作者源。osu!mania 首次默认选用 SimpleTou |
 | `sources/aurora-study/` | 完整改色范例；过程见[演练](docs/WORKSHOP.md) |
 | `docs/examples/` | 带操作步骤和预期效果的学习文件；按各自 README 使用 |
 | `Author.ps1` | `new / generate / check / pack / import / update` |

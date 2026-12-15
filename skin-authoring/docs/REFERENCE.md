@@ -434,7 +434,7 @@ keyAreaHeight / gaugeHeight 相对安全区高度，分别限0..0.18 / 0..0.25�
 
 BMS 不接受 mania 的 HitPosition、逐列 ColumnWidth 或自创 HitTargetVerticalOffset。例如略减新作品每个 BMS 块的 PlayfieldWidth，检查后比较5K/7K四样式与14K，不能只改第一块就当作全键数完成。
 
-BMS 在底部保留 8% 的独立信息区；落键区、独立键盘区、血条与 BGA 共同避让，旧自动布局空间不足时可缩短落键区，显式窗口冲突则按下文整组关闭。**未声明BgaViewports时**，BGA按1P/2P放旁侧，14K默认两侧上下四窗，侧边不足时使用底部小窗。PlayfieldSideInset、LaneSidePadding、DualStageGap、KeyAreaHeight、ScratchKeyWidth、GaugeHeight、BgaInformationHeight和BGA布局参数只读取当前选定包对应键数块，缺项不继承默认静线的作者布局。三个新宽度字段都要求有限数；非法值产生 `bms.layout.invalid-playfield-side-inset`、`bms.layout.invalid-lane-side-padding` 或 `bms.layout.invalid-dual-stage-gap` 诊断，并沿上表缺省行为。布局仍由同一个求解器提供真实车道、键区、外框与BGA区域，不改变输入身份、滚动/判定时序或视频时钟。独立转盘键图按原图比例居中；旧键图继续随Lift与滚动方向移动，独立控制台保持在落键区下方。
+BMS 在底部保留 8% 的独立信息区；落键区、独立键盘区、血条与 BGA 共同避让，旧自动布局空间不足时可缩短落键区，显式窗口冲突则按下文整组关闭。**未声明BgaViewports时**，BGA按1P/2P放旁侧，14K默认两侧上下四窗，侧边不足时使用底部小窗。PlayfieldSideInset、LaneSidePadding、DualStageGap、KeyAreaHeight、ScratchKeyWidth、GaugeHeight、BgaInformationHeight和BGA布局参数只读取当前选定包对应键数块，缺项不继承静线的作者布局。三个新宽度字段都要求有限数；非法值产生 `bms.layout.invalid-playfield-side-inset`、`bms.layout.invalid-lane-side-padding` 或 `bms.layout.invalid-dual-stage-gap` 诊断，并沿上表缺省行为。布局仍由同一个求解器提供真实车道、键区、外框与BGA区域，不改变输入身份、滚动/判定时序或视频时钟。独立转盘键图按原图比例居中；旧键图继续随Lift与滚动方向移动，独立控制台保持在落键区下方。
 
 `BgaViewports`按声明顺序给scene索引0..N-1。x/y非负，宽高为正，x+width与y+height不超过1；只接受有限、使用小数点的数值，mode小写。fit完整显示并留边，fill中心裁切填满，stretch拉伸。谱面时间线先在共享4:3画布合成，再适配各个矩形；没有时间线的静态背景按自然比例适配。语法/数值/越界/mode/超16窗会被CLI拒绝；实际与键区、血槽或信息区冲突则整组0窗，不改作者数量或位置。这个冲突必须进入当前样式与屏幕比例下检查，在日志目录的`runtime.log`搜索`bms.layout.bga-viewports-unavailable`；设置没有专属布局错误面板，离线check不证明实际布局可用。`none`明确0窗，不等于缺省；`BgaInformationHeight`大于0仍独立保留四类信息区域，不因关闭BGA而删掉歌曲/HUD。原生BMS无窗口时省略BGA专属场景装饰，仍完整校验声明、素材和所属部件；mania及BMS转谱不因此获得BGA支持。完整小包见[BGA Layout](examples/bga-layout/README.md)。
 

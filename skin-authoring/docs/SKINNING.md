@@ -144,7 +144,7 @@ hud.text: resource Provide "scene/white"
 | `HitTargetHeight / HitTargetBarHeight / HitTargetLineHeight` | 区域1～128，条/线0.5～区域高度；是布局尺寸，不能更改实际判定偏移 |
 | `HitTargetGlowRadius / BarLineHeight` | 0～96 / 0.5～32 |
 
-空间不足时布局会同时处理键区、血条和信息区的避让，不能把一个比例当作最终像素保证。上述三个新增宽度字段只取选定包对应键数块，不继承默认静线的布局；均要求有限数，非法值会产生对应诊断并使用表中缺省行为。比如每侧外框宽400像素且 `LaneSidePadding: 0.01` 时，两边各留4像素，轨道内容宽392像素；`DualStageGap` 先划分两deck，再分别应用内边距。输入身份、滚动时间和BGA内容时钟仍由游戏控制。`HitTargetVerticalOffset` 不是公开INI字段。实际默认值和更多说明见[参考](REFERENCE.md#真实车道布局与-ini)。
+空间不足时布局会同时处理键区、血条和信息区的避让，不能把一个比例当作最终像素保证。上述三个新增宽度字段只取选定包对应键数块，不继承静线的布局；均要求有限数，非法值会产生对应诊断并使用表中缺省行为。比如每侧外框宽400像素且 `LaneSidePadding: 0.01` 时，两边各留4像素，轨道内容宽392像素；`DualStageGap` 先划分两deck，再分别应用内边距。输入身份、滚动时间和BGA内容时钟仍由游戏控制。`HitTargetVerticalOffset` 不是公开INI字段。实际默认值和更多说明见[参考](REFERENCE.md#真实车道布局与-ini)。
 
 mania沿对应 `[Mania] Keys` 块的 `ColumnWidth`、`ColumnSpacing`、`HitPosition` 等兼容设置；数组项数须匹配该块。不能把它们复制进 `[Bms]` 期待生效。当前原生mania谱面的产品入口最高18K；内部目录上限或模板组合不等于20K谱面可用。
 
