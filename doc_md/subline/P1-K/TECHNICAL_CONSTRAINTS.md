@@ -75,7 +75,7 @@ TOTAL 输入合同（2026-09-22）：`BmsBeatmapInfo.Total` 为 nullable 作者�
 
 1. importer、raw working beatmap、Song Select、gameplay、背景层、未来特效层与统计分析必须共享同一份 parse snapshot 或等价 cache；不得让每个消费面各自 ruleset conversion 或二次 parse。
 2. `BmsImportedBeatmapFactory` 与 `BmsFolderImporter` 可以写 persisted projection，但不得因此拥有第二套 parse authority。
-3. raw working beatmap consumer 可以复用 import 阶段得到的 timing/hitobject/metadata projection；不得再触发 second parser 作为默认显示路径。
+3. 选歌和转谱共用同次解码得到的原生谱。无 Mod 的可玩结果按解码实例和玩法复用，读写缓存时同步，耗时转换在锁外执行。转谱前复制会改写的谱面信息、难度、控制点和休息段。mania 的音符数和长音数只写入自己的结果。取消的请求不能发布尚未完成的转换。
 4. runtime visual/effect layers 必须消费 typed visual event 或显式 projection；不得在 render/update 时直接遍历未冻结语义的 raw `ChannelEvents` 充当长期实现。
 5. 任何 derived metadata 若从 parse snapshot 派生，必须有单一写入 authority 与明确 invalidation 规则；不得一边 persisted、一边 runtime cache 各算各的。
 6. `osu.Game` 侧的 BMS display/read-model consumer 不得反向依赖 `osu.Game.Rulesets.Bms`；若需要 persisted BMS `chart_metadata`，必须共享单一 core-side typed projection helper，不得让每个 consumer 各自手拆 `RulesetDataJson` / `JObject.SelectToken("chart_metadata...")`。
@@ -120,13 +120,11 @@ TOTAL 输入合同（2026-09-22）：`BmsBeatmapInfo.Total` 为 nullable 作者�
 ## K10：转谱星导入期就绪与读取加固约束（已落地）
 
 1. 导入期持久化只允许写 `BeatmapMetadata.RulesetDataJson` 的 converted-star payload；继续禁止覆盖 `BeatmapInfo.StarRating`（仍是 source BMS playlevel authority）。
-2. 导入期计算必须复用现有 `BMS -> mania` 转换链与 `BmsPersistedMetadataResolver` 持久化合同及已统一的失败语义（确定不可转 -> 固化 Failed；瞬时异常 -> 不持久化待重试）；不得为导入期再造第二套转换或星数计算路径。
+2. 导入和启动补算都调用 `BeatmapDifficultyCache.CalculateConvertedStarRating`，按既有 BMS → mania 转换和 `BmsPersistedMetadataResolver` 合同读写。只有明确无法转换，或本次计算确已超时且取消信号来自本次计时器时，才允许持久化 `Failed`。外部取消、缺文件、原谱校验失败和临时读取错误保留补算机会。
 3. 导入期持久化必须在 `BeatmapUpdater.Process()` 既有 realm 写事务内直接写 live metadata，**不得嵌套 `realmAccess.Write`**；且整体 best-effort，转换/计算异常绝不能让导入失败或改变现有导入通知语义。
 4. 启动批处理 `populateMissingConvertedStarRatings` 必须保留为历史库与版本失效的兜底补算，不得因导入期持久化落地而删除。
-5. 读校验加固（B）必须继续保留 `conversion_version` 与 `difficulty_version` 双闸，仅允许把后者的对照源从消费者传入的 `LastAppliedDifficultyVersion` 换成权威当前计算器版本；不得借此弱化或移除任一版本闸。
-6. B 的权威版本获取不得引入"每次读一次难度计算"的开销；必须 memoize / 缓存为每构建一次的常量级读取。
-7. `K10` 为中高风险切片：A（导入期持久化）与 B（读校验加固）必须可分刀独立落地与回退；任一刀落地前先补 focused 回归，禁止只凭 diff 或人工推理跳过 build/test gate。
-8. 启动批处理 `populateMissingConvertedStarRatings` 的有界并行（2026-06-23 落地）必须守住三条不变量，**不得**为了再提速而破坏：① 并行度**必须**给 UI（update+draw）留核——`Math.Clamp(Environment.ProcessorCount - 2, 1, 4)`，**禁止**直接用 `ProcessorCount`（会饿死 UI 线程致掉帧）；② realm 读写**只**在编排线程，`Parallel.ForEach` 的 worker **只**做 `GetWorkingBeatmap`+`Calculate`+`Invalidate`（纯 CPU/IO、零 realm），**禁止**在 worker 内 `realmAccess.Write/Run`（即便线程本地实例可行，也会把写竞争散进 N 线程）；③ 写回**必须**按 chunk 批量（一事务/块），**禁止**回退到每张一事务。失败分类（Invalid/10s 超时→Failed、其它→瞬时不持久化）与 `sleepIfRequired()` 让位游玩须保留。范式对齐已实测稳定的 `BmsChartFilterStatsBackfill`。
+5. [读星数](../../../osu.Game/Beatmaps/BmsPersistedMetadataResolver.cs)时同时比较 `conversion_version` 和 `difficulty_version`。启动时，[后台处理器](../../../osu.Game/Database/BackgroundDataStoreProcessor.cs)用当前计算器版本同步同一个 `RulesetStore` 中 mania 的 `LastAppliedDifficultyVersion`。选歌直接取这个值。若换用独立的规则集实例，先核实版本是否已同步。不得逐曲创建计算器查版本。
+6. 旧库补算从 Realm 按批取出独立谱面数据。并行度为 `Math.Clamp(Environment.ProcessorCount - 2, 1, 4)`，游玩时由 `sleepIfRequired()` 暂停。并行线程只取谱、计算和释放缓存。编排线程每批至多 64 张、一次写回，提交前核对键型仍与计算时一致。数据库访问留在编排线程。2026-06-23 的并行约束和第 2 条的失败分类同时适用。
 
 ## K11：BMS -> mania 转谱 BGM / autoplay 音频补全约束（2026-06-01 落地，converter 侧）
 

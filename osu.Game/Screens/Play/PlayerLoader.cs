@@ -14,7 +14,6 @@ using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
 using osu.Framework.Graphics.Sprites;
-using osu.Framework.Graphics.Transforms;
 using osu.Framework.Input;
 using osu.Framework.Screens;
 using osu.Framework.Threading;
@@ -170,8 +169,7 @@ namespace osu.Game.Screens.Play
         private bool playerConsumed;
 
         /// <summary>
-        /// A fully loaded player retained across the content-out delay. The loader remains its sole owner until
-        /// the screen-stack <c>Push</c> returns successfully.
+        /// The prepared player stays with the loader until the screen stack takes ownership.
         /// </summary>
         private Player? pendingPlayerHandoff;
 
@@ -184,7 +182,7 @@ namespace osu.Game.Screens.Play
 
         private IdleTracker idleTracker = null!;
 
-        private ScheduledDelegate? scheduledPushPlayer;
+        private double? pushAt;
 
         private PlayerLoaderDisclaimer? epilepsyWarning;
 
@@ -327,7 +325,7 @@ namespace osu.Game.Screens.Play
                 sampleRestart = new SkinnableSound(new SampleInfo(@"Gameplay/restart", @"pause-retry-click"))
             };
 
-            if (Beatmap.Value.Beatmap.EpilepsyWarning)
+            if (Beatmap.Value.Beatmap?.EpilepsyWarning == true)
             {
                 disclaimers.Add(epilepsyWarning = new PlayerLoaderDisclaimer(PlayerLoaderStrings.EpilepsyWarningTitle, PlayerLoaderStrings.EpilepsyWarningContent));
             }
@@ -801,114 +799,89 @@ namespace osu.Game.Screens.Play
         {
             Debug.Assert(ThreadSafety.IsUpdateThread);
 
-            if (!this.IsCurrentScreen()) return;
+            if (!this.IsCurrentScreen())
+                return;
 
             if (!readyForPush)
             {
-                // as the pushDebounce below has a delay, we need to keep checking and cancel a future debounce
-                // if we become unready for push during the delay.
-                cancelLoad();
+                // Focus can return to an overlay right as the player becomes ready.
+                // Only leaving this screen releases an already prepared player.
+                if (pendingPlayerHandoff == null)
+                    pushAt = null;
                 return;
             }
 
-            // if a push has already been scheduled, no further action is required.
-            // this value is reset via cancelLoad() to allow a second usage of the same PlayerLoader screen.
-            if (scheduledPushPlayer != null)
+            if (pushAt == null)
+            {
+                highPerformanceSession ??= highPerformanceSessionManager?.BeginSession();
+                // A quick restart can skip the wait unless its loading screen has become visible.
+                pushAt = Time.Current + (QuickRestart && content.Alpha == 0 ? 0 : 500);
+            }
+
+            if (Time.Current < pushAt)
                 return;
 
-            // Now that everything's been loaded, we can safely switch to a higher performance session without incurring too much overhead.
-            // Doing this prior to the game being pushed gives us a bit of time to stabilise into the high performance mode before gameplay starts.
-            highPerformanceSession ??= highPerformanceSessionManager?.BeginSession();
+            if (pendingPlayerHandoff == null)
+            {
+                pendingPlayerHandoff = CurrentPlayer!;
+                pushAt = Time.Current + PlayerHandoffDelay;
+                OnPlayerHandoffPrepared(pendingPlayerHandoff);
 
-            scheduledPushPlayer = Scheduler.AddDelayed(() =>
+                if (pendingPlayerHandoff == null || Time.Current < pushAt)
+                    return;
+            }
+
+            Player playerToPush = pendingPlayerHandoff;
+            playerToPush.OnShowingResults += endHighPerformance;
+
+            ContentOut();
+            this.TransformBindableTo(volumeAdjustment, 0, CONTENT_OUT_DURATION, Easing.OutCubic);
+            LoadTask = null;
+            ValidForResume = false;
+
+            if (!playerToPush.LoadedBeatmapSuccessfully)
+            {
+                if (playerToPush.LoadFailureMessage is { } message)
+                    notificationOverlay?.Post(new SimpleErrorNotification { Text = message });
+
+                reclaimPendingPlayerHandoff();
+                this.Exit();
+                return;
+            }
+
+            try
+            {
+                this.Push(playerToPush);
+                pendingPlayerHandoff = null;
+                playerConsumed = true;
+            }
+            catch
+            {
+                if (playerToPush.Parent == null)
+                    reclaimPendingPlayerHandoff();
+                else
                 {
-                    Debug.Assert(!playerConsumed);
-                    Debug.Assert(CurrentPlayer != null);
-                    Debug.Assert(pendingPlayerHandoff == null);
+                    pendingPlayerHandoff = null;
+                    playerConsumed = true;
+                }
 
-                    // Retain exact ownership through the second, transform-scheduled handoff. Exiting or disposal
-                    // before Push succeeds reclaims this player and its live-gameplay revision participant.
-                    Player playerToPush = pendingPlayerHandoff = CurrentPlayer;
-                    OnPlayerHandoffPrepared(playerToPush);
-
-                    playerToPush.OnShowingResults += endHighPerformance;
-
-                    ContentOut();
-
-                    TransformSequence<PlayerLoader> pushSequence = this.Delay(PlayerHandoffDelay);
-
-                    // This goes hand-in-hand with the restoration of low pass filter in contentOut().
-                    this.TransformBindableTo(volumeAdjustment, 0, CONTENT_OUT_DURATION, Easing.OutCubic);
-
-                    pushSequence.Schedule(() =>
-                    {
-                        if (!ReferenceEquals(pendingPlayerHandoff, playerToPush))
-                            return;
-
-                        if (!this.IsCurrentScreen())
-                        {
-                            reclaimPendingPlayerHandoff(playerToPush);
-                            return;
-                        }
-
-                        LoadTask = null;
-
-                        // By default, we want to load the player and never be returned to.
-                        // Note that this may change if the player we load requested a re-run.
-                        ValidForResume = false;
-
-                        if (playerToPush.LoadedBeatmapSuccessfully)
-                        {
-                            try
-                            {
-                                this.Push(playerToPush);
-                                pendingPlayerHandoff = null;
-                                playerConsumed = true;
-                            }
-                            catch
-                            {
-                                if (playerToPush.Parent == null)
-                                    reclaimPendingPlayerHandoff(playerToPush);
-                                else
-                                {
-                                    pendingPlayerHandoff = null;
-                                    playerConsumed = true;
-                                }
-
-                                throw;
-                            }
-                        }
-                        else
-                        {
-                            if (playerToPush.GameplaySkinLayoutPreparationFailed)
-                                notificationOverlay?.Post(new SimpleErrorNotification { Text = PlayerLoaderOmsStrings.GameplaySkinLayoutPreparationFailed });
-
-                            reclaimPendingPlayerHandoff(playerToPush);
-                            this.Exit();
-                        }
-                    });
-                },
-                // When a quick restart is activated, the metadata content will display some time later if it's taking too long.
-                // To avoid it appearing too briefly, if it begins to fade in let's induce a standard delay.
-                QuickRestart && content.Alpha == 0 ? 0 : 500);
+                throw;
+            }
         }
 
         private void cancelLoad()
         {
-            scheduledPushPlayer?.Cancel();
-            scheduledPushPlayer = null;
+            pushAt = null;
             reclaimPendingPlayerHandoff();
         }
 
-        private void reclaimPendingPlayerHandoff(Player? expected = null)
+        private void reclaimPendingPlayerHandoff()
         {
             Player? pending = pendingPlayerHandoff;
-
-            if (pending == null || (expected != null && !ReferenceEquals(pending, expected)))
+            if (pending == null)
                 return;
 
             pendingPlayerHandoff = null;
-
             if (ReferenceEquals(CurrentPlayer, pending))
                 CurrentPlayer = null;
 

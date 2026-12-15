@@ -23,7 +23,6 @@ using osu.Game.Graphics.Sprites;
 using osu.Game.Localisation;
 using osu.Game.Overlays;
 using osu.Game.Resources.Localisation.Web;
-using osu.Game.Rulesets;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Skinning.Pages;
 using osu.Game.Utils;
@@ -37,9 +36,6 @@ namespace osu.Game.Screens.Select
 
         [Resolved]
         private IBindable<WorkingBeatmap> working { get; set; } = null!;
-
-        [Resolved]
-        private IBindable<RulesetInfo> ruleset { get; set; } = null!;
 
         [Resolved]
         private IBindable<IReadOnlyList<Mod>> mods { get; set; } = null!;
@@ -191,8 +187,7 @@ namespace osu.Game.Screens.Select
             base.LoadComplete();
 
             working.BindValueChanged(_ => updateDisplay());
-            ruleset.BindValueChanged(_ => updateDisplay());
-            onlineLookupResult.BindValueChanged(_ => updateDisplay());
+            onlineLookupResult.BindValueChanged(_ => updateOnlineDisplay());
 
             mods.BindValueChanged(m =>
             {
@@ -226,8 +221,6 @@ namespace osu.Game.Screens.Select
         {
             var beatmapInfo = working.Value.BeatmapInfo;
 
-            statusPill.Status = beatmapInfo.Status;
-
             var titleText = new RomanisableString(BeatmapLocalMetadataDisplayResolver.GetDisplayTitleUnicode(beatmapInfo), BeatmapLocalMetadataDisplayResolver.GetDisplayTitle(beatmapInfo));
             titleLabel.CreateContent = () => new OsuSpriteText
             {
@@ -257,24 +250,38 @@ namespace osu.Game.Screens.Select
         private void updateLengthAndBpmStatistics()
         {
             lengthBpmCancellationSource?.Cancel();
+            lengthBpmCancellationSource?.Dispose();
             lengthBpmCancellationSource = new CancellationTokenSource();
 
             var token = lengthBpmCancellationSource.Token;
+            var selected = working.Value;
+            double rate = ModUtils.CalculateRateWithMods(mods.Value);
 
             Task.Run(() =>
             {
-                var beatmapInfo = working.Value.BeatmapInfo;
-                // This can take time as it is a synchronous task.
-                var beatmap = working.Value.Beatmap;
+                var beatmap = selected.Beatmap;
+                if (token.IsCancellationRequested)
+                    return;
 
-                double rate = ModUtils.CalculateRateWithMods(mods.Value);
+                if (beatmap == null)
+                {
+                    Schedule(() =>
+                    {
+                        if (token.IsCancellationRequested)
+                            return;
+
+                        lengthStatistic.Text = bpmStatistic.Text = "—";
+                        lengthStatistic.TooltipText = default;
+                    });
+                    return;
+                }
 
                 int bpmMax = FormatUtils.RoundBPM(beatmap.ControlPointInfo.BPMMaximum, rate);
                 int bpmMin = FormatUtils.RoundBPM(beatmap.ControlPointInfo.BPMMinimum, rate);
-                int mostCommonBPM = FormatUtils.RoundBPM(60000 / beatmap.GetMostCommonBeatLength(), rate);
+                int mostCommonBPM = bpmMin == bpmMax ? bpmMin : FormatUtils.RoundBPM(60000 / beatmap.GetMostCommonBeatLength(), rate);
 
                 double drainLength = Math.Round(beatmap.CalculateDrainLength() / rate);
-                double hitLength = Math.Round(beatmapInfo.Length / rate);
+                double hitLength = Math.Round(selected.BeatmapInfo.Length / rate);
 
                 Schedule(() =>
                 {
@@ -296,7 +303,10 @@ namespace osu.Game.Screens.Select
         private void updateOnlineDisplay()
         {
             onlineDisplayCancellationSource?.Cancel();
+            onlineDisplayCancellationSource?.Dispose();
             onlineDisplayCancellationSource = null;
+            var info = working.Value.BeatmapInfo;
+            statusPill.Status = info.Status;
 
             if (onlineLookupResult.Value?.Status != SongSelect.BeatmapSetLookupStatus.Completed)
             {
@@ -305,7 +315,7 @@ namespace osu.Game.Screens.Select
             }
             else
             {
-                var onlineBeatmap = onlineLookupResult.Value.Result?.Beatmaps.SingleOrDefault(b => b.OnlineID == working.Value.BeatmapInfo.OnlineID);
+                var onlineBeatmap = onlineLookupResult.Value.Result?.Beatmaps.SingleOrDefault(b => b.OnlineID == info.OnlineID);
                 playCount.Value = new StatisticPlayCount.Data(onlineBeatmap?.PlayCount ?? -1, onlineBeatmap?.UserPlayCount ?? -1);
                 favouriteButton.SetBeatmapSet(onlineLookupResult.Value.Result);
 
@@ -320,7 +330,7 @@ namespace osu.Game.Screens.Select
                 // which prevents working beatmap refetches caused by changes to the realm model of perceived low importance).
                 realm.RunAsync(r =>
                 {
-                    var refetchedBeatmap = r.Find<BeatmapInfo>(working.Value.BeatmapInfo.ID);
+                    var refetchedBeatmap = r.Find<BeatmapInfo>(info.ID);
                     return refetchedBeatmap?.Status;
                 }, token).ContinueWith(t =>
                 {
@@ -342,8 +352,11 @@ namespace osu.Game.Screens.Select
 
         protected override void Dispose(bool isDisposing)
         {
+            settingChangeTracker?.Dispose();
+            lengthBpmCancellationSource?.Cancel();
+            lengthBpmCancellationSource?.Dispose();
+            onlineDisplayCancellationSource?.Cancel();
             onlineDisplayCancellationSource?.Dispose();
-            onlineDisplayCancellationSource = null;
             base.Dispose(isDisposing);
         }
     }

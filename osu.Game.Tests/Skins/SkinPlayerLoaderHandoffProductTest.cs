@@ -93,6 +93,34 @@ namespace osu.Game.Tests.Skins
             AddAssert("no double dispose", () => player.DisposeCount, () => Is.EqualTo(1));
         }
 
+        [Test]
+        public void TestClosingNotificationsResumesTheSamePlayerDuringHandoff()
+        {
+            HandoffTestLoader loader = null!;
+            TrackingPlayer player = null!;
+            double opened = 0;
+
+            AddStep("start loading a song", () =>
+            {
+                Ruleset.Value = new ManiaRuleset().RulesetInfo;
+                Beatmap.Value = CreateWorkingBeatmap(Ruleset.Value);
+                LoadScreen(loader = new HandoffTestLoader(() => player = new TrackingPlayer(), 1500));
+            });
+            AddUntilStep("wait for handoff", () => loader.HandoffPrepared);
+            AddStep("open notifications", () =>
+            {
+                notificationOverlay.Show();
+                opened = Clock.CurrentTime;
+            });
+            AddUntilStep("keep the overlay open past the handoff", () => Clock.CurrentTime - opened > 1800);
+            AddAssert("loader still owns the same player", () =>
+                loader.IsCurrentScreen() && ReferenceEquals(loader.CurrentPlayer, player) && player.DisposeCount == 0);
+            AddStep("close notifications", () => notificationOverlay.Hide());
+            AddUntilStep("enter the original player", () => player.IsCurrentScreen());
+            AddStep("exit gameplay", () => player.Exit());
+            AddUntilStep("player disposed", () => player.DisposeCount == 1);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void TestReadyPlayerWaitsForBackgroundOwnershipBeforePush(bool bms)
@@ -213,20 +241,13 @@ namespace osu.Game.Tests.Skins
             }
         }
 
-        private sealed partial class HandoffTestLoader : PlayerLoader
+        private sealed partial class HandoffTestLoader(Func<Player> createPlayer, double delay = 60_000) : PlayerLoader(createPlayer)
         {
             internal bool HandoffPrepared { get; private set; }
 
-            internal HandoffTestLoader(Func<Player> createPlayer)
-                : base(createPlayer)
-            {
-            }
-
             protected override double PlayerPushDelay => 0;
 
-            protected override double PlayerHandoffDelay => 60_000;
-
-            protected override bool ReadyForGameplay => true;
+            protected override double PlayerHandoffDelay => delay;
 
             protected override void OnPlayerHandoffPrepared(Player player)
             {

@@ -21,6 +21,7 @@ using osu.Game.Extensions;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.UserInterface;
+using osu.Game.Localisation;
 using osu.Game.Online.API;
 using osu.Game.Online.Placeholders;
 using osu.Game.Rulesets.Mods;
@@ -138,7 +139,19 @@ namespace osu.Game.Screens.Ranking.Statistics
                 bool hitEventsAvailable = newScore.HitEvents.Count != 0;
                 Container<Drawable> container;
 
-                IBeatmap playableBeatmap = task.GetResultSafely();
+                IBeatmap playableBeatmap;
+                try
+                {
+                    playableBeatmap = task.GetAwaiter().GetResult();
+                }
+                catch (Exception ex) when (WorkingBeatmap.IsFileReadFailure(ex) || ex is OperationCanceledException)
+                {
+                    cancelPendingStatisticsLoad();
+                    spinner.Hide();
+                    content.Add(new MessagePlaceholder(PlayerLoaderOmsStrings.StatisticsUnavailable));
+                    return;
+                }
+
                 var statisticItems = (StatisticsItemsFactory?.Invoke(newScore, playableBeatmap)
                                       ?? CreateStatisticItems(newScore, playableBeatmap)).ToArray();
 

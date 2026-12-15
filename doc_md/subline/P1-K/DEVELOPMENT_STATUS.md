@@ -1,6 +1,6 @@
 # P1-K 当前状态：BMS 解析与转换治理
 
-> 最后核对：2026-12-14（5K、7K、14K 与 PMS 原包的两种玩法，稀疏谱选键与旧库重建）
+> 2026-12-15 核对切换玩法时的原谱计数、读谱与转谱算星中断。原包实测沿用各自日期。
 > 全局状态见 [../../mainline/DEVELOPMENT_STATUS.md](../../mainline/DEVELOPMENT_STATUS.md)。格式参考见 [BMS_FORMAT_REFERENCE.md](../../other/BMS_FORMAT_REFERENCE.md)。
 
 ## 当前阶段
@@ -26,7 +26,7 @@ K1–K12 主体已阶段性收口：解析 authority、主要控制事件、proj
 - `RANDOM/SWITCH` 已有固定选择值 1 的分支链，`SETRANDOM/SETSWITCH` 使用作者指定值；IF/ELSEIF/ELSE 与 CASE/SKIP/DEF 已消费，真正随机选支未实现。
 - BGA/invisible/mine/scroll 等 visual/control typed surface 与 consumer projection。
 - parse-once/project-many：metadata、background、Song Select、statistics、results 等复用 parse authority。
-- source-bound modless playable cache 与 invalidation；results/score consumer 使用 already-modded playable contract。
+- 无 Mod 的原谱和转谱可在同次加载内复用。转谱单独保存可判定数，切回原谱仍包括转盘音符及长音。结算沿用该局已经应用 Mod 的结果。
 - dedicated BMS→mania converter：sample-only BGM/scratch、LN tail 静音、converted star 持久化和展示 read-model。
 - converted HoldNote 保留 head sample/WAV slot，手动 pooled head 已经 shared store 发声；自动键音的只读音频快照在 NR/HO/IN 重建玩法对象后仍可播放完整原谱音乐。原统计/难度、NodeSamples 与静音尾不改，普通 mania 及无 hosted store 路径保留；播放实现和听感验收归 [P1-J](../P1-J/DEVELOPMENT_STATUS.md)，不再将手动 store 接入列为缺口。
 - LNOBJ 只与同 lane 紧邻前一普通音符配对，禁止 LIFO 回抓制造重叠 LN。
@@ -44,6 +44,8 @@ K1–K12 主体已阶段性收口：解析 authority、主要控制事件、proj
 - 转谱器不自行计算 mania 星级；星级归 `ManiaDifficultyCalculator`/difficulty cache。
 
 ## 最近一次验证
+
+- 2026-12-15 [原谱与转谱](CHANGELOG.md#2026-12-15-原谱转谱与重复读谱)已核对原谱计数、同源并发读取、长音和键音、算星中断后的重新计算。切歌取消不再占用后续请求的等待时间。保留既有转谱星级版本。
 
 - 2026-12-10 Windows Release 解析、库导入与选歌界面定向共 120 项通过。14 张歧义谱的混合／全歧义压缩包按文件及流式输入分别测试；报告用实际弹窗测试按页选谱、取消后重开、活动重试期间移除通知。内置与外部目录重开后读取选定键型，内容修改后拒用旧决定。日志和 TRX 在本机 `artifacts/library-maintenance-20261210/library-entry.*`。
 

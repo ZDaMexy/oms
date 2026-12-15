@@ -130,12 +130,7 @@ namespace osu.Game.Beatmaps
             if (persistedRating.ConversionVersion != current_bms_to_mania_conversion_version)
                 return false;
 
-            // K10-B deferred: this compares against the consumer-supplied LastAppliedDifficultyVersion rather than
-            // spinning up a fresh DifficultyCalculator to read the authoritative version every call. Real-library
-            // testing (P1-K K10 second strike) confirmed that under the single-RulesetStore-instance ownership the
-            // detached RulesetInfo is reliably synced at startup by clearOutdatedStarRatings, so the read-side
-            // hardening (B) was deferred to keep the read path constant-cost. See P1-K TECHNICAL_CONSTRAINTS #5-6
-            // and DEVELOPMENT_PLAN K10-B for the reasoning if this assumption ever needs to be revisited.
+            // Startup synchronises the store's version. Do not instantiate a calculator per song-select lookup.
             if (persistedRating.DifficultyVersion != localRuleset.LastAppliedDifficultyVersion)
                 return false;
 

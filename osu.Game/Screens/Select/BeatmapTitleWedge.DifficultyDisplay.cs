@@ -305,53 +305,34 @@ namespace osu.Game.Screens.Select
                     return;
                 }
 
+                var selected = beatmap.Value;
+                var target = ruleset.Value;
+
                 Task.Run(() =>
                 {
+                    IReadOnlyList<StatisticDifficulty.Data> statistics;
                     try
                     {
-                        // This can take time as it is a synchronous task.
-                        // TODO: We're calling `GetPlayableBeatmap` multiple times every map load at song select.
-                        var playableBeatmap = beatmap.Value.GetPlayableBeatmap(ruleset.Value);
-                        var statistics = playableBeatmap.GetStatistics()
-                                                        .Select(s => new StatisticDifficulty.Data(s.Name, s.BarDisplayLength ?? 0, s.BarDisplayLength ?? 0, 1, s.Content))
-                                                        .ToList();
-
-                        Schedule(() =>
-                        {
-                            if (cancellationToken.IsCancellationRequested)
-                                return;
-
-                            countStatisticsDisplay.FadeIn(200, Easing.OutQuint);
-                            countStatisticsDisplay.Statistics = statistics;
-                        });
-                    }
-                    catch (OperationCanceledException)
-                    {
-                    }
-                    catch (BeatmapInvalidForRulesetException)
-                    {
-                        Schedule(() =>
-                        {
-                            if (cancellationToken.IsCancellationRequested)
-                                return;
-
-                            countStatisticsDisplay.Statistics = Array.Empty<StatisticDifficulty.Data>();
-                            countStatisticsDisplay.FadeOut(200, Easing.OutQuint);
-                        });
+                        statistics = selected.GetPlayableBeatmap(target).GetStatistics()
+                                             .Select(s => new StatisticDifficulty.Data(s.Name, s.BarDisplayLength ?? 0, s.BarDisplayLength ?? 0, 1, s.Content))
+                                             .ToList();
                     }
                     catch (Exception ex)
                     {
-                        Logger.Error(ex, "Failed to update beatmap count statistics.");
+                        if (ex is not (OperationCanceledException or BeatmapInvalidForRulesetException) && !WorkingBeatmap.IsFileReadFailure(ex))
+                            Logger.Error(ex, "Failed to update beatmap count statistics.");
 
-                        Schedule(() =>
-                        {
-                            if (cancellationToken.IsCancellationRequested)
-                                return;
-
-                            countStatisticsDisplay.Statistics = Array.Empty<StatisticDifficulty.Data>();
-                            countStatisticsDisplay.FadeOut(200, Easing.OutQuint);
-                        });
+                        statistics = Array.Empty<StatisticDifficulty.Data>();
                     }
+
+                    Schedule(() =>
+                    {
+                        if (cancellationToken.IsCancellationRequested)
+                            return;
+
+                        countStatisticsDisplay.Statistics = statistics;
+                        countStatisticsDisplay.FadeTo(statistics.Count > 0 ? 1 : 0, 200, Easing.OutQuint);
+                    });
                 }, cancellationToken);
             }
 

@@ -3,4 +3,9 @@
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
   <data name="gameplay_skin_layout_preparation_failed" xml:space="preserve"><value>The gameplay screen could not be prepared. Please try again.</value></data>
+  <data name="beatmap_read_failed" xml:space="preserve"><value>Could not read the beatmap. Restore its files or reimport the beatmap, then try again.</value></data>
+  <data name="song_folder_read_failed" xml:space="preserve"><value>Could not read the beatmap. Restore the file and try again. If you edited it, right-click the song and choose {0}.</value></data>
+  <data name="replay_read_failed" xml:space="preserve"><value>Could not play this replay. Check the replay file and restore the original beatmap, then try again.</value></data>
+  <data name="statistics_unavailable" xml:space="preserve"><value>The original beatmap is unavailable. Restore it to see detailed statistics.</value></data>
+  <data name="replay_beatmap_required" xml:space="preserve"><value>This replay needs its original beatmap. Import the beatmap first, then open the replay again.</value></data>
 </root>

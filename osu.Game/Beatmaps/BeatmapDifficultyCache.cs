@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -307,7 +306,6 @@ namespace osu.Game.Beatmaps
             try
             {
                 var ruleset = rulesetInfo.CreateInstance();
-                Debug.Assert(ruleset != null);
 
                 PlayableCachedWorkingBeatmap workingBeatmap = new PlayableCachedWorkingBeatmap(beatmapManager.GetWorkingBeatmap(key.BeatmapInfo));
 
@@ -361,6 +359,11 @@ namespace osu.Game.Beatmaps
                     // This keeps behaviour consistent with the background reprocessor and avoids re-attempting it on every lookup.
                     persistConvertedStarRatingIfApplicable(key, null, difficultyVersion);
 
+                return null;
+            }
+            catch (Exception e) when (WorkingBeatmap.IsFileReadFailure(e))
+            {
+                Logger.Log($"Beatmap unavailable for difficulty calculation ({beatmapInfo}): {e.Message}", level: LogLevel.Verbose);
                 return null;
             }
             catch (Exception unknownException)
@@ -479,10 +482,8 @@ namespace osu.Game.Beatmaps
         }
 
         /// <summary>
-        /// Synchronously computes and persists the converted star rating for a BMS beatmap into its metadata, so that
-        /// converted-ruleset display/sorting is import-time-ready (mirroring how the beatmap's native star rating is
-        /// computed during import). This avoids the carousel falling back to the raw BMS play-level star and then
-        /// re-sorting once the value is computed asynchronously.
+        /// Calculates the mania rating at import time so song select can sort converted charts immediately.
+        /// Charts with no rating stay unrated in mania. The native BMS level is independent.
         /// </summary>
         /// <remarks>
         /// Best-effort: any failure is logged and must never propagate to the caller (the import pipeline).
@@ -501,43 +502,37 @@ namespace osu.Game.Beatmaps
             if (BmsPersistedMetadataResolver.HasCurrentConvertedStarRatingState(metadata, targetRuleset))
                 return;
 
-            int difficultyVersion;
-            DifficultyCalculator calculator;
-
             try
             {
-                calculator = targetRuleset.CreateInstance().CreateDifficultyCalculator(working);
-                difficultyVersion = calculator.Version;
+                var calculator = targetRuleset.CreateInstance().CreateDifficultyCalculator(working);
+                double? starRating = CalculateConvertedStarRating(beatmapInfo, calculator);
+                BmsPersistedMetadataResolver.SetConvertedStarRating(metadata, targetRuleset, starRating, calculator.Version);
             }
             catch (Exception e)
             {
-                Logger.Log($"Failed to set up converted difficulty calculation for {beatmapInfo}: {e}");
-                return;
-            }
-
-            try
-            {
-                double starRating = calculator.Calculate().StarRating;
-                BmsPersistedMetadataResolver.SetConvertedStarRating(metadata, targetRuleset, starRating, difficultyVersion);
-            }
-            catch (BeatmapInvalidForRulesetException)
-            {
-                // Deterministic non-convertibility: persist a failure so it is not retried on every import/startup.
-                BmsPersistedMetadataResolver.SetConvertedStarRatingFailure(metadata, targetRuleset, difficultyVersion);
-            }
-            catch (OperationCanceledException)
-            {
-                // Calculate() is invoked without a cancellation token, so DifficultyCalculator's internal 10-second guard
-                // timer is the only source of cancellation here. That is deterministic per beatmap (genuine slow conversion
-                // that the upstream calculator refuses to wait for), so persist as failed rather than letting song-select
-                // filter operations re-attempt the same slow async compute every time star-range filtering is active.
-                BmsPersistedMetadataResolver.SetConvertedStarRatingFailure(metadata, targetRuleset, difficultyVersion);
-            }
-            catch (Exception e)
-            {
-                // Transient failure: do not persist, so the startup reprocessor can retry later.
+                // Transient failure: leave the rating missing so startup can retry.
                 Logger.Log($"Failed to compute converted star rating for {beatmapInfo}: {e}");
             }
+        }
+
+        // Import and startup persist only a definitive result. An interrupted source read must remain retryable.
+        internal static double? CalculateConvertedStarRating(BeatmapInfo beatmap, DifficultyCalculator calculator)
+        {
+            using var timeout = new CancellationTokenSource(DifficultyCalculator.DefaultTimeout);
+            try
+            {
+                return calculator.Calculate(timeout.Token).StarRating;
+            }
+            catch (BeatmapInvalidForRulesetException e)
+            {
+                Logger.Log($"Beatmap {beatmap} cannot be converted for star rating: {e}");
+            }
+            catch (OperationCanceledException e) when (timeout.IsCancellationRequested && e.CancellationToken == timeout.Token)
+            {
+                Logger.Log($"Beatmap {beatmap} exceeded the difficulty calculation time limit: {e}");
+            }
+
+            return null;
         }
 
         private static bool canUsePersistedConvertedStarRating(IBeatmapInfo beatmapInfo, IRulesetInfo rulesetInfo, IEnumerable<Mod>? mods)

@@ -1,6 +1,6 @@
 # P1-K 当前计划：BMS 解析与转换治理
 
-> 最后核对：2026-10-03（已完成表与 C3 实施史回归状态/历史；保留公开表面与特殊谱门）
+> 2026-12-15 补充原谱与转谱共用读谱结果的复验范围。特殊谱和真人体验按原计划接续。
 > 当前事实见 [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)，稳定合同见 [TECHNICAL_CONSTRAINTS.md](TECHNICAL_CONSTRAINTS.md)，逐刀历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 子线职责
@@ -42,7 +42,7 @@ P1-K 拥有 decoder、normalized chart model、converter、projection reuse 与 
 
 - 新 consumer 优先读取现有 projected working beatmap/persisted read-model。
 - 若现有 projection 不足，先扩 authority DTO，再接 consumer；禁止 UI/runtime 自行重读 `.bms`。
-- cache 必须绑定 source identity、mods 与 conversion version，并有失效测试。
+- 改缓存时按[同谱切换与读谱中断](CHANGELOG.md#2026-12-15-原谱转谱与重复读谱)复核新旧实例、Mod、并发取谱和取消。若转换映射、时序或算星输入改变，再核转谱版本及旧库重算。
 - 性能改动必须由 profile 证明；解析正确性优先于常数因子优化。
 
 ## 改动纪律

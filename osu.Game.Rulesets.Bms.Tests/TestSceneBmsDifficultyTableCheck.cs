@@ -13,8 +13,10 @@ using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Settings;
+using osu.Game.Resources.Localisation.Web;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.DifficultyTable;
+using osu.Game.Screens.Select;
 using osu.Game.Tests.Visual;
 
 namespace osu.Game.Rulesets.Bms.Tests
@@ -30,6 +32,7 @@ namespace osu.Game.Rulesets.Bms.Tests
             Task initial = null!;
             BmsDifficultyTableSettingsSection settings = null!;
             SettingsButtonV2 checkButton() => settings.ChildrenOfType<SettingsButtonV2>().Single(b => b.Text.ToString() == "核对当前 BMS 谱面");
+            string? bpm() => SongSelectScreen.ChildrenOfType<BeatmapTitleWedge.Statistic>().Single(s => s.TooltipText == BeatmapsetsStrings.ShowStatsBpm).Text?.ToString();
             bool shows(string value) => settings.ChildrenOfType<OsuTextFlowContainer>().Any(flow => flow.IsPresent
                 && string.Concat(flow.ChildrenOfType<OsuSpriteText>().Select(t => t.Text.ToString())).Contains(value, StringComparison.Ordinal));
 
@@ -50,6 +53,7 @@ namespace osu.Game.Rulesets.Bms.Tests
             });
             LoadSongSelect();
             SelectCurrentBeatmapInCarousel();
+            AddUntilStep("first chart shows its BPM", () => bpm() == "135");
             AddStep("open settings", () =>
             {
                 Add(new DependencyProvidingContainer
@@ -99,6 +103,10 @@ namespace osu.Game.Rulesets.Bms.Tests
             AddUntilStep("previous result hidden", () => checkButton().Enabled.Value && !shows("请启用"));
             AddStep("check changed source", () => checkButton().TriggerClick());
             AddUntilStep("file difference visible", () => shows("不一致"));
+            AddUntilStep("changed file has no stale BPM", () => bpm() == "—");
+            AddStep("return to the unchanged chart", () =>
+                Beatmap.Value = Beatmaps.GetWorkingBeatmap(Beatmaps.GetAllUsableBeatmapSets().Single().Beatmaps.Single(b => b.ID == selectedId), true));
+            AddUntilStep("original BPM returns", () => bpm() == "135");
         }
     }
 }

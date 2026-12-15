@@ -1,5 +1,11 @@
 # OMS IR 历史
 
+## 2026-12-15 从官网复制所选难度到开发版
+
+公网 [Crisp Day](https://oms.zdamexy.work/beatmaps?ruleset=bms&md5=bf1c987a7d0f511d5d5ad8deea7844a1&sha256=32e6cbb679d6b6c7ea3db05186a38f3579f5a315117b533a4cb62a7528ead7b3) 切至 Hyper 46，另在 [32 张 mania 谱](https://oms.zdamexy.work/beatmaps?ruleset=mania&sid=2609797&bid=5843600)里选择 Night of Nights 1.14x。在移动宽度的 Edge 截取「复制难度链接」实际写出的内容，导入[上次验证的两份原包](#2026-12-14-确认官网链接时只启动所选难度)，在开发版隔离曲库分别切至 PMS 和 mania 后粘贴。
+
+将 SHA-256 或谱包编号改错，均无结果，确认不启动。清空后恢复 3 张和 32 张。粘贴官网原值，各显示 1 张，进歌后核对实际文件的 MD5、SHA-256 和 mania BID 5843600。测试使用隔离剪贴板，未操作系统剪贴板或默认玩家资料。证据取本机官网 `artifacts/maintenance-20261215/live-links-copied.json`、客户端同名目录下的 `site-copy-handoff.trx` 与 `import-site-copy-handoff-{bms,mania}.ndjson`。
+
 ## 2026-12-15 Ginger 原谱名称
 
 开发提交 `7cc954efd98cc830b874ca9bda5043a62d91c4b9`。[下载客户端](../../../osu.Game/Online/Bms/BmsDownloadClient.cs)对 Ginger 谱面只保留文件名，识别正、反斜线。曲名或副标题缺失时用这个名字，作者写的斜线不动。列表搜索和按 MD5 查谱共用这段解析。

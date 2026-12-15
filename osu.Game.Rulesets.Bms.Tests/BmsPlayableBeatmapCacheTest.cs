@@ -4,9 +4,8 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using NUnit.Framework;
-using osu.Framework.Audio.Track;
-using osu.Framework.Graphics.Textures;
 using osu.Game.Beatmaps;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.Difficulty;
@@ -15,7 +14,7 @@ using osu.Game.Rulesets.Bms.Objects;
 using osu.Game.Rulesets.Bms.Scoring;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Scoring;
-using osu.Game.Skinning;
+using osu.Game.Tests.Beatmaps;
 
 namespace osu.Game.Rulesets.Bms.Tests
 {
@@ -39,6 +38,19 @@ namespace osu.Game.Rulesets.Bms.Tests
                 Assert.That(firstPlayable, Is.TypeOf<BmsBeatmap>());
                 Assert.That(secondPlayable, Is.SameAs(firstPlayable));
             });
+        }
+
+        [Test]
+        public void TestCancellationLeavesLoadedProjectionAvailableToTheNextRequest()
+        {
+            var working = new TestWorkingBeatmap(createSourceBeatmap());
+            var playable = working.GetPlayableBeatmap(ruleset.RulesetInfo);
+            var token = new CancellationToken(true);
+
+            var cancelled = Assert.Throws<OperationCanceledException>(() =>
+                working.GetPlayableBeatmap(ruleset.RulesetInfo, Array.Empty<Mod>(), token));
+            Assert.That(cancelled!.CancellationToken, Is.EqualTo(token));
+            Assert.That(working.GetPlayableBeatmap(ruleset.RulesetInfo), Is.SameAs(playable));
         }
 
         [Test]
@@ -150,26 +162,5 @@ namespace osu.Game.Rulesets.Bms.Tests
 
         private static int[] getLaneSequence(BmsBeatmap beatmap)
             => beatmap.HitObjects.Select(hitObject => ((BmsHitObject)hitObject).LaneIndex).ToArray();
-
-        private class TestWorkingBeatmap : WorkingBeatmap
-        {
-            private readonly IBeatmap sourceBeatmap;
-
-            public TestWorkingBeatmap(IBeatmap sourceBeatmap)
-                : base(sourceBeatmap.BeatmapInfo, null)
-            {
-                this.sourceBeatmap = sourceBeatmap;
-            }
-
-            protected override IBeatmap GetBeatmap() => sourceBeatmap;
-
-            public override Texture GetBackground() => throw new NotImplementedException();
-
-            protected override Track GetBeatmapTrack() => throw new NotImplementedException();
-
-            protected internal override ISkin GetSkin() => throw new NotImplementedException();
-
-            public override Stream GetStream(string storagePath) => throw new NotImplementedException();
-        }
     }
 }

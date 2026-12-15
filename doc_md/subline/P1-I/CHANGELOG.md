@@ -1,5 +1,13 @@
 # P1-I 变动日志
 
+## 2026-12-15 同编号谱面替换后的音符分布
+
+曲库重新加载谱面时可以保留原编号。旧版在刷新在线信息时连同音符分布面板一起重建。只去掉重建会露出第二个问题，按编号取到的仍是上次加载的分布。
+
+现在[选歌详情](../../../osu.Game/Screens/Select/BeatmapMetadataWedge.cs)只在切换玩法时更换组件。[音符分布](../../../osu.Game.Rulesets.Bms/SongSelect/BmsNoteDistributionGraph.cs)跟随实际加载的谱面，复用结果时重读当前摘要，旧谱面释放后也可释放相应结果。读谱期间换歌会停止旧分析。构成筛选仍读曲库中保存的比例。
+
+[无窗口场景](../../../osu.Game.Rulesets.Bms.Tests/TestSceneBmsNoteDistribution.cs)依次选中 1 个音符的谱面、刷新在线信息、切到同编号的 3 音符谱、回到原谱。面板保持同一个，依次显示 1、3、1。切换到 mania 后移除面板，回到 BMS 重新显示 1。两次失败与修正后的 79 项回归在本机 `artifacts/maintenance-20261215/distribution-{visible,reuse-id,instance}.trx`。真实大库的帧时间另验。
+
 ## 2026-12-15 本地玩法与难度显示
 
 本地 BMS 和其他玩法都可能带有 `OnlineID = -1`。原先按数字查到首项，缺失的玩法会借用它的 Mod，难度条还会覆盖前一组。选歌、难度卡、详情和 Mod 选择器现在保留玩法信息，由 [RulesetStore](../../../osu.Game/Rulesets/RulesetStore.cs) 按本地短名或已分配编号查找。旧成绩只有负编号时无法认领本地玩法。编号 3 仍识别为 mania。谱库、已保存成绩和 OMSIR 身份未改。

@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using osu.Framework.Allocation;
@@ -38,7 +39,9 @@ namespace osu.Game.Rulesets.Bms.SongSelect
         private readonly IBindable<WorkingBeatmap> beatmap;
         private readonly BmsRuleset ruleset = new BmsRuleset();
         private readonly BmsNoteDistributionAnalyzer distributionAnalyzer = new BmsNoteDistributionAnalyzer();
-        private readonly Dictionary<Guid, BmsNoteDistributionData> cachedData = new Dictionary<Guid, BmsNoteDistributionData>();
+
+        // A library refresh can replace the working chart without changing its database ID.
+        private readonly ConditionalWeakTable<WorkingBeatmap, BmsNoteDistributionData> cachedData = new();
 
         private CancellationTokenSource? updateCancellationSource;
         private SkinnableNoteDistributionPanelDisplay panel = null!;
@@ -85,20 +88,17 @@ namespace osu.Game.Rulesets.Bms.SongSelect
                 return;
             }
 
-            var summaryLines = BuildSummaryLines(workingBeatmap.BeatmapInfo.Metadata);
-
-            Guid cacheKey = workingBeatmap.BeatmapInfo.ID;
-
-            if (cachedData.TryGetValue(cacheKey, out var cached))
+            if (cachedData.TryGetValue(workingBeatmap, out var cached))
             {
                 applyData(cached, workingBeatmap.BeatmapInfo);
                 return;
             }
 
+            var summaryLines = BuildSummaryLines(workingBeatmap.BeatmapInfo.Metadata);
             panel.SetState(new BmsNoteDistributionPanelState(null, summaryLines, "Loading note distribution..."));
 
-            var cancellationSource = updateCancellationSource = new CancellationTokenSource();
-            var token = cancellationSource.Token;
+            updateCancellationSource = new CancellationTokenSource();
+            var token = updateCancellationSource.Token;
 
             Task.Run(() => computeData(workingBeatmap, token), token)
                 .ContinueWith(task => Schedule(() =>
@@ -113,19 +113,12 @@ namespace osu.Game.Rulesets.Bms.SongSelect
                     }
 
                     var result = task.GetResultSafely();
-
-                    if (result == null)
-                    {
-                        panel.SetState(new BmsNoteDistributionPanelState(null, summaryLines, "Note distribution unavailable."));
-                        return;
-                    }
-
-                    cachedData[cacheKey] = result;
+                    cachedData.Add(workingBeatmap, result);
                     applyData(result, workingBeatmap.BeatmapInfo);
                 }), token, TaskContinuationOptions.None, TaskScheduler.Default);
         }
 
-        private BmsNoteDistributionData? computeData(WorkingBeatmap workingBeatmap, CancellationToken cancellationToken)
+        private BmsNoteDistributionData computeData(WorkingBeatmap workingBeatmap, CancellationToken cancellationToken)
         {
             var analysisBeatmap = ResolveBeatmapForAnalysis(workingBeatmap, ruleset.RulesetInfo, cancellationToken);
             var analysis = distributionAnalyzer.Analyze(analysisBeatmap, 1000, 1000);
@@ -141,14 +134,11 @@ namespace osu.Game.Rulesets.Bms.SongSelect
                 chartMetadata);
         }
 
-        internal static IBeatmap ResolveBeatmapForAnalysis(IWorkingBeatmap workingBeatmap, IRulesetInfo rulesetInfo, CancellationToken cancellationToken)
+        internal static IBeatmap ResolveBeatmapForAnalysis(WorkingBeatmap workingBeatmap, IRulesetInfo rulesetInfo, CancellationToken cancellationToken)
         {
-            ArgumentNullException.ThrowIfNull(workingBeatmap);
-            ArgumentNullException.ThrowIfNull(rulesetInfo);
+            var sourceBeatmap = workingBeatmap.LoadBeatmap(cancellationToken);
 
-            var sourceBeatmap = workingBeatmap.Beatmap;
-
-            if (sourceBeatmap?.HitObjects.OfType<BmsHitObject>().Any() == true)
+            if (sourceBeatmap.HitObjects.OfType<BmsHitObject>().Any())
                 return sourceBeatmap;
 
             return workingBeatmap.GetPlayableBeatmap(rulesetInfo, Array.Empty<Mod>(), cancellationToken);

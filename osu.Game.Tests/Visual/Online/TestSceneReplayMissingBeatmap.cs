@@ -3,13 +3,16 @@
 
 using System.Linq;
 using System.Net;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
+using osu.Game.Localisation;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests;
 using osu.Game.Online.API.Requests.Responses;
+using osu.Game.Overlays.Notifications;
 using osu.Game.Tests.Resources;
 
 namespace osu.Game.Tests.Visual.Online
@@ -17,6 +20,27 @@ namespace osu.Game.Tests.Visual.Online
     public partial class TestSceneReplayMissingBeatmap : OsuGameTestScene
     {
         private DummyAPIAccess dummyAPI => (DummyAPIAccess)API;
+
+        [Test]
+        public void TestOfflineImportExplainsTheMissingChart()
+        {
+            int lookups = 0;
+            AddStep("stay offline", () =>
+            {
+                dummyAPI.SetState(APIState.Offline);
+                dummyAPI.HandleRequest = request =>
+                {
+                    if (request is GetBeatmapRequest) lookups++;
+                    return false;
+                };
+            });
+            importReplay();
+            AddAssert("no disabled beatmap lookup", () => lookups == 0);
+            AddUntilStep("player knows to import the original chart first", () =>
+                Game.Notifications.AllNotifications.OfType<SimpleErrorNotification>()
+                    .Any(n => n.Text == PlayerLoaderOmsStrings.ReplayBeatmapRequired));
+            AddAssert("no score created", () => !Game.Realm.Run(r => r.All<Scoring.ScoreInfo>().Any()));
+        }
 
         [Test]
         public void TestSceneMissingBeatmapWithOnlineAvailable()
@@ -38,13 +62,7 @@ namespace osu.Game.Tests.Visual.Online
 
             setupBeatmapResponse(beatmap);
 
-            AddStep("import score", () =>
-            {
-                var resourceStream = TestResources.OpenResource("Replays/mania-replay.osr");
-                var importTask = new ImportTask(resourceStream, "replay.osr");
-
-                Game.ScoreManager.Import(new[] { importTask });
-            });
+            importReplay();
 
             AddUntilStep("Replay missing notification shown", () => Game.Notifications.ChildrenOfType<MissingBeatmapNotification>().Any());
         }
@@ -54,15 +72,22 @@ namespace osu.Game.Tests.Visual.Online
         {
             setupFailedResponse();
 
+            importReplay();
+            AddAssert("no replay download offered", () => !Game.Notifications.ChildrenOfType<MissingBeatmapNotification>().Any());
+        }
+
+        private void importReplay()
+        {
+            Task import = null!;
             AddStep("import score", () =>
             {
                 var resourceStream = TestResources.OpenResource("Replays/mania-replay.osr");
                 var importTask = new ImportTask(resourceStream, "replay.osr");
 
-                Game.ScoreManager.Import(new[] { importTask });
+                import = Game.ScoreManager.Import(new[] { importTask });
             });
-
-            AddUntilStep("Replay missing notification not shown", () => !Game.Notifications.ChildrenOfType<MissingBeatmapNotification>().Any());
+            AddUntilStep("score import finished", () => import.IsCompleted);
+            AddStep("import returned normally", () => import.GetAwaiter().GetResult());
         }
 
         private void setupBeatmapResponse(APIBeatmap b)

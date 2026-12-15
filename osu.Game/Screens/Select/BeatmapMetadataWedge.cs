@@ -403,7 +403,6 @@ namespace osu.Game.Screens.Select
             submitted.Date = beatmapSetInfo.DateSubmitted;
             ranked.Date = beatmapSetInfo.DateRanked;
 
-            updateRulesetDetails();
             updateOnlineDisplay();
         }
 

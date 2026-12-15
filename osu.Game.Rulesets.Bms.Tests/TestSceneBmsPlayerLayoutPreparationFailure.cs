@@ -1,18 +1,23 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
+using osu.Framework.Localisation;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
+using osu.Game.Database;
 using osu.Game.Localisation;
 using osu.Game.Overlays.Notifications;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Mania;
+using osu.Game.Rulesets.Mania.Mods;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.UI;
 using osu.Game.Scoring;
@@ -30,6 +35,68 @@ namespace osu.Game.Rulesets.Bms.Tests
     {
         [Cached]
         private readonly PreparationProbe preparation = new PreparationProbe();
+
+        protected override TestOsuGame CreateTestGame() => new FilesystemBmsTestGame(LocalStorage, API);
+
+        // The intro can report a missing audio device on the headless host.
+        private IEnumerable<LocalisableString> loadErrors => Game.Notifications.AllNotifications.OfType<SimpleErrorNotification>()
+                                                           .Select(n => n.Text).Where(text => text != NotificationsStrings.AudioPlaybackIssue);
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TestUnavailableChartReturnsToMenuWithOneRecoveryHint(bool changed)
+        {
+            ProbePlayer player = null!;
+            ProbeLoader loader = null!;
+            const string original = "#TITLE Changed chart\n#BPM 120\n#WAV01 note.wav\n#03019:01\n";
+            string path = null!;
+            WorkingBeatmap working = null!;
+            Task<StarDifficulty?> rating = null!;
+            var mania = new ManiaRuleset().RulesetInfo;
+            Mod[] mods = [new ManiaModDoubleTime()];
+
+            AddStep("select an indexed BMS with changed or missing bytes", () =>
+            {
+                Game.Ruleset.Value = new BmsRuleset().RulesetInfo;
+                Game.SelectedMods.SetDefault();
+                string folder = Game.Storage.GetFullPath("changed-song");
+                Directory.CreateDirectory(folder);
+                path = Path.Combine(folder, "changed.bme");
+                File.WriteAllText(path, original);
+                var import = new BmsFolderImporter(Game.Storage, Game.Realm).RegisterExternalDirectory(folder).GetAwaiter().GetResult();
+                var info = import.ImportedBeatmapSet!.PerformRead(set => set.Beatmaps.Single().Detach());
+
+                if (changed)
+                    File.WriteAllText(path, original + "#03112:01\n");
+                else
+                    File.Delete(path);
+
+                Game.Beatmap.Value = working = Game.BeatmapManager.GetWorkingBeatmap(info);
+                DismissAnyNotifications();
+            });
+            AddStep("request a converted rating with mods", () =>
+                rating = Game.Dependencies.Get<BeatmapDifficultyCache>().GetDifficultyAsync(working.BeatmapInfo, mania, mods));
+            AddUntilStep("wait for the converted rating", () => rating.IsCompleted);
+            AddStep("no converted rating is fabricated", () => Assert.That(rating.GetAwaiter().GetResult(), Is.Null));
+            AddStep("a preview does not post a separate error", () =>
+                Assert.That(loadErrors, Is.Empty));
+            AddStep("try to start gameplay", () => Game.ScreenStack.Push(loader = new ProbeLoader(() => player = new ProbePlayer())));
+            AddUntilStep("failed load returns to the menu", () =>
+                loader.CompletedPlayerLoad && Game.ScreenStack.CurrentScreen is MainMenu && player.Disposed);
+            AddAssert("no empty gameplay or score", () => !player.LoadedBeatmapSuccessfully && player.ImportedScores == 0);
+            AddStep("show one actionable message", () => Assert.That(
+                loadErrors, Is.EqualTo(new[] { PlayerLoaderOmsStrings.SongFolderReadFailed })));
+            AddStep("restore the file without changing selection", () => File.WriteAllText(path, original));
+            AddStep("start the same chart again", () =>
+                Game.ScreenStack.Push(loader = new ProbeLoader(() => player = new ProbePlayer())));
+            AddUntilStep("retry completed", () => loader.CompletedPlayerLoad);
+            AddAssert("the same chart loaded", () => player.LoadedBeatmapSuccessfully && working.Beatmap is BmsDecodedBeatmap);
+            AddUntilStep("the restored chart starts gameplay", () => ReferenceEquals(Game.ScreenStack.CurrentScreen, player));
+            AddStep("request the same rating", () =>
+                rating = Game.Dependencies.Get<BeatmapDifficultyCache>().GetDifficultyAsync(working.BeatmapInfo, mania, mods));
+            AddUntilStep("wait for the rating after recovery", () => rating.IsCompleted);
+            AddStep("the original rating is available", () => Assert.That(rating.GetAwaiter().GetResult(), Is.Not.Null));
+        }
 
         [TestCase(GameplaySkinLayoutPreparationResult.Rejected, 1)]
         [TestCase(GameplaySkinLayoutPreparationResult.Retry, 8)]
@@ -72,9 +139,9 @@ namespace osu.Game.Rulesets.Bms.Tests
             AddUntilStep("failed player load completes normally", () => loader.CompletedPlayerLoad);
             AddUntilStep("loader returns to the menu and reclaims the player", () =>
                 Game.ScreenStack.CurrentScreen is MainMenu && player.Disposed);
-            AddUntilStep("layout failure is reported with a retry notification", () =>
-                Game.Notifications.AllNotifications.OfType<SimpleErrorNotification>()
-                    .Any(notification => notification.Text == PlayerLoaderOmsStrings.GameplaySkinLayoutPreparationFailed));
+            AddStep("layout failure is reported once", () => Assert.That(
+                loadErrors,
+                Is.EqualTo(new[] { PlayerLoaderOmsStrings.GameplaySkinLayoutPreparationFailed })));
             AddUntilStep("failed layout owner is released", () => preparation.Owner?.IsDisposed == true);
             // Returning to the menu creates legitimate visual and sample holders. Switching away from the
             // failed player's exact revision proves every consumer can detach, including those menu holders.

@@ -11,7 +11,10 @@ using osu.Framework.Logging;
 using osu.Framework.Platform;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
+using osu.Game.Extensions;
 using osu.Game.IO.Archives;
+using osu.Game.Localisation;
+using osu.Game.Overlays.Notifications;
 using osu.Game.Rulesets;
 using osu.Game.Scoring.Legacy;
 using osu.Game.Online.API;
@@ -55,25 +58,44 @@ namespace osu.Game.Scoring
                 {
                     Logger.Log($@"Score '{archive.Name}' failed to import: no corresponding beatmap with the hash '{notFound.Hash}' could be found.", LoggingTarget.Database);
 
-                    if (!parameters.Batch)
+                    if (parameters.Batch)
+                        return null;
+
+                    if (!api.IsLoggedIn)
                     {
-                        // In the case of a missing beatmap, let's attempt to resolve it and show a prompt to the user to download the required beatmap.
-                        var req = new GetBeatmapRequest(new BeatmapInfo { MD5Hash = notFound.Hash });
-                        req.Success += res => PostNotification?.Invoke(new MissingBeatmapNotification(res, notFound.Hash, archive));
-                        api.Queue(req);
+                        PostNotification?.Invoke(new SimpleErrorNotification { Text = PlayerLoaderOmsStrings.ReplayBeatmapRequired });
+                        return null;
                     }
 
+                    var req = new GetBeatmapRequest(new BeatmapInfo { MD5Hash = notFound.Hash });
+                    req.Success += res => PostNotification?.Invoke(new MissingBeatmapNotification(res, notFound.Hash, archive));
+                    api.Queue(req);
                     return null;
                 }
                 catch (Exception e)
                 {
                     Logger.Log($@"Failed to parse headers of score '{archive.Name}': {e}.", LoggingTarget.Database);
+                    if (!parameters.Batch && WorkingBeatmap.IsFileReadFailure(e))
+                        PostNotification?.Invoke(new SimpleErrorNotification { Text = PlayerLoaderOmsStrings.ReplayReadFailed });
                     return null;
                 }
             }
         }
 
-        public Score GetScore(ScoreInfo score) => new LegacyDatabasedScore(score, rulesets, beatmaps(), Files.Store);
+        public Score? GetScore(ScoreInfo score)
+        {
+            string? path = score.Files.FirstOrDefault(f => f.Filename.EndsWith(".osr", StringComparison.OrdinalIgnoreCase))?.File.GetStoragePath();
+            if (path == null)
+                return null;
+
+            using var stream = Files.Store.GetStream(path);
+            if (stream == null)
+                return null;
+
+            var decoded = new DatabasedLegacyScoreDecoder(rulesets, beatmaps()).Parse(stream);
+            decoded.ScoreInfo = score;
+            return decoded;
+        }
 
         protected override void Populate(ScoreInfo model, ArchiveReader? archive, Realm realm, CancellationToken cancellationToken = default)
         {
@@ -120,6 +142,9 @@ namespace osu.Game.Scoring
         protected override void PostImport(ScoreInfo model, Realm realm, ImportParameters parameters)
         {
             base.PostImport(model, realm, parameters);
+
+            if (!api.IsLoggedIn)
+                return;
 
             populateUserDetails(model);
 

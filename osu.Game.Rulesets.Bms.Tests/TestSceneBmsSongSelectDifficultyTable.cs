@@ -21,6 +21,7 @@ using osu.Game.Online.Leaderboards;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Toolbar;
 using osu.Game.Rulesets;
+using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.DifficultyTable;
 using osu.Game.Rulesets.Mania;
 using osu.Game.Scoring;
@@ -524,7 +525,8 @@ namespace osu.Game.Rulesets.Bms.Tests
 
             dependencies.Cache(Rulesets = new RealmRulesetStore(Realm));
             dependencies.Cache(Realm);
-            dependencies.Cache(Beatmaps = new BeatmapManager(LocalStorage, Realm, null, Dependencies.Get<AudioManager>(), Resources, Dependencies.Get<GameHost>(), Beatmap.Default));
+            dependencies.Cache(Beatmaps = new BeatmapManager(LocalStorage, Realm, null, Dependencies.Get<AudioManager>(), Resources, Dependencies.Get<GameHost>(),
+                Beatmap.Default, customBeatmapLoaders: [new BmsBeatmapLoader()]));
             dependencies.Cache(Config = new OsuConfigManager(LocalStorage));
             dependencies.Cache(ScoreManager = new ScoreManager(Rulesets, () => Beatmaps, LocalStorage, Realm, API, Config));
             dependencies.CacheAs<BeatmapStore>(beatmapStore = new RealmDetachedBeatmapStore());

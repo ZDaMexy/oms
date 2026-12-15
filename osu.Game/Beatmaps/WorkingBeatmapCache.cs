@@ -190,72 +190,38 @@ namespace osu.Game.Beatmaps
 
             protected override IBeatmap GetBeatmap()
             {
-                if (BeatmapInfo.Path == null)
+                string path = BeatmapInfo.Path;
+                if (path == null)
                     return new Beatmap { BeatmapInfo = BeatmapInfo };
 
-                try
+                string fileStorePath = resolveStoragePath(path);
+                using var stream = fileStorePath != null ? GetStream(fileStorePath) : null;
+                if (stream == null)
+                    throw new FileNotFoundException($"Beatmap file {path} not found at {fileStorePath}.", path);
+
+                string md5 = stream.ComputeMD5Hash();
+                if (md5 != BeatmapInfo.MD5Hash)
+                    throw new InvalidDataException($"Beatmap file {path} does not have the expected hash.");
+
+                string sha256 = stream.ComputeSHA2Hash();
+                IBeatmap beatmap;
+                var loader = customBeatmapLoaders.FirstOrDefault(l => l.CanLoad(BeatmapInfo, path));
+                if (loader != null)
                 {
-                    string fileStorePath = resolveStoragePath(BeatmapInfo.Path);
-
-                    using var stream = fileStorePath != null ? GetStream(fileStorePath) : null;
-
-                    if (stream == null)
-                    {
-                        Logger.Log($"Beatmap failed to load (file {BeatmapInfo.Path} not found on disk at expected location {fileStorePath}).", level: LogLevel.Error);
-                        return null;
-                    }
-
-                    string streamMD5 = stream.ComputeMD5Hash();
-                    string streamSHA2 = stream.ComputeSHA2Hash();
-
-                    if (streamMD5 != BeatmapInfo.MD5Hash)
-                    {
-                        Logger.Log($"Beatmap failed to load (file {BeatmapInfo.Path} does not have the expected hash).", level: LogLevel.Error);
-                        return null;
-                    }
-
-                    IBeatmap beatmap;
-
-                    if (tryLoadCustomBeatmap(stream, out var customBeatmap))
-                    {
-                        beatmap = customBeatmap;
-                    }
-                    else
-                    {
-                        using var reader = new LineBufferedReader(stream, leaveOpen: true);
-                        beatmap = Decoder.GetDecoder<Beatmap>(reader).Decode(reader);
-                    }
-
-                    beatmap.BeatmapInfo.MD5Hash = streamMD5;
-                    beatmap.BeatmapInfo.Hash = streamSHA2;
-                    beatmap.BeatmapInfo.UpdateStatisticsFromBeatmap(beatmap);
-
-                    return beatmap;
+                    if (stream.CanSeek)
+                        stream.Seek(0, SeekOrigin.Begin);
+                    beatmap = loader.Load(stream, path, BeatmapInfo);
                 }
-                catch (Exception e)
+                else
                 {
-                    Logger.Error(e, "Beatmap failed to load");
-                    return null;
+                    using var reader = new LineBufferedReader(stream, leaveOpen: true);
+                    beatmap = Decoder.GetDecoder<Beatmap>(reader).Decode(reader);
                 }
-            }
 
-            private bool tryLoadCustomBeatmap(Stream stream, out IBeatmap beatmap)
-            {
-                beatmap = null;
-
-                if (BeatmapInfo.Path == null)
-                    return false;
-
-                var loader = customBeatmapLoaders.FirstOrDefault(l => l.CanLoad(BeatmapInfo, BeatmapInfo.Path));
-
-                if (loader == null)
-                    return false;
-
-                if (stream.CanSeek)
-                    stream.Seek(0, SeekOrigin.Begin);
-
-                beatmap = loader.Load(stream, BeatmapInfo.Path, BeatmapInfo);
-                return true;
+                beatmap.BeatmapInfo.MD5Hash = md5;
+                beatmap.BeatmapInfo.Hash = sha256;
+                beatmap.BeatmapInfo.UpdateStatisticsFromBeatmap(beatmap);
+                return beatmap;
             }
 
             public override Texture GetPanelBackground() => getBackgroundFromStore(resources.BeatmapPanelTextureStore);

@@ -23,6 +23,8 @@ namespace osu.Game.Rulesets.Difficulty
 {
     public abstract class DifficultyCalculator
     {
+        internal static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(10);
+
         /// <summary>
         /// The beatmap for which difficulty will be calculated.
         /// </summary>
@@ -65,10 +67,8 @@ namespace osu.Game.Rulesets.Difficulty
         /// <returns>A structure describing the difficulty of the beatmap.</returns>
         public DifficultyAttributes Calculate([NotNull] IEnumerable<Mod> mods, CancellationToken cancellationToken = default)
         {
-            using var timedCancellationSource = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-
-            if (!cancellationToken.CanBeCanceled)
-                cancellationToken = timedCancellationSource.Token;
+            using var timeout = cancellationToken.CanBeCanceled ? null : new CancellationTokenSource(DefaultTimeout);
+            cancellationToken = timeout?.Token ?? cancellationToken;
 
             cancellationToken.ThrowIfCancellationRequested();
             // ReSharper disable once PossiblyMistakenUseOfCancellationToken
@@ -107,10 +107,8 @@ namespace osu.Game.Rulesets.Difficulty
         /// <returns>The set of <see cref="TimedDifficultyAttributes"/>.</returns>
         public List<TimedDifficultyAttributes> CalculateTimed([NotNull] IEnumerable<Mod> mods, CancellationToken cancellationToken = default)
         {
-            using var timedCancellationSource = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-
-            if (!cancellationToken.CanBeCanceled)
-                cancellationToken = timedCancellationSource.Token;
+            using var timeout = cancellationToken.CanBeCanceled ? null : new CancellationTokenSource(DefaultTimeout);
+            cancellationToken = timeout?.Token ?? cancellationToken;
 
             cancellationToken.ThrowIfCancellationRequested();
             // ReSharper disable once PossiblyMistakenUseOfCancellationToken

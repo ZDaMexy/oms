@@ -200,7 +200,7 @@ Omni当前SongSelect/Results扩展方案已按用户拟真硬门取消，保留O
 2. lane topology/order/action、playfield group/bounds、judgement position、BGA safe viewport 和 gameplay clock。
 3. 外部 package 的资源解析、权限隔离、版本协商、预算、错误熔断、fallback 与原子 reload。
 4. 对皮肤发布不可变、版本化、只读的 layout/state/event DTO。
-5. `PlayerLoader`切入游玩必须等异步ownership回调交还Player，再检查Ready与玩家交互条件；worker发布Ready时Player可能仍属载入容器，不能据此跨容器挂载。取消与交接保持exactly-once回收，不以固定等待代替所有权证明。
+5. `PlayerLoader` 必须等后台加载回调交还 `Player`，再检查就绪和交互条件。后台线程发布 `Ready` 时，载入容器可能仍持有它。通知或设置面板暂时获得焦点时保留原对象，关面板后继续进入这一局。交接前退出由加载器回收，切屏成功后由屏幕栈接管。
 
 ### 外部皮肤可以拥有
 

@@ -26,9 +26,10 @@ namespace osu.Game.Tests.Beatmaps
     [TestFixture]
     public class WorkingBeatmapResourceTest
     {
-        [TestCase(false)]
-        [TestCase(true)]
-        public void TestFilesystemChartValidationWithoutPlaybackOrRealm(bool changeSource)
+        [TestCase(false, false)]
+        [TestCase(true, true)]
+        [TestCase(true, false)]
+        public void TestFilesystemChartValidationWithoutPlaybackOrRealm(bool changeSource, bool previouslySelected)
         {
             using var storage = new TemporaryNativeStorage($"filesystem-chart-resources-{Guid.NewGuid():N}");
             const string chart = "#TITLE Resource Test\n#BPM 150\n#00111:0100\n#00212:0001\n";
@@ -48,14 +49,23 @@ namespace osu.Game.Tests.Beatmaps
             var working = cache.GetWorkingBeatmap(info);
 
             if (changeSource)
-                Assert.That(working.Beatmap, Is.Not.TypeOf<BmsDecodedBeatmap>(), "Modified source bytes must still fail the MD5 check.");
-            else
             {
-                Assert.That(working.Beatmap, Is.TypeOf<BmsDecodedBeatmap>());
-                Assert.That(new ManiaRuleset().CreateDifficultyCalculator(working).Calculate().StarRating, Is.GreaterThan(0));
+                Assert.That(working.Beatmap, Is.Null, "Modified source bytes must still fail the MD5 check.");
+                Assert.That(working.BeatmapLoaded, Is.False);
+                var calculator = new ManiaRuleset().CreateDifficultyCalculator(working);
+                Assert.Throws<InvalidDataException>(() => calculator.Calculate(), "Changed bytes must not produce a zero-star chart.");
+
+                // A prefetch can fail before this chart has ever been selected.
+                if (previouslySelected)
+                    working.CancelAsyncLoad();
+
+                File.WriteAllBytes(storage.GetFullPath("chart.bme"), source);
+                working.BeginAsyncLoad();
             }
 
-            // The folder must be movable immediately, even if validation rejected the chart.
+            Assert.That(working.Beatmap, Is.TypeOf<BmsDecodedBeatmap>());
+            Assert.That(working.BeatmapLoaded, Is.True);
+            Assert.That(new ManiaRuleset().CreateDifficultyCalculator(working).Calculate().StarRating, Is.GreaterThan(0));
             using var reopened = File.Open(storage.GetFullPath("chart.bme"), FileMode.Open, FileAccess.Read, FileShare.None);
             Assert.That(reopened.Length, Is.GreaterThan(0));
         }
@@ -73,6 +83,8 @@ namespace osu.Game.Tests.Beatmaps
             };
 
             var offline = cache.GetWorkingBeatmap(info);
+            Assert.Catch<IOException>(() => offline.GetPlayableBeatmap(info.Ruleset));
+            Assert.That(offline.BeatmapLoaded, Is.False);
             Assert.That(storage.ExistsDirectory("chartbms/removed"), Is.False);
 
             var restored = new BeatmapInfo(info.Ruleset)

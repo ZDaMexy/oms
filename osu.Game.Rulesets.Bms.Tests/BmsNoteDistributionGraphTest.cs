@@ -2,17 +2,14 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading;
 using NUnit.Framework;
-using osu.Framework.Audio.Track;
-using osu.Framework.Graphics.Textures;
 using osu.Game.Beatmaps;
 using osu.Game.Rulesets.Bms.Objects;
 using osu.Game.Rulesets.Bms.DifficultyTable;
 using osu.Game.Rulesets.Bms.SongSelect;
 using osu.Game.Rulesets.Mods;
-using osu.Game.Skinning;
+using osu.Game.Tests.Beatmaps;
 
 namespace osu.Game.Rulesets.Bms.Tests
 {
@@ -84,7 +81,7 @@ namespace osu.Game.Rulesets.Bms.Tests
                 BeatmapInfo = beatmapInfo,
             };
 
-            var workingBeatmap = new TestWorkingBeatmap(sourceBeatmap, playableBeatmap);
+            var workingBeatmap = new AnalysisWorkingBeatmap(sourceBeatmap, playableBeatmap);
             var resolvedBeatmap = BmsNoteDistributionGraph.ResolveBeatmapForAnalysis(workingBeatmap, new BmsRuleset().RulesetInfo, CancellationToken.None);
 
             Assert.Multiple(() =>
@@ -111,7 +108,7 @@ namespace osu.Game.Rulesets.Bms.Tests
 
             playableBeatmap.HitObjects.Add(new BmsHitObject { StartTime = 0, Column = 0 });
 
-            var workingBeatmap = new TestWorkingBeatmap(sourceBeatmap, playableBeatmap);
+            var workingBeatmap = new AnalysisWorkingBeatmap(sourceBeatmap, playableBeatmap);
             var resolvedBeatmap = BmsNoteDistributionGraph.ResolveBeatmapForAnalysis(workingBeatmap, new BmsRuleset().RulesetInfo, CancellationToken.None);
 
             Assert.Multiple(() =>
@@ -121,35 +118,43 @@ namespace osu.Game.Rulesets.Bms.Tests
             });
         }
 
-        private sealed class TestWorkingBeatmap : WorkingBeatmap
+        [Test]
+        public void TestChangedSelectionDuringLoadCancelsProjectedSourceAnalysis()
         {
-            private readonly IBeatmap sourceBeatmap;
+            using var selection = new CancellationTokenSource();
+            var source = new Beatmap { HitObjects = { new BmsHitObject() } };
+            var working = new AnalysisWorkingBeatmap(source, source) { Loaded = selection.Cancel };
+
+            var cancelled = Assert.Catch<OperationCanceledException>(() =>
+                BmsNoteDistributionGraph.ResolveBeatmapForAnalysis(working, new BmsRuleset().RulesetInfo, selection.Token));
+
+            Assert.That(cancelled!.CancellationToken, Is.EqualTo(selection.Token));
+            Assert.That(working.PlayableBeatmapRequests, Is.Zero);
+        }
+
+        private sealed class AnalysisWorkingBeatmap : TestWorkingBeatmap
+        {
             private readonly IBeatmap playableBeatmap;
-
             public int PlayableBeatmapRequests { get; private set; }
+            public Action? Loaded { get; init; }
 
-            public TestWorkingBeatmap(IBeatmap sourceBeatmap, IBeatmap playableBeatmap)
-                : base(sourceBeatmap.BeatmapInfo, null)
+            public AnalysisWorkingBeatmap(IBeatmap sourceBeatmap, IBeatmap playableBeatmap)
+                : base(sourceBeatmap)
             {
-                this.sourceBeatmap = sourceBeatmap;
                 this.playableBeatmap = playableBeatmap;
             }
 
-            protected override IBeatmap GetBeatmap() => sourceBeatmap;
+            protected override IBeatmap GetBeatmap()
+            {
+                Loaded?.Invoke();
+                return base.GetBeatmap();
+            }
 
             public override IBeatmap GetPlayableBeatmap(IRulesetInfo ruleset, IReadOnlyList<Mod> mods, CancellationToken token)
             {
                 PlayableBeatmapRequests++;
                 return playableBeatmap;
             }
-
-            public override Texture GetBackground() => throw new NotImplementedException();
-
-            protected override Track GetBeatmapTrack() => throw new NotImplementedException();
-
-            protected internal override ISkin GetSkin() => throw new NotImplementedException();
-
-            public override Stream GetStream(string storagePath) => throw new NotImplementedException();
         }
     }
 }

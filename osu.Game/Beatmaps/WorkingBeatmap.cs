@@ -13,7 +13,6 @@ using System.Threading.Tasks;
 using JetBrains.Annotations;
 using osu.Framework.Audio;
 using osu.Framework.Audio.Track;
-using osu.Framework.Extensions;
 using osu.Framework.Graphics.Textures;
 using osu.Framework.Logging;
 using osu.Game.Rulesets;
@@ -88,17 +87,19 @@ namespace osu.Game.Beatmaps
 
         #region Async load control
 
-        public void BeginAsyncLoad() => loadBeatmapAsync();
+        public void BeginAsyncLoad() => loadBeatmapAsync(retryFailed: true);
 
         public void CancelAsyncLoad()
         {
             lock (beatmapFetchLock)
             {
-                loadCancellationSource?.Cancel();
-                loadCancellationSource = new CancellationTokenSource();
+                if (beatmapLoadTask == null || beatmapLoadTask.IsCompletedSuccessfully)
+                    return;
 
-                if (beatmapLoadTask?.IsCompleted != true)
-                    beatmapLoadTask = null;
+                loadCancellationSource.Cancel();
+                loadCancellationSource.Dispose();
+                loadCancellationSource = new CancellationTokenSource();
+                beatmapLoadTask = null;
             }
         }
 
@@ -191,7 +192,7 @@ namespace osu.Game.Beatmaps
             get
             {
                 lock (beatmapFetchLock)
-                    return beatmapLoadTask?.IsCompleted ?? false;
+                    return beatmapLoadTask?.IsCompletedSuccessfully ?? false;
             }
         }
 
@@ -201,37 +202,48 @@ namespace osu.Game.Beatmaps
             {
                 try
                 {
-                    // TODO: This is a touch expensive and can become an issue if being accessed every Update call.
-                    // Optimally we would not involve the async flow if things are already loaded.
-                    return loadBeatmapAsync().GetResultSafely();
+                    return LoadBeatmap();
                 }
-                catch (AggregateException ae)
+                catch (OperationCanceledException)
                 {
-                    // This is the exception that is generally expected here, which occurs via natural cancellation of the asynchronous load
-                    if (ae.InnerExceptions.FirstOrDefault() is TaskCanceledException)
-                        return null;
-
-                    Logger.Error(ae, $"Beatmap failed to load ({BeatmapInfo})");
                     return null;
                 }
                 catch (Exception e)
                 {
-                    Logger.Error(e, $"Beatmap failed to load ({BeatmapInfo})");
+                    // Preview and warnings are optional. PlayerLoader reports an unavailable file on play.
+                    if (IsFileReadFailure(e))
+                        Logger.Log($"Beatmap unavailable for preview ({BeatmapInfo}): {e.Message}", level: LogLevel.Verbose);
+                    else
+                        Logger.Error(e, $"Beatmap failed to load ({BeatmapInfo})");
                     return null;
                 }
             }
         }
 
+        internal static bool IsFileReadFailure(Exception error) => error is IOException or InvalidDataException or UnauthorizedAccessException;
+
+        // Share the file read. Cancelling an individual selection only releases its wait.
+        internal IBeatmap LoadBeatmap(CancellationToken token = default)
+        {
+            var source = loadBeatmapAsync().WaitAsync(token).GetAwaiter().GetResult();
+            token.ThrowIfCancellationRequested();
+            return source;
+        }
+
         private Task<IBeatmap> beatmapLoadTask;
 
-        private Task<IBeatmap> loadBeatmapAsync()
+        private Task<IBeatmap> loadBeatmapAsync(bool retryFailed = false)
         {
             lock (beatmapFetchLock)
             {
+                // A player can restore the file before selecting it or starting play.
+                if (retryFailed && beatmapLoadTask?.IsFaulted == true)
+                    beatmapLoadTask = null;
+
                 return beatmapLoadTask ??= Task.Factory.StartNew(() =>
                 {
                     // Todo: Handle cancellation during beatmap parsing
-                    var b = GetBeatmap() ?? new Beatmap();
+                    var b = GetBeatmap();
 
                     // Copy across values of key properties for which the database-backed model has data that the decoded beatmap isn't going to.
                     b.BeatmapInfo.ID = BeatmapInfo.ID;
@@ -257,15 +269,13 @@ namespace osu.Game.Beatmaps
 
         public IBeatmap GetPlayableBeatmap(IRulesetInfo ruleset, IReadOnlyList<Mod> mods = null)
         {
+            // A debugger may pause conversion for longer than the normal deadline.
+            using var timeout = Debugger.IsAttached ? null : new CancellationTokenSource(TimeSpan.FromSeconds(10));
             try
             {
-                using (var cancellationTokenSource = new CancellationTokenSource(10_000))
-                {
-                    // don't apply the default timeout when debugger is attached (may be breakpointing / debugging).
-                    return GetPlayableBeatmap(ruleset, mods ?? Array.Empty<Mod>(), Debugger.IsAttached ? new CancellationToken() : cancellationTokenSource.Token);
-                }
+                return GetPlayableBeatmap(ruleset, mods ?? Array.Empty<Mod>(), timeout?.Token ?? CancellationToken.None);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException e) when (timeout?.IsCancellationRequested == true && e.CancellationToken == timeout.Token)
             {
                 throw new BeatmapLoadTimeoutException(BeatmapInfo);
             }
@@ -273,19 +283,18 @@ namespace osu.Game.Beatmaps
 
         public virtual IBeatmap GetPlayableBeatmap(IRulesetInfo ruleset, IReadOnlyList<Mod> mods, CancellationToken token)
         {
+            token.ThrowIfCancellationRequested();
             var rulesetInstance = ruleset.CreateInstance();
 
-            if (rulesetInstance == null)
-                throw new RulesetLoadException("Creating ruleset instance failed when attempting to create playable beatmap.");
-
-            if (mods.Count == 0 && Beatmap is ICachedModlessPlayableBeatmapSource cachedSource
-                && cachedSource.TryGetCachedModlessPlayableBeatmap(ruleset, out var cachedBeatmap))
+            var source = LoadBeatmap(token);
+            var cache = mods.Count == 0 ? source as ICachedModlessPlayableBeatmapSource : null;
+            if (cache != null && cache.TryGetCachedModlessPlayableBeatmap(ruleset, out var cachedBeatmap))
                 return cachedBeatmap;
 
-            IBeatmapConverter converter = CreateBeatmapConverter(Beatmap, rulesetInstance);
+            IBeatmapConverter converter = CreateBeatmapConverter(source, rulesetInstance);
 
             // Check if the beatmap can be converted
-            if (Beatmap.HitObjects.Count > 0 && !converter.CanConvert())
+            if (source.HitObjects.Count > 0 && !converter.CanConvert())
                 throw new BeatmapInvalidForRulesetException($"{nameof(Beatmaps.Beatmap)} can not be converted for the ruleset (ruleset: {ruleset.InstantiationInfo}, converter: {converter}).");
 
             // Apply conversion mods
@@ -306,13 +315,10 @@ namespace osu.Game.Beatmaps
             }
 
             // Apply difficulty mods
-            if (mods.Any(m => m is IApplicableToDifficulty))
+            foreach (var mod in mods.OfType<IApplicableToDifficulty>())
             {
-                foreach (var mod in mods.OfType<IApplicableToDifficulty>())
-                {
-                    token.ThrowIfCancellationRequested();
-                    mod.ApplyToDifficulty(converted.Difficulty);
-                }
+                token.ThrowIfCancellationRequested();
+                mod.ApplyToDifficulty(converted.Difficulty);
             }
 
             var processor = rulesetInstance.CreateBeatmapProcessor(converted);
@@ -327,10 +333,7 @@ namespace osu.Game.Beatmaps
 
             // Compute default values for hitobjects, including creating nested hitobjects in-case they're needed
             foreach (var obj in converted.HitObjects)
-            {
-                token.ThrowIfCancellationRequested();
                 obj.ApplyDefaults(converted.ControlPointInfo, converted.Difficulty, token);
-            }
 
             foreach (var mod in mods.OfType<IApplicableToHitObject>())
             {
@@ -349,8 +352,8 @@ namespace osu.Game.Beatmaps
                 mod.ApplyToBeatmap(converted);
             }
 
-            if (mods.Count == 0 && Beatmap is ICachedModlessPlayableBeatmapSource cacheableSource)
-                cacheableSource.CacheModlessPlayableBeatmap(ruleset, converted);
+            token.ThrowIfCancellationRequested();
+            cache?.CacheModlessPlayableBeatmap(ruleset, converted);
 
             return converted;
         }

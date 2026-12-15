@@ -23,7 +23,6 @@ using osu.Game.Overlays;
 using osu.Game.Overlays.Notifications;
 using osu.Game.Performance;
 using osu.Game.Rulesets;
-using osu.Game.Rulesets.UI;
 using osu.Game.Scoring;
 using osu.Game.Scoring.Legacy;
 using osu.Game.Screens.Play;
@@ -224,8 +223,6 @@ namespace osu.Game.Database
                         var working = beatmapManager.GetWorkingBeatmap(beatmap);
                         var ruleset = getRuleset(working.BeatmapInfo.Ruleset);
 
-                        Debug.Assert(ruleset != null);
-
                         var calculator = ruleset.CreateDifficultyCalculator(working);
                         starRating = calculator.Calculate().StarRating;
                         ((IWorkingBeatmapCache)beatmapManager).Invalidate(beatmap);
@@ -238,19 +235,19 @@ namespace osu.Game.Database
                     });
                     ++processedCount;
                 }
-                catch (Exception e)
+                catch (Exception e) when (e is not ObjectDisposedException)
                 {
                     Logger.Log($"Background processing failed on {beatmap}: {e}");
+                    ++failedCount;
+                    if (isInterruptedRead(e))
+                        continue;
 
-                    // Mark as processed (StarRating = 0) so we don't retry every startup.
-                    // StarRating < 0 means "never attempted"; 0 means "attempted but failed".
+                    // Keep the existing terminal marker for charts that cannot be calculated.
                     realmAccess.Write(r =>
                     {
                         if (r.Find<BeatmapInfo>(id) is BeatmapInfo liveBeatmapInfo)
                             liveBeatmapInfo.StarRating = 0;
                     });
-
-                    ++failedCount;
                 }
             }
 
@@ -393,25 +390,9 @@ namespace osu.Game.Database
                     try
                     {
                         var working = beatmapManager.GetWorkingBeatmap(beatmap);
-                        double starRating = maniaRuleset.CreateDifficultyCalculator(working).Calculate().StarRating;
+                        double? starRating = BeatmapDifficultyCache.CalculateConvertedStarRating(beatmap, maniaRuleset.CreateDifficultyCalculator(working));
                         ((IWorkingBeatmapCache)beatmapManager).Invalidate(beatmap);
                         results.Enqueue((beatmap, starRating));
-                    }
-                    catch (BeatmapInvalidForRulesetException e)
-                    {
-                        // The chart genuinely cannot be converted to mania. This is deterministic, so persist it as a failure
-                        // to avoid re-attempting the same conversion on every startup.
-                        Logger.Log($"Beatmap {beatmap} cannot be converted for star rating reprocessing, marking as failed: {e}");
-                        results.Enqueue((beatmap, null));
-                    }
-                    catch (OperationCanceledException e)
-                    {
-                        // Calculate() is invoked without a cancellation token, so DifficultyCalculator's internal 10-second
-                        // guard timer is the only source of cancellation. That is deterministic per beatmap (the conversion
-                        // genuinely takes longer than the upstream calculator allows), so persist as failed — otherwise every
-                        // subsequent startup re-spends ~10-25 seconds per such beatmap.
-                        Logger.Log($"Beatmap {beatmap} exceeded the difficulty calculator's internal time budget, marking as failed: {e}");
-                        results.Enqueue((beatmap, null));
                     }
                     catch (Exception e)
                     {
@@ -549,14 +530,9 @@ namespace osu.Game.Database
 
                     ++processedCount;
                 }
-                catch (ObjectDisposedException)
+                catch (Exception e) when (e is not ObjectDisposedException)
                 {
-                    throw;
-                }
-                catch (Exception e)
-                {
-                    Logger.Log(@$"Failed to populate maximum statistics for {id}: {e}");
-                    realmAccess.Write(r => r.Find<ScoreInfo>(id)!.BackgroundReprocessingFailed = true);
+                    recordScoreFailure(id, "populate maximum statistics", e);
                     ++failedCount;
                 }
             }
@@ -612,19 +588,24 @@ namespace osu.Game.Database
 
                     ++processedCount;
                 }
-                catch (ObjectDisposedException)
+                catch (Exception e) when (e is not ObjectDisposedException)
                 {
-                    throw;
-                }
-                catch (Exception e)
-                {
-                    Logger.Log($"Failed to convert total score for {id}: {e}");
-                    realmAccess.Write(r => r.Find<ScoreInfo>(id)!.BackgroundReprocessingFailed = true);
+                    recordScoreFailure(id, "convert total score", e);
                     ++failedCount;
                 }
             }
 
             completeNotification(notification, processedCount, scoreIds.Count, failedCount);
+        }
+
+        private static bool isInterruptedRead(Exception error)
+            => error is OperationCanceledException || WorkingBeatmap.IsFileReadFailure(error);
+
+        private void recordScoreFailure(Guid id, string operation, Exception error)
+        {
+            Logger.Log($"Failed to {operation} for {id}: {error}");
+            if (!isInterruptedRead(error))
+                realmAccess.Write(r => r.Find<ScoreInfo>(id)!.BackgroundReprocessingFailed = true);
         }
 
         private void upgradeScoreRanks()
@@ -634,6 +615,8 @@ namespace osu.Game.Database
             HashSet<Guid> scoreIds = realmAccess.Run(r => new HashSet<Guid>(
                 r.All<ScoreInfo>()
                  .Where(s => s.TotalScoreVersion < 30000013 && !s.BackgroundReprocessingFailed) // last total score version with a significant change to ranks
+                 // Legacy conversion computes rank as well. A deferred conversion must keep its old version.
+                 .Where(s => !s.IsLegacyScore || s.BeatmapInfo == null)
                  .AsEnumerable()
                  // must be done after materialisation, as realm doesn't support
                  // filtering on nested property predicates or projection via `.Select()`
@@ -672,14 +655,9 @@ namespace osu.Game.Database
 
                     ++processedCount;
                 }
-                catch (ObjectDisposedException)
+                catch (Exception e) when (e is not ObjectDisposedException)
                 {
-                    throw;
-                }
-                catch (Exception e)
-                {
-                    Logger.Log($"Failed to update rank score {id}: {e}");
-                    realmAccess.Write(r => r.Find<ScoreInfo>(id)!.BackgroundReprocessingFailed = true);
+                    recordScoreFailure(id, "update rank", e);
                     ++failedCount;
                 }
             }

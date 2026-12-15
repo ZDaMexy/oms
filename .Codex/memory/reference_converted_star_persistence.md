@@ -30,13 +30,13 @@ metadata:
 - import-time：现有 Realm transaction 内 best-effort 持久化。
 - lazy：difficulty cache 首次需要时计算并持久化。
 - batch：版本失效/旧库启动补算，分块并行计算、单线程 Realm 批量写。
-- read：先 persisted immediate，再 memory cache，最后异步计算；Failed 立即回退 BMS playlevel，避免重复慢算。
+- 读数先查持久记录，再查内存。当前版本的 `Failed` 表示已知没有转谱星级，按未评级展示并立即结束查询。作者的 PLAYLEVEL 仍属于原谱。只有未计算或版本失效才需要补算。
 
 ## 大库地雷
 
 1. Realm link-traversal predicate 可能报错或静默零结果；先 materialize，再用 `IsBmsBeatmap` 客户端过滤。
-2. `DifficultyCalculator.Calculate()` 无 token 时有内部 10s timeout；batch/import 的 OCE 对同谱通常是确定失败，lazy 用户取消则不是。
-3. `CacheNullValues=false`：null/failed 不会被 memory cache，必须靠 persisted Failed 的同步 fallback 阻止重复计算。
+2. 遇到 `OperationCanceledException`，先看发出取消的是读谱、选歌请求还是本次计算的 10 秒计时器。导入和启动补算只把自身超时和确实不可转记录为 `Failed`。共用读谱可以在一次请求取消后继续供下一次使用。
+3. `CacheNullValues=false`。内存不留空结果。若失败谱被反复排队，核对读取方的 `LastAppliedDifficultyVersion` 与持久记录的两个版本。独立创建的玩法实例没有经过启动时的版本同步。
 4. 5万级不要为每谱创建 async lambda/task；sync-first 收集 misses，只对 miss `WhenAll`。
 5. worker 不碰 Realm；并行度保留 UI 核心，batched write 减少竞争。
 6. `parsedDataCache` 写后驱逐旧 JSON key，避免每次 metadata mutation 留一份缓存。

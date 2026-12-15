@@ -16,6 +16,7 @@ using osu.Framework.Development;
 using osu.Framework.Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Localisation;
 using osu.Framework.Logging;
 using osu.Framework.Screens;
 using osu.Framework.Threading;
@@ -26,6 +27,7 @@ using osu.Game.Database;
 using osu.Game.Extensions;
 using osu.Game.Graphics.Containers;
 using osu.Game.IO.Archives;
+using osu.Game.Localisation;
 using osu.Game.Online.API;
 using osu.Game.Online.IR;
 using osu.Game.Overlays;
@@ -189,7 +191,7 @@ namespace osu.Game.Screens.Play
 
         public bool LoadedBeatmapSuccessfully { get; private set; }
 
-        internal bool GameplaySkinLayoutPreparationFailed { get; private set; }
+        internal LocalisableString? LoadFailureMessage { get; private set; }
 
         protected GameplayClockContainer GameplayClockContainer { get; private set; }
 
@@ -417,8 +419,8 @@ namespace osu.Game.Screens.Play
                 if (cancellationToken.IsCancellationRequested)
                     return;
 
-                GameplaySkinLayoutPreparationFailed = true;
-                Logger.Log("The gameplay skin layout could not be prepared; gameplay was not started.", level: LogLevel.Important);
+                LoadFailureMessage = PlayerLoaderOmsStrings.GameplaySkinLayoutPreparationFailed;
+                Logger.Log("The gameplay skin layout could not be prepared; gameplay was not started.");
                 return;
             }
 
@@ -709,20 +711,11 @@ namespace osu.Game.Screens.Play
 
             try
             {
-                if (Beatmap.Value.Beatmap == null)
-                    throw new InvalidOperationException("Beatmap was not loaded");
-
                 var rulesetInfo = Ruleset.Value ?? Beatmap.Value.BeatmapInfo.Ruleset;
-                ruleset = rulesetInfo.CreateInstance() ?? throw new RulesetLoadException("Instantiation failure");
-                try
-                {
-                    playable = Beatmap.Value.GetPlayableBeatmap(ruleset.RulesetInfo, gameplayMods, cancellationToken);
-                }
-                catch (BeatmapInvalidForRulesetException)
-                {
-                    Logger.Log($"The current beatmap is not playable in {ruleset.RulesetInfo.Name}!", level: LogLevel.Important);
-                    return null;
-                }
+                ruleset = rulesetInfo.CreateInstance();
+                cancellationToken.ThrowIfCancellationRequested();
+                Beatmap.Value.BeginAsyncLoad();
+                playable = Beatmap.Value.GetPlayableBeatmap(ruleset.RulesetInfo, gameplayMods, cancellationToken);
 
                 if (playable.HitObjects.Count == 0)
                 {
@@ -735,10 +728,22 @@ namespace osu.Game.Screens.Play
                 // Load has been cancelled. No logging is required.
                 return null;
             }
+            catch (BeatmapInvalidForRulesetException)
+            {
+                Logger.Log($"The current beatmap is not playable in {ruleset.RulesetInfo.Name}!", level: LogLevel.Important);
+                return null;
+            }
+            catch (Exception e) when (WorkingBeatmap.IsFileReadFailure(e))
+            {
+                LoadFailureMessage = Beatmap.Value.BeatmapSetInfo.FilesystemStoragePath == null
+                    ? PlayerLoaderOmsStrings.BeatmapReadFailed
+                    : PlayerLoaderOmsStrings.SongFolderReadFailed;
+                Logger.Log($"Could not read beatmap {Beatmap.Value.BeatmapInfo}: {e}");
+                return null;
+            }
             catch (Exception e)
             {
                 Logger.Error(e, "Could not load beatmap successfully!");
-                //couldn't load, hard abort!
                 return null;
             }
 

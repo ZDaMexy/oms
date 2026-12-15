@@ -69,7 +69,7 @@ namespace osu.Game.Scoring
         /// </remarks>
         public Score? GetScore(IScoreInfo scoreInfo)
         {
-            ScoreInfo? databasedScoreInfo = getDatabasedScoreInfo(scoreInfo);
+            ScoreInfo? databasedScoreInfo = GetLocalScoreInfo(scoreInfo);
 
             return databasedScoreInfo == null ? null : scoreImporter.GetScore(databasedScoreInfo);
         }
@@ -84,7 +84,7 @@ namespace osu.Game.Scoring
             return Realm.Run(r => r.All<ScoreInfo>().FirstOrDefault(query)?.Detach());
         }
 
-        private ScoreInfo? getDatabasedScoreInfo(IScoreInfo originalScoreInfo)
+        internal ScoreInfo? GetLocalScoreInfo(IScoreInfo originalScoreInfo)
         {
             ScoreInfo? databasedScoreInfo = null;
 
@@ -201,7 +201,7 @@ namespace osu.Game.Scoring
 
         public IEnumerable<string> HandledExtensions => scoreImporter.HandledExtensions;
 
-        public Task<IEnumerable<Live<ScoreInfo>>> Import(ProgressNotification notification, ImportTask[] tasks, ImportParameters parameters = default) => scoreImporter.Import(notification, tasks);
+        public Task<IEnumerable<Live<ScoreInfo>>> Import(ProgressNotification notification, ImportTask[] tasks, ImportParameters parameters = default) => scoreImporter.Import(notification, tasks, parameters);
 
         /// <summary>
         /// Export a replay from a given <see cref="IScoreInfo"/>.
@@ -214,7 +214,7 @@ namespace osu.Game.Scoring
         /// </remarks>
         public Task Export(ScoreInfo scoreInfo)
         {
-            ScoreInfo? databasedScoreInfo = getDatabasedScoreInfo(scoreInfo);
+            ScoreInfo? databasedScoreInfo = GetLocalScoreInfo(scoreInfo);
 
             return databasedScoreInfo == null ? Task.CompletedTask : scoreExporter.ExportAsync(databasedScoreInfo.ToLive(Realm));
         }

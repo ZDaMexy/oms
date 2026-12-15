@@ -74,7 +74,7 @@ namespace osu.Game.Beatmaps
                         beatmap.StarRating = calculator.Calculate().StarRating;
                     }
 
-                    beatmap.UpdateStatisticsFromBeatmap(working.Beatmap);
+                    beatmap.UpdateStatisticsFromBeatmap(working.LoadBeatmap());
                 }
 
                 // And invalidate again afterwards as re-fetching the most up-to-date database metadata will be required.
@@ -90,7 +90,7 @@ namespace osu.Game.Beatmaps
                 workingBeatmapCache.Invalidate(beatmapInfo);
 
                 var working = workingBeatmapCache.GetWorkingBeatmap(beatmapInfo);
-                var beatmap = working.Beatmap;
+                var beatmap = working.LoadBeatmap();
 
                 beatmapInfo.EndTimeObjectCount = beatmap.HitObjects.Count(h => h is IHasDuration);
                 beatmapInfo.TotalObjectCount = beatmap.HitObjects.Count;

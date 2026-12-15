@@ -1,5 +1,11 @@
 # P1-A 变动日志
 
+## 2026-12-15 进歌时打开通知
+
+在进歌交接时打开通知，旧版会释放已经加载的玩家对象，关掉通知后卡在载入页。[PlayerLoader](../../../osu.Game/Screens/Play/PlayerLoader.cs) 现用原有的逐帧检查等待焦点归还，删除两层延迟回调。暂时打开面板会保留这一局，退出才回收。
+
+[窗口交接测试](../../../osu.Game.Tests/Skins/SkinPlayerLoaderHandoffProductTest.cs)延长交接间隔，打开通知超过这一间隔，关掉后确认进入同一个玩家对象。另验交接时退出只释放一次、皮肤引用解除，以及 mania 和 BMS 后台加载完成前不会提前切屏。通知、交接和回放缺谱合计 36 项通过。见本机 `artifacts/maintenance-20261215/loader-focus-{red,clean}.trx`。
+
 ## 2026-12-15 导入回滚与测试谱包
 
 `db9c8caae6`。原回滚用例提供空难度，在写库之前就被拒绝。现在[导入测试](../../../osu.Game.Tests/Database/BeatmapImporterTests.cs)另用完整的 Renatus 谱包触发同编号替换。确认旧包已经待删且线上编号已撤下后，让替换明确失败，再核对原包身份、三个 mania 难度的线上编号和 18 个文件的单次引用。空文件仍单独验证，要求记录拒绝原因，原曲包不动。

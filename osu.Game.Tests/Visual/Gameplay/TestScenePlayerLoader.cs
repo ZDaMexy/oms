@@ -13,27 +13,33 @@ using osu.Framework.Allocation;
 using osu.Framework.Audio;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Localisation;
 using osu.Framework.Screens;
 using osu.Framework.Testing;
 using osu.Framework.Utils;
 using osu.Game.Beatmaps;
 using osu.Game.Configuration;
 using osu.Game.Graphics.UserInterface;
+using osu.Game.Localisation;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Online.Leaderboards;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Notifications;
+using osu.Game.Rulesets;
+using osu.Game.Rulesets.Mania;
+using osu.Game.Rulesets.Mania.Beatmaps;
+using osu.Game.Rulesets.Mania.Mods;
+using osu.Game.Rulesets.Mania.Objects;
 using osu.Game.Rulesets.Mods;
-using osu.Game.Rulesets.Osu;
-using osu.Game.Rulesets.Osu.Mods;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Screens.Menu;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Play.PlayerSettings;
 using osu.Game.Skinning;
+using osu.Game.Tests.Beatmaps;
 using osu.Game.Utils;
 using osuTK;
 using osuTK.Input;
@@ -143,12 +149,20 @@ namespace osu.Game.Tests.Visual.Gameplay
             LoadScreen(loader = new TestPlayerLoader(() => player = new TestPlayer(interactive, interactive)));
         }
 
+        protected override Ruleset CreateRuleset() => new ManiaRuleset();
+
+        protected override IBeatmap CreateBeatmap(RulesetInfo ruleset)
+            => new ManiaBeatmap(new StageDefinition(4))
+            {
+                BeatmapInfo = new TestBeatmap(ruleset, withHitObjects: false).BeatmapInfo,
+                Difficulty = { CircleSize = 4 },
+                AudioLeadIn = 60000,
+                HitObjects = { new Note { StartTime = 5000 }, new Note { StartTime = 60000, Column = 2 } },
+            };
+
         private void prepareBeatmap()
         {
-            var workingBeatmap = CreateWorkingBeatmap(new OsuRuleset().RulesetInfo);
-
-            // Add intro time to test quick retry skipping (TestQuickRetry).
-            workingBeatmap.Beatmap.AudioLeadIn = 60000;
+            var workingBeatmap = CreateWorkingBeatmap(Ruleset.Value);
 
             // Set up data for testing disclaimer display.
             workingBeatmap.Beatmap.EpilepsyWarning = epilepsyWarning ?? false;
@@ -163,7 +177,7 @@ namespace osu.Game.Tests.Visual.Gameplay
         [Test]
         public void TestEarlyExitBeforePlayerConstruction()
         {
-            AddStep("load dummy beatmap", () => resetPlayer(false, () => SelectedMods.Value = new[] { new OsuModNightcore() }));
+            AddStep("load dummy beatmap", () => resetPlayer(false, () => SelectedMods.Value = new[] { new ManiaModNightcore() }));
             AddUntilStep("wait for current", () => loader.IsCurrentScreen());
             AddStep("exit loader", () => loader.Exit());
             AddUntilStep("wait for not current", () => !loader.IsCurrentScreen());
@@ -184,7 +198,7 @@ namespace osu.Game.Tests.Visual.Gameplay
 
             AddStep("capture revision participant baseline", () =>
                 participantBaseline = skinManager.CurrentRevision.ParticipantLeaseCount);
-            AddStep("load dummy beatmap", () => resetPlayer(false, () => SelectedMods.Value = new[] { new OsuModNightcore() }));
+            AddStep("load dummy beatmap", () => resetPlayer(false, () => SelectedMods.Value = new[] { new ManiaModNightcore() }));
             AddUntilStep("wait for current", () => loader.IsCurrentScreen());
             AddAssert("mod rate applied", () => Beatmap.Value.Track.Rate != 1);
             AddUntilStep("wait for non-null player", () => player != null);
@@ -438,7 +452,7 @@ namespace osu.Game.Tests.Visual.Gameplay
 
             AddAssert("check for notification", () => notificationOverlay.UnreadCount.Value, () => Is.EqualTo(1));
 
-            clickNotification();
+            clickNotification(NotificationsStrings.GameVolumeTooLow);
 
             AddAssert("check " + volumeName, assert);
 
@@ -537,7 +551,7 @@ namespace osu.Game.Tests.Visual.Gameplay
             AddUntilStep("wait for player", () => player?.LoadState == LoadState.Ready);
 
             if (shouldWarn)
-                clickNotification();
+                clickNotification(NotificationsStrings.BatteryLow);
             else
                 AddAssert("notification not triggered", () => notificationOverlay.UnreadCount.Value == 0);
 
@@ -605,13 +619,15 @@ namespace osu.Game.Tests.Visual.Gameplay
             AddUntilStep("skip button not visible", () => !checkSkipButtonVisible());
         }
 
-        private void clickNotification()
+        private void clickNotification(LocalisableString warning)
         {
             Notification notification = null;
 
-            AddUntilStep("wait for notification", () => (notification = notificationOverlay.ChildrenOfType<Notification>().FirstOrDefault()) != null);
+            AddUntilStep("wait for the new warning", () =>
+                (notification = notificationOverlay.AllNotifications.SingleOrDefault(n => !n.Read && n.Text == warning))?.IsLoaded == true);
             AddStep("open notification overlay", () => notificationOverlay.Show());
             AddStep("click notification", () => notification.TriggerClick());
+            AddAssert("warning closed the overlay", () => notificationOverlay.State.Value == Visibility.Hidden);
         }
 
         private partial class TestPlayerLoader : PlayerLoader
@@ -628,7 +644,7 @@ namespace osu.Game.Tests.Visual.Gameplay
             }
         }
 
-        private class TestMod : OsuModDoubleTime, IApplicableToScoreProcessor
+        private class TestMod : ManiaModDoubleTime, IApplicableToScoreProcessor
         {
             public bool Applied { get; private set; }
 

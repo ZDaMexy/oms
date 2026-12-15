@@ -1,118 +1,147 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
-#nullable disable
-
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using JetBrains.Annotations;
 using Moq;
 using NUnit.Framework;
 using osu.Game.Beatmaps;
 using osu.Game.Rulesets;
+using osu.Game.Rulesets.Bms.Beatmaps;
+using osu.Game.Rulesets.Mania;
+using osu.Game.Rulesets.Mania.Beatmaps;
 using osu.Game.Rulesets.Mods;
-using osu.Game.Rulesets.Objects;
-using osu.Game.Rulesets.Osu;
-using osu.Game.Rulesets.Osu.Beatmaps;
 
 namespace osu.Game.Tests.Beatmaps
 {
     [TestFixture]
     public class WorkingBeatmapTest
     {
+        private readonly RulesetInfo mania = new ManiaRuleset().RulesetInfo;
+
         [Test]
         public void TestGetPlayableSuccess()
         {
-            var working = new TestNeverLoadsWorkingBeatmap();
+            var working = new TestWorkingBeatmap(new ManiaBeatmap(new StageDefinition(4)));
+            Assert.That(working.GetPlayableBeatmap(mania), Is.TypeOf<ManiaBeatmap>());
+        }
 
-            working.ResetEvent.Set();
+        [Test]
+        public void TestCancellationReleasesOnlyTheWaitingRequest()
+        {
+            using var resume = new ManualResetEventSlim();
+            using var cancellation = new CancellationTokenSource();
+            var source = new BmsDecodedBeatmap(new BmsDecodedChart());
+            var cached = new ManiaBeatmap(new StageDefinition(4));
+            source.CacheModlessPlayableBeatmap(mania, cached);
+            var working = new ReadingBeatmap(source, () =>
+            {
+                cancellation.Cancel();
+                if (!resume.Wait(TimeSpan.FromSeconds(10)))
+                    throw new TimeoutException("The test did not resume the shared load.");
+            });
 
-            Assert.NotNull(working.GetPlayableBeatmap(new OsuRuleset().RulesetInfo));
+            var request = Task.Run(() => working.GetPlayableBeatmap(mania, Array.Empty<Mod>(), cancellation.Token));
+            try
+            {
+                var cancelled = Assert.Catch<OperationCanceledException>(() => request.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult());
+                Assert.That(cancelled!.CancellationToken, Is.EqualTo(cancellation.Token));
+            }
+            finally
+            {
+                resume.Set();
+            }
+
+            Assert.That(working.GetPlayableBeatmap(mania), Is.SameAs(cached));
+            Assert.That(working.Reads, Is.EqualTo(1));
         }
 
         [Test]
         public void TestGetPlayableCancellationToken()
         {
-            var working = new TestNeverLoadsWorkingBeatmap();
-
-            var cts = new CancellationTokenSource();
-            var loadStarted = new ManualResetEventSlim();
-            var loadCompleted = new ManualResetEventSlim();
-
-            Task.Factory.StartNew(() =>
+            using var cancellation = new CancellationTokenSource();
+            var working = new ConvertingBeatmap(token =>
             {
-                loadStarted.Set();
-                Assert.Throws<OperationCanceledException>(() => working.GetPlayableBeatmap(new OsuRuleset().RulesetInfo, Array.Empty<Mod>(), cts.Token));
-                loadCompleted.Set();
-            }, TaskCreationOptions.LongRunning);
+                Assert.That(token, Is.EqualTo(cancellation.Token));
+                cancellation.Cancel();
+                return new ManiaBeatmap(new StageDefinition(4));
+            });
 
-            Assert.IsTrue(loadStarted.Wait(10000));
+            var cancelled = Assert.Throws<OperationCanceledException>(() => working.GetPlayableBeatmap(mania, Array.Empty<Mod>(), cancellation.Token));
+            Assert.That(cancelled!.CancellationToken, Is.EqualTo(cancellation.Token));
+            Assert.That(working.Source.TryGetCachedModlessPlayableBeatmap(mania, out _), Is.False);
+        }
 
-            cts.Cancel();
+        [Test]
+        public void TestConverterCancellationIsNotALoadTimeout()
+        {
+            var token = new CancellationToken(true);
+            var working = new ConvertingBeatmap(_ => throw new OperationCanceledException(token));
 
-            Assert.IsTrue(loadCompleted.Wait(10000));
-
-            working.ResetEvent.Set();
+            var cancelled = Assert.Throws<OperationCanceledException>(() => working.GetPlayableBeatmap(mania));
+            Assert.That(cancelled!.CancellationToken, Is.EqualTo(token));
         }
 
         [Test]
         public void TestGetPlayableDefaultTimeout()
         {
-            var working = new TestNeverLoadsWorkingBeatmap();
+            using var gate = new ManualResetEventSlim();
+            var working = new ConvertingBeatmap(token =>
+            {
+                gate.Wait(TimeSpan.FromSeconds(15), token);
+                return new ManiaBeatmap(new StageDefinition(4));
+            });
 
-            Assert.Throws(Is.InstanceOf<TimeoutException>(), () => working.GetPlayableBeatmap(new OsuRuleset().RulesetInfo));
-
-            working.ResetEvent.Set();
+            Assert.Throws(Is.InstanceOf<TimeoutException>(), () => working.GetPlayableBeatmap(mania));
         }
 
         [Test]
-        public void TestGetPlayableRulesetLoadFailure()
+        public void TestUnavailableRulesetCannotUseACachedConversion()
         {
-            var working = new TestWorkingBeatmap(new Beatmap());
-
-            // by default mocks return nulls if not set up, which is actually desired here to simulate a ruleset load failure scenario.
-            var ruleset = new Mock<IRulesetInfo>();
-
-            Assert.Throws<RulesetLoadException>(() => working.GetPlayableBeatmap(ruleset.Object));
+            var source = new BmsDecodedBeatmap(new BmsDecodedChart());
+            source.CacheModlessPlayableBeatmap(mania, new ManiaBeatmap(new StageDefinition(4)));
+            var unavailable = mania.Clone();
+            unavailable.Available = false;
+            Assert.Throws<RulesetLoadException>(() => new TestWorkingBeatmap(source).GetPlayableBeatmap(unavailable));
         }
 
-        public class TestNeverLoadsWorkingBeatmap : TestWorkingBeatmap
+        private sealed class ReadingBeatmap : TestWorkingBeatmap
         {
-            public ManualResetEventSlim ResetEvent = new ManualResetEventSlim();
+            private readonly Action read;
+            public int Reads { get; private set; }
 
-            public TestNeverLoadsWorkingBeatmap()
-                : base(new Beatmap())
+            public ReadingBeatmap(IBeatmap beatmap, Action read)
+                : base(beatmap)
             {
+                this.read = read;
             }
 
-            protected override IBeatmapConverter CreateBeatmapConverter(IBeatmap beatmap, Ruleset ruleset) => new TestConverter(beatmap, ResetEvent);
-
-            public class TestConverter : IBeatmapConverter
+            protected override IBeatmap GetBeatmap()
             {
-                private readonly ManualResetEventSlim resetEvent;
+                Reads++;
+                read();
+                return base.GetBeatmap();
+            }
+        }
 
-                public TestConverter(IBeatmap beatmap, ManualResetEventSlim resetEvent)
-                {
-                    this.resetEvent = resetEvent;
-                    Beatmap = beatmap;
-                }
+        private sealed class ConvertingBeatmap : TestWorkingBeatmap
+        {
+            private readonly Func<CancellationToken, IBeatmap> convert;
 
-#pragma warning disable CS0067
-                [CanBeNull]
-                public event Action<HitObject, IEnumerable<HitObject>> ObjectConverted;
-#pragma warning restore CS0067
+            public BmsDecodedBeatmap Source => (BmsDecodedBeatmap)Beatmap;
 
-                public IBeatmap Beatmap { get; }
+            public ConvertingBeatmap(Func<CancellationToken, IBeatmap> convert)
+                : base(new BmsDecodedBeatmap(new BmsDecodedChart()))
+            {
+                this.convert = convert;
+            }
 
-                public bool CanConvert() => true;
-
-                public IBeatmap Convert(CancellationToken cancellationToken = default)
-                {
-                    resetEvent.Wait(cancellationToken);
-                    return new OsuBeatmap();
-                }
+            protected override IBeatmapConverter CreateBeatmapConverter(IBeatmap beatmap, Ruleset ruleset)
+            {
+                var converter = new Mock<IBeatmapConverter>();
+                converter.Setup(c => c.Convert(It.IsAny<CancellationToken>())).Returns(convert);
+                return converter.Object;
             }
         }
     }

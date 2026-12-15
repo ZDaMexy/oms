@@ -1563,32 +1563,42 @@ namespace osu.Game
         {
             Logger.Log($"Beginning {nameof(PresentScore)} with score {score}");
 
-            Score databasedScore;
-
-            try
+            Score replay = null;
+            ScoreInfo localScore;
+            if (presentType == ScorePresentType.Gameplay)
             {
-                databasedScore = ScoreManager.GetScore(score);
+                try
+                {
+                    replay = ScoreManager.GetScore(score);
+                }
+                catch (LegacyScoreDecoder.BeatmapNotFoundException notFound) when (API.IsLoggedIn)
+                {
+                    var req = new GetBeatmapRequest(new BeatmapInfo { MD5Hash = notFound.Hash });
+                    req.Success += res => Notifications.Post(new MissingBeatmapNotification(res, notFound.Hash, null));
+                    API.Queue(req);
+                    return;
+                }
+                catch (Exception ex) when (ex is LegacyScoreDecoder.BeatmapNotFoundException || WorkingBeatmap.IsFileReadFailure(ex))
+                {
+                    Logger.Log($"Could not read replay or source beatmap: {ex}", LoggingTarget.Information);
+                }
+
+                if (replay == null)
+                {
+                    Notifications.Post(new SimpleErrorNotification { Text = PlayerLoaderOmsStrings.ReplayReadFailed });
+                    return;
+                }
+
+                localScore = replay.ScoreInfo;
             }
-            catch (LegacyScoreDecoder.BeatmapNotFoundException notFound)
+            else
             {
-                Logger.Log("The replay cannot be played because the beatmap is missing.", LoggingTarget.Information);
-
-                var req = new GetBeatmapRequest(new BeatmapInfo { MD5Hash = notFound.Hash });
-                req.Success += res => Notifications.Post(new MissingBeatmapNotification(res, notFound.Hash, null));
-                API.Queue(req);
-
-                return;
+                localScore = ScoreManager.GetLocalScoreInfo(score);
+                if (localScore == null)
+                    return;
             }
 
-            if (databasedScore == null) return;
-
-            if (databasedScore.Replay == null)
-            {
-                Logger.Log("The loaded score has no replay data.", LoggingTarget.Information, LogLevel.Important);
-                return;
-            }
-
-            var databasedBeatmap = databasedScore.ScoreInfo.BeatmapInfo;
+            var databasedBeatmap = localScore.BeatmapInfo;
             Debug.Assert(databasedBeatmap != null);
 
             // This should be able to be performed from song select always, but that is disabled for now
@@ -1602,13 +1612,13 @@ namespace osu.Game
             // `RoomSubScreen` changes the global beatmap to the next playlist item on resume,
             // which may not match the score, and thus crash.
             IEnumerable<Type> validScreens =
-                Beatmap.Value.BeatmapInfo.Equals(databasedBeatmap) && Ruleset.Value.Equals(databasedScore.ScoreInfo.Ruleset)
+                Beatmap.Value.BeatmapInfo.Equals(databasedBeatmap) && Ruleset.Value.Equals(localScore.Ruleset)
                     ? new[] { typeof(SongSelect), typeof(DailyChallenge) }
                     : Array.Empty<Type>();
 
             PerformFromScreen(screen =>
             {
-                Logger.Log($"{nameof(PresentScore)} updating beatmap ({databasedBeatmap}) and ruleset ({databasedScore.ScoreInfo.Ruleset}) to match score");
+                Logger.Log($"{nameof(PresentScore)} updating beatmap ({databasedBeatmap}) and ruleset ({localScore.Ruleset}) to match score");
 
                 // some screens (mostly online) disable the ruleset/beatmap bindable.
                 // attempting to set the ruleset/beatmap in that state will crash.
@@ -1616,37 +1626,37 @@ namespace osu.Game
                 // while simultaneously having mismatched ruleset/beatmap.
                 // therefore this is just a safety against touching the possibly-disabled bindables if we don't actually have to touch them.
                 // if it ever fails, then this probably *should* crash anyhow (so that we can fix it).
-                if (databasedScore.ScoreInfo.Ruleset.ShortName == "bms" && databasedBeatmap.GetNativeMode() is OmsPlayMode mode)
+                if (localScore.Ruleset.ShortName == "bms" && databasedBeatmap.GetNativeMode() is OmsPlayMode mode)
                     PlayModes.Select(mode);
-                else if (!Ruleset.Value.Equals(databasedScore.ScoreInfo.Ruleset))
-                    Ruleset.Value = databasedScore.ScoreInfo.Ruleset;
+                else if (!Ruleset.Value.Equals(localScore.Ruleset))
+                    Ruleset.Value = localScore.Ruleset;
 
                 if (!Beatmap.Value.BeatmapInfo.Equals(databasedBeatmap))
                     Beatmap.Value = BeatmapManager.GetWorkingBeatmap(databasedBeatmap);
 
                 var currentLeaderboard = LeaderboardManager.CurrentCriteria;
-                string scoreDisplayBucket = databasedScore.ScoreInfo.Ruleset.CreateInstance().GetScoreDisplayBucket(databasedScore.ScoreInfo);
+                string scoreDisplayBucket = localScore.Ruleset.CreateInstance().GetScoreDisplayBucket(localScore);
 
                 bool leaderboardBeatmapMatches = currentLeaderboard != null && databasedBeatmap.Equals(currentLeaderboard.Beatmap);
-                bool leaderboardRulesetMatches = currentLeaderboard != null && databasedScore.ScoreInfo.Ruleset.Equals(currentLeaderboard.Ruleset);
+                bool leaderboardRulesetMatches = currentLeaderboard != null && localScore.Ruleset.Equals(currentLeaderboard.Ruleset);
                 bool leaderboardScoreBucketMatches = currentLeaderboard != null && currentLeaderboard.ScoreDisplayBucket == scoreDisplayBucket;
 
                 if (!leaderboardBeatmapMatches || !leaderboardRulesetMatches || !leaderboardScoreBucketMatches)
                 {
                     var newLeaderboard = currentLeaderboard != null
-                        ? currentLeaderboard with { Beatmap = databasedBeatmap, Ruleset = databasedScore.ScoreInfo.Ruleset, ScoreDisplayBucket = scoreDisplayBucket }
-                        : new LeaderboardCriteria(databasedBeatmap, databasedScore.ScoreInfo.Ruleset, BeatmapLeaderboardScope.Global, null, ScoreDisplayBucket: scoreDisplayBucket);
+                        ? currentLeaderboard with { Beatmap = databasedBeatmap, Ruleset = localScore.Ruleset, ScoreDisplayBucket = scoreDisplayBucket }
+                        : new LeaderboardCriteria(databasedBeatmap, localScore.Ruleset, BeatmapLeaderboardScope.Global, null, ScoreDisplayBucket: scoreDisplayBucket);
                     LeaderboardManager.FetchWithCriteria(newLeaderboard);
                 }
 
                 switch (presentType)
                 {
                     case ScorePresentType.Gameplay:
-                        screen.Push(new ReplayPlayerLoader(databasedScore));
+                        screen.Push(new ReplayPlayerLoader(replay));
                         break;
 
                     case ScorePresentType.Results:
-                        screen.Push(new SoloResultsScreen(databasedScore.ScoreInfo));
+                        screen.Push(new SoloResultsScreen(localScore));
                         break;
                 }
             }, validScreens: validScreens);

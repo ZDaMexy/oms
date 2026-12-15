@@ -15,9 +15,10 @@ using osu.Framework.Extensions;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
 using osu.Game.Rulesets;
+using osu.Game.Rulesets.Mania;
+using osu.Game.Rulesets.Mania.Mods;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Objects;
-using osu.Game.Rulesets.Osu.Mods;
 using osu.Game.Tests.Beatmaps.IO;
 using osu.Game.Tests.Visual;
 
@@ -26,7 +27,9 @@ namespace osu.Game.Tests.Beatmaps
     [HeadlessTest]
     public partial class TestSceneBeatmapDifficultyCache : OsuTestScene
     {
-        public const double BASE_STARS = 5.55;
+        private const double BASE_STARS = 5.55;
+
+        protected override Ruleset CreateRuleset() => new ManiaRuleset();
 
         private static readonly Guid guid = Guid.NewGuid();
 
@@ -96,7 +99,7 @@ namespace osu.Game.Tests.Beatmaps
         [Test]
         public void TestStarDifficultyChangesOnModSettings()
         {
-            OsuModDoubleTime dt = null;
+            ManiaModDoubleTime dt = null;
 
             AddStep("set computation function", () => difficultyCache.ComputeDifficulty = lookup =>
             {
@@ -104,20 +107,20 @@ namespace osu.Game.Tests.Beatmaps
                 return new StarDifficulty(BASE_STARS + modRateAdjust?.SpeedChange.Value ?? 0, 0);
             });
 
-            AddStep("change selected mod to DT", () => SelectedMods.Value = new[] { dt = new OsuModDoubleTime { SpeedChange = { Value = 1.5 } } });
+            AddStep("change selected mod to DT", () => SelectedMods.Value = new[] { dt = new ManiaModDoubleTime { SpeedChange = { Value = 1.5 } } });
             AddUntilStep($"star difficulty -> {BASE_STARS + 1.5}", () => starDifficultyBindable.Value.Stars == BASE_STARS + 1.5);
 
             AddStep("change DT speed to 1.25", () => dt.SpeedChange.Value = 1.25);
             AddUntilStep($"star difficulty -> {BASE_STARS + 1.25}", () => starDifficultyBindable.Value.Stars == BASE_STARS + 1.25);
 
-            AddStep("change selected mod to NC", () => SelectedMods.Value = new[] { new OsuModNightcore { SpeedChange = { Value = 1.75 } } });
+            AddStep("change selected mod to NC", () => SelectedMods.Value = new[] { new ManiaModNightcore { SpeedChange = { Value = 1.75 } } });
             AddUntilStep($"star difficulty -> {BASE_STARS + 1.75}", () => starDifficultyBindable.Value.Stars == BASE_STARS + 1.75);
         }
 
         [Test]
         public void TestStarDifficultyChangesOnModSettingsCorrectlyTrackAcrossReferenceChanges()
         {
-            OsuModDoubleTime dt = null;
+            ManiaModDoubleTime dt = null;
 
             AddStep("set computation function", () => difficultyCache.ComputeDifficulty = lookup =>
             {
@@ -125,23 +128,23 @@ namespace osu.Game.Tests.Beatmaps
                 return new StarDifficulty(BASE_STARS + modRateAdjust?.SpeedChange.Value ?? 0, 0);
             });
 
-            AddStep("change selected mod to DT", () => SelectedMods.Value = new[] { dt = new OsuModDoubleTime { SpeedChange = { Value = 1.5 } } });
+            AddStep("change selected mod to DT", () => SelectedMods.Value = new[] { dt = new ManiaModDoubleTime { SpeedChange = { Value = 1.5 } } });
             AddUntilStep($"star difficulty -> {BASE_STARS + 1.5}", () => starDifficultyBindable.Value.Stars == BASE_STARS + 1.5);
 
             AddStep("change DT speed to 1.25", () => dt.SpeedChange.Value = 1.25);
             AddUntilStep($"star difficulty -> {BASE_STARS + 1.25}", () => starDifficultyBindable.Value.Stars == BASE_STARS + 1.25);
 
-            AddStep("reconstruct DT mod with same settings", () => SelectedMods.Value = new[] { dt = (OsuModDoubleTime)dt.DeepClone() });
+            AddStep("reconstruct DT mod with same settings", () => SelectedMods.Value = new[] { dt = (ManiaModDoubleTime)dt.DeepClone() });
             AddUntilStep($"star difficulty -> {BASE_STARS + 1.25}", () => starDifficultyBindable.Value.Stars == BASE_STARS + 1.25);
 
-            AddStep("change DT speed to 1.25", () => dt.SpeedChange.Value = 2);
+            AddStep("change DT speed to 2", () => dt.SpeedChange.Value = 2);
             AddUntilStep($"star difficulty -> {BASE_STARS + 2}", () => starDifficultyBindable.Value.Stars == BASE_STARS + 2);
         }
 
         [Test]
         public void TestStarDifficultyAdjustHashCodeConflict()
         {
-            OsuModDifficultyAdjust difficultyAdjust = null;
+            ManiaModDifficultyAdjust difficultyAdjust = null;
 
             AddStep("set computation function", () => difficultyCache.ComputeDifficulty = lookup =>
             {
@@ -149,7 +152,7 @@ namespace osu.Game.Tests.Beatmaps
                 return new StarDifficulty(BASE_STARS * (modDifficultyAdjust?.OverallDifficulty.Value ?? 1), 0);
             });
 
-            AddStep("change selected mod to DA", () => SelectedMods.Value = new[] { difficultyAdjust = new OsuModDifficultyAdjust() });
+            AddStep("change selected mod to DA", () => SelectedMods.Value = new[] { difficultyAdjust = new ManiaModDifficultyAdjust() });
             AddUntilStep($"star difficulty -> {BASE_STARS}", () => starDifficultyBindable.Value.Stars == BASE_STARS);
 
             AddStep("change DA difficulty to 0.5", () => difficultyAdjust.OverallDifficulty.Value = 0.5f);
@@ -164,8 +167,8 @@ namespace osu.Game.Tests.Beatmaps
         [Test]
         public void TestKeyEqualsWithDifferentModInstances()
         {
-            var key1 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo { ID = guid }, new RulesetInfo { OnlineID = 0 }, new Mod[] { new OsuModHardRock(), new OsuModHidden() });
-            var key2 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo { ID = guid }, new RulesetInfo { OnlineID = 0 }, new Mod[] { new OsuModHardRock(), new OsuModHidden() });
+            var key1 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo(Ruleset.Value) { ID = guid }, null, new Mod[] { new ManiaModHardRock(), new ManiaModHidden() });
+            var key2 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo(Ruleset.Value) { ID = guid }, null, new Mod[] { new ManiaModHardRock(), new ManiaModHidden() });
 
             Assert.That(key1, Is.EqualTo(key2));
             Assert.That(key1.GetHashCode(), Is.EqualTo(key2.GetHashCode()));
@@ -174,8 +177,8 @@ namespace osu.Game.Tests.Beatmaps
         [Test]
         public void TestKeyEqualsWithDifferentModOrder()
         {
-            var key1 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo { ID = guid }, new RulesetInfo { OnlineID = 0 }, new Mod[] { new OsuModHardRock(), new OsuModHidden() });
-            var key2 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo { ID = guid }, new RulesetInfo { OnlineID = 0 }, new Mod[] { new OsuModHidden(), new OsuModHardRock() });
+            var key1 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo(Ruleset.Value) { ID = guid }, null, new Mod[] { new ManiaModHardRock(), new ManiaModHidden() });
+            var key2 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo(Ruleset.Value) { ID = guid }, null, new Mod[] { new ManiaModHidden(), new ManiaModHardRock() });
 
             Assert.That(key1, Is.EqualTo(key2));
             Assert.That(key1.GetHashCode(), Is.EqualTo(key2.GetHashCode()));
@@ -184,10 +187,10 @@ namespace osu.Game.Tests.Beatmaps
         [Test]
         public void TestKeyDoesntEqualWithDifferentModSettings()
         {
-            var key1 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo { ID = guid }, new RulesetInfo { OnlineID = 0 },
-                new Mod[] { new OsuModDoubleTime { SpeedChange = { Value = 1.1 } } });
-            var key2 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo { ID = guid }, new RulesetInfo { OnlineID = 0 },
-                new Mod[] { new OsuModDoubleTime { SpeedChange = { Value = 1.9 } } });
+            var key1 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo(Ruleset.Value) { ID = guid }, null,
+                new Mod[] { new ManiaModDoubleTime { SpeedChange = { Value = 1.1 } } });
+            var key2 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo(Ruleset.Value) { ID = guid }, null,
+                new Mod[] { new ManiaModDoubleTime { SpeedChange = { Value = 1.9 } } });
 
             Assert.That(key1, Is.Not.EqualTo(key2));
             Assert.That(key1.GetHashCode(), Is.Not.EqualTo(key2.GetHashCode()));
@@ -196,10 +199,10 @@ namespace osu.Game.Tests.Beatmaps
         [Test]
         public void TestKeyEqualWithMatchingModSettings()
         {
-            var key1 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo { ID = guid }, new RulesetInfo { OnlineID = 0 },
-                new Mod[] { new OsuModDoubleTime { SpeedChange = { Value = 1.25 } } });
-            var key2 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo { ID = guid }, new RulesetInfo { OnlineID = 0 },
-                new Mod[] { new OsuModDoubleTime { SpeedChange = { Value = 1.25 } } });
+            var key1 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo(Ruleset.Value) { ID = guid }, null,
+                new Mod[] { new ManiaModDoubleTime { SpeedChange = { Value = 1.25 } } });
+            var key2 = new BeatmapDifficultyCache.DifficultyCacheLookup(new BeatmapInfo(Ruleset.Value) { ID = guid }, null,
+                new Mod[] { new ManiaModDoubleTime { SpeedChange = { Value = 1.25 } } });
 
             Assert.That(key1, Is.EqualTo(key2));
             Assert.That(key1.GetHashCode(), Is.EqualTo(key2.GetHashCode()));

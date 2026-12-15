@@ -29,9 +29,7 @@
     <Compile Remove="
       Beatmaps/Formats/OsuJsonDecoderTest.cs;
       Beatmaps/BeatmapExtensionsTest.cs;
-      Beatmaps/TestSceneBeatmapDifficultyCache.cs;
       Beatmaps/TestSceneEditorBeatmap.cs;
-      Beatmaps/WorkingBeatmapTest.cs;
       Editing/BeatmapEditorChangeHandlerTest.cs;
       Editing/LegacyEditorBeatmapPatcherTest.cs;
       Editing/TestSceneEditorBeatmapProcessor.cs;
@@ -103,7 +101,6 @@
       Visual/Gameplay/TestScenePauseInputHandling.cs;
       Visual/Gameplay/TestScenePauseWhenInactive.cs;
       Visual/Gameplay/TestScenePerformancePointsCounter.cs;
-      Visual/Gameplay/TestScenePlayerLoader.cs;
       Visual/Gameplay/TestScenePlayerLocalScoreImport.cs;
       Visual/Gameplay/TestScenePlayerMaxDimensions.cs;
       Visual/Gameplay/TestScenePlayerReferenceLeaking.cs;

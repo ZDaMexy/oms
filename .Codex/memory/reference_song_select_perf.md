@@ -24,10 +24,7 @@ Carousel.performFilter依次debounce→update线程snapshot→Matching/Sorting/G
 | --- | --- |
 | 全部已persisted仍创建大量Task | Task.WhenAll(Select(async ...))即使内部同步返回也分配每谱state machine；现有sync-first路径用TryGetCachedDifficulty，仅miss进入异步，先确认是否真正走到该路径。 |
 | JSON反序列化看起来很重 | BmsPersistedMetadataResolver已有按完整JSON键的parsedDataCache，converted-star写会驱逐旧键；不能再当无缓存重做。其它writer的新JSON可能留旧键，只有分配/存活证据成立才考虑有界策略。 |
-| 固定某谱反复约10s取消 | DifficultyCalculator在caller传None/default时会用自身10s timeout；病态谱可能稳定超时，批量/导入无caller取消的失败要写persisted Failed，不能盲目重试。 |
-| 失败谱每次又算 | MemoryCachingComponent默认不cache null。read层对已有persisted失败同步fallback，避免反复排异步；fallback显示是既有容错，不等于成功算出mania星数。 |
-
-不要把caller请求取消也持久成计算失败；timeout、真正失败与用户取消必须按该路径合同区分。converted状态见 [[reference_converted_star_persistence]]。
+| 固定某谱反复等待约 10 秒，或中途换歌后再也算不出星级 | 按 [[reference_converted_star_persistence]] 区分超时和读谱中断。当前版本已知失败时应立即显示未评级。 |
 
 ## Realm 与 UI 分开查
 

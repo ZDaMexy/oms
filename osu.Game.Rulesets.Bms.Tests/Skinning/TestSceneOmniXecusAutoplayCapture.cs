@@ -1,7 +1,6 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -18,7 +17,6 @@ using osu.Framework.Platform;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
-using osu.Game.Online.API;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.Difficulty;
 using osu.Game.Rulesets.Bms.UI;
@@ -286,16 +284,6 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             if (pixels == null || pixels.Width < 640 || pixels.Height < 360)
                 throw new InvalidOperationException("The native Xecus capture did not return a usable framebuffer.");
             await pixels.SaveAsPngAsync(Path.Combine(outputDirectory, filename)).ConfigureAwait(false);
-        }
-
-        private partial class FilesystemBmsTestGame : TestOsuGame
-        {
-            public FilesystemBmsTestGame(Storage storage, IAPIProvider api)
-                : base(storage, api)
-            {
-            }
-
-            protected override IEnumerable<ICustomBeatmapLoader> CreateCustomBeatmapLoaders() => [new BmsBeatmapLoader()];
         }
 
         private sealed class PreservingImportTask : ImportTask

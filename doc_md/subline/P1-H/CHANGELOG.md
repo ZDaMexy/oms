@@ -2,6 +2,26 @@
 
 ## 2026-12-15
 
+### 已登记的谱面变动后进歌与恢复
+
+在选歌页读到缺失或已改动的谱面时，旧版把校验失败当作空谱，预览和算星会收到错误数据。改成返回读取失败后，[选歌标题栏](../../../osu.Game/Screens/Select/BeatmapTitleWedge.cs)仍尝试读取 BPM，导致界面崩溃。现已清掉上一首的时长、BPM 和音符统计，保留曲名与目录操作。进歌失败只提示一次，回到原界面，不记成绩。
+
+还原原文件后可以直接再按开始。要保留改谱，在选歌页右键点击歌曲，选择「重新读取此目录」。[单曲复核](../../../osu.Game.Rulesets.Bms.Tests/TestSceneBmsLibraryRefresh.cs)把 135 BPM 的原谱改成 180 BPM，再加入第二张谱。旧索引不能打开改过的文件，刷新后列表有两谱，选中修改版读到 180 BPM。
+
+Windows Release 隔离曲库验证见本机 `artifacts/maintenance-20261215/`。在[客户端宿主](../../../osu.Game.Rulesets.Bms.Tests/TestSceneBmsPlayerLayoutPreparationFailure.cs)分别改动和移走 BMS，先用 mania Double Time 算星，再尝试 BMS 进歌。失效时未显示假星数，原文件放回后，不换歌直接重试可进歌，同一 Mod 也能重新取得星数。选歌崩溃和修复见 `charts-final-bms.trx`、`chart-wedge-loader.trx`，预览与进歌见 `chart-player-mod-{preview,fixed}.trx`、`chart-retry-{red,fixed}.trx`，单曲刷新见 `charts-folder-target.trx`。
+
+### 原谱缺失时打开成绩和回放
+
+选歌页打开历史成绩只读取保存的分数和谱面资料。缺少原文件时仍可查看原分，点详情才提示无法生成依赖原谱的统计。回放读取失败会提示检查回放文件、还原原谱。离线导入没有对应谱面的单个回放时，直接提示先导入原谱，批量导入沿用原有汇总。
+
+在[本地 BMS 曲库](../../../osu.Game.Rulesets.Bms.Tests/TestSceneBmsStoredReplay.cs)保存 1,000,000 分回放后移走原谱。旧版从历史成绩和回放两个入口都抛出文件异常。修复后点开原分和详情，再放回文件、从同一条成绩进入回放，库内仍只有原来的记录。[离线导入](../../../osu.Game.Tests/Visual/Online/TestSceneReplayMissingBeatmap.cs)也核过没有网络查谱请求。复核见本机 `artifacts/maintenance-20261215/` 内的 `stored-replay-red.trx`、`stored-replay-details.trx` 和 `charts-core-verified.trx`。
+
+### 补算时谱面正被占用
+
+在临时曲库导入 mania 谱，独占打开其中一张，运行[启动补算](../../../osu.Game/Database/BackgroundDataStoreProcessor.cs)。原版把待补算的星数从 −1 改成 0，还把旧成绩记成永久处理失败。现在文件读取中断时，未算出的星数、音符数、成绩统计和总分版本都保留原状。排名单独升级时跳过仍需换算总分的旧成绩。文件释放后，下次正常运行即可继续。已经标记失败的历史成绩没有批量改动。
+
+[两组旧成绩](../../../osu.Game.Tests/Database/BackgroundDataStoreProcessorTests.cs)分别带有和缺少最大判定统计。解锁后两组都有有效星数、音符数和成绩统计，版本完成升级，原始分数 123456 保留。另测无需总分换算的成绩，排名更新到 X，分数保持 654321。缺少有效谱面内容的旧成绩仍按原约定记录失败。后台预读失败后首次选中已还原的谱面，也能重新读取。证据见本机 `artifacts/maintenance-20261215/` 的 `chart-score-lock-{red,restart}.trx` 与 `chart-first-selection-{red,fixed}.trx`。
+
 ### 重开曲库与文件占用
 
 关闭曲库再打开同一路径时，难度表仍持有上次的曲库实例。现在每个打开的曲库按路径共享管理器。测试中重新导入一张表，按原谱 MD5 可读取新等级 ★7。并发取得同一库同一路径的管理器仍只初始化一次。

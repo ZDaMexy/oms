@@ -30,8 +30,8 @@ namespace osu.Game.Beatmaps
         IBeatmapInfo BeatmapInfo { get; }
 
         /// <summary>
-        /// Whether the Beatmap has finished loading.
-        ///</summary>
+        /// Whether the beatmap has loaded successfully.
+        /// </summary>
         bool BeatmapLoaded { get; }
 
         /// <summary>
@@ -40,7 +40,8 @@ namespace osu.Game.Beatmaps
         bool TrackLoaded { get; }
 
         /// <summary>
-        /// Retrieves the <see cref="IBeatmap"/> which this <see cref="IWorkingBeatmap"/> represents.
+        /// Retrieves the decoded beatmap for optional display, or <see langword="null"/>
+        /// if the load was cancelled or failed.
         /// </summary>
         IBeatmap Beatmap { get; }
 
@@ -127,12 +128,12 @@ namespace osu.Game.Beatmaps
         Stream GetStream(string storagePath);
 
         /// <summary>
-        /// Beings loading the contents of this <see cref="IWorkingBeatmap"/> asynchronously.
+        /// Starts loading the selected beatmap, retrying an earlier failed prefetch.
         /// </summary>
         void BeginAsyncLoad();
 
         /// <summary>
-        /// Cancels the asynchronous loading of the contents of this <see cref="IWorkingBeatmap"/>.
+        /// Releases a pending or failed load on leaving a selection. Completed data can be reused.
         /// </summary>
         void CancelAsyncLoad();
 
