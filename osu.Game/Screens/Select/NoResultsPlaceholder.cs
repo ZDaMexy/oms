@@ -147,7 +147,7 @@ namespace osu.Game.Screens.Select
 
             textFlow.Clear();
 
-            if (filter?.ChartFilter != null)
+            if (filter?.IsChartLink == true)
             {
                 textFlow.AddParagraph(OmsSongSelectStrings.LinkedChartNotFound);
                 textFlow.NewLine();
@@ -234,7 +234,7 @@ namespace osu.Game.Screens.Select
                 return;
 
             bool bms = filter.Ruleset.ShortName == "bms";
-            if (bms ? game.BmsDownloadsEnabled : filter.Ruleset.ShortName == mania_ruleset_short_name && game.ManiaDownloadsEnabled)
+            if (bms ? game.BmsDownloadsEnabled : filter.Ruleset.ShortName == mania_ruleset_short_name && game.ManiaDownloadsEnabled && filter.ChartFilter == null)
             {
                 int? keys = filter.BmsPlayMode?.GetKeyCount();
                 addBulletPoint();

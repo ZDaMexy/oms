@@ -1,5 +1,11 @@
 # P1-I 变动日志
 
+## 2026-12-15 按原谱 MD5 找歌
+
+以前选歌框把完整 MD5 当成歌名，查不到时按回车还会开始上一首。现在可以用前 8 位缩小范围，粘贴完整 MD5 则只认对应原谱。[页面测试](../../../osu.Game.Tests/Visual/Navigation/TestSceneOmsWebsiteWiring.cs)复现了旧版误开歌，修复后核对了空列表回车、粘贴后立即确认及最终开歌。另核 BMS 下载后临时打开被 BPM 条件排除的同一张谱，按 Esc 回到原搜索。
+
+用官网公开谱包在隔离曲库试了两次。PMS 从 3 张里的 Another 49 找到 Hyper 46，mania 从 32 张里找到 `5843600`。各用大写前 8 位查找、清空、再粘贴完整 MD5。实际开歌与导入原谱一致。记录在本机 `artifacts/maintenance-20261215/import-local-md5-handoff-*.ndjson`，未经过真人窗口。
+
 ## 2026-12-15 从本地空结果查谱
 
 [选歌空结果](../../../osu.Game/Screens/Select/NoResultsPlaceholder.cs)现在可以清空搜索、取消星级筛选，或主动用当前关键词查谱。空库也可以直接设置外部谱库。下载后如果原筛选会挡住玩家指定的难度，点「在选歌中打开」会临时显示该谱包。

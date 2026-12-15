@@ -55,6 +55,38 @@ namespace osu.Game.Tests.NonVisual.Filtering
             Assert.That(matching.BeatmapItemsCount, Is.EqualTo(count));
         }
 
+        [TestCase("BF1C987A", true)]
+        [TestCase("bf1c987a7d0f511d5d5ad8deea7844a1 bpm<200", true)]
+        [TestCase("BF1C987A bpm>200", false)]
+        [TestCase("bf1c987", false)]
+        [TestCase("7d0f511d", false)]
+        public void TestFindChartByOriginalMd5(string query, bool matches)
+        {
+            var chart = bmsConvertBeatmap();
+            chart.MD5Hash = "bf1c987a7d0f511d5d5ad8deea7844a1";
+            chart.BPM = 172;
+            var criteria = new FilterCriteria();
+            FilterQueryParser.ApplyQueries(criteria, query);
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.EqualTo(matches));
+        }
+
+        [Test]
+        public void TestShortHashAlsoFindsTitlesAndOnlineIds()
+        {
+            var chart = nativeManiaBeatmap();
+            chart.MD5Hash = chart_md5;
+            chart.Metadata.Title = "Deadbeef";
+            chart.OnlineID = 12345678;
+            var criteria = new FilterCriteria { SearchText = chart_md5 };
+            criteria.SearchText = "deadbeef";
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.True);
+            criteria.SearchText = "12345678";
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.True);
+            chart.Metadata.Title = new string('e', 32);
+            criteria.SearchText = chart.Metadata.Title;
+            Assert.That(BeatmapCarouselFilterMatching.CheckCriteriaMatch(chart, criteria), Is.False);
+        }
+
         [Test]
         public void TestOmsBmsLinkUsesBothHashesWithinTheSelectedModeAndSet()
         {

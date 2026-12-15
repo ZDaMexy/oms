@@ -77,7 +77,8 @@ namespace osu.Game.Screens.Select
             bool match = true;
             if (criteria.SearchTerms.Length > 0)
             {
-                match = beatmap.Match(criteria.SearchTerms);
+                match = beatmap.Match(criteria.SearchTerms)
+                        || (criteria.SearchMd5 != null && beatmap.MD5Hash.StartsWith(criteria.SearchMd5, StringComparison.OrdinalIgnoreCase));
 
                 // if a match wasn't found via text matching of terms, do a second catch-all check matching against online IDs.
                 // this should be done after text matching so we can prioritise matching numbers in metadata.

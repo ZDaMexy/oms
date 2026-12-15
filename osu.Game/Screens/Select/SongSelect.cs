@@ -610,7 +610,7 @@ namespace osu.Game.Screens.Select
             if (!this.IsCurrentScreen())
                 return;
 
-            // A pasted link requests one specific chart. The preview and carousel can still refer
+            // A pasted link or full MD5 requests one specific chart. The preview and carousel can still refer
             // to the previous song while the search is pending or after it returned no results.
             if (FilterControl.ChartFilter is { } matchesChart && (IsFiltering || carousel.MatchedBeatmapsCount == 0 || !matchesChart(beatmap)))
                 return;

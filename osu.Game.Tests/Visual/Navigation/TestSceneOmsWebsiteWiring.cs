@@ -114,8 +114,9 @@ namespace osu.Game.Tests.Visual.Navigation
             AddAssert("no OMS request", () => requests.IsEmpty);
         }
 
-        [Test]
-        public void TestPastedChartLinkDoesNotPlayPreviousDifficulty()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TestPastedChartLinkDoesNotPlayPreviousDifficulty(bool useMd5)
         {
             SoloSongSelect select = null!;
             BeatmapInfo target = null!;
@@ -135,9 +136,9 @@ namespace osu.Game.Tests.Visual.Navigation
                 target = Game.Beatmap.Value.BeatmapSetInfo.Beatmaps.First(b => b.ID != Game.Beatmap.Value.BeatmapInfo.ID);
                 click(search());
             });
-            AddStep("paste missing chart URL", () =>
+            AddStep("paste missing chart", () =>
             {
-                ((NativePageTestGame)Game).TestClipboard.SetText(OmsWebsite.ChartBoard(OmsIrService.ServiceOrigin.AbsoluteUri, chart_md5, "mania")!);
+                ((NativePageTestGame)Game).TestClipboard.SetText(useMd5 ? chart_md5 : OmsWebsite.ChartBoard(OmsIrService.ServiceOrigin.AbsoluteUri, chart_md5, "mania")!);
                 InputManager.Keys(PlatformAction.Paste);
             });
             AddUntilStep("no matching difficulty", () => search().Current.Value.Contains(chart_md5, StringComparison.Ordinal)
@@ -150,7 +151,7 @@ namespace osu.Game.Tests.Visual.Navigation
             AddUntilStep("all difficulties visible", () => search().Current.Value == string.Empty && !select.IsFiltering && carousel().MatchedBeatmapsCount == 3);
             AddStep("replace link and immediately confirm", () =>
             {
-                search().Current.Value = OmsWebsite.Chart(OmsIrService.ServiceOrigin.AbsoluteUri, target)!;
+                search().Current.Value = useMd5 ? target.MD5Hash.ToUpperInvariant() : OmsWebsite.Chart(OmsIrService.ServiceOrigin.AbsoluteUri, target)!;
                 InputManager.Key(Key.Enter);
             });
             AddUntilStep("selected matching chart", () => !select.IsFiltering && carousel().MatchedBeatmapsCount == 1

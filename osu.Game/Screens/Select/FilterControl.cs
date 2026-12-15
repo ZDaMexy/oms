@@ -140,9 +140,15 @@ namespace osu.Game.Screens.Select
 
         internal Predicate<BeatmapInfo>? ChartFilter => currentCriteria.ChartFilter;
 
-        internal bool NeedsSetScope(BeatmapInfo beatmap) => currentCriteria.ChartFilter == null
-            && ((currentCriteria.IsManiaDifficultyTable && beatmap.Ruleset.ShortName == mania_ruleset_short_name)
-                || !BeatmapCarouselFilterMatching.CheckCriteriaMatch(beatmap, currentCriteria));
+        internal bool NeedsSetScope(BeatmapInfo beatmap)
+        {
+            // Pasted links stay within the local filters. A download for an exact MD5 must still match that chart.
+            if (currentCriteria.IsChartLink || ChartFilter?.Invoke(beatmap) == false)
+                return false;
+
+            return (currentCriteria.IsManiaDifficultyTable && beatmap.Ruleset.ShortName == mania_ruleset_short_name)
+                   || !BeatmapCarouselFilterMatching.CheckCriteriaMatch(beatmap, currentCriteria);
+        }
 
         private IDisposable? collectionsSubscription;
 
@@ -885,7 +891,7 @@ namespace osu.Game.Screens.Select
                             },
                             new OsuSpriteText
                             {
-                                Text = "粘贴 OMS 官网谱面链接，在当前模式查找已导入的难度。",
+                                Text = "粘贴 OMS 官网谱面链接或原谱 MD5。输入 MD5 前 8 位可缩小范围。",
                                 Font = OsuFont.Torus.With(size: 12f),
                                 Colour = colourProvider.Content2,
                             },

@@ -709,10 +709,11 @@ namespace osu.Game.Tests.Visual.Overlays
                 Game.ScreenStack.CurrentScreen is SoloSongSelect select && select.ScopedBeatmapSet.Value == null);
         }
 
-        [TestCase(true, false)]
-        [TestCase(false, false)]
-        [TestCase(false, true)]
-        public void TestOpenFromSettledSongSelect(bool switchRuleset, bool manualSelection)
+        [TestCase(true, false, false)]
+        [TestCase(false, false, false)]
+        [TestCase(false, true, false)]
+        [TestCase(false, false, true)]
+        public void TestOpenFromSettledSongSelect(bool switchRuleset, bool manualSelection, bool filteredHash)
         {
             BmsDownloadTask? task = null;
             Guid target = Guid.Empty;
@@ -741,7 +742,7 @@ namespace osu.Game.Tests.Visual.Overlays
                 var select = (SoloSongSelect)Game.ScreenStack.CurrentScreen;
                 if (!switchRuleset)
                 {
-                    ((ISongSelect)select).Search("OMS Download Test");
+                    ((ISongSelect)select).Search(filteredHash ? another_md5 + " bpm>250" : "OMS Download Test");
                     Assert.That(select.IsFiltering, Is.True);
                 }
                 Game.PresentDownloadedBmsBeatmap(target);
@@ -764,6 +765,15 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("settled global selection respects requested or manual chart", () => Game.Beatmap.Value.BeatmapInfo.ID, () => Is.EqualTo(manualSelection ? normal : target));
             AddAssert("carousel shows the same exact difficulty", () => ((SoloSongSelect)Game.ScreenStack.CurrentScreen).ChildrenOfType<BeatmapCarousel>().Single().CurrentBeatmap?.ID, () => Is.EqualTo(manualSelection ? normal : target));
             AddAssert("BMS ruleset selected", () => Game.Ruleset.Value.ShortName, () => Is.EqualTo("bms"));
+            if (filteredHash)
+            {
+                AddAssert("only the requested chart is visible", () => Game.ScreenStack.CurrentScreen is SoloSongSelect select
+                    && select.ChildrenOfType<BeatmapCarousel>().Single().MatchedBeatmapsCount == 1);
+                AddStep("return to original search", () => InputManager.Key(Key.Escape));
+                AddUntilStep("original BPM filter excludes this chart", () => Game.ScreenStack.CurrentScreen is SoloSongSelect select
+                    && !select.IsFiltering && select.ChildrenOfType<BeatmapCarousel>().Single().MatchedBeatmapsCount == 0
+                    && select.ChildrenOfType<FilterControl.SongSelectSearchTextBox>().Single().Current.Value == another_md5 + " bpm>250");
+            }
         }
 
         [Test]

@@ -97,7 +97,9 @@ namespace osu.Game.Screens.Select
         /// </summary>
         public int? SearchNumber { get; private set; }
 
+        internal string? SearchMd5 { get; private set; }
         internal Predicate<BeatmapInfo>? ChartFilter { get; private set; }
+        internal bool IsChartLink => ChartFilter != null && SearchMd5 == null;
 
         public string SearchText
         {
@@ -106,7 +108,13 @@ namespace osu.Game.Screens.Select
             {
                 searchText = value;
                 SearchNumber = null;
-                ChartFilter = OmsWebsite.ChartFilter(value.Trim());
+                string term = value.Trim();
+                SearchMd5 = term.Length is >= 8 and <= 32 && term.All(Uri.IsHexDigit) ? term : null;
+
+                // A complete hash identifies one original difficulty. Short prefixes can also be titles or online IDs.
+                ChartFilter = SearchMd5 is { Length: 32 } md5
+                    ? chart => string.Equals(chart.MD5Hash, md5, StringComparison.OrdinalIgnoreCase)
+                    : OmsWebsite.ChartFilter(term);
                 if (ChartFilter != null)
                 {
                     SearchTerms = Array.Empty<OptionalTextFilter>();
