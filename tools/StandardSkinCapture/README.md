@@ -65,11 +65,13 @@ BMS 支持 5/7/14K，mania 支持 5/6/7/8/14/16K；单舞台使用 `p1/p2`，14/
 
 `--chart failure-skip` 沿用相同真实 Hazard 失败路径，拍摄 300 毫秒后的源动画后，经测试宿主 `InputManager.PressKey(Key.Escape)` 按住 Esc，普通 FailOverlay 出现即松开；保留当前菜单按住确认设置，不直接调用退出、失败或呈现完成函数。外层测试时钟必须证明菜单比原三秒尾声至少提前 250 毫秒出现，chart clock、实际成绩和命中数始终不变，第一次 Esc 仍停留在 Player 的失败菜单。输出 `failure-skip-request.json`、`failure-skip-result.json`、源动画帧与普通失败菜单图。完成回执区分自然结束与 Esc 跳过；它不覆盖第二次退出、QuickExit、Retry 或实体设备验收。
 
-每局输出包身份及运行程序集 SHA256、选择与精确 publication、全部材料来源、选项/轨道几何/绑定/时钟声明，以及各专项所述的自然取景和真实状态。常规完成谱面局输出四张游玩图、普通 Results 与真实成绩；失败专项输出源失败尾声和普通 FailOverlay。最终均以 `completed.json` 和 `host-exit.json` 闭合。运行失败或缺少完成回执均返回非零；图片文件写出不等于目视验收。宿主使用真实渲染 API 取景，不使用 computer use。展示完整 framebuffer 时连同 ManualInputManager 一起移动，保持实际游戏的键盘输入父树；不能只移动 Game 后向原空输入树按 Esc。
+每局记录包和运行程序集的 SHA-256、实际选择、发布内容、材料来源、选项、轨道几何、绑定及各专项的状态。常规谱面会留下四张游玩图、全连尾声、普通 Results 和实际成绩，失败专项记录失败尾声和普通 FailOverlay。核对 `completed.json` 和 `host-exit.json`，仅有截图不能确认测试通过或目视验收。步骤失败时退出码为 1，标准错误和 `host-exit.json` 的 `failure` 都保留出错步骤与原因。
+
+宿主使用真实渲染 API 取景。展示完整 framebuffer 时连同 ManualInputManager 一起移动，保持实际游戏的键盘输入父树。只移动 Game 会使 Esc 仍投递到原先的空输入树。
 
 数值配置按实际数值核对，保留浮点档位归一化允许的舍入误差，不把`0.7`与其G17保存串不同误判为未应用。预览预期可见的读谱图还核对两条原生预览音符已有实际纹理、至少一条进入当前实际视口，并记录各音符可见纹理数与屏幕矩形；侧窗和原生音轨预览都不能只凭父对象active或phase变化证明可见。
 
-完整计分后还会确认真实 full combo 与保留的 `gameplay.complete` 事件，沿自然时钟等待至少 300 毫秒及实际已应用动画帧中可见的纹理片段，然后输出 `full-combo-outro.png`、对应游玩状态与 `full-combo-observation.json`。取景不 seek、不暂停时钟、不修改 alpha；采图后继续自然进入 Results。
+常规全连取景要求包提供 `gameplay.complete` 触发的录制动画，且全连至少 300 毫秒后仍有可见的纹理片段。沿自然时钟输出 `full-combo-outro.png`、游玩状态与 `full-combo-observation.json`，随后进入 Results。全程不跳转、不暂停、不改透明度。静线和 SimpleTou 未声明这段动画。检查它们的普通导入和演奏请走[作者包取景入口](../../doc_md/subline/P1-A/CHANGELOG.md#2026-12-15-作者示例与内置包)。
 
 `chart.json` 的 `rawWrapperObjects` 是转换前包装对象数，BMS 解码包装在此阶段为零；实际 Player 转换后的 `convertedHitObjects` 单独写入 `player-chart.json` 并要求大于零。该回执另记实际 Mods、曲目元数据、原生 BMS 长条模式及每条长条的模式；捕获要求原生模式符合请求、没有 NoFail，并在普通 Results 确认真正通过。异常日志保留异常链中键名明确的有限数值 `Data`，便于核对引擎给出的场景预算计数，不改变引擎限制。
 

@@ -107,6 +107,11 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
         [TestCaseSource(nameof(frameCases))]
         public void TestImportedOmniSongProgress(string frame)
         {
+            string? package = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_PACKAGE");
+            string? geometryPath = Environment.GetEnvironmentVariable("OMS_OMNI_PROGRESS_GEOMETRY");
+            if (string.IsNullOrWhiteSpace(package) || string.IsNullOrWhiteSpace(geometryPath))
+                Assert.Ignore("Set OMS_AUTHOR_SKIN_PACKAGE and OMS_OMNI_PROGRESS_GEOMETRY for the opt-in Omni check.");
+
             PlayCase[] contexts = playCases().ToArray();
             string? requestedContexts = Environment.GetEnvironmentVariable("OMS_OMNI_PROGRESS_CONTEXTS");
             if (!string.IsNullOrWhiteSpace(requestedContexts) && requestedContexts != "all")
@@ -121,11 +126,6 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
 
             AddStep("require private package and independent AFP geometry", () =>
             {
-                string? package = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_PACKAGE");
-                string? geometryPath = Environment.GetEnvironmentVariable("OMS_OMNI_PROGRESS_GEOMETRY");
-                if (string.IsNullOrWhiteSpace(package) || string.IsNullOrWhiteSpace(geometryPath))
-                    Assert.Ignore("Set OMS_AUTHOR_SKIN_PACKAGE and OMS_OMNI_PROGRESS_GEOMETRY for the opt-in Omni check.");
-
                 Assert.That(Path.GetPathRoot(Path.GetFullPath(package!)), Is.Not.EqualTo("D:\\").IgnoreCase,
                     "The source HDD is not an author-package input.");
                 Assert.That(Path.GetPathRoot(Path.GetFullPath(geometryPath!)), Is.Not.EqualTo("D:\\").IgnoreCase);

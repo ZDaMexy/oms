@@ -17,7 +17,7 @@
   <ItemGroup>
     <Compile Include="Program.cs;TestSceneStandardSkinCapture.cs;TestSceneStandardSkinCapture.LongNotes.cs;TestSceneStandardSkinCapture.AutoScratch.cs;TestSceneStandardSkinCapture.Reading.cs;TestSceneStandardSkinCapture.Failure.cs;TestSceneStandardSkinCapture.PersonalBest.cs;TestSceneStandardSkinCapture.Graph.cs;BgaCaptureWorkingBeatmap.cs" />
     <Compile Include="../../osu.Game/Tests/VisualTestRunner.cs" Link="ExactVisualTestRunner.cs" />
-    <Reference Include="osu.Framework;osu.Game;osu.Game.Rulesets.Bms;osu.Game.Rulesets.Mania;oms.Input;osuTK;Realm;nunit.framework;SixLabors.ImageSharp;Newtonsoft.Json;JetBrains.Annotations">
+    <Reference Include="osu.Framework;osu.Game;osu.Game.Rulesets.Bms;osu.Game.Rulesets.Mania;oms.Input;osuTK;Realm;nunit.framework;SixLabors.ImageSharp;Newtonsoft.Json;JetBrains.Annotations;SQLitePCLRaw.core;SQLitePCLRaw.batteries_v2;SQLitePCLRaw.provider.e_sqlite3">
       <HintPath>$(CaptureRuntimeDirectory)/%(Identity).dll</HintPath>
       <Private>true</Private>
     </Reference>

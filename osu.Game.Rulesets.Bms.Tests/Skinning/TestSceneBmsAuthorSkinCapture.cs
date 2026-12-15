@@ -4,14 +4,12 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Configuration;
 using osu.Framework.Graphics;
-using osu.Framework.Graphics.Containers;
 using osu.Framework.Platform;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
@@ -80,6 +78,9 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
         [Test]
         public void CaptureImportedAuthorPackageThroughCompletePlayer()
         {
+            if (host is HeadlessGameHost)
+                Assert.Ignore("Pixel evidence requires the isolated desktop --exact-test runner.");
+
             bool captureBurst = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_HIT_PHASE") == "1";
             bool captureFullCombo = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_FULLCOMBO") == "1";
             bool captureNoteGeometry = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_NOTE_GEOMETRY") == "1";
@@ -99,9 +100,6 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 ? [.. frameList.Split(',').Select(int.Parse)] : [32, 60, 90, 120, 145];
             AddStep("resolve the requested skin in an isolated desktop", () =>
             {
-                if (host is HeadlessGameHost)
-                    Assert.Ignore("Pixel evidence requires the isolated desktop --exact-test runner.");
-
                 string? output = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_DIRECTORY");
                 if (string.IsNullOrEmpty(output))
                     Assert.Ignore("Set OMS_AUTHOR_SKIN_CAPTURE_DIRECTORY to run this opt-in capture.");
@@ -300,20 +298,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                         "Frame information must not be inherited and redrawn inside stages, groups or lanes.");
                 }
 
-                OsuGameBase? outer = null;
-                for (Drawable? ancestor = Parent; ancestor != null; ancestor = ancestor.Parent)
-                    if (ancestor is OsuGameBase candidate) { outer = candidate; break; }
-                Assert.That(outer, Is.Not.Null);
-                var content = (Container<Drawable>)typeof(OsuGameBase)
-                    .GetProperty("Content", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)!.GetValue(outer)!;
-                AlwaysPresent = true;
-                Remove(Game, false);
-                foreach (Drawable chrome in content.Children)
-                {
-                    chrome.Alpha = 0;
-                    chrome.AlwaysPresent = true;
-                }
-                content.Add(Game);
+                var content = ExactVisualTestGame.ExposeGameFramebuffer(this, InputManager);
                 content.Add(new HitPhaseProbe(() =>
                 {
                     if (captureStartOptions)

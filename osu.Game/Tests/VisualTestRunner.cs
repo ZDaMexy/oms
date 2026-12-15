@@ -10,8 +10,12 @@ using System.IO;
 using System.Reflection;
 using System.Threading;
 using osu.Framework.Allocation;
+using osu.Framework.Development;
 using osu.Framework.Extensions;
+using osu.Framework.Graphics;
+using osu.Framework.Graphics.Containers;
 using osu.Framework.Testing;
+using osu.Framework.Testing.Input;
 using osu.Game.IO;
 #endif
 
@@ -42,16 +46,12 @@ namespace osu.Game.Tests
         internal const string EXACT_TEST_ARGUMENT = "--exact-test";
         internal const string EXACT_HOST_STORAGE_PREFIX = "oms-exact-visual-test-host-";
 
-        internal const int EXIT_SUCCESS = 0;
-        internal const int EXIT_FAILURE = 1;
-        internal const int EXIT_ABORTED = 3;
-
         private static int runExecutableTestProject(string[] args)
         {
             if (!TryParseExactTestArguments(args, out string? initialTestName, out string? argumentError))
             {
                 Console.Error.WriteLine(argumentError);
-                return EXIT_FAILURE;
+                return ExactVisualTestGame.EXIT_FAILURE;
             }
 
             // Keep the pre-existing TestBrowser launch behaviour for IDE-supplied or otherwise unknown arguments.
@@ -64,7 +64,7 @@ namespace osu.Game.Tests
             if (File.Exists(startupFrameworkConfig))
             {
                 Console.Error.WriteLine($"Exact visual tests refuse startup-directory framework storage: {startupFrameworkConfig}");
-                return EXIT_FAILURE;
+                return ExactVisualTestGame.EXIT_FAILURE;
             }
 
             Type? initialTest = Assembly.GetEntryAssembly()?.GetType(initialTestName, throwOnError: false, ignoreCase: false);
@@ -72,7 +72,7 @@ namespace osu.Game.Tests
             if (!isRunnableExactTest(initialTest))
             {
                 Console.Error.WriteLine($"Runnable visual test scene was not found in the entry assembly: {initialTestName}");
-                return EXIT_FAILURE;
+                return ExactVisualTestGame.EXIT_FAILURE;
             }
 
             // Neither storage name is caller-controlled. This prevents exact mode from ever resolving to a product
@@ -83,25 +83,17 @@ namespace osu.Game.Tests
             if (!TryResolveExactHostStoragePath(applicationDataRoot, hostStorageName, out string? hostStoragePath))
             {
                 Console.Error.WriteLine("Exact visual test host storage did not resolve to a unique direct ApplicationData child.");
-                return EXIT_FAILURE;
+                return ExactVisualTestGame.EXIT_FAILURE;
             }
 
-            int result = EXIT_FAILURE;
-            bool cleanupSucceeded = true;
-
+            int result = ExactVisualTestGame.EXIT_FAILURE;
             try
             {
-                try
-                {
-                    using DesktopGameHost host = Host.GetSuitableDesktopHost(hostStorageName);
-                    var exactGame = new ExactVisualTestGame(initialTest!);
-                    host.Run(exactGame);
-                    result = exactGame.ExitCode;
-                }
-                catch (Exception exception)
-                {
-                    Console.Error.WriteLine($"Exact visual test failed before a controlled exit: {exception}");
-                }
+                result = ExactVisualTestGame.RunIsolated(initialTest!, hostStorageName).ExitCode;
+            }
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine($"Exact visual test failed before a controlled exit: {exception}");
             }
             finally
             {
@@ -111,12 +103,12 @@ namespace osu.Game.Tests
                 }
                 catch (Exception exception)
                 {
-                    cleanupSucceeded = false;
+                    result = ExactVisualTestGame.EXIT_FAILURE;
                     Console.Error.WriteLine($"Exact visual test host storage cleanup failed: {exception}");
                 }
             }
 
-            return cleanupSucceeded ? result : EXIT_FAILURE;
+            return result;
         }
 
         internal static bool TryParseExactTestArguments(string[] args, out string? testName, out string? error)
@@ -259,28 +251,61 @@ namespace osu.Game.Tests
     /// </summary>
     internal partial class ExactVisualTestGame : OsuGameBase
     {
+        internal const int EXIT_FAILURE = 1;
+
         private const double success_dwell_time = 3000;
         private const int exit_success = 0;
-        private const int exit_failure = 1;
         private const int exit_aborted = 3;
         private static readonly TimeSpan watchdog_timeout = TimeSpan.FromMinutes(2);
 
         private readonly Type initialTest;
-        private readonly string isolatedStorageName = $"oms-exact-visual-test-data-{Guid.NewGuid():N}";
 
         [Cached]
         private readonly ExactVisualTestIsolation exactIsolation = new ExactVisualTestIsolation();
 
         private TemporaryNativeStorage? isolatedStorage;
+        private ExactAutomatedTestBrowser? browser;
         private Timer? watchdog;
         private int finishSignalled;
         private int exitCode = exit_aborted;
+        private string? failure;
 
-        public int ExitCode => Volatile.Read(ref exitCode);
-
-        public ExactVisualTestGame(Type initialTest)
+        private ExactVisualTestGame(Type initialTest)
         {
             this.initialTest = initialTest;
+        }
+
+        internal static Container<Drawable> ExposeGameFramebuffer(TestScene scene, ManualInputManager input)
+        {
+            var content = scene.FindClosestParent<ExactVisualTestGame>()!.Content;
+            scene.AlwaysPresent = true;
+
+            // Move the manual input owner with the game, keeping both input delivery and scene teardown intact.
+            ((Container<Drawable>)input.Parent!).Remove(input, false);
+            foreach (Drawable chrome in content.Children)
+            {
+                chrome.Alpha = 0;
+                chrome.AlwaysPresent = true;
+            }
+
+            content.Add(input);
+            return content;
+        }
+
+        public static (int ExitCode, string? Failure) RunIsolated(Type initialTest, string hostStorageName, HostOptions? options = null)
+        {
+            var game = new ExactVisualTestGame(initialTest);
+            try
+            {
+                using DesktopGameHost host = Framework.Host.GetSuitableDesktopHost(hostStorageName, options);
+                host.Run(game);
+                return (Volatile.Read(ref game.exitCode), game.failure);
+            }
+            finally
+            {
+                // The host saves framework.ini and input.json after disposing the game.
+                game.isolatedStorage?.Dispose();
+            }
         }
 
         protected override void LoadComplete()
@@ -295,7 +320,7 @@ namespace osu.Game.Tests
 
             try
             {
-                Add(new ExactAutomatedTestBrowser(initialTest, () => signalFinished(exit_success), reportFailure));
+                Add(browser = new ExactAutomatedTestBrowser(initialTest, () => signalFinished(exit_success), reportFailure));
             }
             catch (Exception exception)
             {
@@ -305,7 +330,7 @@ namespace osu.Game.Tests
 
         protected override Storage CreateStorage(GameHost host, Storage defaultStorage)
         {
-            isolatedStorage = new TemporaryNativeStorage(isolatedStorageName, host);
+            isolatedStorage = new TemporaryNativeStorage($"oms-exact-visual-test-data-{Guid.NewGuid():N}", host);
             return new OsuStorage(host, isolatedStorage);
         }
 
@@ -325,33 +350,42 @@ namespace osu.Game.Tests
             }
 
             base.Dispose(isDisposing);
-
-            if (isDisposing)
-            {
-                isolatedStorage?.Dispose();
-                isolatedStorage = null;
-            }
         }
 
         private void reportFailure(Exception exception, string context)
-        {
-            // The exact runner removes its isolated log directory when it exits.
-            Console.Error.WriteLine($"{context}{Environment.NewLine}{exception}");
-            signalFinished(exit_failure);
-        }
+            => signalFinished(EXIT_FAILURE, $"{context}{Environment.NewLine}{exception}");
 
-        private void signalFinished(int requestedExitCode)
+        private void signalFinished(int requestedExitCode, string? error = null)
         {
             if (Interlocked.CompareExchange(ref finishSignalled, 1, 0) != 0)
                 return;
+
+            failure = error;
+            if (error != null)
+                Console.Error.WriteLine(error);
 
             Volatile.Write(ref exitCode, requestedExitCode);
             watchdog?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
             if (requestedExitCode == exit_success)
-                Scheduler.AddDelayed(Host.Exit, success_dwell_time);
+                Scheduler.AddDelayed(exit, success_dwell_time);
             else
+                exit();
+        }
+
+        private void exit()
+        {
+            try
+            {
+                // TestBrowser may dispose the scene before its nested game, leaving its Realm locked.
+                // The watchdog runs off the update thread and cannot mutate the drawable tree.
+                if (ThreadSafety.IsUpdateThread)
+                    browser?.CurrentTest?.RemoveAll(child => child is OsuGameBase, true);
+            }
+            finally
+            {
                 Host.Exit();
+            }
         }
     }
 

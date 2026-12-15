@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -63,6 +62,9 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
         [Test]
         public void CaptureCanonicalSimplePlayer()
         {
+            if (host is HeadlessGameHost)
+                Assert.Ignore("Pixel evidence requires the isolated desktop --exact-test runner.");
+
             Player player = null!;
             string mode = Environment.GetEnvironmentVariable("OMS_SIMPLE_CAPTURE_MODE") ?? "bms7";
             string presentation = Environment.GetEnvironmentVariable("OMS_SIMPLE_CAPTURE_SIDE") ?? "p1";
@@ -72,11 +74,6 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             var ruleset = isBms ? (Rulesets.Ruleset)new BmsRuleset() : new ManiaRuleset();
             Live<SkinInfo>? importedSkin = null;
             Task<bool>? selection = null;
-            AddStep("require a real desktop renderer", () =>
-            {
-                if (host is HeadlessGameHost)
-                    Assert.Ignore("Pixel evidence requires the isolated desktop --exact-test runner.");
-            });
             AddStep("select a skin and a repeatable chart", () =>
             {
                 var framework = Game.Dependencies.Get<FrameworkConfigManager>();
@@ -174,25 +171,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                 }
 
                 // The test's automation remains alive while the actual game renders at the full viewport.
-                OsuGameBase? outer = null;
-                for (Drawable? ancestor = Parent; ancestor != null; ancestor = ancestor.Parent)
-                {
-                    if (ancestor is not OsuGameBase game)
-                        continue;
-                    outer = game;
-                    break;
-                }
-                Assert.That(outer, Is.Not.Null);
-                var content = (Container<Drawable>)typeof(OsuGameBase)
-                    .GetProperty("Content", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)!.GetValue(outer)!;
-                AlwaysPresent = true;
-                Remove(Game, false);
-                foreach (Drawable chrome in content.Children)
-                {
-                    chrome.Alpha = 0;
-                    chrome.AlwaysPresent = true;
-                }
-                content.Add(Game);
+                ExactVisualTestGame.ExposeGameFramebuffer(this, InputManager);
                 Game.GlobalCursorDisplay.ShowCursor = false;
                 Game.Notifications.Hide();
             });

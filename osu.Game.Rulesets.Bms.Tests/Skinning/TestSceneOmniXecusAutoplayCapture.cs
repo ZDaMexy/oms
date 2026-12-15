@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -270,24 +269,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
 
         private void hideTestChrome()
         {
-            OsuGameBase? outer = null;
-            for (Drawable? ancestor = Parent; ancestor != null; ancestor = ancestor.Parent)
-                if (ancestor is OsuGameBase candidate)
-                {
-                    outer = candidate;
-                    break;
-                }
-            Assert.That(outer, Is.Not.Null);
-            var content = (Container<Drawable>)typeof(OsuGameBase)
-                .GetProperty("Content", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)!.GetValue(outer)!;
-            AlwaysPresent = true;
-            Remove(Game, false);
-            foreach (Drawable chrome in content.Children)
-            {
-                chrome.Alpha = 0;
-                chrome.AlwaysPresent = true;
-            }
-            content.Add(Game);
+            ExactVisualTestGame.ExposeGameFramebuffer(this, InputManager);
             Game.Notifications.Hide();
             InputManager.MoveMouseTo(player.ScreenSpaceDrawQuad.Centre);
         }

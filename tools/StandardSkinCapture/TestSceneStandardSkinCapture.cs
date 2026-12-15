@@ -303,7 +303,8 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
                 }).ToArray(),
                 tracks = runtime.PreparedScene.Program.Tracks.Select(track => new { track.Id, target = track.TargetNodeId, clock = track.ClockSource.ToString(), property = track.Property.ToString() }).ToArray(),
             });
-            ExposeGameFramebuffer();
+            ExactVisualTestGame.ExposeGameFramebuffer(this, InputManager);
+            Game.Notifications.Hide();
             StartGraphObservations();
             if (IsAutoScratchCase)
                 RecordAutoScratchPublication();
@@ -379,7 +380,7 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
                 if (IsAutoScratchCase && !score.IsFullCombo)
                     return true;
                 Assert.That(ReferenceEquals(Game.ScreenStack.CurrentScreen, player), Is.True,
-                    "Player exited before a naturally visible full-combo outro could be captured.");
+                    "Player exited before capture. Standard requires a visible gameplay.complete recorded animation at least 300 ms after full combo.");
                 GameplaySkinCompletionStateSnapshot? completion = ReadState().Completion;
                 return completion.HasValue && completion.Value.IsFullCombo
                        && ReadProperty<double>(events, "AuthoritativeGameplayTime") - completion.Value.AppliedTime >= 300
@@ -473,24 +474,6 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
             });
             RestoreHostActivity();
         });
-    }
-
-    private void ExposeGameFramebuffer()
-    {
-        OsuGameBase? outer = null;
-        for (Drawable? ancestor = Parent; ancestor != null; ancestor = ancestor.Parent)
-            if (ancestor is OsuGameBase game) { outer = game; break; }
-        Assert.That(outer, Is.Not.Null);
-        var content = (Container<Drawable>)typeof(OsuGameBase).GetProperty("Content", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)!.GetValue(outer)!;
-        AlwaysPresent = true;
-        // Keep the actual game beneath the manual input owner when exposing the
-        // framebuffer. Moving Game alone leaves keyboard input in an empty test tree.
-        var inputParent = (Container<Drawable>)InputManager.Parent!;
-        Assert.That(Game.IsAlive, Is.True);
-        inputParent.Remove(InputManager, false);
-        foreach (Drawable chrome in content.Children) { chrome.Alpha = 0; chrome.AlwaysPresent = true; }
-        content.Add(InputManager);
-        Game.Notifications.Hide();
     }
 
     private GameplaySkinEventStateSnapshot ReadState()

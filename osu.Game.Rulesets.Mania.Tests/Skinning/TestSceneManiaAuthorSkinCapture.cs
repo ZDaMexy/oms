@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -80,12 +79,13 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
         [Test]
         public void CaptureImportedManiaPackageThroughCompletePlayer()
         {
+            if (host is HeadlessGameHost)
+                Assert.Ignore("Pixel evidence requires the isolated desktop --exact-test runner.");
+
             bool captureStartOptions = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_START_OPTIONS") == "1";
             bool verifyKeyFlash = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_KEY_FLASH") == "1";
             AddStep("resolve the requested skin in disposable desktop storage", () =>
             {
-                if (host is HeadlessGameHost)
-                    Assert.Ignore("Opt-in desktop pixel evidence.");
                 string? directory = Environment.GetEnvironmentVariable("OMS_AUTHOR_SKIN_CAPTURE_DIRECTORY");
                 if (string.IsNullOrEmpty(directory))
                     Assert.Ignore("Set OMS_AUTHOR_SKIN_CAPTURE_DIRECTORY.");
@@ -410,15 +410,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
                     judgement = owner.CurrentPublication.Snapshot.GetSurface(ManiaGameplaySkinLayout.JUDGEMENT_SURFACE).Rect,
                     lanes = owner.CurrentPublication.Snapshot.LanesInLogicalOrder.Select(lane => new { id = lane.TopologyEntry.Identity.Id.Value, lane.Rect }),
                 }));
-                OsuGameBase? outer = null;
-                for (Drawable? ancestor = Parent; ancestor != null; ancestor = ancestor.Parent)
-                    if (ancestor is OsuGameBase game) { outer = game; break; }
-                Assert.That(outer, Is.Not.Null);
-                var content = (Container<Drawable>)typeof(OsuGameBase).GetProperty("Content", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)!.GetValue(outer)!;
-                AlwaysPresent = true;
-                Remove(Game, false);
-                foreach (Drawable chrome in content.Children) { chrome.Alpha = 0; chrome.AlwaysPresent = true; }
-                content.Add(Game);
+                var content = ExactVisualTestGame.ExposeGameFramebuffer(this, InputManager);
                 if (captureStartOptions)
                     content.Add(new LiveHitExplosionProbe(recordLiveHitExplosionRgb) { AlwaysPresent = true });
                 if (AuthorSkinCaptureSource.UsesInstalledPackage)

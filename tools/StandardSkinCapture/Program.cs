@@ -12,7 +12,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using osu.Framework;
 using osu.Framework.Logging;
-using osu.Framework.Platform;
 using osu.Game;
 using osu.Game.Tests;
 
@@ -82,11 +81,8 @@ internal static class Program
             Logger.NewEntry += writeLog;
             try
             {
-                using var game = new ExactVisualTestGame(typeof(TestSceneStandardSkinCapture));
-                using DesktopGameHost host = Host.GetSuitableDesktopHost("oms-standard-skin-capture-" + Guid.NewGuid().ToString("N"),
+                (exitCode, failure) = ExactVisualTestGame.RunIsolated(typeof(TestSceneStandardSkinCapture), "oms-standard-skin-capture-" + Guid.NewGuid().ToString("N"),
                     new HostOptions { PortableInstallation = true, FriendlyGameName = OsuGameBase.GAME_NAME });
-                host.Run(game);
-                exitCode = game.ExitCode;
                 if (exitCode == 0 && !File.Exists(Path.Combine(settings.Output, "completed.json")))
                     throw new InvalidOperationException("The runner exited without the complete native scenario receipt.");
                 settings.VerifyPackage();

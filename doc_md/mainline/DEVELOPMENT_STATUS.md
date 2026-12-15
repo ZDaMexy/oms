@@ -51,9 +51,9 @@ VS Code 非调试启动曾进入 Autoplay。完整谱库、旧待交与 IR 账�
 
 12 月 15 日 Windows 开发版修正了[输入测量](../subline/P1-B/CHANGELOG.md#2026-12-15-输入稳态测量)、[视频库加载](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)和[曲库重开后的难度表写回](../subline/P1-H/CHANGELOG.md#重开曲库与文件占用)。12 月 11 日的发行候选仍含旧视频库。
 
-最新桌面 Release 和 Debug 构建均为 0 警告、0 错误。Release 全量测试 BMS 3,419 项通过、19 项跳过，mania 1,039 项通过、2 项跳过，均无失败。DirectInput 模拟轴轮询 6,000 次，按下和释放各 6,000 次，测得 0 字节。记录取 `artifacts/maintenance-20261215/render-{bms,mania}.trx`。
+最新桌面 Release 和 Debug 构建均为 0 警告、0 错误。Release 全量测试 BMS 3,419 项通过、19 项跳过，mania 1,039 项通过、2 项跳过，均无失败。DirectInput 模拟轴轮询 6,000 次，按下和释放各 6,000 次，测得 0 字节。记录取 `artifacts/maintenance-20261215/isolated-{bms,mania}.trx`。
 
-21 项跳过中有 4 项已从[独立桌面入口](../subline/P1-A/CHANGELOG.md#2026-12-15-桌面键盘与内置皮肤取景)另验。余下 15 项需要已验证的备份根与 C6 候选，2 项需要指定的 Omni 包、几何参照或 Xecus 谱面。
+21 项跳过中，4 项已从[独立桌面入口](../subline/P1-A/CHANGELOG.md#2026-12-15-取景工具与临时存储)另验。15 项要求核准的真实资料备份，其中 6 项还要 C6 候选。另 2 项需要指定的 Omni 包和几何参照或 Xecus 谱面。
 
 12 月 12 日的[客户端修正](CHANGELOG.md#2026-12-12-客户端操作与开销)含 7K 玩法切换、难度表重试和[本人查榜](../../../oms-server/oms_client_bridge_md/doc_md/other/oms-history-board-snapshot-20261212.md)。
 
