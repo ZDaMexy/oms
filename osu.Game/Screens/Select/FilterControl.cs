@@ -140,6 +140,10 @@ namespace osu.Game.Screens.Select
 
         internal Predicate<BeatmapInfo>? ChartFilter => currentCriteria.ChartFilter;
 
+        internal bool NeedsSetScope(BeatmapInfo beatmap) => currentCriteria.ChartFilter == null
+            && ((currentCriteria.IsManiaDifficultyTable && beatmap.Ruleset.ShortName == mania_ruleset_short_name)
+                || !BeatmapCarouselFilterMatching.CheckCriteriaMatch(beatmap, currentCriteria));
+
         private IDisposable? collectionsSubscription;
 
         [BackgroundDependencyLoader]
@@ -424,6 +428,16 @@ namespace osu.Game.Screens.Select
                 LocalUserId = isValidUser ? localUser.Value.Id : null,
                 LocalUserUsername = isValidUser ? localUser.Value.Username : null,
             };
+
+            // Opening a native mania package temporarily shows its difficulties even in a
+            // converts-only view. The dropdown and saved settings remain unchanged.
+            if (criteria.SelectedBeatmapSet is { } set && set.Beatmaps.All(b => b.Ruleset.ShortName == mania_ruleset_short_name))
+            {
+                if (criteria.IsManiaDifficultyTable)
+                    criteria.Group = GroupMode.None;
+                if (criteria.ConvertedBeatmaps == ConvertedBeatmapsDisplay.ConvertedOnly)
+                    criteria.ConvertedBeatmaps = ConvertedBeatmapsDisplay.Shown;
+            }
 
             string effectiveQuery = query;
 

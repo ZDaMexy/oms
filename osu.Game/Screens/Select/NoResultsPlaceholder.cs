@@ -12,10 +12,9 @@ using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Localisation;
-using osu.Game.Online.Chat;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Settings.Sections.Maintenance;
-using osu.Game.Screens.Select.Filter;
+using osu.Game.Rulesets;
 using osuTK;
 
 namespace osu.Game.Screens.Select
@@ -45,7 +44,7 @@ namespace osu.Game.Screens.Select
         private OsuConfigManager config { get; set; } = null!;
 
         [Resolved]
-        private OsuGameBase? game { get; set; }
+        private OsuGame? game { get; set; }
 
         protected override bool StartHidden => true;
 
@@ -172,10 +171,14 @@ namespace osu.Game.Screens.Select
                     return;
                 }
 
-                addBulletPoint();
-                textFlow.AddText("Consider running the \"");
-                textFlow.AddLink(FirstRunSetupOverlayStrings.FirstRunSetupTitle, () => firstRunSetupOverlay?.Show());
-                textFlow.AddText("\" to download or import some beatmaps!");
+                if (settings != null)
+                    textFlow.AddLink(FirstRunSetupBeatmapOmsStrings.UseLibrary, settings.ShowAtControl<ExternalLibrarySettings>);
+
+                if (firstRunSetupOverlay != null)
+                {
+                    addBulletPoint();
+                    textFlow.AddLink(FirstRunSetupOverlayStrings.FirstRunSetupTitle, firstRunSetupOverlay.Show);
+                }
             }
             else
             {
@@ -184,8 +187,7 @@ namespace osu.Game.Screens.Select
 
                 // The mania difficulty-table grouping shows only BMS converts, so an empty result has a dedicated cause:
                 // either converts are hidden (offer to enable them), or there simply are none to index.
-                bool maniaDifficultyTableGrouping = filter?.Group == GroupMode.DifficultyTable
-                                                    && string.Equals(filter?.Ruleset?.ShortName, mania_ruleset_short_name, StringComparison.Ordinal);
+                bool maniaDifficultyTableGrouping = filter?.IsManiaDifficultyTable == true;
 
                 if (maniaDifficultyTableGrouping)
                 {
@@ -203,32 +205,15 @@ namespace osu.Game.Screens.Select
                     }
                 }
 
-                if (!string.IsNullOrEmpty(filter?.SearchText))
-                {
-                    addBulletPoint();
-                    textFlow.AddText("Try ");
-                    textFlow.AddLink("clearing", () =>
-                    {
-                        RequestClearFilterText?.Invoke();
-                    });
-
-                    textFlow.AddText(" your current search criteria.");
-                }
-
                 if (filter?.UserStarDifficulty.HasFilter == true)
                 {
                     addBulletPoint();
-                    textFlow.AddText("Try ");
-                    textFlow.AddLink("removing", () =>
+                    string upperStar = filter.UserStarDifficulty.Max?.ToString("N1") ?? "∞";
+                    textFlow.AddLink(OmsSongSelectStrings.ResetStars(filter.UserStarDifficulty.Min ?? 0, upperStar), () =>
                     {
                         config.SetValue(OsuSetting.DisplayStarsMinimum, 0.0);
                         config.SetValue(OsuSetting.DisplayStarsMaximum, 10.1);
                     });
-
-                    string lowerStar = $"{filter.UserStarDifficulty.Min ?? 0:N1}";
-                    string upperStar = filter.UserStarDifficulty.Max == null ? "∞" : $"{filter.UserStarDifficulty.Max:N1}";
-
-                    textFlow.AddText($" the {lowerStar} - {upperStar} star difficulty filter.");
                 }
 
                 if (!maniaDifficultyTableGrouping && filter is { Ruleset.ShortName: mania_ruleset_short_name, ConvertedBeatmaps: not ConvertedBeatmapsDisplay.Shown })
@@ -238,14 +223,24 @@ namespace osu.Game.Screens.Select
                 }
             }
 
-            if ((game?.OnlineFeaturesEnabled ?? true) && !string.IsNullOrEmpty(filter?.SearchText))
+            string query = filter?.SearchText.Trim() ?? string.Empty;
+            if (query.Length > 0)
             {
                 addBulletPoint();
-                textFlow.AddText("Try ");
-                textFlow.AddLink("searching online", LinkAction.SearchBeatmapSet, filter.SearchText);
-                textFlow.AddText($" for \"{filter.SearchText}\".");
+                textFlow.AddLink(OmsSongSelectStrings.ClearSearch, () => RequestClearFilterText?.Invoke());
             }
-            // TODO: add clickable link to reset criteria.
+
+            if (game == null || filter?.Ruleset == null || (Uri.TryCreate(query, UriKind.Absolute, out var uri) && (uri.IsFile || uri.Host.Length > 0)))
+                return;
+
+            bool bms = filter.Ruleset.ShortName == "bms";
+            if (bms ? game.BmsDownloadsEnabled : filter.Ruleset.ShortName == mania_ruleset_short_name && game.ManiaDownloadsEnabled)
+            {
+                int? keys = filter.BmsPlayMode?.GetKeyCount();
+                addBulletPoint();
+                textFlow.AddLink(query.Length == 0 ? OmsSongSelectStrings.BrowseOnline : OmsSongSelectStrings.SearchOnline,
+                    () => game.ShowOmsChartDownload(query, bms, keys), query);
+            }
         }
 
         private void addBulletPoint()

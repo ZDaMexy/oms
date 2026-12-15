@@ -118,6 +118,31 @@ namespace osu.Game.Localisation
         /// </summary>
         public static LocalisableString LibraryUnavailable => new TranslatableString(getKey(@"library_unavailable"), @"No songs are available. Restore the original folders or add the external library again, then run a full scan.");
 
+        /// <summary>
+        /// "{0:#,0} found"
+        /// </summary>
+        public static LocalisableString MatchCount(int count) => new TranslatableString(getKey("match_count"), "{0:#,0} found", count);
+
+        /// <summary>
+        /// "Clear search"
+        /// </summary>
+        public static LocalisableString ClearSearch => new TranslatableString(getKey("clear_search"), "Clear search");
+
+        /// <summary>
+        /// "Remove the {0:N1}–{1} star filter"
+        /// </summary>
+        public static LocalisableString ResetStars(double min, string max) => new TranslatableString(getKey("reset_stars"), "Remove the {0:N1}–{1} star filter", min, max);
+
+        /// <summary>
+        /// "Browse charts online"
+        /// </summary>
+        public static LocalisableString BrowseOnline => new TranslatableString(getKey("browse_online"), "Browse charts online");
+
+        /// <summary>
+        /// "Search online with these keywords"
+        /// </summary>
+        public static LocalisableString SearchOnline => new TranslatableString(getKey("search_online"), "Search online with these keywords");
+
         private static string getKey(string key) => $@"{prefix}:{key}";
     }
 }

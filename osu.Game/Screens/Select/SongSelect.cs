@@ -1024,9 +1024,7 @@ namespace osu.Game.Screens.Select
 
             updateNoResultsPlaceholder();
 
-            // Intentionally not localised until we have proper support for this (see https://github.com/ppy/osu-framework/pull/4918
-            // but also in this case we want support for formatting a number within a string).
-            FilterControl.StatusText = count != 1 ? $"{count:#,0} matches" : $"{count:#,0} match";
+            FilterControl.StatusText = OmsSongSelectStrings.MatchCount(count);
 
             // If there's already a selection update in progress, let's not interrupt it.
             // Interrupting could cause the debounce interval to be reduced.
@@ -1333,6 +1331,17 @@ namespace osu.Game.Screens.Select
                 Beatmap.Value = workingBeatmap;
 
                 Logger.Log($"Completing {nameof(IHandlePresentBeatmap.PresentBeatmap)} with beatmap {workingBeatmap} (maintaining ruleset)");
+            }
+
+            // From the main menu the search controls bind the saved filters later in this frame.
+            // Temporarily show the opened set if they exclude the chart, preserving the search for Back.
+            if (this is SoloSongSelect)
+            {
+                ScheduleAfterChildren(() =>
+                {
+                    if (Beatmap.Value.BeatmapInfo.Equals(beatmapInfo) && FilterControl.NeedsSetScope(beatmapInfo))
+                        ScopeToBeatmapSet(workingBeatmap.BeatmapSetInfo);
+                });
             }
 
             // A ruleset change may have queued filtering without starting it yet, so the current items can still belong to the old ruleset.

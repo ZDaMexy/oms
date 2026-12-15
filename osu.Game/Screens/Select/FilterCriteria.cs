@@ -19,6 +19,7 @@ namespace osu.Game.Screens.Select
     public class FilterCriteria
     {
         public GroupMode Group;
+        internal bool IsManiaDifficultyTable => Group == GroupMode.DifficultyTable && Ruleset?.ShortName == "mania";
         public SortMode Sort;
 
         /// <summary>

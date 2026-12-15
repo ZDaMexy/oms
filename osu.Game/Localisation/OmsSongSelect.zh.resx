@@ -23,4 +23,9 @@
   <data name="linked_chart_not_found" xml:space="preserve"><value>没找到链接中的难度。请检查当前模式和筛选条件。谱面尚未入库时，请先导入谱包。</value></data>
   <data name="clear_chart_link" xml:space="preserve"><value>清除链接</value></data>
   <data name="library_unavailable" xml:space="preserve"><value>当前没有可用的歌曲。请把歌曲文件夹放回原位，或重新添加外部谱库，再选择“重建”扫描。</value></data>
+  <data name="match_count" xml:space="preserve"><value>{0:#,0} 张谱面</value></data>
+  <data name="clear_search" xml:space="preserve"><value>清空搜索</value></data>
+  <data name="reset_stars" xml:space="preserve"><value>取消 {0:N1}–{1} 星筛选</value></data>
+  <data name="browse_online" xml:space="preserve"><value>打开在线谱面列表</value></data>
+  <data name="search_online" xml:space="preserve"><value>用当前关键词在线查谱</value></data>
 </root>

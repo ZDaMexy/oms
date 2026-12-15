@@ -16,6 +16,7 @@ using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Configuration;
+using osu.Framework.Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Sprites;
@@ -24,12 +25,14 @@ using osu.Framework.Platform;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.Drawables.Cards;
+using osu.Game.Configuration;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Localisation;
 using osu.Game.Online;
 using osu.Game.Online.API;
 using osu.Game.Online.Bms;
+using osu.Game.Online.Chat;
 using osu.Game.Online.IR;
 using osu.Game.Online.Sayobot;
 using osu.Game.Overlays;
@@ -47,6 +50,8 @@ using osu.Game.Screens.Menu;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Ranking;
 using osu.Game.Screens.Select;
+using osu.Game.Screens.Select.Filter;
+using osu.Game.Tests.Beatmaps.IO;
 using osuTK;
 using osuTK.Input;
 using SixLabors.ImageSharp;
@@ -81,6 +86,83 @@ namespace osu.Game.Tests.Visual.Overlays
         private ManiaDownloadManager manager => ((DownloadGame)Game).Manager;
         private BeatmapSetOverlay nativeDetails => Game.ChildrenOfType<BeatmapSetOverlay>().Single();
         private NewsOverlay nativeNews => Game.ChildrenOfType<NewsOverlay>().Single();
+
+        [TestCase(OmsPlayMode.Mania)]
+        [TestCase(OmsPlayMode.Pms9K)]
+        public void TestFindMissingSongFromLocalSelection(OmsPlayMode mode)
+        {
+            string title = mode == OmsPlayMode.Mania ? "月光 & #%?" : "Re:End of a Dream";
+            string search = title + " bpm>250";
+            SoloSongSelect select = null!;
+            FilterControl filter() => select.ChildrenOfType<FilterControl>().Single();
+            NoResultsPlaceholder empty() => select.ChildrenOfType<NoResultsPlaceholder>().Single();
+            DrawableLinkCompiler? lookup() => empty().ChildrenOfType<DrawableLinkCompiler>().SingleOrDefault(link => link.TooltipText == title);
+
+            AddStep("choose mode", () => Game.PlayModes.Select(mode));
+            if (mode == OmsPlayMode.Mania)
+                AddStep("import unrelated songs", () => BeatmapImportHelper.LoadQuickOszIntoOsu(Game).WaitSafely());
+            PushAndConfirm(() => select = new SoloSongSelect());
+            AddUntilStep("first list ready", () => select.CarouselItemsPresented && !select.IsFiltering);
+            AddStep("search for an absent song", () => filter().Search(search));
+            AddUntilStep("offer lookup of the title only", () => empty().State.Value == Visibility.Visible && !select.IsFiltering && lookup() != null);
+            AddAssert("local search stays offline", () => metadata.Requests == 0 && bmsMetadata.Requests == 0);
+            AddStep("click song lookup", () => click(lookup()!.Parts.First()));
+            AddUntilStep("current mode opens", () => Game.BeatmapBrowserOverlay.State.Value == Visibility.Visible && Game.BeatmapBrowserMode.Value == mode);
+            if (mode == OmsPlayMode.Mania)
+            {
+                AddUntilStep("only Sayobot receives the title", () => metadata.SearchBodies.Any(body => (string?)JObject.Parse(body)["keyword"] == title));
+                AddAssert("BMS untouched", () => bmsMetadata.Requests == 0);
+            }
+            else
+            {
+                AddUntilStep("only Ginger receives the title", () => bmsMetadata.SearchBodies.Any(body => (string?)JObject.Parse(body)["fuzzyKeyword"] == title));
+                AddAssert("mania untouched", () => metadata.Requests == 0);
+            }
+
+            AddStep("return to local selection", () => Game.BeatmapBrowserOverlay.Hide());
+            AddUntilStep("local search and filters kept", () => Game.ScreenStack.CurrentScreen == select
+                && select.ChildrenOfType<FilterControl.SongSelectSearchTextBox>().Single().Current.Value == search && lookup() != null);
+            AddAssert("no package requested", () => packages.Requests == 0);
+        }
+
+        [TestCase(ConvertedBeatmapsDisplay.Shown, GroupMode.None)]
+        [TestCase(ConvertedBeatmapsDisplay.ConvertedOnly, GroupMode.None)]
+        [TestCase(ConvertedBeatmapsDisplay.Shown, GroupMode.DifficultyTable)]
+        public void TestOpenDownloadedDifficultyFromEmptySearch(ConvertedBeatmapsDisplay sources, GroupMode group)
+        {
+            SoloSongSelect select = null!;
+            BeatmapCarousel list() => select.ChildrenOfType<BeatmapCarousel>().Single();
+
+            AddStep("select mania and local filters", () =>
+            {
+                Game.PlayModes.Select(OmsPlayMode.Mania);
+                Game.LocalConfig.SetValue(OsuSetting.ConvertedBeatmapsDisplay, sources);
+                Game.LocalConfig.SetValue(OsuSetting.SongSelectGroupMode, group);
+            });
+            PushAndConfirm(() => select = new SoloSongSelect());
+            AddUntilStep("empty library ready", () => select.CarouselItemsPresented && !select.IsFiltering);
+            string query = sources == ConvertedBeatmapsDisplay.Shown && group == GroupMode.None ? "OMS Mania Download bpm>250" : "OMS Mania Download";
+            AddStep("search with local filters", () => ((ISongSelect)select).Search(query));
+            AddUntilStep("online search offered", () => !select.IsFiltering && select.ChildrenOfType<NoResultsPlaceholder>()
+                .Single().ChildrenOfType<DrawableLinkCompiler>().Any(link => link.TooltipText == "OMS Mania Download"));
+            AddStep("look up song", () => click(select.ChildrenOfType<NoResultsPlaceholder>().Single()
+                .ChildrenOfType<DrawableLinkCompiler>().Single(link => link.TooltipText == "OMS Mania Download").Parts.First()));
+            AddUntilStep("card ready", () => overlay.Cards.Count == 1 && hasCardAction("Download") && !overlay.ChildrenOfType<LoadingLayer>().Single().IsPresent);
+            AddStep("download second chart", () =>
+            {
+                overlay.Cards.Single().SelectBeatmap(another_bid);
+                click(cardButton(overlay.Cards.Single(), "Download"));
+            });
+            AddUntilStep("download finished", () => hasCardAction("Open in song select"));
+            AddStep("open the chosen chart", () => click(cardButton(overlay.Cards.Single(), "Open in song select")));
+            AddUntilStep("downloaded difficulty visible and selected", () => Game.ScreenStack.CurrentScreen == select && !select.IsFiltering
+                && list().MatchedBeatmapsCount > 0 && list().CurrentBeatmap?.OnlineID == another_bid && Game.Beatmap.Value.BeatmapInfo.OnlineID == another_bid);
+            AddAssert("one package", () => packages.Requests == 1);
+            AddStep("leave temporary set view", () => InputManager.Key(Key.Escape));
+            AddUntilStep("original local search still applied", () => Game.ScreenStack.CurrentScreen == select && !select.IsFiltering
+                && list().MatchedBeatmapsCount == 0 && list().Criteria?.Group == group && list().Criteria?.ConvertedBeatmaps == sources
+                && select.ChildrenOfType<FilterControl.SongSelectSearchTextBox>().Single().Current.Value == query);
+        }
 
         [TestCase(OmsPlayMode.Mania)]
         [TestCase(OmsPlayMode.Bms7K)]
@@ -779,9 +861,10 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("retry preserves the same cursor", () => JsonSerializer.Deserialize<JsonElement>(metadata.SearchBodies.Last()).GetProperty("offset").GetInt32(), () => Is.EqualTo(3903));
         }
 
-        [TestCase(normal_bid)]
-        [TestCase(another_bid)]
-        public void TestFirstDownloadOffersExactChartBeforeRealmNotification(int requestedId)
+        [TestCase(normal_bid, false)]
+        [TestCase(another_bid, false)]
+        [TestCase(normal_bid, true)]
+        public void TestFirstDownloadOffersExactChartBeforeRealmNotification(int requestedId, bool convertsOnly)
         {
             Guid target = Guid.Empty;
             AddUntilStep("browser loaded", () => overlay.IsLoaded);
@@ -790,6 +873,8 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("card loaded", () => overlay.Cards.Single().IsLoaded);
             AddStep("complete first download before realm notifications", () =>
             {
+                if (convertsOnly)
+                    Game.LocalConfig.SetValue(OsuSetting.ConvertedBeatmapsDisplay, ConvertedBeatmapsDisplay.ConvertedOnly);
                 var card = overlay.Cards.Single();
                 card.SelectBeatmap(requestedId);
                 Game.Realm.Realm.Refresh();
@@ -814,6 +899,8 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("song list settled", () => Game.ScreenStack.CurrentScreen is SoloSongSelect select && select.CarouselItemsPresented && !select.IsFiltering);
             AddWaitStep("allow selection debounce", 5);
             AddAssert("settled selection keeps original chart", () => Game.Beatmap.Value.BeatmapInfo.ID, () => Is.EqualTo(target));
+            AddAssert("selected chart is visible in the list", () => Game.ScreenStack.CurrentScreen is SoloSongSelect select
+                && select.ChildrenOfType<BeatmapCarousel>().Single().MatchedBeatmapsCount > 0);
             AddAssert("first download was enough", () => packages.Requests, () => Is.EqualTo(1));
             if (requestedId == another_bid)
             {
