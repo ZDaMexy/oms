@@ -11,6 +11,7 @@
   <data name="all_keys" xml:space="preserve"><value>All keys</value></data>
   <data name="all_stars" xml:space="preserve"><value>All star ratings</value></data>
   <data name="all_categories" xml:space="preserve"><value>Any status</value></data>
+  <data name="filter_set" xml:space="preserve"><value>Find a difficulty in this set</value></data>
   <data name="search_mania" xml:space="preserve"><value>Search by title, artist, mapper or beatmapset ID</value></data>
   <data name="ranked" xml:space="preserve"><value>Ranked</value></data>
   <data name="approved" xml:space="preserve"><value>Approved</value></data>

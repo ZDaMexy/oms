@@ -20,7 +20,7 @@ namespace osu.Game.Beatmaps.Drawables.Cards
         protected override void UpdateAfterChildren()
         {
             // Size the viewport from the new rows before revealing the selection.
-            Height = Math.Min(Content.DrawHeight, HEIGHT);
+            Height = Math.Min(Content.DrawHeight, HEIGHT - Margin.Top);
             ScrollbarVisible = allowScroll;
             base.UpdateAfterChildren();
         }

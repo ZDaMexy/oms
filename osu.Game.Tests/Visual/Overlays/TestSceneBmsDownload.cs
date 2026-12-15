@@ -405,19 +405,49 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("last chart selected", () => overlay.Cards.SingleOrDefault()?.SelectedMd5 == another_md5 && !overlay.ChildrenOfType<LoadingLayer>().Single().IsPresent);
             AddAssert("unopened package has no difficulty rows", () => !overlay.Cards.Single().ChildrenOfType<BmsDownloadChartRow>().Any());
             AddStep("show charts", () => click(cardButton(overlay.Cards.Single(), "Charts")));
-            AddUntilStep("selected difficulty is fully visible", () =>
+            bool inView(string md5)
             {
-                var card = overlay.Cards.Single();
-                var area = card.ChildrenOfType<ExpandedContentScrollContainer>().Single().ScreenSpaceDrawQuad;
-                var row = card.ChildrenOfType<BmsDownloadChartRow>().Last();
+                var area = card().ChildrenOfType<ExpandedContentScrollContainer>().Single().ScreenSpaceDrawQuad;
+                var row = card().ChildrenOfType<BmsDownloadChartRow>().Single(r => r.Chart.Md5 == md5);
                 var chart = row.ScreenSpaceDrawQuad;
-                return row.IsPresent && row.Selected && row.Chart.Md5 == another_md5
-                    && chart.TopLeft.Y >= area.TopLeft.Y - 0.5f && chart.BottomLeft.Y <= area.BottomLeft.Y + 0.5f;
-            });
+                return row.IsPresent && chart.TopLeft.Y >= area.TopLeft.Y - 0.5f && chart.BottomLeft.Y <= area.BottomLeft.Y + 0.5f;
+            }
+
+            AddUntilStep("selected difficulty is fully visible", () => inView(another_md5) && card().ChildrenOfType<BmsDownloadChartRow>().Last().Selected);
             AddAssert("hover text credits the previous difficulty", () => overlay.Cards.Single().ChildrenOfType<BmsDownloadChartRow>().ElementAt(16)
                 .TooltipText.ToString().Contains("Artist 17", StringComparison.Ordinal));
             AddStep("choose the difficulty above it", () => click(overlay.Cards.Single().ChildrenOfType<BmsDownloadChartRow>().ElementAt(16)));
             AddUntilStep("selection changed", () => overlay.Cards.Single().SelectedMd5 == 17.ToString("x32"));
+
+            BmsDownloadCard card() => overlay.Cards.Single();
+            SearchTextBox search() => card().ChildrenOfType<SearchTextBox>().Single();
+            int requests = 0;
+            AddStep("filter from the bottom of the list", () =>
+            {
+                requests = metadata.Requests;
+                click(search());
+                search().Text = "Artist 1";
+            });
+            AddUntilStep("show first result", () => inView(1.ToString("x32")));
+            AddStep("narrow to another chart", () => search().Text = "Artist 11");
+            AddUntilStep("only that chart remains", () => search().HasFocus
+                && card().ChildrenOfType<BmsDownloadChartRow>().Where(r => r.IsPresent).Select(r => r.Chart.Title).SequenceEqual(new[] { "Song 11" }));
+            AddAssert("one matching difficulty", () => search().ChildrenOfType<OsuSpriteText>().Any(text => text.Text.ToString() == "1 / 18"));
+            AddAssert("typing keeps the selected chart", () => card().SelectedMd5, () => Is.EqualTo(17.ToString("x32")));
+            AddStep("choose the matching difficulty", () => click(card().ChildrenOfType<BmsDownloadChartRow>().Single(r => r.IsPresent)));
+            AddUntilStep("matching chart selected", () => card().SelectedMd5 == 11.ToString("x32"));
+            AddStep("search for an absent difficulty", () =>
+            {
+                click(search());
+                search().Text = "nothing-in-this-pack";
+            });
+            AddUntilStep("no unrelated charts left", () => !card().ChildrenOfType<BmsDownloadChartRow>().Any(r => r.IsPresent));
+            AddAssert("empty result count", () => search().ChildrenOfType<OsuSpriteText>().Any(text => text.Text.ToString() == "0 / 18"));
+            AddStep("clear the pack search", () => InputManager.Key(Key.Escape));
+            AddUntilStep("all original rows available", () => card().ChildrenOfType<BmsDownloadChartRow>().Count(r => r.IsPresent) == 18);
+            AddUntilStep("reveal chosen row after clearing", () => inView(card().SelectedMd5));
+            AddAssert("pack search kept the source query", () => overlay.CurrentOmsRoute.Query, () => Is.EqualTo(another_md5));
+            AddAssert("no extra source read", () => metadata.Requests, () => Is.EqualTo(requests));
             AddAssert("no package requested", () => packages.Requests, () => Is.Zero);
         }
 

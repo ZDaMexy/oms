@@ -25,6 +25,14 @@ namespace osu.Game.Beatmaps.Drawables.Cards
             set => dropdownScroll.Child = value;
         }
 
+        internal void AddExpandedHeader(Drawable header)
+        {
+            dropdownContent.Add(header);
+            dropdownScroll.Margin = new MarginPadding { Top = header.Height };
+        }
+
+        internal void ScrollToStart() => dropdownScroll.ScrollToStart(animated: false);
+
         internal void ScrollIntoView(Drawable item) => dropdownScroll.Reveal(item);
 
         public IBindable<bool> Expanded => expanded;

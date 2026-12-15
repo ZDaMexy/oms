@@ -1117,6 +1117,53 @@ namespace osu.Game.Tests.Visual.Overlays
             AddAssert("refused open keeps gameplay and original selection", () => Game.ScreenStack.CurrentScreen is Player && Game.Beatmap.Value.BeatmapInfo.ID == selected);
         }
 
+        [Test]
+        public void TestFilterExpandedManiaPackWithoutChangingSearch()
+        {
+            ManiaDownloadCard card() => overlay.Cards.Single();
+            SearchTextBox search() => card().ChildrenOfType<SearchTextBox>().Single();
+            int requests = 0;
+            AddUntilStep("browser loaded", () => overlay.IsLoaded);
+            AddStep("show a long 4K set", () =>
+            {
+                metadata.Response = (request, _) => Task.FromResult(request.Method == HttpMethod.Post ? list(0, set_id) : json(JsonSerializer.Serialize(new
+                {
+                    status = 0,
+                    data = new
+                    {
+                        sid = set_id, approved = 1, title = "Stream practice", artist = "Various Artists", creator = "Mapper",
+                        bid_data = Enumerable.Range(1, 32).Select(i => new { bid = 5800 + i, version = i == 30 ? "Night of Nights" : $"Stream {i}", CS = 4, star = 2.5, mode = 3 }),
+                    },
+                })));
+                overlay.RelativeSizeAxes = Axes.Y;
+                overlay.Width = 420;
+                showMania();
+            });
+            AddUntilStep("set ready", () => overlay.Cards.SingleOrDefault()?.Set.Beatmaps.Count == 32 && !overlay.ChildrenOfType<LoadingLayer>().Single().IsPresent);
+            AddStep("show difficulties", () => click(cardButton(card(), "Charts")));
+            AddUntilStep("pack search visible", () => search().IsPresent);
+            AddStep("search in this card only", () =>
+            {
+                requests = metadata.Requests;
+                click(search());
+                search().Text = "nights";
+            });
+            AddUntilStep("one match in the pack", () => search().HasFocus && card().ChildrenOfType<ManiaDownloadDifficultyRow>().Count(row => row.IsPresent) == 1);
+            AddStep("select original", () => click(card().ChildrenOfType<ManiaDownloadDifficultyRow>().Single(row => row.IsPresent)));
+            AddUntilStep("selected matching BID", () => card().SelectedBeatmapId == 5830);
+            AddStep("close", () => card().ToggleCharts());
+            AddUntilStep("search cleared", () => search().Text.Length == 0);
+            AddStep("reopen", () => card().ToggleCharts());
+            AddUntilStep("all rows return", () => card().ChildrenOfType<ManiaDownloadDifficultyRow>().Count(row => row.IsPresent) == 32);
+            AddUntilStep("chosen row fully visible after reopening", () =>
+            {
+                var area = card().ChildrenOfType<ExpandedContentScrollContainer>().Single().ScreenSpaceDrawQuad;
+                var row = card().ChildrenOfType<ManiaDownloadDifficultyRow>().Single(row => row.Selected).ScreenSpaceDrawQuad;
+                return row.TopLeft.Y >= area.TopLeft.Y - 0.5f && row.BottomLeft.Y <= area.BottomLeft.Y + 0.5f;
+            });
+            AddAssert("selection kept and no source request", () => card().SelectedBeatmapId == 5830 && requests == metadata.Requests && packages.Requests == 0);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void TestLongTitlesAndExpandedFinalCardsRemainOperable(bool narrow)

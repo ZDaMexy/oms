@@ -17,6 +17,7 @@ namespace osu.Game.Localisation
         public static LocalisableString AllKeys => text("all_keys", "All keys");
         public static LocalisableString AllStars => text("all_stars", "All star ratings");
         public static LocalisableString AllCategories => text("all_categories", "Any status");
+        public static LocalisableString FilterSet => text("filter_set", "Find a difficulty in this set");
         public static LocalisableString SearchMania => text("search_mania", "Search by title, artist, mapper or beatmapset ID");
         public static LocalisableString Ranked => text("ranked", "Ranked");
         public static LocalisableString Approved => text("approved", "Approved");

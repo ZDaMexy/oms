@@ -1,5 +1,6 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
+using System.Collections.Generic;
 using System.Linq;
 using osu.Framework.Allocation;
 using osu.Framework.Extensions.Color4Extensions;
@@ -10,6 +11,7 @@ using osu.Framework.Graphics.Shapes;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Graphics.Textures;
 using osu.Framework.Input.Events;
+using osu.Framework.Localisation;
 using osu.Game.Beatmaps.Drawables.Cards;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
@@ -42,7 +44,8 @@ namespace osu.Game.Overlays.BeatmapListing
 
         protected readonly Bindable<DownloadState> ProgressState = new Bindable<DownloadState>();
         protected readonly BindableDouble Progress = new BindableDouble();
-        protected FillFlowContainer<BeatmapBrowserDifficultyRow> ChartList = null!;
+        private SearchTextBox? chartSearch;
+        protected SearchContainer<BeatmapBrowserDifficultyRow> ChartList = null!;
         protected TruncatingSpriteText TitleText = null!;
         protected TruncatingSpriteText ArtistText = null!;
         protected TruncatingSpriteText CreatorText = null!;
@@ -165,7 +168,7 @@ namespace osu.Game.Overlays.BeatmapListing
                 RelativeSizeAxes = Axes.X,
                 AutoSizeAxes = Axes.Y,
                 Padding = new MarginPadding { Horizontal = 8, Vertical = 10 },
-                Child = ChartList = new FillFlowContainer<BeatmapBrowserDifficultyRow>
+                Child = ChartList = new SearchContainer<BeatmapBrowserDifficultyRow>
                 {
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y,
@@ -212,15 +215,21 @@ namespace osu.Game.Overlays.BeatmapListing
                 updateHover();
 
                 if (!state.NewValue)
+                {
+                    if (chartSearch != null)
+                        chartSearch.Text = string.Empty;
                     return;
+                }
 
                 // Large packs can have hundreds of rows. Keep them after the first expansion until the pack changes.
                 if (ChartList.Count == 0)
                     RefreshCharts();
 
-                content.ScrollIntoView(ChartList.Single(row => row.Selected));
+                revealSelectedChart();
             });
         }
+
+        private void revealSelectedChart() => content.ScrollIntoView(ChartList.Single(row => row.Selected));
 
         protected abstract void AddChartRows();
         protected abstract void UpdateDetails();
@@ -232,7 +241,30 @@ namespace osu.Game.Overlays.BeatmapListing
 
             ChartList.Clear();
             if (expanded.Value)
+            {
                 AddChartRows();
+
+                // Six rows fit without scrolling. Short packs keep the full space for their rows.
+                if (ChartList.Count > 6 && chartSearch == null)
+                {
+                    chartSearch = new DifficultySearch(ChartList);
+                    chartSearch.Current.BindValueChanged(change =>
+                    {
+                        ChartList.SearchTerm = change.NewValue;
+                        if (change.NewValue.Length > 0)
+                            content.ScrollToStart();
+                        else if (expanded.Value)
+                            revealSelectedChart();
+                    });
+                    content.AddExpandedHeader(new Container
+                    {
+                        RelativeSizeAxes = Axes.X,
+                        Height = 36,
+                        Padding = new MarginPadding { Horizontal = 8, Top = 6 },
+                        Child = chartSearch,
+                    });
+                }
+            }
             UpdateDetails();
         }
 
@@ -289,6 +321,26 @@ namespace osu.Game.Overlays.BeatmapListing
 
         public void ToggleCharts() => expanded.Toggle();
 
+        private partial class DifficultySearch : SearchTextBox
+        {
+            public DifficultySearch(SearchContainer<BeatmapBrowserDifficultyRow> charts)
+            {
+                RelativeSizeAxes = Axes.X;
+                Height = 30;
+                PlaceholderText = BeatmapDownloadStrings.FilterSet;
+                TextFlow.Padding = new MarginPadding { Right = 72 };
+                var count = new OsuSpriteText
+                {
+                    Anchor = Anchor.CentreRight,
+                    Origin = Anchor.CentreRight,
+                    Margin = new MarginPadding { Right = 10 },
+                    Font = OsuFont.GetFont(size: 13, weight: FontWeight.SemiBold),
+                };
+                Add(count);
+                charts.FilterCompleted += () => count.Text = $"{charts.Count(row => row.IsPresent)} / {charts.Count}";
+            }
+        }
+
         private partial class DifficultySummary : OsuClickableContainer
         {
             private readonly BeatmapCardContent content;
@@ -308,8 +360,12 @@ namespace osu.Game.Overlays.BeatmapListing
         }
     }
 
-    public abstract partial class BeatmapBrowserDifficultyRow : OsuAnimatedButton
+    public abstract partial class BeatmapBrowserDifficultyRow : OsuAnimatedButton, IFilterable
     {
+        public bool FilteringActive { get; set; }
+        public bool MatchingFilter { set => Alpha = value ? 1 : 0; }
+        public virtual IEnumerable<LocalisableString> FilterTerms => new[] { Label.Text };
+
         protected readonly TruncatingSpriteText Label;
         private readonly Box selection;
 

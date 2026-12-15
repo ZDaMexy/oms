@@ -124,6 +124,7 @@ namespace osu.Game.Overlays
     public partial class BmsDownloadChartRow : BeatmapBrowserDifficultyRow
     {
         public readonly BmsDownloadChart Chart;
+        public override IEnumerable<LocalisableString> FilterTerms => new LocalisableString[] { Label.Text, Chart.Artist, Chart.FileName ?? string.Empty };
 
         public BmsDownloadChartRow(BmsDownloadChart chart, bool showIdentity)
         {
