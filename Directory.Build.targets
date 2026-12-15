@@ -1,3 +1,12 @@
 <Project>
   <Import Project="native/ffmpeg/FFmpeg.Native.targets" />
+
+  <!-- Keep the portable output path used by VS Code without copying other platforms' native libraries. -->
+  <Target Name="OmsWindowsNativeAssets" AfterTargets="ResolvePackageAssets"
+          Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(RuntimeIdentifier)' == ''">
+    <ItemGroup>
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
+          Condition="'%(RuntimeTargetsCopyLocalItems.AssetType)' == 'native' and !$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)').StartsWith('win'))" />
+    </ItemGroup>
+  </Target>
 </Project>
