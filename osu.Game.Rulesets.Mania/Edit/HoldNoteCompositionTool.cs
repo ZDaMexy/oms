@@ -14,6 +14,10 @@ namespace osu.Game.Rulesets.Mania.Edit
         public HoldNoteCompositionTool()
             : base("Hold")
         {
+            TooltipText = """
+                          Drag and release to place a hold note.
+                          If the resulting hold note would have zero length, a note will be placed instead.
+                          """;
         }
 
         public override Drawable CreateIcon() => new BeatmapStatisticIcon(BeatmapStatisticsIconType.Sliders);

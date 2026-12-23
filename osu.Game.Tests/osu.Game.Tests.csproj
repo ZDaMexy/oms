@@ -65,7 +65,6 @@
       Visual/DailyChallenge/TestSceneDailyChallenge.cs;
       Visual/DailyChallenge/TestSceneDailyChallengeIntro.cs;
       Visual/Gameplay/OsuPlayerTestScene.cs;
-      Visual/Gameplay/SkinnableHUDComponentTestScene.cs;
       Visual/Gameplay/TestSceneAllRulesetPlayers.cs;
       Visual/Gameplay/TestSceneArgonHealthDisplay.cs;
       Visual/Gameplay/TestSceneArgonJudgementCounter.cs;
@@ -120,7 +119,6 @@
       Visual/Gameplay/TestSceneSkinnableRankDisplay.cs;
       Visual/Gameplay/TestSceneSkinnableScoreCounter.cs;
       Visual/Gameplay/TestSceneSoloGameplayLeaderboardProvider.cs;
-      Visual/Gameplay/TestSceneSongProgress.cs;
       Visual/Gameplay/TestSceneSpectator.cs;
       Visual/Gameplay/TestSceneSpectatorList.cs;
       Visual/Gameplay/TestSceneSpectatorPlayback.cs;

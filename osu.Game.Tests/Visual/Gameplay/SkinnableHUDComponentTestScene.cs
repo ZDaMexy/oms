@@ -4,14 +4,14 @@
 using osu.Framework.Graphics;
 using osu.Framework.Testing;
 using osu.Game.Rulesets;
-using osu.Game.Rulesets.Osu;
+using osu.Game.Rulesets.Mania;
 using osu.Game.Skinning;
 
 namespace osu.Game.Tests.Visual.Gameplay
 {
     public abstract partial class SkinnableHUDComponentTestScene : SkinnableTestScene
     {
-        protected override Ruleset CreateRulesetForSkinProvider() => new OsuRuleset();
+        protected override Ruleset CreateRulesetForSkinProvider() => new ManiaRuleset();
 
         [SetUpSteps]
         public virtual void SetUpSteps()
