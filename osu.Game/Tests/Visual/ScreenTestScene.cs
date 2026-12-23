@@ -74,6 +74,12 @@ namespace osu.Game.Tests.Visual
             Stack.ScreenExited += (_, newScreen) => Logger.Log($"{nameof(ScreenTestScene)} screen changed ← {newScreen}");
         }
 
+        protected override void UpdateAfterChildren()
+        {
+            base.UpdateAfterChildren();
+            Stack.Padding = new MarginPadding { Bottom = ScreenFooter.VisibleHeight };
+        }
+
         protected virtual void BackButtonPressed() => Stack.Exit();
 
         protected void LoadScreen(OsuScreen screen) => Stack.Push(screen);

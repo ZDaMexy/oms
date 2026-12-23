@@ -195,6 +195,8 @@ namespace osu.Game
 
         private Container topMostOverlayContent;
 
+        private Container screenContent;
+        private PopoverContainer footerContainer;
         private Container footerBasedOverlayContent;
 
         protected ScalingContainer ScreenContainer { get; private set; }
@@ -1918,27 +1920,31 @@ namespace osu.Game
                             Origin = Anchor.Centre,
                             Children = new Drawable[]
                             {
-                                backReceptor = new ScreenFooter.BackReceptor(),
-                                ScreenStack = new OsuScreenStack { RelativeSizeAxes = Axes.Both },
-                                logoContainer = new Container { RelativeSizeAxes = Axes.Both },
-                                // TODO: what is this? why is this?
-                                // TODO: this is being screen scaled even though it's probably AN OVERLAY.
-                                footerBasedOverlayContent = new Container
+                                screenContent = new Container
                                 {
-                                    Depth = -1,
                                     RelativeSizeAxes = Axes.Both,
-                                },
-                                new PopoverContainer
-                                {
-                                    // Ensure the footer is displayed above any content and/or overlays.
-                                    Depth = -1,
-                                    RelativeSizeAxes = Axes.Both,
-                                    Child = screenStackFooter = new ScreenStackFooter(ScreenStack, backReceptor)
+                                    Children = new Drawable[]
                                     {
-                                        // TODO: this is really really weird and should not exist.
-                                        RequestLogoInFront = inFront => ScreenContainer.ChangeChildDepth(logoContainer, inFront ? float.MinValue : 0),
-                                        BackButtonPressed = handleBackButton
-                                    },
+                                        backReceptor = new ScreenFooter.BackReceptor(),
+                                        ScreenStack = new OsuScreenStack { RelativeSizeAxes = Axes.Both },
+                                        logoContainer = new Container { RelativeSizeAxes = Axes.Both },
+                                        footerBasedOverlayContent = new Container
+                                        {
+                                            Depth = -1,
+                                            RelativeSizeAxes = Axes.Both,
+                                        },
+                                        footerContainer = new PopoverContainer
+                                        {
+                                            // Ensure the footer is displayed above any content and/or overlays.
+                                            Depth = -1,
+                                            RelativeSizeAxes = Axes.Both,
+                                            Child = screenStackFooter = new ScreenStackFooter(ScreenStack, backReceptor)
+                                            {
+                                                RequestLogoInFront = inFront => screenContent.ChangeChildDepth(logoContainer, inFront ? float.MinValue : 0),
+                                                BackButtonPressed = handleBackButton
+                                            },
+                                        },
+                                    }
                                 },
                             }
                         },
@@ -2643,6 +2649,11 @@ namespace osu.Game
 
             ScreenOffsetContainer.Padding = new MarginPadding { Top = toolbarOffset };
             overlayOffsetContainer.Padding = new MarginPadding { Top = toolbarOffset };
+
+            // Reserve the animated footer height once, in the same coordinate space as the screen and logo.
+            float footerOffset = ScreenFooter.VisibleHeight;
+            screenContent.Padding = new MarginPadding { Bottom = footerOffset };
+            footerContainer.Padding = new MarginPadding { Bottom = -footerOffset };
 
             float horizontalOffset = 0f;
 

@@ -10,6 +10,7 @@ using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Screens;
 using osu.Framework.Testing;
+using osu.Game.Configuration;
 using osu.Game.Graphics;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Overlays;
@@ -22,6 +23,26 @@ namespace osu.Game.Tests.Visual.Navigation
     public partial class TestSceneScreenFooterNavigation : OsuGameTestScene
     {
         private ScreenFooter screenFooter => this.ChildrenOfType<ScreenFooter>().Single();
+
+        [TestCase(0.8f)]
+        [TestCase(1.1f)]
+        public void TestScaledFooterReservesScreenSpace(float scale)
+        {
+            TestScreen screen = null!;
+            PushAndConfirm(() => screen = new TestScreen { FooterContent = { Value = ScreenFooterContent.Argon() } });
+            AddStep("change UI scale", () => Game.LocalConfig.SetValue(OsuSetting.UIScale, scale));
+            AddUntilStep("footer fully visible", () => screenFooter.Y, () => Is.Zero);
+            AddWaitStep("finish scaling", 6);
+            AddAssert("screen ends at footer", () => Game.ScreenStack.ScreenSpaceDrawQuad.BottomLeft.Y,
+                () => Is.EqualTo(screenFooter.ScreenSpaceDrawQuad.TopLeft.Y).Within(1));
+            float bottom = 0;
+            AddStep("hide footer", () =>
+            {
+                bottom = screenFooter.ScreenSpaceDrawQuad.BottomLeft.Y;
+                screen.FooterContent.Value = ScreenFooterContent.None;
+            });
+            AddUntilStep("screen fills freed space", () => Game.ScreenStack.ScreenSpaceDrawQuad.BottomLeft.Y, () => Is.EqualTo(bottom).Within(1));
+        }
 
         [Test]
         public void TestFooterButtonsOnScreenTransitions()

@@ -204,7 +204,6 @@ namespace osu.Game.Screens.Select
                     Anchor = Anchor.Centre,
                     Origin = Anchor.Centre,
                     RelativeSizeAxes = Axes.Both,
-                    Padding = new MarginPadding { Bottom = ScreenFooter.HEIGHT },
                     Child = new OsuContextMenuContainer
                     {
                         RelativeSizeAxes = Axes.Both,
@@ -462,7 +461,7 @@ namespace osu.Game.Screens.Select
 
             detailsArea.Height = wedgesContainer.ChildSize.Y - titleWedge.LayoutSize.Y - 4;
 
-            float widescreenBonusWidth = Math.Max(0, DrawWidth / DrawHeight - 2f);
+            float widescreenBonusWidth = Math.Max(0, DrawWidth / DrawHeight - 2.14f);
 
             mainGridContainer.ColumnDimensions = new[]
             {

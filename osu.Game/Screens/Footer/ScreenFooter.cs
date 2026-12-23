@@ -38,6 +38,8 @@ namespace osu.Game.Screens.Footer
 
         public const int HEIGHT = 50;
 
+        internal float VisibleHeight => DrawHeight * (1 - Y / ScreenFooterButton.HEIGHT);
+
         private static readonly Vector2 spacing = new Vector2(7, 0);
         private const int padding = 60;
         private const float delay_per_button = 30;
