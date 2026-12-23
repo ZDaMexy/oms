@@ -1,10 +1,16 @@
 # OMS 更新日志
 
+## 2026-12-24 清理隔离构建与复核旧版恢复
+
+12 月 15 日夜间遗留的 `.dev-cache/temp/nt15` 与空盘点目录已清除。核对原回执中的路径、67 份文件和 11,467,431 B 长度后，逐项检查了七个工程的生成文件和四份空日志。两款内置皮肤的 SHA-256 均与桌面 Debug 的同名包一致。复跑隔离构建时按[工程入口](../../AGENTS.md#常用工程与命令)还原和编译。日常桌面输出、便携数据、NuGet 缓存和原 TRX 均保留。
+
+本机清单在 `E:/OMS-Development/evidence/workspace-cleanup-20261224/`。按 `remove.json` 和 `removed.ndjson` 核对实际移除项。D、E、F 盘的旧验收程序、生成索引和报告采用 NTFS 原位压缩，按 `cold-plan.json` 和 `cold.ndjson` 逐项核对文件身份、修改时间、长度和 SHA-256，仍可按原路径读取。早期移除的文件按[旧版恢复步骤](#如何复跑旧版)找回。
+
 ## 2026-12-15 夜间清理与旧版恢复
 
 21:44 至 22:13，D、E、F 三盘可用空间净增 **4.55 GiB**。逐文件核算，本次另回收 **5,107,445,760 B（4.76 GiB）**。删除 6,570 份可重建文件或有同字节来源的副本，计 3,924,086,784 B。原位压缩 6,523 份历史报告、工具输出和重复索引，节约 1,183,358,976 B，复核了内容、长度、文件身份及修改时间。按文件前后占用的完整 4 KiB 计，忽略零头、2,157 个空目录和本次验证临时文件。磁盘快照与八批回执见本机 `E:/OMS-Development/evidence/workspace-cleanup-20261215-night/` 下的 `space-final.json` 与 `verified-final.json`。
 
-[Standard 工具](../../tools/IidxSkinAssets/README.md)生成的 1,130 份重复 JSON 索引只做原位压缩，每组保留一份未改动的参照，见 `indexes.json`。原素材、作者源和所有索引路径均保留。`dotnet clean` 后，自动审批拦截了本次隔离构建剩余 67 个文件（约 11 MiB）和盘点用空目录的清理，路径见 `space-final.json` 的 `excluded`。
+[Standard 工具](../../tools/IidxSkinAssets/README.md)生成的 1,130 份重复 JSON 索引只做原位压缩，每组保留一份未改动的参照，见 `indexes.json`。原素材、作者源和所有索引路径均保留。`dotnet clean` 后，自动审批拦截了本次隔离构建剩余 67 个文件（约 11 MiB）和盘点用空目录的清理，路径见 `space-final.json` 的 `excluded`。[12 月 24 日已核对并清除](#2026-12-24-清理隔离构建与复核旧版恢复)。
 
 ### 如何复跑旧版
 
