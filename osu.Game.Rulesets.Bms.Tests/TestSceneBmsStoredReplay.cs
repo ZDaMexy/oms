@@ -77,7 +77,9 @@ namespace osu.Game.Rulesets.Bms.Tests
             {
                 AddUntilStep("score opens with original points", () =>
                     Game.ScreenStack.CurrentScreen is SoloResultsScreen screen && screen.Score?.TotalScore == 1000000);
-                AddUntilStep("score panel ready", () => Game.ChildrenOfType<ScorePanelList>().Single().AllPanelsVisible);
+                AddUntilStep("saved score panel visible and expanded", () =>
+                    Game.ChildrenOfType<ScorePanelList>().SingleOrDefault() is { AllPanelsVisible: true } panels
+                    && panels.GetScorePanels().SingleOrDefault(p => p.State == PanelState.Expanded)?.Score.ID == saved.ID);
                 AddStep("click the result to see details", () =>
                 {
                     InputManager.MoveMouseTo(Game.ChildrenOfType<ScorePanel>().Single(p => p.State == PanelState.Expanded));
