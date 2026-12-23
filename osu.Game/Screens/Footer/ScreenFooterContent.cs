@@ -17,7 +17,7 @@ namespace osu.Game.Screens.Footer
         public FooterMode Mode { get; private init; }
 
         /// <summary>
-        /// Whether the back button should be shown.
+        /// Whether the back button should be usable.
         /// </summary>
         public bool BackButton { get; init; }
 
@@ -60,14 +60,13 @@ namespace osu.Game.Screens.Footer
         /// Not skinnable. Uses the argon UI aesthetic.
         /// </summary>
         /// <param name="leftButtons">The screen-specific buttons to show on the left side of the footer.</param>
-        public static ScreenFooterContent Argon(Func<IEnumerable<ScreenFooterButton>>? leftButtons = null)
+        /// <param name="allowBackButton">Whether to enable the footer back button.</param>
+        public static ScreenFooterContent Argon(Func<IEnumerable<ScreenFooterButton>>? leftButtons = null, bool allowBackButton = true)
         {
             return new ScreenFooterContent
             {
                 Mode = FooterMode.Argon,
-                // TODO: The argon global screen footer does not currently support hiding the back button, so it is forced on.
-                // Make this work when required.
-                BackButton = true,
+                BackButton = allowBackButton,
                 LeftButtons = leftButtons
             };
         }

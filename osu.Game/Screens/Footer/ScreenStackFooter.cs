@@ -112,6 +112,7 @@ namespace osu.Game.Screens.Footer
 
                 case ScreenFooterContent.FooterMode.Argon:
                     BackButton.State.Value = Visibility.Hidden;
+                    Footer.BackButton.Enabled.Value = content.BackButton;
                     Footer.Show();
 
                     var osuScreen = screenTracker.LeadingScreen as OsuScreen;
