@@ -40,6 +40,16 @@ namespace osu.Game.Localisation
         public static LocalisableString Gameplay => new TranslatableString(getKey(@"gameplay"), @"Gameplay");
 
         /// <summary>
+        /// "HUD"
+        /// </summary>
+        public static LocalisableString MainHUDComponents => new TranslatableString(getKey(@"main_hud_components"), @"HUD");
+
+        /// <summary>
+        /// "Playfield"
+        /// </summary>
+        public static LocalisableString Playfield => new TranslatableString(getKey(@"playfield"), @"Playfield");
+
+        /// <summary>
         /// "Results"
         /// </summary>
         public static LocalisableString Results => new TranslatableString(getKey(@"results"), @"Results");
@@ -75,6 +85,11 @@ namespace osu.Game.Localisation
         /// </summary>
         public static LocalisableString ExternalChangesNotActivatedDescription => new TranslatableString(getKey(@"external_changes_not_activated_description"),
             @"The active skin was kept unchanged because external skin editing is unavailable.");
+
+        /// <summary>
+        /// "{0} ("{1}" only)"
+        /// </summary>
+        public static LocalisableString WorkingLayerOfRuleset(LocalisableString layerName, string rulesetName) => new TranslatableString(getKey(@"working_layer_of_ruleset"), @"{0} (""{1}"" only)", layerName, rulesetName);
 
         /// <summary>
         /// "Settings ({0})"
