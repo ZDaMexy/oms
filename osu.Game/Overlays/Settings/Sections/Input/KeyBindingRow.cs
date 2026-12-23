@@ -73,7 +73,7 @@ namespace osu.Game.Overlays.Settings.Sections.Input
 
         public bool FilteringActive { get; set; }
 
-        public IEnumerable<LocalisableString> FilterTerms => KeyBindings.Select(b => (LocalisableString)keyCombinationProvider.GetReadableString(b.KeyCombination)).Prepend(caption.Caption);
+        public IEnumerable<LocalisableString> FilterTerms => KeyBindings.Select(b => (LocalisableString)keyCombinationProvider.GetReadableString(b.KeyCombination)).Prepend(caption.Text);
 
         #endregion
 
@@ -94,7 +94,7 @@ namespace osu.Game.Overlays.Settings.Sections.Input
         private Container content = null!;
 
         private FormControlBackground background = null!;
-        private FormFieldCaption caption = null!;
+        private TruncatingSpriteText caption = null!;
         private SettingsRevertToDefaultButton revertButton = null!;
         private FillFlowContainer cancelAndClearButtons = null!;
         private FillFlowContainer<KeyButton> buttons = null!;
@@ -179,9 +179,11 @@ namespace osu.Game.Overlays.Settings.Sections.Input
                                     {
                                         new Drawable?[]
                                         {
-                                            caption = new FormFieldCaption
+                                            caption = new TruncatingSpriteText
                                             {
-                                                Caption = Action.GetLocalisableDescription(),
+                                                RelativeSizeAxes = Axes.X,
+                                                Font = OsuFont.Style.Caption1,
+                                                Text = Action.GetLocalisableDescription(),
                                                 Margin = new MarginPadding { Vertical = 4 },
                                             },
                                             null,

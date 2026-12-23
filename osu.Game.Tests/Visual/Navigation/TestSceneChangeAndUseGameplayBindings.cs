@@ -10,9 +10,11 @@ using osu.Framework.Extensions;
 using osu.Framework.Input.Bindings;
 using osu.Framework.Testing;
 using osu.Game.Database;
-using osu.Game.Graphics.UserInterface;
 using osu.Game.Input.Bindings;
+using osu.Game.Overlays.Settings;
 using osu.Game.Overlays.Settings.Sections.Input;
+using osu.Game.Rulesets;
+using osu.Game.Rulesets.Mania;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Play.HUD;
 using osu.Game.Screens.Select;
@@ -26,7 +28,8 @@ namespace osu.Game.Tests.Visual.Navigation
         [Test]
         public void TestGameplayKeyBindings()
         {
-            AddAssert("databased key is default", () => firstOsuRulesetKeyBindings.KeyCombination.Keys.SequenceEqual(new[] { InputKey.Z }));
+            AddStep("select mania", () => Game.PlayModes.Select(OmsPlayMode.Mania));
+            AddAssert("7K first column uses S", () => hasFirstColumnBinding(InputKey.S));
 
             AddStep("open settings", () => { Game.Settings.Show(); });
 
@@ -35,20 +38,18 @@ namespace osu.Game.Tests.Visual.Navigation
             AddStep("scroll to section", () => Game.Settings.SectionsContainer.ScrollTo(configureBindingsButton));
             AddStep("press button", () => configureBindingsButton.TriggerClick());
             AddUntilStep("wait for panel", () => keyBindingPanel?.IsLoaded == true);
-            AddUntilStep("wait for osu subsection", () => osuBindingSubsection?.IsLoaded == true);
-            AddStep("scroll to section", () => keyBindingPanel.SectionsContainer.ScrollTo(osuBindingSubsection));
-            AddWaitStep("wait for scroll to end", 3);
-            AddStep("start rebinding first osu! key", () =>
+            AddUntilStep("wait for mania 7K", () => firstColumn?.IsLoaded == true);
+            AddStep("scroll to first column", () => keyBindingPanel.SectionsContainer.ScrollTo(firstColumn));
+            AddUntilStep("hover primary binding", () =>
             {
-                var button = osuBindingSubsection.ChildrenOfType<KeyBindingRow>().First();
-
+                var button = firstColumn.ChildrenOfType<KeyBindingRow.KeyButton>()
+                                        .Single(b => b.KeyBinding.Value.KeyCombination.Keys.Contains(InputKey.S));
                 InputManager.MoveMouseTo(button);
-                InputManager.Click(MouseButton.Left);
+                return button.IsHovered;
             });
-
-            AddStep("Press 's'", () => InputManager.Key(Key.S));
-
-            AddUntilStep("wait for database updated", () => firstOsuRulesetKeyBindings.KeyCombination.Keys.SequenceEqual(new[] { InputKey.S }));
+            AddStep("start rebinding", () => InputManager.Click(MouseButton.Left));
+            AddStep("press Z", () => InputManager.Key(Key.Z));
+            AddUntilStep("check saved mapping", () => hasFirstColumnBinding(InputKey.Z) && !hasFirstColumnBinding(InputKey.S));
 
             AddStep("close settings", () => Game.Settings.Hide());
 
@@ -69,35 +70,34 @@ namespace osu.Game.Tests.Visual.Navigation
 
             AddUntilStep("wait for gameplay", () => player?.IsBreakTime.Value == false);
 
-            AddStep("press 'z'", () => InputManager.Key(Key.Z));
-            AddAssert("key counter didn't increase", () => keyCounter.CountPresses.Value == 0);
-
-            AddStep("press 's'", () => InputManager.Key(Key.S));
-            AddAssert("key counter did increase", () => keyCounter.CountPresses.Value == 1);
+            AddStep("press old binding", () => InputManager.Key(Key.S));
+            AddAssert("old binding ignored", () => firstTrigger.ActivationCount.Value, () => Is.Zero);
+            AddStep("press new binding", () => InputManager.Key(Key.Z));
+            AddUntilStep("first column counted once", () => firstTrigger.ActivationCount.Value, () => Is.EqualTo(1));
         }
 
-        private KeyBindingsSubsection osuBindingSubsection => keyBindingPanel
-                                                              .ChildrenOfType<VariantBindingsSubsection>()
-                                                              .FirstOrDefault(s => s.Ruleset!.ShortName == "osu");
+        // The three playable difficulties in the Renatus fixture are all 7K.
+        private const int variant = 7;
 
-        private OsuButton configureBindingsButton => Game.Settings
-                                                         .ChildrenOfType<BindingSettings>().SingleOrDefault()?
-                                                         .ChildrenOfType<OsuButton>()
-                                                         .First(b => b.Text.ToString() == "Configure");
+        private KeyBindingRow firstColumn => keyBindingPanel.ChildrenOfType<KeyBindingRow>()
+                                                             .SingleOrDefault(row => row.Action is ManiaAction.Key1 && row.KeyBindings.Any(b => b.Variant == variant));
 
-        private KeyBindingPanel keyBindingPanel => Game.Settings
-                                                       .ChildrenOfType<KeyBindingPanel>().SingleOrDefault();
+        private SettingsButtonV2 configureBindingsButton =>
+            Game.Settings.ChildrenOfType<BindingSettings>().SingleOrDefault()?.ChildrenOfType<SettingsButtonV2>().SingleOrDefault();
 
-        private RealmKeyBinding firstOsuRulesetKeyBindings => Game.Dependencies
-                                                                  .Get<RealmAccess>().Realm
-                                                                  .All<RealmKeyBinding>()
-                                                                  .AsEnumerable()
-                                                                  .First(k => k.RulesetName == "osu" && k.ActionInt == 0);
+        private KeyBindingPanel keyBindingPanel => Game.Settings.ChildrenOfType<KeyBindingPanel>().SingleOrDefault();
+
+        private bool hasFirstColumnBinding(InputKey key) =>
+            Game.Dependencies.Get<RealmAccess>().Realm.All<RealmKeyBinding>()
+                .Where(k => k.RulesetName == "mania" && k.Variant == variant && k.ActionInt == (int)ManiaAction.Key1)
+                .AsEnumerable()
+                .Any(k => k.KeyCombination.Keys.SequenceEqual(new[] { key }));
 
         private SoloSongSelect songSelect => Game.ScreenStack.CurrentScreen as SoloSongSelect;
 
         private Player player => Game.ScreenStack.CurrentScreen as Player;
 
-        private KeyCounter keyCounter => player.ChildrenOfType<KeyCounter>().First();
+        private KeyCounterActionTrigger<ManiaAction> firstTrigger =>
+            player.ChildrenOfType<KeyCounterActionTrigger<ManiaAction>>().Single(t => t.Action == ManiaAction.Key1);
     }
 }
