@@ -125,7 +125,7 @@ namespace osu.Game.Overlays.Settings.Sections
                         Children = new Drawable[]
                         {
                             new Box { RelativeSizeAxes = Axes.Both, Colour = new osuTK.Graphics.Color4(34, 33, 44, 255) },
-                            new FillFlowContainer
+                            new SettingsFilterableGroup
                             {
                                 RelativeSizeAxes = Axes.X,
                                 AutoSizeAxes = Axes.Y,

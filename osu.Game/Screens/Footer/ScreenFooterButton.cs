@@ -28,7 +28,7 @@ namespace osu.Game.Screens.Footer
         public const int CORNER_RADIUS = 10;
 
         public const int HEIGHT = 75;
-        protected const int BUTTON_WIDTH = 116;
+        public const int BUTTON_WIDTH = 116;
 
         public Bindable<Visibility> OverlayState = new Bindable<Visibility>();
 

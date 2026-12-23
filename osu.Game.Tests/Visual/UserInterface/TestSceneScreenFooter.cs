@@ -196,6 +196,11 @@ namespace osu.Game.Tests.Visual.UserInterface
 
             AddStep("show test overlay", () => ScreenFooter.ChildrenOfType<ScreenFooterButton>().First(b => b.Text == "One").TriggerClick());
             AddUntilStep("wait until overlay is shown", () => screen.Overlay.State.Value, () => Is.EqualTo(Visibility.Visible));
+            AddAssert(
+                "button container width isn't larger than the visible buttons",
+                () => ScreenFooter.ChildrenOfType<FillFlowContainer<ScreenFooterButton>>().Single(d => d.Name == "Visible footer buttons").DrawWidth,
+                () => Is.EqualTo(ScreenFooterButton.BUTTON_WIDTH).Within(0.001f)
+            );
             AddAssert("mod overlay is hidden", () => screen.SecondOverlay.State.Value, () => Is.EqualTo(Visibility.Hidden));
 
             AddStep("hide test overlay", () => screen.Overlay.Hide());
@@ -257,6 +262,60 @@ namespace osu.Game.Tests.Visual.UserInterface
             AddUntilStep("other buttons returned", () => ScreenFooter.ChildrenOfType<ScreenFooterButton>().Skip(1).All(b => b.ChildrenOfType<Container>().First().Y == 0));
         }
 
+        [Test]
+        public void TestSceneButtonResizedWhenChangingScreens()
+        {
+            TestScreen screen = null!;
+
+            AddStep("push screen", () =>
+            {
+                LoadScreen(screen = new TestScreen
+                {
+                    FooterContent =
+                    {
+                        Value = ScreenFooterContent.Argon(() => new[]
+                        {
+                            new ScreenFooterButton
+                            {
+                                AccentColour = Dependencies.Get<OsuColour>().Orange1,
+                                Icon = FontAwesome.Solid.Toolbox,
+                                Text = "One",
+                            },
+                            new ScreenFooterButton { Text = "Two", Action = () => { } },
+                            new ScreenFooterButton { Text = "Three", Action = () => { } },
+                        }),
+                    },
+                });
+            });
+            AddUntilStep("wait until screen is loaded", () => screen.IsCurrentScreen(), () => Is.True);
+
+            AddStep("resize button and immediately push second screen", () =>
+            {
+                ScreenFooter.ChildrenOfType<ScreenFooterButton>().First().ResizeWidthTo(300, 300, Easing.OutQuint);
+                LoadScreen(new TestScreen());
+            });
+        }
+
+        /// <summary>
+        /// This test is meant to catch a specific edge case where the footer content
+        /// is initially set in the constructor, and then set again sometime before
+        /// or during <see cref="Drawable.LoadComplete"/> (e.g. when the content depends
+        /// on something that gets initialized during load, but we still need to show
+        /// an empty footer before this happens).
+        /// There have been a bug where the second content would appear twice in the footer
+        /// for a brief amount of time.
+        /// </summary>
+        [Test]
+        public void TestScreenChangingContentTwoTimesDuringLoad()
+        {
+            TestScreenWithTwoContentChanges screen = null!;
+
+            AddStep("push screen", () => LoadScreen(screen = new TestScreenWithTwoContentChanges()));
+            AddUntilStep("wait until screen is loaded", () => screen.IsCurrentScreen(), () => Is.True);
+
+            AddAssert("only one button was seen in the footer", () => screen.MaxButtonsSeen, () => Is.EqualTo(1));
+        }
+
         private void contentHidden()
         {
             AddUntilStep("content hidden from footer", () => ScreenFooter.ChildrenOfType<TestShearedOverlayContainer.TestFooterContent>().SingleOrDefault()?.IsPresent != true);
@@ -309,6 +368,41 @@ namespace osu.Game.Tests.Visual.UserInterface
                 base.Dispose(isDisposing);
                 overlayRegistration?.Dispose();
                 secondOverlayRegistration?.Dispose();
+            }
+        }
+
+        /// <remarks>
+        /// Specific to <see cref="TestScreenChangingContentTwoTimesDuringLoad"/>.
+        /// </remarks>
+        private partial class TestScreenWithTwoContentChanges : TestScreen
+        {
+            public int MaxButtonsSeen { get; private set; }
+
+            public TestScreenWithTwoContentChanges()
+            {
+                FooterContent.Value = ScreenFooterContent.Argon(() =>
+                [
+                    new ScreenFooterButton { Text = "First", Action = () => { } }
+                ]);
+            }
+
+            [BackgroundDependencyLoader]
+            private void load()
+            {
+                FooterContent.Value = ScreenFooterContent.Argon(() =>
+                [
+                    new ScreenFooterButton { Text = "Second", Action = () => { } }
+                ]);
+            }
+
+            protected override void Update()
+            {
+                base.Update();
+
+                // This is kinda ugly, but I would rather this be contained in the
+                // test screen rather than pulled out to the test scene, and thus
+                // running all the time.
+                MaxButtonsSeen = Math.Max(MaxButtonsSeen, Footer.ChildrenOfType<ScreenFooterButton>().Count());
             }
         }
 

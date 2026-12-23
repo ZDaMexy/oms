@@ -175,6 +175,8 @@ namespace osu.Game.Screens.Select
 
         private InputManager inputManager = null!;
 
+        private readonly Bindable<IReadOnlyList<Mod>> mods = new Bindable<IReadOnlyList<Mod>>();
+
         private readonly RealmPopulatingOnlineLookupSource onlineLookupSource = new RealmPopulatingOnlineLookupSource();
 
         private Bindable<bool> configBackgroundBlur = null!;
@@ -380,13 +382,13 @@ namespace osu.Game.Screens.Select
             new FooterButtonMods(modSelectOverlay)
             {
                 Hotkey = GlobalAction.ToggleModSelection,
-                Current = Mods,
+                Current = mods,
                 RequestDeselectAllMods = () =>
                 {
                     if (modSelectOverlay.State.Value == Visibility.Visible)
                         modSelectOverlay.DeselectAll();
                     else
-                        Mods.Value = Array.Empty<Mod>();
+                        mods.Value = Array.Empty<Mod>();
                 }
             },
             new FooterButtonRandom
@@ -808,10 +810,12 @@ namespace osu.Game.Screens.Select
         private void onArrivingAtScreen(bool isResuming)
         {
             skinPageHost.ResumePreparation();
+            mods.BindTo(Mods);
+
             modSelectOverlay.Beatmap.BindTo(Beatmap);
             // required due to https://github.com/ppy/osu-framework/issues/3218
             modSelectOverlay.SelectedMods.Disabled = false;
-            modSelectOverlay.SelectedMods.BindTo(Mods);
+            modSelectOverlay.SelectedMods.BindTo(mods);
 
             // Some rulesets prefer to open grouped song select at the outermost group level on a fresh entry.
             // When resuming (e.g. after gameplay), preserve the previous beatmap selection.
@@ -865,9 +869,11 @@ namespace osu.Game.Screens.Select
 
             Beatmap.ValueChanged -= updateVariousState;
 
-            modSelectOverlay.SelectedMods.UnbindFrom(Mods);
+            modSelectOverlay.SelectedMods.UnbindFrom(mods);
             modSelectOverlay.Beatmap.UnbindFrom(Beatmap);
             modSelectOverlay.Hide();
+
+            mods.UnbindFrom(Mods);
 
             updateWedgeVisibility();
 
@@ -1288,6 +1294,8 @@ namespace osu.Game.Screens.Select
         {
             if (!BeatmapCarouselFilterMatching.MatchesBmsPlayMode(Beatmap.Value.BeatmapInfo, BmsPlayMode))
                 return;
+
+            mods.UnbindFrom(Mods);
 
             Debug.Assert(Beatmap.Value.BeatmapInfo.Equals(score.BeatmapInfo));
             Debug.Assert(Ruleset.Value.Equals(score.Ruleset));

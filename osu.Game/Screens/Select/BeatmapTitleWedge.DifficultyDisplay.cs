@@ -238,16 +238,14 @@ namespace osu.Game.Screens.Select
                 {
                     settingChangeTracker?.Dispose();
 
-                    updateDifficultyStatistics();
+                    Scheduler.AddOnce(updateDisplay);
 
                     if (m.NewValue.Any())
                     {
                         settingChangeTracker = new ModSettingChangeTracker(m.NewValue);
-                        settingChangeTracker.SettingChanged += _ => updateDifficultyStatistics();
+                        settingChangeTracker.SettingChanged += _ => Scheduler.AddOnce(updateDisplay);
                     }
                 }, true);
-
-                updateDisplay();
             }
 
             [Resolved]
@@ -282,7 +280,8 @@ namespace osu.Game.Screens.Select
                     setBmsLevelActive(BmsDifficultyLevelDisplay.AppliesTo(beatmap.Value.BeatmapInfo, ruleset.Value));
                 }
 
-                starRatingDisplay.Current = (Bindable<StarDifficulty>)difficultyCache.GetBindableDifficulty(beatmap.Value.BeatmapInfo, cancellationSource.Token, SongSelect.DIFFICULTY_CALCULATION_DEBOUNCE);
+                starRatingDisplay.Current =
+                    (Bindable<StarDifficulty>)difficultyCache.GetBindableDifficulty(beatmap.Value.BeatmapInfo, cancellationSource.Token, SongSelect.DIFFICULTY_CALCULATION_DEBOUNCE);
 
                 updateCountStatistics(cancellationSource.Token);
                 updateDifficultyStatistics();
@@ -307,13 +306,14 @@ namespace osu.Game.Screens.Select
 
                 var selected = beatmap.Value;
                 var target = ruleset.Value;
+                var selectedMods = mods.Value.Select(m => m.DeepClone()).ToArray();
 
                 Task.Run(() =>
                 {
                     IReadOnlyList<StatisticDifficulty.Data> statistics;
                     try
                     {
-                        statistics = selected.GetPlayableBeatmap(target).GetStatistics()
+                        statistics = selected.GetPlayableBeatmap(target, selectedMods).GetStatistics()
                                              .Select(s => new StatisticDifficulty.Data(s.Name, s.BarDisplayLength ?? 0, s.BarDisplayLength ?? 0, 1, s.Content))
                                              .ToList();
                     }
@@ -336,7 +336,7 @@ namespace osu.Game.Screens.Select
                 }, cancellationToken);
             }
 
-            private void updateDifficultyStatistics() => Scheduler.AddOnce(() =>
+            private void updateDifficultyStatistics()
             {
                 if (beatmap.IsDefault || ruleset.Value == null)
                 {
@@ -349,7 +349,7 @@ namespace osu.Game.Screens.Select
                 difficultyText.Text = BeatmapLocalMetadataDisplayResolver.GetDisplayDifficultyText(beatmap.Value.BeatmapInfo, ruleset.Value, mods.Value);
                 var displayAttributes = rulesetInstance.GetBeatmapAttributesForDisplay(beatmap.Value.BeatmapInfo, mods.Value).ToList();
                 difficultyStatisticsDisplay.Statistics = displayAttributes.Select(a => new StatisticDifficulty.Data(a)).ToList();
-            });
+            }
 
             protected override void Update()
             {

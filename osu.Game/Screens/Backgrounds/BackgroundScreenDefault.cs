@@ -121,20 +121,23 @@ namespace osu.Game.Screens.Backgrounds
         /// <returns>Whether a new background was queued for load. May return false if the current background is still valid.</returns>
         public virtual bool Next()
         {
+            cancellationTokenSource?.Cancel();
+            nextTask?.Cancel();
+            nextTask = null;
+            delayedBackground?.Dispose();
+            delayedBackground = null;
+            Interlocked.Exchange(ref pendingBackgroundLoad, null)?.Cancel();
+
             var nextBackground = createBackground();
 
-            // in the case that the background hasn't changed, we want to avoid cancelling any tasks that could still be loading.
+            // in the case that the background hasn't changed, we want to avoid queueing unnecessary tasks.
             if (nextBackground == background)
                 return false;
 
+            cancellationTokenSource = new CancellationTokenSource();
+
             Logger.Log(@"🌅 Global background change queued");
 
-            cancellationTokenSource?.Cancel();
-            cancellationTokenSource = new CancellationTokenSource();
-            Interlocked.Exchange(ref pendingBackgroundLoad, null)?.Cancel();
-
-            nextTask?.Cancel();
-            delayedBackground?.Dispose();
             delayedBackground = nextBackground;
             CancellationToken loadCancellation = cancellationTokenSource.Token;
             nextTask = Scheduler.AddDelayed(() =>

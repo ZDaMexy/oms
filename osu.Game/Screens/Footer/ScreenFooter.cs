@@ -38,6 +38,7 @@ namespace osu.Game.Screens.Footer
 
         public const int HEIGHT = 50;
 
+        private static readonly Vector2 spacing = new Vector2(7, 0);
         private const int padding = 60;
         private const float delay_per_button = 30;
         private const double transition_duration = 500;
@@ -51,7 +52,7 @@ namespace osu.Game.Screens.Footer
         private Box background = null!;
         private FillFlowContainer<ScreenFooterButton> buttonsFlow = null!;
         private Container overlayContentContainer = null!;
-        private Container<ScreenFooterButton> hiddenButtonsContainer = null!;
+        private FillFlowContainer<ScreenFooterButton> hiddenButtonsContainer = null!;
 
         private LogoTrackingContainer logoTrackingContainer = null!;
         private IDisposable? logoTracking;
@@ -107,7 +108,7 @@ namespace osu.Game.Screens.Footer
                                 Origin = Anchor.BottomLeft,
                                 Y = ScreenFooterButton.CORNER_RADIUS,
                                 Direction = FillDirection.Horizontal,
-                                Spacing = new Vector2(7, 0),
+                                Spacing = spacing,
                                 AutoSizeAxes = Axes.Both,
                             },
                             overlayContentContainer = new Container
@@ -126,13 +127,15 @@ namespace osu.Game.Screens.Footer
                     Origin = Anchor.BottomLeft,
                     Action = onBackPressed,
                 },
-                hiddenButtonsContainer = new Container<ScreenFooterButton>
+                hiddenButtonsContainer = new FillFlowContainer<ScreenFooterButton>
                 {
                     Name = "Hidden footer buttons",
                     Margin = new MarginPadding { Left = OsuGame.SCREEN_EDGE_MARGIN + ScreenBackButton.BUTTON_WIDTH + padding },
                     Y = ScreenFooterButton.CORNER_RADIUS,
                     Anchor = Anchor.BottomLeft,
                     Origin = Anchor.BottomLeft,
+                    Direction = FillDirection.Horizontal,
+                    Spacing = spacing,
                     AutoSizeAxes = Axes.Both,
                 },
                 (logoTrackingContainer = new LogoTrackingContainer
@@ -240,6 +243,8 @@ namespace osu.Game.Screens.Footer
 
         private readonly List<ScreenFooterButton> temporarilyHiddenButtons = new List<ScreenFooterButton>();
 
+        private ScheduledDelegate? autosizeRestoreDelegate;
+
         public IDisposable RegisterActiveOverlayContainer(ShearedOverlayContainer overlay, out VisibilityContainer? overlayContent)
         {
             if (ActiveOverlay != null)
@@ -249,6 +254,10 @@ namespace osu.Game.Screens.Footer
             }
 
             ActiveOverlay = overlay;
+
+            // Finish the previous overlay's restore before a new overlay hides a different set of buttons.
+            if (autosizeRestoreDelegate?.Completed == false)
+                autosizeRestoreDelegate.RunTask();
 
             Debug.Assert(temporarilyHiddenButtons.Count == 0);
 
@@ -261,8 +270,7 @@ namespace osu.Game.Screens.Footer
             for (int i = temporarilyHiddenButtons.Count - 1; i >= 0; i--)
             {
                 var button = temporarilyHiddenButtons[i];
-                buttonsFlow.Remove(button, false);
-                hiddenButtonsContainer.Add(button);
+                button.BypassAutoSizeAxes = Axes.X;
 
                 makeButtonDisappearToBottom(button, 0, 0, false);
             }
@@ -299,14 +307,6 @@ namespace osu.Game.Screens.Footer
             for (int i = 0; i < temporarilyHiddenButtons.Count; i++)
             {
                 var button = temporarilyHiddenButtons[i];
-                hiddenButtonsContainer.Remove(button, false);
-
-                // temporarily bypass autosize on the X axis to prevent the buttons taking space
-                // immediately upon being moved back to the flow.
-                // this prevents the overlay content jumping to the right during its fade-out.
-                button.BypassAutoSizeAxes = Axes.X;
-                buttonsFlow.Add(button);
-
                 makeButtonAppearFromBottom(button, 0);
             }
 
@@ -314,7 +314,7 @@ namespace osu.Game.Screens.Footer
 
             updateColourScheme(OverlayColourScheme.Aquamarine.GetHue());
 
-            Scheduler.AddDelayed(() =>
+            autosizeRestoreDelegate = Scheduler.AddDelayed(() =>
             {
                 // overlay content is done displaying, re-enable autosize on all active buttons
                 foreach (var button in buttonsFlow)
