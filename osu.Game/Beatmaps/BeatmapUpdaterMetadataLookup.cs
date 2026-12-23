@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using osu.Framework.Platform;
 using osu.Game.Extensions;
 using osu.Game.Online.API;
 
@@ -19,8 +18,8 @@ namespace osu.Game.Beatmaps
         private readonly IOnlineBeatmapMetadataSource apiMetadataSource;
         private readonly IOnlineBeatmapMetadataSource localCachedMetadataSource;
 
-        public BeatmapUpdaterMetadataLookup(IAPIProvider api, Storage storage, bool allowOnlineMetadataCache = true)
-            : this(new APIBeatmapMetadataSource(api), new LocalCachedBeatmapMetadataSource(storage, allowOnlineMetadataCache))
+        public BeatmapUpdaterMetadataLookup(IAPIProvider api, LocalCachedBeatmapMetadataSource localMetadataCache)
+            : this(new APIBeatmapMetadataSource(api), localMetadataCache)
         {
         }
 
@@ -129,7 +128,6 @@ namespace osu.Game.Beatmaps
         public void Dispose()
         {
             apiMetadataSource.Dispose();
-            localCachedMetadataSource.Dispose();
         }
     }
 }

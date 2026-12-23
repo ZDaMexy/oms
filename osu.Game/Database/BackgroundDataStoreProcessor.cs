@@ -14,7 +14,6 @@ using osu.Framework.Bindables;
 using osu.Framework.Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Logging;
-using osu.Framework.Platform;
 using osu.Game.Beatmaps;
 using osu.Game.Configuration;
 using osu.Game.Extensions;
@@ -68,13 +67,10 @@ namespace osu.Game.Database
         private IAPIProvider api { get; set; } = null!;
 
         [Resolved]
-        private Storage storage { get; set; } = null!;
+        private LocalCachedBeatmapMetadataSource metadata { get; set; } = null!;
 
         [Resolved]
         private OsuConfigManager config { get; set; } = null!;
-
-        [Resolved]
-        private OsuGameBase game { get; set; } = null!;
 
         protected virtual int TimeToSleepDuringGameplay => 30000;
 
@@ -88,7 +84,6 @@ namespace osu.Game.Database
 
                 try
                 {
-                    using var metadata = new LocalCachedBeatmapMetadataSource(storage, game.OnlineFeaturesEnabled);
                     clearOutdatedStarRatings();
                     populateMissingStarRatings();
                     populateMissingConvertedStarRatings();
