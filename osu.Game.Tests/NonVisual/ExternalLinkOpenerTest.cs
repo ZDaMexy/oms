@@ -9,6 +9,21 @@ namespace osu.Game.Tests.NonVisual
     [TestFixture]
     public class ExternalLinkOpenerTest
     {
+        [TestCase("/news", null, null, false)]
+        [TestCase("/news", "https://site.example", "https://site.example/news", true)]
+        [TestCase("//other.example/news", "https://site.example", "https://other.example/news", false)]
+        [TestCase("https://site.example@other.example/", "https://site.example", null, false)]
+        [TestCase("https://other.example:8443/", null, null, false)]
+        [TestCase("https://other.example/path", null, "https://other.example/path", false)]
+        [TestCase("https://oms.example:8443/ir", null, "https://oms.example:8443/ir", true)]
+        [TestCase("file:///C:/example", null, null, false)]
+        public void TestParsedTarget(string input, string? website, string? expected, bool trusted)
+        {
+            var target = ExternalLinkOpener.ParseTarget(input, website, "https://oms.example:8443", out bool isTrusted);
+            Assert.That(target?.AbsoluteUri, Is.EqualTo(expected));
+            Assert.That(isTrusted, Is.EqualTo(trusted));
+        }
+
         [TestCase("https://outside.example/", "", false)]
         [TestCase("https://outside.example/", null, false)]
         [TestCase("https://outside.example/", "invalid", false)]

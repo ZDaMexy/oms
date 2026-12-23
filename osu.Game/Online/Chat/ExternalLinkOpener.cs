@@ -49,10 +49,8 @@ namespace osu.Game.Online.Chat
 
         public void OpenUrlExternally(string url, LinkWarnMode warnMode = LinkWarnMode.Default)
         {
-            if (url.StartsWith('/'))
-                url = $"{api.Endpoints.WebsiteUrl}{url}";
-
-            if (!url.CheckIsValidUrl())
+            var target = ParseTarget(url, api.Endpoints.WebsiteUrl, omsIr?.State.ServiceAddress, out bool isTrustedDomain);
+            if (target == null)
             {
                 notificationOverlay?.Post(new SimpleErrorNotification
                 {
@@ -62,8 +60,7 @@ namespace osu.Game.Online.Chat
                 return;
             }
 
-            bool isTrustedDomain = IsTrustedOrigin(url, api.Endpoints.WebsiteUrl)
-                                   || IsTrustedOrigin(url, omsIr?.State.ServiceAddress);
+            url = target.AbsoluteUri;
             bool shouldWarn;
 
             switch (warnMode)
@@ -88,6 +85,33 @@ namespace osu.Game.Online.Chat
                 dialogOverlay.Push(new ExternalLinkDialog(url, () => host.OpenUrlExternally(url), () => game?.CopyToClipboard(url)));
             else
                 host.OpenUrlExternally(url);
+        }
+
+        internal static Uri? ParseTarget(string input, string? website, string? service, out bool trusted)
+        {
+            trusted = false;
+            Uri? target;
+
+            // OMS can run without an official website endpoint. Never resolve relative links against OMSIR.
+            if (input.StartsWith('/'))
+            {
+                if (!Uri.TryCreate(website, UriKind.Absolute, out var origin) || !Uri.TryCreate(origin, input, out target))
+                    return null;
+            }
+            else if (!Uri.TryCreate(input, UriKind.Absolute, out target))
+                return null;
+
+            if (!target.AbsoluteUri.CheckIsValidUrl())
+                return null;
+
+            if (target.Scheme == Uri.UriSchemeMailto)
+                return target;
+
+            if ((target.Scheme != Uri.UriSchemeHttp && target.Scheme != Uri.UriSchemeHttps) || target.UserInfo.Length != 0)
+                return null;
+
+            trusted = IsTrustedOrigin(target.AbsoluteUri, website) || IsTrustedOrigin(target.AbsoluteUri, service);
+            return trusted || target.IsDefaultPort ? target : null;
         }
 
         internal static bool IsTrustedOrigin(string url, string? origin)
