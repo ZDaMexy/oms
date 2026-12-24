@@ -40,6 +40,7 @@ using osu.Game.Overlays.Rankings.Tables;
 using osu.Game.Overlays.Toolbar;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms;
+using osu.Game.Screens.Menu;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Select;
 using osu.Game.Screens.Select.Filter;
@@ -243,6 +244,17 @@ namespace osu.Game.Tests.Visual.Navigation
                 OnlineID = -1,
             };
             AddAssert("legacy API stays disabled", () => Game.OnlineFeaturesEnabled, () => Is.False);
+            AddAssert("legacy multiplayer and spectator endpoints remain empty", () =>
+            {
+                var endpoints = Game.CreateEndpoints();
+                return endpoints.APIUrl.Length == 0 && endpoints.MultiplayerUrl.Length == 0 && endpoints.SpectatorUrl.Length == 0;
+            });
+            AddAssert("play menu only offers solo", () =>
+            {
+                var buttons = Game.ChildrenOfType<ButtonSystem>().Single().ChildrenOfType<MainMenuButton>()
+                                  .Where(b => b.VisibleStateMin == ButtonSystemState.Play && b.VisibleStateMax == ButtonSystemState.Play);
+                return buttons.Single().TriggerKeys.Contains(Key.P);
+            });
             AddAssert("all existing services have independent native toolbar entries", () => Game.ChildrenOfType<ToolbarRankingsButton>().Any()
                 && Game.ChildrenOfType<ToolbarNewsButton>().Any() && Game.ChildrenOfType<ToolbarWikiButton>().Any()
                 && Game.ChildrenOfType<ToolbarBeatmapListingButton>().Any() && Game.ChildrenOfType<ToolbarOmsCommunityButton>().Any());

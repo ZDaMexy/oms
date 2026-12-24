@@ -529,6 +529,9 @@ namespace osu.Game.Screens.OnlinePlay.DailyChallenge
 
         private void startPlay()
         {
+            if (!this.IsCurrentScreen())
+                return;
+
             sampleStart?.Play();
             this.Push(new PlayerLoader(() => new DailyChallengePlayer(room, playlistItem)
             {

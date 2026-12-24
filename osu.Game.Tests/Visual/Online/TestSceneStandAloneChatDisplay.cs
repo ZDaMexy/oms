@@ -11,6 +11,7 @@ using System;
 using System.Linq;
 using NUnit.Framework;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Input.Events;
 using osu.Framework.Testing;
 using osu.Framework.Utils;
 using osu.Game.Online.API;
@@ -375,6 +376,24 @@ namespace osu.Game.Tests.Visual.Online
             AddAssert("text box 2 contains 'hello'", () => chatWithTextBox2.ChildrenOfType<StandAloneChatDisplay.ChatTextBox>().Single().Text == "hello");
         }
 
+        [TestCase(Key.Up)]
+        [TestCase(Key.Down)]
+        public void TestNavigationWhileChatHasFocus(Key key)
+        {
+            StandAloneChatDisplay.ChatTextBox box = null;
+            AddStep("focus room chat with a draft", () =>
+            {
+                box = chatWithTextBox.ChildrenOfType<StandAloneChatDisplay.ChatTextBox>().Single();
+                box.Text = "draft";
+                InputManager.MoveMouseTo(box);
+                InputManager.Click(MouseButton.Left);
+            });
+            AddUntilStep("chat has focus", () => box.HasFocus && box.HoldFocus);
+            AddStep("navigate", () => InputManager.Key(key));
+            AddAssert("navigation reaches the room", () => chatWithTextBox.LastKey == key);
+            AddAssert("draft is preserved", () => box.Text == "draft");
+        }
+
         private void fillChat(int count = 10)
         {
             AddStep("fill chat", () =>
@@ -464,6 +483,14 @@ namespace osu.Game.Tests.Visual.Online
 
         private partial class TestStandAloneChatDisplay : StandAloneChatDisplay
         {
+            public Key? LastKey { get; private set; }
+
+            protected override bool OnKeyDown(KeyDownEvent e)
+            {
+                LastKey = e.Key;
+                return base.OnKeyDown(e);
+            }
+
             public TestStandAloneChatDisplay(bool textBox = false)
                 : base(textBox)
             {

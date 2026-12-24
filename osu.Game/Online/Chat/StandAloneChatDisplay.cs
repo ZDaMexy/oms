@@ -136,15 +136,8 @@ namespace osu.Game.Online.Chat
             {
                 // Chat text boxes are generally used in places where they retain focus, but shouldn't block interaction with other
                 // elements on the same screen.
-                if (!HoldFocus)
-                {
-                    switch (e.Key)
-                    {
-                        case Key.Up:
-                        case Key.Down:
-                            return false;
-                    }
-                }
+                if (e.Key is Key.Up or Key.Down)
+                    return false;
 
                 return base.OnKeyDown(e);
             }
