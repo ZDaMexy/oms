@@ -211,7 +211,7 @@ namespace osu.Game.Rulesets.Mania.Skinning.Legacy
         {
             base.Update();
 
-            Colour = GetHoldNoteColour(holdNote.MissingStartTime, Time.Current);
+            Colour = GetHoldNoteColour(holdNote.MissingStartTime.Value, Time.Current);
             if (!isHitting.Value)
                 (bodySprite as TextureAnimation)?.GotoFrame(0);
 

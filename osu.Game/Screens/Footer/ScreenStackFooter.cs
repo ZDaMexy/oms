@@ -41,19 +41,19 @@ namespace osu.Game.Screens.Footer
 
         private readonly ScreenStackTracker screenTracker;
 
-        public ScreenStackFooter(ScreenStack screenStack, ScreenFooter.BackReceptor? backReceptor = null)
+        public ScreenStackFooter(ScreenStack screenStack, ScreenFooter.InputReceptor? inputReceptor = null)
         {
             RelativeSizeAxes = Axes.Both;
 
             InternalChildren = new Drawable[]
             {
-                BackButton = new BackButton(backReceptor)
+                BackButton = new BackButton(inputReceptor)
                 {
                     Anchor = Anchor.BottomLeft,
                     Origin = Anchor.BottomLeft,
                     Action = () => BackButtonPressed?.Invoke(),
                 },
-                Footer = new ScreenFooter(backReceptor)
+                Footer = new ScreenFooter(inputReceptor)
                 {
                     RequestLogoInFront = v => RequestLogoInFront?.Invoke(v),
                     BackButtonPressed = () => BackButtonPressed?.Invoke()
@@ -90,57 +90,65 @@ namespace osu.Game.Screens.Footer
                 return;
 
             footerContent.UnbindFrom(osuScreen.FooterContent);
+            // A skinnable results footer leases its screen's content. Do not carry its disabled state to the next screen.
+            footerContent.Disabled = false;
         }
 
         private void footerContentChanged()
         {
             var content = footerContent.Value;
+            // The legacy back button shares the same keyboard receptor as the Argon footer.
+            Footer.BackButton.Enabled.Value = content.Mode != ScreenFooterContent.FooterMode.Argon || content.BackButton;
 
             switch (content.Mode)
             {
                 case ScreenFooterContent.FooterMode.None:
-                    Footer.SetButtons([]);
+                    Footer.SetButtons([], [], Direction.Vertical);
                     Footer.Hide();
                     BackButton.Hide();
                     break;
 
                 case ScreenFooterContent.FooterMode.Legacy:
-                    Footer.SetButtons([]);
+                    Footer.SetButtons([], [], Direction.Vertical);
                     Footer.Hide();
                     BackButton.State.Value = content.BackButton ? Visibility.Visible : Visibility.Hidden;
                     break;
 
                 case ScreenFooterContent.FooterMode.Argon:
                     BackButton.State.Value = Visibility.Hidden;
-                    Footer.BackButton.Enabled.Value = content.BackButton;
                     Footer.Show();
 
                     var osuScreen = screenTracker.LeadingScreen as OsuScreen;
                     Debug.Assert(osuScreen != null);
 
+                    bool hasNewButtons = content.LeftButtons != null || content.RightButtons != null;
+                    var direction = Footer.HasButtons && hasNewButtons ? Direction.Horizontal : Direction.Vertical;
+
                     if (osuScreen.IsLoaded)
-                        updateFooterButtons(osuScreen);
+                        updateFooterButtons(osuScreen, direction);
                     else
                     {
                         // ensure the current buttons are immediately disabled on screen change (so they can't be pressed).
-                        Footer.SetButtons([]);
+                        Footer.SetButtons([], [], Direction.Vertical);
 
-                        osuScreen.OnLoadComplete += _ => updateFooterButtons(osuScreen);
+                        osuScreen.OnLoadComplete += _ => updateFooterButtons(osuScreen, direction);
                     }
 
                     break;
             }
 
-            void updateFooterButtons(OsuScreen osuScreen)
+            void updateFooterButtons(OsuScreen osuScreen, Direction direction)
             {
                 if (!ReferenceEquals(screenTracker.LeadingScreen, osuScreen) || !ReferenceEquals(footerContent.Value, content))
                     return;
 
-                var buttons = content.LeftButtons?.Invoke().ToArray() ?? [];
+                var leftButtons = content.LeftButtons?.Invoke().ToArray() ?? [];
+                var rightButtons = content.RightButtons?.Invoke().ToArray() ?? [];
 
-                osuScreen.LoadComponentsAgainstScreenDependencies(buttons);
+                osuScreen.LoadComponentsAgainstScreenDependencies(leftButtons);
+                osuScreen.LoadComponentsAgainstScreenDependencies(rightButtons);
 
-                Footer.SetButtons(buttons);
+                Footer.SetButtons(leftButtons, rightButtons, direction);
                 Footer.Show();
             }
         }

@@ -11,7 +11,6 @@ using osu.Framework.Allocation;
 using osu.Framework.Audio;
 using osu.Framework.Audio.Sample;
 using osu.Framework.Bindables;
-using osu.Framework.Extensions;
 using osu.Framework.Extensions.Color4Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
@@ -88,7 +87,7 @@ namespace osu.Game.Overlays.Volume
         [BackgroundDependencyLoader]
         private void load(OsuColour colours, AudioManager audio)
         {
-            hoverSample = audio.Samples.Get($@"UI/{HoverSampleSet.Button.GetDescription()}-hover");
+            hoverSample = audio.Samples.Get($@"UI/{HoverSampleSet.Button.GetResourceName()}-hover");
             notchSample = audio.Samples.Get(@"UI/notch-tick");
             sampleLastPlaybackTime = Time.Current;
 
@@ -215,6 +214,7 @@ namespace osu.Game.Overlays.Volume
                 new Container
                 {
                     Size = LABEL_SIZE,
+                    AutoSizeAxes = Axes.X,
                     CornerRadius = 10,
                     Masking = true,
                     Margin = new MarginPadding { Left = CircleSize + 10 },
@@ -229,6 +229,10 @@ namespace osu.Game.Overlays.Volume
                         },
                         new OsuSpriteText
                         {
+                            Margin = new MarginPadding
+                            {
+                                Horizontal = 32,
+                            },
                             Anchor = Anchor.Centre,
                             Origin = Anchor.Centre,
                             Font = OsuFont.GetFont(weight: FontWeight.Bold),

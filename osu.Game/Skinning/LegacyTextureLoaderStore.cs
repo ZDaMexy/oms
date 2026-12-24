@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using osu.Framework.Graphics.Sprites;
 using osu.Framework.Graphics.Textures;
 using osu.Framework.IO.Stores;
 using SixLabors.ImageSharp;
@@ -19,8 +20,8 @@ namespace osu.Game.Skinning
     public class LegacyTextureLoaderStore : IResourceStore<TextureUpload>
     {
         private const int maximum_tiff_bytes = 16 * 1024 * 1024;
-        private const int maximum_tiff_pixels = 16 * 1024 * 1024;
-        private const int maximum_tiff_dimension = 8192;
+        private const int maximum_texture_pixels = 16 * 1024 * 1024;
+        private const int maximum_texture_dimension = 8192;
 
         private static readonly DecoderOptions legacy_tiff_options = new DecoderOptions
         {
@@ -38,6 +39,9 @@ namespace osu.Game.Skinning
 
         public TextureUpload Get(string name)
         {
+            if (name == @"button" && spliceHorizontalSprites(name) is TextureUpload button)
+                return button;
+
             var textureUpload = wrappedStore?.Get(name) ?? getLegacyTiff(name);
 
             if (textureUpload == null)
@@ -69,8 +73,8 @@ namespace osu.Game.Skinning
 
                 stream.Position = start;
                 ImageInfo info = Image.Identify(legacy_tiff_options, stream);
-                if (info.Width is <= 0 or > maximum_tiff_dimension || info.Height is <= 0 or > maximum_tiff_dimension
-                    || (long)info.Width * info.Height > maximum_tiff_pixels)
+                if (info.Width is <= 0 or > maximum_texture_dimension || info.Height is <= 0 or > maximum_texture_dimension
+                    || (long)info.Width * info.Height > maximum_texture_pixels)
                     return null;
 
                 stream.Position = start;
@@ -113,6 +117,49 @@ namespace osu.Game.Skinning
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Splices <c>left</c>, <c>middle</c>, and <c>right</c> asset for the asset with a given <paramref name="name"/>
+        /// into one sprite which can be used with <see cref="NineSliceSprite"/>.
+        /// </summary>
+        private TextureUpload? spliceHorizontalSprites(string name)
+        {
+            return splice("@2x") ?? splice(string.Empty);
+
+            TextureUpload? splice(string suffix)
+            {
+                using var left = wrappedStore?.Get($@"{name}-left{suffix}");
+                using var middle = wrappedStore?.Get($@"{name}-middle{suffix}");
+                using var right = wrappedStore?.Get($@"{name}-right{suffix}");
+                int width = (left?.Width ?? 0) + (middle?.Width ?? 0) + (right?.Width ?? 0);
+                int height = Math.Max(Math.Max(left?.Height ?? 0, middle?.Height ?? 0), right?.Height ?? 0);
+
+                if (width == 0 || height == 0 || width > maximum_texture_dimension || height > maximum_texture_dimension || (long)width * height > maximum_texture_pixels)
+                    return null;
+
+                var spliced = new Image<Rgba32>(width, height);
+                try
+                {
+                    int x = 0;
+                    foreach (var part in new[] { left, middle, right })
+                    {
+                        if (part == null)
+                            continue;
+
+                        using var pixels = Image.LoadPixelData(part.Data, part.Width, part.Height);
+                        spliced.Mutate(t => t.DrawImage(pixels, new Point(x, 0), 1));
+                        x += part.Width;
+                    }
+
+                    return new TextureUpload(spliced);
+                }
+                catch
+                {
+                    spliced.Dispose();
+                    throw;
+                }
+            }
         }
 
         private TextureUpload convertToGrayscale(TextureUpload textureUpload)

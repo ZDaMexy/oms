@@ -52,12 +52,13 @@ namespace osu.Game.Screens.Edit.Setup
         [Resolved]
         private SetupScreen setupScreen { get; set; } = null!;
 
-        private SetupScreenHeaderBackground headerBackground = null!;
+        private SetupScreenBackgroundPreview headerBackground = null!;
+        private SetupScreenVideoPreview videoPreview = null!;
 
         [BackgroundDependencyLoader]
         private void load()
         {
-            headerBackground = new SetupScreenHeaderBackground
+            headerBackground = new SetupScreenBackgroundPreview
             {
                 RelativeSizeAxes = Axes.X,
                 Height = 110,
@@ -108,6 +109,11 @@ namespace osu.Game.Screens.Edit.Setup
             };
 
             backgroundChooser.PreviewContainer.Add(headerBackground);
+            videoChooser.PreviewContainer.Add(videoPreview = new SetupScreenVideoPreview
+            {
+                RelativeSizeAxes = Axes.X,
+                Height = 110,
+            });
 
             if (!string.IsNullOrEmpty(working.Value.Metadata.BackgroundFile))
                 backgroundChooser.Current.Value = new FileInfo(working.Value.Metadata.BackgroundFile);
@@ -245,6 +251,7 @@ namespace osu.Game.Screens.Edit.Setup
                 return false;
             }
 
+            videoPreview.UpdateVideo();
             // The old file may still be referenced by a sibling difficulty or the shared .osb.
             editor.ApplyToBackground(bg => ((EditorBackgroundScreen)bg).RefreshBackground());
             return true;

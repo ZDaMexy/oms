@@ -21,16 +21,18 @@ using osu.Framework.Graphics.Textures;
 using osu.Framework.IO.Stores;
 using osu.Framework.Logging;
 using osu.Game.Audio;
+using osu.Game.Beatmaps.Formats;
 using osu.Game.Database;
 using osu.Game.IO;
 using osu.Game.Rulesets;
 using osu.Game.Screens.Play.HUD;
 using osu.Game.Skinning.Gameplay;
 using osu.Game.Skinning.Pages;
+using osuTK.Graphics;
 
 namespace osu.Game.Skinning
 {
-    public abstract class Skin : IDisposable, ISkin, IGameplaySkinDocumentSource
+    public abstract class Skin : IDisposable, ISkin, IGameplaySkinDocumentSource, IHasComboColours, IHasCustomColours
     {
         private readonly IStorageResourceProvider? resources;
 
@@ -47,8 +49,13 @@ namespace osu.Game.Skinning
         private ISampleStore? hitsounds;
         private readonly Lazy<ISampleStore?> resourceHitsounds;
 
+        public IEnumerable<string> AllAvailableSamples => hitsounds?.GetAvailableResources() ?? [];
+
         protected ISample? GetSampleFromSkinFiles(string name, ISampleInfo sample)
-            => (sample.IsHitsound ? hitsounds : Samples)?.Get(name);
+            => GetSampleFromSkinFiles(name, sample.IsHitsound);
+
+        protected internal ISample? GetSampleFromSkinFiles(string name, bool isHitsound)
+            => (isHitsound ? hitsounds : Samples)?.Get(name);
 
         protected ISample? GetSampleFromResourceFiles(string name, ISampleInfo sample)
             => (sample.IsHitsound ? resourceHitsounds.Value : resources?.AudioManager?.Samples)?.Get(name);
@@ -330,6 +337,9 @@ namespace osu.Game.Skinning
 
             if (configurationStream != null)
             {
+                Configuration = new LegacySkinDecoder().CreateTemplateObject();
+                SetDefaultConfiguration();
+
                 // The exact bytes are captured once; all semantic decoders consume the retained shared-codec tokens.
                 ParseConfigurationStream(configurationStream);
                 Debug.Assert(Configuration != null);
@@ -341,7 +351,9 @@ namespace osu.Game.Skinning
                     // generally won't be hit as we always write a `skin.ini` on import, but best be safe than sorry.
                     // see https://github.com/peppy/osu-stable-reference/blob/1531237b63392e82c003c712faa028406073aa8f/osu!/Graphics/Skinning/SkinManager.cs#L297-L298
                     LegacyVersion = SkinConfiguration.LATEST_VERSION,
+                    IsLatestVersion = true,
                 };
+                SetDefaultConfiguration();
             }
 
             // skininfo files may be null for default skin.
@@ -362,7 +374,13 @@ namespace osu.Game.Skinning
                     if (layoutInfo == null)
                         continue;
 
-                    LayoutInfos[skinnableTarget] = layoutInfo;
+                    // Older OMS skins use Results.json for an overlay on the original results screen.
+                    // A 1223 layout containing dedicated results components can only load on the new screen.
+                    // ResultsV2.json, when present, is the separately saved OMS customisation and takes priority.
+                    if (skinnableTarget == GlobalSkinnableContainers.Results && layoutInfo.AllDrawables.Any(requiresResultsScreen))
+                        layoutInfos.TryAdd(GlobalSkinnableContainers.ResultsV2, layoutInfo);
+                    else
+                        layoutInfos[skinnableTarget] = layoutInfo;
                 }
                 catch (Exception ex)
                 {
@@ -420,6 +438,10 @@ namespace osu.Game.Skinning
         protected virtual IResourceStore<TextureUpload> CreateTextureLoaderStore(IStorageResourceProvider resources, IResourceStore<byte[]> storage)
             => new MaxDimensionLimitedTextureLoaderStore(resources.CreateTextureLoaderStore(storage));
 
+        protected virtual void SetDefaultConfiguration()
+        {
+        }
+
         protected virtual void ParseConfigurationStream(Stream stream)
         {
             ArgumentNullException.ThrowIfNull(stream);
@@ -432,7 +454,7 @@ namespace osu.Game.Skinning
             byte[] exactBytes = snapshot.ToArray();
             GameplaySkinDocument = decodeGameplaySkinDocument(exactBytes);
 
-            Configuration = new LegacySkinDecoder().Decode(GameplaySkinDocument);
+            Configuration = new LegacySkinDecoder().Decode(GameplaySkinDocument, Configuration);
 
             // Legacy subclass adapters still consume the same captured configuration during construction. Leaving the
             // caller stream at the beginning preserves that compatibility without reopening the package resource.
@@ -540,26 +562,30 @@ namespace osu.Game.Skinning
 
             layout.Version = SkinLayoutInfo.LATEST_VERSION;
 
-            foreach (var kvp in layout.DrawableInfo.ToArray())
-            {
-                foreach (var di in kvp.Value)
-                {
-                    if (!isValidDrawable(di))
-                        layout.DrawableInfo[kvp.Key] = [.. kvp.Value.Where(i => i.Type != di.Type)];
-                }
-            }
+            // Imported layouts bypass the editor placement checks. A results component outside
+            // a results screen would try to resolve its score before the layer could reject it.
+            bool allowResults = target is GlobalSkinnableContainers.Results or GlobalSkinnableContainers.ResultsV2;
+            foreach (var (key, drawables) in layout.DrawableInfo.ToArray())
+                layout.DrawableInfo[key] = [.. drawables.Where(d => isValidDrawable(d, allowResults))];
 
             return layout;
         }
 
-        private bool isValidDrawable(SerialisedDrawableInfo di)
+        private static bool requiresResultsScreen(SerialisedDrawableInfo drawable)
+            => typeof(IResultsSkinComponent).IsAssignableFrom(drawable.Type)
+               || drawable.Children.Any(requiresResultsScreen);
+
+        private static bool isValidDrawable(SerialisedDrawableInfo di, bool allowResults)
         {
-            if (!typeof(ISerialisableDrawable).IsAssignableFrom(di.Type))
+            if (di == null || !typeof(ISerialisableDrawable).IsAssignableFrom(di.Type))
+                return false;
+
+            if (!allowResults && typeof(IResultsSkinComponent).IsAssignableFrom(di.Type))
                 return false;
 
             foreach (var child in di.Children)
             {
-                if (!isValidDrawable(child))
+                if (!isValidDrawable(child, allowResults))
                     return false;
             }
 
@@ -684,5 +710,9 @@ namespace osu.Game.Skinning
             Enter,
             Exit
         }
+
+        IReadOnlyList<Color4>? IHasComboColours.ComboColours => Configuration.ComboColours;
+        List<Color4> IHasComboColours.CustomComboColours => Configuration.CustomComboColours;
+        Dictionary<string, Color4> IHasCustomColours.CustomColours => Configuration.CustomColours;
     }
 }

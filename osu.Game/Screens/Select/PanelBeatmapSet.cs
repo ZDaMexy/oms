@@ -1,6 +1,7 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using osu.Framework.Localisation;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -312,7 +313,7 @@ namespace osu.Game.Screens.Select
                 if (songSelect is SoloSongSelect solo && solo.CreateRefreshDirectoryItem(beatmapSet) is OsuMenuItem refreshItem)
                     items.Add(refreshItem);
 
-                items.Add(new OsuMenuItem(CommonStrings.DeleteWithConfirmation, MenuItemType.Destructive, () => songSelect?.Delete(beatmapSet)));
+                items.Add(new OsuMenuItem(WebCommonStrings.ButtonsDelete, MenuItemType.Destructive, () => songSelect?.Delete(beatmapSet)));
                 return items.ToArray();
             }
         }

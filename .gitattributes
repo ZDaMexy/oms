@@ -45,5 +45,8 @@ skin-authoring/sources/oms-simpletou/SongSelect.json text eol=crlf
 skin-authoring/sources/oms-simpletou/skininfo.json text eol=crlf
 skin-authoring/sources/oms-simpletou/skin.ini text eol=crlf
 
+# Legacy encoder fixtures intentionally include trailing spaces and empty lines.
+osu.Game.Tests/Resources/encode-edge-case-skin-*.ini whitespace=-blank-at-eol,-blank-at-eof
+
 # Original unsigned acceptance inputs are preserved byte for byte.
 skin-c7-acceptance/legacy/** -text

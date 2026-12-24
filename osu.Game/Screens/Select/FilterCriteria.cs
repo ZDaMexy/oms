@@ -160,7 +160,7 @@ namespace osu.Game.Screens.Select
             }
         }
 
-        internal Lazy<IReadOnlySet<string>?>? SelectedCollectionMembership { get; init; }
+        internal Lazy<IReadOnlySet<string>?>? SelectedCollectionMembership { get; set; }
 
         /// <summary>
         /// Snapshot the selected collection when the filtering worker first needs its membership.

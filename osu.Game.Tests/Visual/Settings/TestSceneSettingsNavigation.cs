@@ -58,6 +58,9 @@ namespace osu.Game.Tests.Visual.Settings
                        && panel.ChildrenOfType<VariantBindingsSubsection>().Any(section => section.Ruleset?.ShortName == "bms")
                        && panel.ChildrenOfType<VariantBindingsSubsection>().Any(section => section.Ruleset?.ShortName == "mania");
             });
+            AddAssert("only mania registers editor tools", () =>
+                Game.Settings.ChildrenOfType<RulesetEditorBindingsSubsection>().Select(section => section.Ruleset.ShortName).ToArray(),
+                () => Is.EqualTo(new[] { "mania" }));
             captureIfRequested("key-bindings.png");
         }
 

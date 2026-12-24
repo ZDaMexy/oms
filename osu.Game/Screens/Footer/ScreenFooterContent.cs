@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using osu.Game.Graphics.UserInterface;
 
 namespace osu.Game.Screens.Footer
 {
@@ -22,13 +23,18 @@ namespace osu.Game.Screens.Footer
         public bool BackButton { get; init; }
 
         /// <summary>
-        /// The <see cref="ScreenFooterButton"/>s - if any - to show on the global <see cref="ScreenFooter"/>.
+        /// The <see cref="ScreenFooterButton"/>s - if any - to show on the left side of the global <see cref="ScreenFooter"/>.
         /// Can pass <see langword="null"/> for no buttons.
         /// </summary>
         /// <remarks>
-        /// Ignored if <see cref="Mode"/> is <see cref="FooterMode.Legacy"/>.
+        /// Ignored if <see cref="Mode"/> is not <see cref="FooterMode.Argon"/>.
         /// </remarks>
         public Func<IEnumerable<ScreenFooterButton>>? LeftButtons { get; private init; }
+
+        /// <summary>
+        /// The <see cref="ShearedButton"/>s - if any - to show on the right side of the global <see cref="ScreenFooter"/>.
+        /// </summary>
+        public Func<IEnumerable<ShearedButton>>? RightButtons { get; private init; }
 
         private ScreenFooterContent()
         {
@@ -60,14 +66,19 @@ namespace osu.Game.Screens.Footer
         /// Not skinnable. Uses the argon UI aesthetic.
         /// </summary>
         /// <param name="leftButtons">The screen-specific buttons to show on the left side of the footer.</param>
-        /// <param name="allowBackButton">Whether to enable the footer back button.</param>
-        public static ScreenFooterContent Argon(Func<IEnumerable<ScreenFooterButton>>? leftButtons = null, bool allowBackButton = true)
+        /// <param name="rightButtons">The screen-specific buttons to show on the right side of the footer.</param>
+        /// <param name="allowBackButton">Whether to show the back button.</param>
+        public static ScreenFooterContent Argon(
+            Func<IEnumerable<ScreenFooterButton>>? leftButtons = null,
+            Func<IEnumerable<ShearedButton>>? rightButtons = null,
+            bool allowBackButton = true)
         {
             return new ScreenFooterContent
             {
                 Mode = FooterMode.Argon,
                 BackButton = allowBackButton,
-                LeftButtons = leftButtons
+                LeftButtons = leftButtons,
+                RightButtons = rightButtons,
             };
         }
 

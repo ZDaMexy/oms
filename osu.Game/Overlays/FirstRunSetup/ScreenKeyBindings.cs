@@ -78,7 +78,7 @@ namespace osu.Game.Overlays.FirstRunSetup
                 new KeyBindingSubsectionOption("界面与覆盖层", () => new GlobalKeyBindingsSubsection(InputSettingsStrings.OverlaysSection, GlobalActionCategory.Overlays)),
                 new KeyBindingSubsectionOption("音频控制", () => new GlobalKeyBindingsSubsection(InputSettingsStrings.AudioSection, GlobalActionCategory.AudioControl)),
                 new KeyBindingSubsectionOption("选歌", () => new GlobalKeyBindingsSubsection(InputSettingsStrings.SongSelectSection, GlobalActionCategory.SongSelect)),
-                new KeyBindingSubsectionOption("游戏内", () => new GlobalKeyBindingsSubsection(InputSettingsStrings.InGameSection, GlobalActionCategory.InGame)),
+                new KeyBindingSubsectionOption("游戏内", () => new GlobalKeyBindingsSubsection(CommonStrings.General, GlobalActionCategory.InGame)),
                 new KeyBindingSubsectionOption("回放", () => new GlobalKeyBindingsSubsection(InputSettingsStrings.ReplaySection, GlobalActionCategory.Replay)),
                 new KeyBindingSubsectionOption("编辑器", () => new GlobalKeyBindingsSubsection(InputSettingsStrings.EditorSection, GlobalActionCategory.Editor)),
                 new KeyBindingSubsectionOption("编辑器试玩", () => new GlobalKeyBindingsSubsection(InputSettingsStrings.EditorTestPlaySection, GlobalActionCategory.EditorTestPlay)),
@@ -88,7 +88,7 @@ namespace osu.Game.Overlays.FirstRunSetup
         {
             var rulesetInstance = ruleset.CreateInstance();
 
-            return rulesetInstance.AvailableVariants
+            return rulesetInstance.GameplayVariants
                                   .Select(variant => new KeyBindingSubsectionOption(
                                       rulesetInstance.GetVariantName(variant).ToString(),
                                       () => new VariantBindingsSubsection(ruleset, variant)))

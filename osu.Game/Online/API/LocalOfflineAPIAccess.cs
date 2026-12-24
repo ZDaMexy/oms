@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics;
+using osu.Framework.Localisation;
 using osu.Game.Configuration;
 using osu.Game.Localisation;
 using osu.Game.Online.API.Requests.Responses;
@@ -18,6 +19,9 @@ namespace osu.Game.Online.API
 {
     internal partial class LocalOfflineAPIAccess : Component, IAPIProvider
     {
+        public string ScoreProcessingNoticeUrl => string.Empty;
+        public IBindable<LocalisableString?> UserFacingOutageMessage { get; } = new Bindable<LocalisableString?>();
+
         private const string disabled_message = "Online features are disabled in this build.";
 
         private readonly OsuGameBase game;

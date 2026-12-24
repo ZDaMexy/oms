@@ -35,6 +35,8 @@ namespace osu.Game.Rulesets.Bms.Scoring
             {
                 base.RevertResultInternal(result);
                 activateGauge(nextGaugeType);
+                // Revert removed the depleted gauge's sample. Replay seeks still undo this judgement once.
+                RecordHealth(result);
             }
         }
 

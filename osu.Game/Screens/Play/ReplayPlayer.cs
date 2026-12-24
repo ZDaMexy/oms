@@ -12,12 +12,18 @@ using osu.Framework.Input.Events;
 using osu.Framework.Screens;
 using osu.Game.Beatmaps;
 using osu.Game.Configuration;
+using osu.Game.Graphics;
+using osu.Game.Graphics.Containers;
 using osu.Game.Input.Bindings;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Scoring;
+using osu.Game.Scoring.Legacy;
+using osu.Game.Screens.Play.HUD;
 using osu.Game.Screens.Play.Leaderboards;
 using osu.Game.Screens.Play.PlayerSettings;
 using osu.Game.Screens.Ranking;
+using osu.Game.Screens.Ranking.Expanded;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Skinning;
 using osu.Game.Users;
 
@@ -40,6 +46,8 @@ namespace osu.Game.Screens.Play
         private bool isAutoplayPlayback => GameplayState.Mods.OfType<ModAutoplay>().Any();
 
         private double? lastFrameTime;
+
+        public ReplayOverlay ReplayOverlay { get; private set; } = null!;
 
         private ReplayFailIndicator? failIndicator;
         private PlaybackSettings? playbackSettings;
@@ -68,6 +76,8 @@ namespace osu.Game.Screens.Play
         public ReplayPlayer(Score score, PlayerConfiguration? configuration = null)
             : this((_, _) => score, configuration)
         {
+            if (score.ScoreInfo.TotalScoreVersion < LegacyScoreEncoder.LATEST_VERSION)
+                RecordedScore = score.ScoreInfo;
         }
 
         public ReplayPlayer(Func<IBeatmap, IReadOnlyList<Mod>, Score> createScore, PlayerConfiguration? configuration = null)
@@ -81,7 +91,7 @@ namespace osu.Game.Screens.Play
         /// Add a settings group to the HUD overlay. Intended to be used by rulesets to add replay-specific settings.
         /// </summary>
         /// <param name="settings">The settings group to be shown.</param>
-        public void AddSettings(PlayerSettingsGroup settings) => Schedule(() => HUDOverlay.PlayerSettingsOverlay.Add(settings));
+        public void AddSettings(PlayerSettingsGroup settings) => Schedule(() => ReplayOverlay.Settings.Add(settings));
 
         [BackgroundDependencyLoader]
         private void load(OsuConfigManager config)
@@ -90,6 +100,8 @@ namespace osu.Game.Screens.Play
                 return;
 
             AddInternal(leaderboardProvider);
+
+            GameplayClockContainer.Add(ReplayOverlay = new ReplayOverlay());
 
             playbackSettings = new PlaybackSettings
             {
@@ -100,8 +112,28 @@ namespace osu.Game.Screens.Play
             if (masterClock is { } master)
                 playbackSettings.UserPlaybackRate.BindTo(master.UserPlaybackRate);
 
-            HUDOverlay.PlayerSettingsOverlay.AddAtStart(playbackSettings);
-            AddInternal(new RulesetSkinProvidingContainer(GameplayState.Ruleset, GameplayState.Beatmap, Beatmap.Value.Skin)
+            ReplayOverlay.Settings.AddAtStart(playbackSettings);
+
+            OsuTextFlowContainer message = new OsuTextFlowContainer(cp => cp.Font = OsuFont.Style.Body) { AutoSizeAxes = Axes.Both };
+            message.AddText("Watching ");
+            message.AddText(Score.ScoreInfo.User.Username, s => s.Font = s.Font.With(weight: FontWeight.SemiBold));
+            message.AddText(" play ");
+            message.AddText(Beatmap.Value.BeatmapInfo.GetDisplayTitleRomanisable(), s => s.Font = s.Font.With(weight: FontWeight.SemiBold));
+            message.AddText(" on ");
+            message.AddArbitraryDrawable(new PlayedOnText(Score.ScoreInfo.Date, false)
+            {
+                Font = OsuFont.Style.Body.With(weight: FontWeight.SemiBold),
+            });
+
+            ReplayOverlay.SetMessage(new ScrollingMessage(message)
+            {
+                Y = 96,
+                Anchor = Anchor.TopCentre,
+                Origin = Anchor.TopCentre,
+            });
+
+            RulesetSkinProvidingContainer rulesetSkinProvider;
+            AddInternal(rulesetSkinProvider = new RulesetSkinProvidingContainer(GameplayState.Ruleset, GameplayState.Beatmap, Beatmap.Value.Skin)
             {
                 Child = failIndicator = new ReplayFailIndicator(GameplayClockContainer)
                 {
@@ -111,10 +143,16 @@ namespace osu.Game.Screens.Play
                             return;
 
                         ValidForResume = false;
-                        this.Push(new SoloResultsScreen(Score.ScoreInfo));
+                        if (config.Get<bool>(OsuSetting.UseResultsV2))
+                            this.Push(new SoloResultsScreenV2(Score.ScoreInfo));
+                        else
+                            this.Push(new SoloResultsScreen(Score.ScoreInfo));
                     }
                 }
             });
+            config.BindWith(OsuSetting.BeatmapSkins, rulesetSkinProvider.BeatmapSkins);
+            config.BindWith(OsuSetting.BeatmapColours, rulesetSkinProvider.BeatmapColours);
+            config.BindWith(OsuSetting.BeatmapHitsounds, rulesetSkinProvider.BeatmapHitsounds);
         }
 
         protected override void LoadComplete()
@@ -139,12 +177,27 @@ namespace osu.Game.Screens.Play
         // Don't re-import replay scores as they're already present in the database.
         protected override Task ImportScore(Score score) => Task.CompletedTask;
 
-        protected override ResultsScreen CreateResults(ScoreInfo score) => new SoloResultsScreen(score)
+        protected override IOsuScreen CreateResults(ScoreInfo score)
         {
-            // Only show the relevant button otherwise things look silly.
-            AllowWatchingReplay = !isAutoplayPlayback,
-            AllowRetry = isAutoplayPlayback,
-        };
+            if (UseResultsV2.Value)
+            {
+                var results = new SoloResultsScreenV2(score)
+                {
+                    AllowWatchingReplay = !isAutoplayPlayback,
+                    CanRetry = isAutoplayPlayback,
+                };
+                if (!score.User.IsBot)
+                    results.StartAnimating();
+                return results;
+            }
+
+            return new SoloResultsScreen(score)
+            {
+                // Only show the relevant button otherwise things look silly.
+                AllowWatchingReplay = !isAutoplayPlayback,
+                AllowRetry = isAutoplayPlayback,
+            };
+        }
 
         public bool OnPressed(KeyBindingPressEvent<GlobalAction> e)
         {

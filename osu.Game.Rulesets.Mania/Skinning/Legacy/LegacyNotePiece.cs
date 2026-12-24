@@ -24,8 +24,7 @@ namespace osu.Game.Rulesets.Mania.Skinning.Legacy
 
         private readonly IBindable<ScrollingDirection> direction = new Bindable<ScrollingDirection>();
 
-        [Resolved(canBeNull: true)]
-        private DrawableHitObject? drawableObject { get; set; }
+        private IBindable<double?>? missingStartTime;
 
         private Container directionContainer = null!;
 
@@ -46,8 +45,15 @@ namespace osu.Game.Rulesets.Mania.Skinning.Legacy
         }
 
         [BackgroundDependencyLoader]
-        private void load(ISkinSource skin, IScrollingInfo scrollingInfo)
+        private void load(ISkinSource skin, IScrollingInfo scrollingInfo, DrawableHitObject? drawableObject)
         {
+            missingStartTime = drawableObject switch
+            {
+                DrawableHoldNoteHead head => head.MissingStartTime,
+                DrawableHoldNoteTail tail => tail.MissingStartTime,
+                _ => null,
+            };
+
             // An exact C4 material has already captured the complete legacy compatibility decision during background
             // prepare. A captured null deliberately means the stable DrawWidth fallback; it must not reopen the live
             // skin source after commit.
@@ -71,8 +77,8 @@ namespace osu.Game.Rulesets.Mania.Skinning.Legacy
         {
             base.Update();
 
-            if (drawableObject is DrawableHoldNoteHead or DrawableHoldNoteTail)
-                Colour = GetHoldNoteColour((drawableObject.ParentHitObject as DrawableHoldNote)?.MissingStartTime, Time.Current);
+            if (missingStartTime != null)
+                Colour = GetHoldNoteColour(missingStartTime.Value, Time.Current);
 
             Texture? texture = null;
 

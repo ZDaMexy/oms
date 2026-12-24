@@ -5,7 +5,6 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Threading.Tasks;
-using osu.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Extensions.Color4Extensions;
 using osu.Framework.Graphics;
@@ -41,7 +40,7 @@ namespace osu.Game.Overlays.Settings.Sections.General
             {
                 new SettingsButtonV2
                 {
-                    Text = GeneralSettingsStrings.RunSetupWizard,
+                    Text = LocalisableString.Interpolate($@"{GeneralSettingsStrings.RunSetupWizard}..."),
                     Keywords = new[] { @"first run", @"initial", @"getting started", @"import", @"tutorial", @"recommended beatmaps" },
                     TooltipText = GeneralSettingsOmsStrings.RunSetupWizardTooltip,
                     Action = () => firstRunSetupOverlay?.Show(),
@@ -62,20 +61,15 @@ namespace osu.Game.Overlays.Settings.Sections.General
                 },
             });
 
-            bool supportsExport = RuntimeInfo.OS != RuntimeInfo.Platform.Android;
-
-            if (supportsExport)
+            Add(new SettingsButtonV2
             {
-                Add(new SettingsButtonV2
-                {
-                    Text = GeneralSettingsStrings.ExportLogs,
-                    BackgroundColour = colours.YellowDarker.Darken(0.5f),
-                    Keywords = new[] { @"bug", "report", "logs", "files" },
-                    Action = () => Task.Run(exportLogs),
-                });
+                Text = GeneralSettingsStrings.ExportLogs,
+                BackgroundColour = colours.YellowDarker.Darken(0.5f),
+                Keywords = new[] { @"bug", "report", "logs", "files" },
+                Action = () => Task.Run(exportLogs),
+            });
 
-                exportStorage = (storage as OsuStorage)?.GetExportStorage() ?? storage.GetStorageForDirectory(@"exports");
-            }
+            exportStorage = (storage as OsuStorage)?.GetExportStorage() ?? storage.GetStorageForDirectory(@"exports");
         }
 
         [Resolved]

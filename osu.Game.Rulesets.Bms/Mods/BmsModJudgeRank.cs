@@ -23,7 +23,6 @@ namespace osu.Game.Rulesets.Bms.Mods
 
         public override ModType Type => ModType.Conversion;
 
-        public override double ScoreMultiplier => 1;
 
         public override bool Ranked => true;
 

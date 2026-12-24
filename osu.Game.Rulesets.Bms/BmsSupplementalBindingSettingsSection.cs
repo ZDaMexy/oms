@@ -135,7 +135,7 @@ namespace osu.Game.Rulesets.Bms
             this.hidDeviceProvider = hidDeviceProvider;
             this.captureSessionFactory = captureSessionFactory ?? (identifier => new OmsHidDeviceCaptureSession(identifier));
             this.configuredMouseHandler = configuredMouseHandler;
-            selectedVariant.Value = ruleset.AvailableVariants.First();
+            selectedVariant.Value = ruleset.GameplayVariants.First();
         }
 
         internal string DetectedDevicesSummary { get; private set; } = string.Empty;
@@ -1758,7 +1758,7 @@ namespace osu.Game.Rulesets.Bms
             public VariantDropdown(BmsRuleset ruleset)
             {
                 this.ruleset = ruleset;
-                Items = ruleset.AvailableVariants.ToList();
+                Items = ruleset.GameplayVariants.ToList();
             }
 
             protected override LocalisableString GenerateItemText(int item)

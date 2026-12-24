@@ -21,6 +21,10 @@ namespace osu.Game.Skinning
         Results,
 
         [LocalisableDescription(typeof(SkinEditorStrings), nameof(SkinEditorStrings.Playfield))]
-        Playfield
+        Playfield,
+
+        // Keep saved OMS Results and Playfield layers at their original IDs.
+        [LocalisableDescription(typeof(SkinEditorStrings), nameof(SkinEditorStrings.Results))]
+        ResultsV2
     }
 }

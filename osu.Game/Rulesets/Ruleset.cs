@@ -2,6 +2,7 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
+using osu.Game.Screens.RankingV2.Extended;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
@@ -56,8 +57,15 @@ namespace osu.Game.Rulesets
         /// Version history:
         /// 2022.205.0   FramedReplayInputHandler.CollectPendingInputs renamed to FramedReplayHandler.CollectReplayInputs.
         /// 2022.822.0   All strings return values have been converted to LocalisableString to allow for localisation support.
+        /// 2026.818.0   Support for ruleset-specific key bindings in editor:
+        ///              - `Ruleset.AvailableVariants` renamed to <see cref="GameplayVariants"/>
+        ///              - Variant ID <see cref="EDITOR_VARIANT"/> reserved for editor key bindings
+        ///              - Overriders of <see cref="GetVariantName"/> should ensure to return an appropriate string for <see cref="EDITOR_VARIANT"/>
+        ///              - <see cref="HitObjectComposer{TObject,TAction}"/> gains a second generic parameter, representing the enumeration type with relevant actions
+        ///                (it is strongly encouraged to keep it the same as the type in <see cref="RulesetInputManager{T}"/>,
+        ///                as the same ID space is used in realm for storing them)
         /// </summary>
-        public const string CURRENT_RULESET_API_VERSION = "2022.822.0";
+        public const string CURRENT_RULESET_API_VERSION = "2026.818.0";
 
         /// <summary>
         /// Define the ruleset API version supported by this ruleset.
@@ -222,6 +230,11 @@ namespace osu.Game.Rulesets
         public virtual IRulesetModStatePersistence? CreateModStatePersistence(IRulesetConfigManager? configManager) => null;
 
         /// <summary>
+        /// Creates a <see cref="ScoreMultiplierCalculator"/> relevant to this ruleset.
+        /// </summary>
+        public virtual ScoreMultiplierCalculator CreateScoreMultiplierCalculator(ScoreMultiplierContext context) => new ScoreMultiplierCalculator(context);
+
+        /// <summary>
         /// Create a transformer which adds lookups specific to a ruleset to skin sources.
         /// </summary>
         /// <param name="skin">The source skin.</param>
@@ -330,7 +343,18 @@ namespace osu.Game.Rulesets
         /// <summary>
         /// A list of available variant ids.
         /// </summary>
-        public virtual IEnumerable<int> AvailableVariants => new[] { 0 };
+        public virtual IEnumerable<int> GameplayVariants => new[] { 0 };
+
+        /// <summary>
+        /// A list of all available variants.
+        /// Includes special variants like <see cref="EDITOR_VARIANT"/>.
+        /// </summary>
+        public IEnumerable<int> AllVariants => GameplayVariants.Append(EDITOR_VARIANT);
+
+        /// <summary>
+        /// A special variant used for supporting editor-specific customisable key bindings.
+        /// </summary>
+        public const int EDITOR_VARIANT = int.MaxValue;
 
         /// <summary>
         /// Get a list of default keys for the specified variant.
@@ -340,11 +364,22 @@ namespace osu.Game.Rulesets
         public virtual IEnumerable<KeyBinding> GetDefaultKeyBindings(int variant = 0) => Array.Empty<KeyBinding>();
 
         /// <summary>
+        /// Text that describes what variants in a ruleset are.
+        /// Override this to provide better copy than the generic "Variant" text which may not tell users much.
+        /// </summary>
+        public virtual LocalisableString VariantDescription => "Variant";
+
+        /// <summary>
         /// Gets the name for a key binding variant. This is used for display in the settings overlay.
         /// </summary>
         /// <param name="variant">The variant.</param>
         /// <returns>A descriptive name of the variant.</returns>
         public virtual LocalisableString GetVariantName(int variant) => string.Empty;
+
+        /// <summary>
+        /// Returns the ID of the variant that is applicable for the given <paramref name="beatmapInfo"/>, given the current active <paramref name="mods"/>.
+        /// </summary>
+        public virtual int GetVariantForBeatmap(IBeatmapInfo beatmapInfo, IReadOnlyList<Mod>? mods = null) => 0;
 
         /// <summary>
         /// For rulesets which support legacy (osu-stable) replay conversion, this method will create an empty replay frame
@@ -413,6 +448,9 @@ namespace osu.Game.Rulesets
         /// <returns>The <see cref="StatisticItem"/>s to display.</returns>
         public virtual StatisticItem[] CreateStatisticsForScore(ScoreInfo score, IBeatmap playableBeatmap) => Array.Empty<StatisticItem>();
 
+        public virtual ExtendedRankingRulesetContent CreateStatisticsForResults(IScoreInfo score, IBeatmap playableBeatmap)
+            => new ExtendedRankingRulesetContent(Array.Empty<Drawable>, Array.Empty<Drawable>);
+
         /// <summary>
         /// Returns a ruleset-specific key used to keep local score displays separated into independent buckets.
         /// </summary>
@@ -432,7 +470,8 @@ namespace osu.Game.Rulesets
         /// A return value of <see langword="null"/> means no extra bucketing is required.
         /// </remarks>
         /// <param name="mods">The active mods.</param>
-        public virtual string? GetScoreDisplayBucket(IReadOnlyList<Mod>? mods) => null;
+        /// <param name="totalScoreVersion">The recorded scoring version, or null for a new play.</param>
+        public virtual string? GetScoreDisplayBucket(IReadOnlyList<Mod>? mods, int? totalScoreVersion = null) => null;
 
         /// <summary>
         /// Get all <see cref="HitResult"/>s for this ruleset which are important enough to displayed to the end user.
@@ -527,6 +566,9 @@ namespace osu.Game.Rulesets
             yield return new RulesetBeatmapAttribute(SongSelectStrings.Accuracy, @"OD", originalDifficulty.OverallDifficulty, adjustedDifficulty.OverallDifficulty, 10);
             yield return new RulesetBeatmapAttribute(SongSelectStrings.HPDrain, @"HP", originalDifficulty.DrainRate, adjustedDifficulty.DrainRate, 10);
         }
+
+        public virtual IEnumerable<RulesetBeatmapAttribute> GetBeatmapAttributesForRankedPlayCard(IBeatmapInfo beatmapInfo, IReadOnlyCollection<Mod> mods) =>
+            GetBeatmapAttributesForDisplay(beatmapInfo, mods);
 
         /// <summary>
         /// Returns optional ruleset-specific accent data for a song select beatmap panel representing the provided score.

@@ -460,7 +460,7 @@ namespace osu.Game.Rulesets.Bms.Tests
             AddUntilStep("the panel now interprets the new controller", () => rowText(row).Contains("绑定输出：按下"));
             AddStep("switch from testing to one-shot capture", () => buttons(row, "开始捕获").Single().Action?.Invoke());
             AddUntilStep("the previous test provider is released", () => providers.Count == 3 && providers[1].Disposed);
-            AddStep("switch the actual variant selector", () => section.ChildrenOfType<FormDropdown<int>>().Single().Current.Value = new BmsRuleset().AvailableVariants.Last());
+            AddStep("switch the actual variant selector", () => section.ChildrenOfType<FormDropdown<int>>().Single().Current.Value = new BmsRuleset().GameplayVariants.Last());
             AddUntilStep("variant switching releases the capture provider too", () => providers[2].Disposed);
             AddAssert("the previous rows are removed", () => !section.ChildrenOfType<BmsSupplementalBindingSettingsSection.HidButtonBindingRow>().Any());
         }
@@ -555,7 +555,7 @@ namespace osu.Game.Rulesets.Bms.Tests
             AddAssert("the captured axis and direction match the raw signal", () => row.MouseAxis.Value == OmsMouseAxis.Y && row.AxisDirection.Value == OmsAxisDirection.Negative);
             AddStep("start another continuous test", () => buttons(row, "测试设备信号").Single().Action?.Invoke());
             AddAssert("the new test owns exactly one subscription", () => source.MovementSubscribers == 1);
-            AddStep("changing variant closes the test", () => section.ChildrenOfType<FormDropdown<int>>().Single().Current.Value = new BmsRuleset().AvailableVariants.Last());
+            AddStep("changing variant closes the test", () => section.ChildrenOfType<FormDropdown<int>>().Single().Current.Value = new BmsRuleset().GameplayVariants.Last());
             AddAssert("no raw movement observer or capture remains", () => source.MovementSubscribers == 0 && source.ResetSubscribers == 0 && source.CaptureLeases == 0);
         }
 

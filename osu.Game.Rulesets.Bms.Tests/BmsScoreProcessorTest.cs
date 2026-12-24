@@ -136,7 +136,7 @@ namespace osu.Game.Rulesets.Bms.Tests
                     AccuracyJudgementCount = 1,
                     ComboPortion = 0,
                     BonusPortion = 0,
-                }, DateTimeOffset.Now)
+                }, DateTimeOffset.Now, [], null, null)
             });
 
             Assert.That(processor.JudgedHits, Is.EqualTo(1));

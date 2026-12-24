@@ -33,6 +33,7 @@ using osu.Game.Overlays;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Scoring;
+using osu.Game.Scoring.Legacy;
 using osu.Game.Screens.Play.Leaderboards;
 using osuTK;
 using osuTK.Graphics;
@@ -46,6 +47,8 @@ namespace osu.Game.Screens.Select
         public IBindable<BeatmapLeaderboardScope> Scope { get; } = new Bindable<BeatmapLeaderboardScope>();
 
         public IBindable<LeaderboardSortMode> Sorting { get; } = new Bindable<LeaderboardSortMode>();
+
+        public IBindable<int> TotalScoreVersion { get; } = new Bindable<int>(LegacyScoreEncoder.LATEST_VERSION);
 
         public IBindable<bool> FilterBySelectedMods { get; } = new BindableBool();
 
@@ -217,6 +220,7 @@ namespace osu.Game.Screens.Select
 
             Scope.BindValueChanged(_ => RefetchScores());
             Sorting.BindValueChanged(_ => RefetchScores());
+            TotalScoreVersion.BindValueChanged(_ => RefetchScores());
             FilterBySelectedMods.BindValueChanged(_ => RefetchScores());
             beatmap.BindValueChanged(_ => RefetchScores());
             ruleset.BindValueChanged(_ => RefetchScores());
@@ -242,7 +246,7 @@ namespace osu.Game.Screens.Select
             if (!beatmap.IsDefault)
             {
                 var currentRuleset = ruleset.Value ?? beatmap.Value.BeatmapInfo.Ruleset;
-                scoreDisplayBucket = currentRuleset.CreateInstance().GetScoreDisplayBucket(mods.Value);
+                scoreDisplayBucket = currentRuleset.CreateInstance().GetScoreDisplayBucket(mods.Value, TotalScoreVersion.Value);
             }
 
             if (FilterBySelectedMods.Value || leaderboardManager.CurrentCriteria?.ScoreDisplayBucket != scoreDisplayBucket)
@@ -273,7 +277,7 @@ namespace osu.Game.Screens.Select
                 var fetchBeatmapInfo = beatmap.Value.BeatmapInfo;
                 var fetchRuleset = ruleset.Value ?? fetchBeatmapInfo.Ruleset;
                 var fetchSorting = fetchScope == BeatmapLeaderboardScope.Local ? Sorting.Value : LeaderboardSortMode.Score;
-                var scoreDisplayBucket = fetchRuleset.CreateInstance().GetScoreDisplayBucket(mods.Value);
+                var scoreDisplayBucket = fetchRuleset.CreateInstance().GetScoreDisplayBucket(mods.Value, TotalScoreVersion.Value);
 
                 // For now, we forcefully refresh to keep things simple.
                 // In the future, removing this requirement may be deemed useful, but will need ample testing of edge case scenarios
@@ -285,7 +289,9 @@ namespace osu.Game.Screens.Select
                 {
                     // only bind this after the first fetch to avoid reading stale scores.
                     fetchedScores.BindTo(leaderboardManager.Scores);
-                    fetchedScores.BindValueChanged(_ => updateScores(), true);
+
+                    // Schedule is important here to avoid handling changes after this drawable is disposed.
+                    fetchedScores.BindValueChanged(_ => Schedule(updateScores), true);
                     initialFetchComplete = true;
                 }
             }, initialFetchComplete && fetchScope != BeatmapLeaderboardScope.Local ? 300 : 0);
@@ -301,6 +307,10 @@ namespace osu.Game.Screens.Select
             // to contain scores for a different beatmap than the ones the wedge is currently on.
             // in this case, ignore the incoming scores to avoid briefly flashing the wrong leaderboard.
             if (leaderboardManager.CurrentCriteria?.Beatmap?.Equals(beatmap.Value.BeatmapInfo) != true)
+                return;
+
+            if (leaderboardManager.CurrentCriteria is { Scope: BeatmapLeaderboardScope.Local, Ruleset.ShortName: "mania" } criteria
+                && criteria.ScoreDisplayBucket != criteria.Ruleset.CreateInstance().GetScoreDisplayBucket(mods.Value, TotalScoreVersion.Value))
                 return;
 
             if (scores.FailState != null)
@@ -337,7 +347,12 @@ namespace osu.Game.Screens.Select
                     Rank = i + 1,
                     Highlight = highlightType,
                     SelectedMods = { BindTarget = mods },
-                    Action = () => onLeaderboardScoreClicked(s),
+                    Action = songSelect?.CanPresentScore == true
+                        ? () => songSelect.PresentScore(s)
+                        : null,
+                    ShowReplay = songSelect?.CanPresentScore == true
+                        ? info => songSelect.PresentScore(info, ScorePresentType.Gameplay)
+                        : null
                 };
             }), loadedScores =>
             {
@@ -443,20 +458,18 @@ namespace osu.Game.Screens.Select
             if (state == displayedState)
                 return;
 
+            loading.Hide();
+
             if (state == LeaderboardState.Retrieving)
             {
                 // Slight delay so this doesn't display for a few silly frames for local score retrievals.
-                loadingShowDelegate ??= Scheduler.AddDelayed(() => loading.Show(), 200);
+                loadingShowDelegate ??= Scheduler.AddDelayed(() => loading.Show(), 250);
             }
             else
             {
                 loadingShowDelegate?.Cancel();
                 loadingShowDelegate = null;
-
-                loading.Hide();
             }
-
-            loading.Hide();
 
             displayedState = state;
 

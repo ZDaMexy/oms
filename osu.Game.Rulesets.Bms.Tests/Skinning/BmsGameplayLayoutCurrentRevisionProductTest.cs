@@ -860,7 +860,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                     foreach (var expected in new[]
                              {
                                  (Partitions: renderer.CoreHud!.GameplaySkinGaugePartitions, Key: gaugeVisualKey, Type: typeof(LegacyHealthDisplay)),
-                                 (Partitions: renderer.CoreHud.GameplaySkinJudgementPartitions, Key: judgementDisplayKey, Type: typeof(BarHitErrorMeter)),
+                                 (Partitions: renderer.CoreHud.GameplaySkinJudgementPartitions, Key: judgementDisplayKey, Type: typeof(LegacyBarHitErrorMeter)),
                              })
                     {
                         Assert.That(expected.Partitions, Has.Count.EqualTo(1));

@@ -83,7 +83,7 @@ namespace osu.Game.Overlays.SkinEditor
 
         protected override void AddBlueprintFor(ISerialisableDrawable item)
         {
-            if (!item.IsEditable)
+            if (!item.CanBeSelected)
                 return;
 
             base.AddBlueprintFor(item);
@@ -115,7 +115,7 @@ namespace osu.Game.Overlays.SkinEditor
 
         protected override void SelectAll()
         {
-            SelectedItems.AddRange(targetContainer.Components.Except(SelectedItems).ToArray());
+            SelectedItems.AddRange(targetContainer.Components.Where(item => item.CanBeSelected).Except(SelectedItems).ToArray());
         }
 
         protected override bool TryMoveBlueprints(DragEvent e, IList<(SelectionBlueprint<ISerialisableDrawable> blueprint, Vector2[] originalSnapPositions)> blueprints)

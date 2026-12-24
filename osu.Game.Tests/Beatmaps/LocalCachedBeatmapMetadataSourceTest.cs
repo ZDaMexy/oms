@@ -3,6 +3,7 @@
 using System;
 using System.IO;
 using Microsoft.Data.Sqlite;
+using Moq;
 using NUnit.Framework;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
@@ -49,6 +50,8 @@ namespace osu.Game.Tests.Beatmaps
         [TestCase(2, true)]
         [TestCase(3, false)]
         [TestCase(3, true)]
+        [TestCase(4, false)]
+        [TestCase(4, true)]
         public void TestExistingCacheSchemasAndParameterizedLookup(int schemaVersion, bool lookupByFilename)
         {
             createMetadataCache(schemaVersion);
@@ -70,11 +73,27 @@ namespace osu.Game.Tests.Beatmaps
             Assert.That(metadata.LastUpdated, Is.EqualTo(last_updated));
             Assert.That(metadata.DateSubmitted, Is.EqualTo(date_submitted));
             Assert.That(metadata.DateRanked, Is.EqualTo(date_ranked));
-            Assert.That(metadata.UserTags, Is.EqualTo(schemaVersion == 3 ? new[] { "鍵盤 'tag'" } : Array.Empty<string>()));
+            Assert.That(metadata.OnlineOffset, Is.EqualTo(schemaVersion == 4 ? -18 : 0));
+            Assert.That(metadata.UserTags, Is.EqualTo(schemaVersion >= 3 ? new[] { "鍵盤 'tag'" } : Array.Empty<string>()));
 
             var unmatched = createBeatmap("' OR 1=1 --", "' OR 1=1 --");
             Assert.That(source.TryLookup(unmatched, out var missing), Is.False, "Lookup values must remain literal SQL parameters.");
             Assert.That(missing, Is.Null);
+        }
+
+        [Test]
+        public void TestOfflineMetadataRefreshPreservesPersonalOffset()
+        {
+            createMetadataCache(4);
+            using var cache = new LocalCachedBeatmapMetadataSource(storage, allowRemoteFetch: false);
+            using var lookup = new BeatmapUpdaterMetadataLookup(Mock.Of<IOnlineBeatmapMetadataSource>(), cache);
+            var beatmap = createBeatmap(checksum, filename);
+            beatmap.UserSettings.Offset = 21.5;
+
+            lookup.Update(beatmap.BeatmapSet!, preferOnlineFetch: true);
+
+            Assert.That(beatmap.BeatmapSet!.Status, Is.EqualTo(BeatmapOnlineStatus.Ranked));
+            Assert.That(beatmap.UserSettings.Offset, Is.EqualTo(21.5));
         }
 
         [TestCase("ordinary")]
@@ -219,6 +238,9 @@ namespace osu.Game.Tests.Beatmaps
                                   CREATE TABLE beatmap_tags (beatmap_id INTEGER, tag_id INTEGER);
                                   INSERT INTO beatmap_tags VALUES (123, 1);
                                   """;
+            if (schemaVersion >= 4)
+                command.CommandText += " ALTER TABLE osu_beatmapsets ADD COLUMN `offset` INTEGER NOT NULL DEFAULT -18;";
+
             command.Parameters.AddWithValue("@schemaVersion", schemaVersion);
             command.Parameters.AddWithValue("@submitted", date_submitted);
             command.Parameters.AddWithValue("@ranked", date_ranked);

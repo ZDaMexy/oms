@@ -52,7 +52,7 @@ namespace osu.Game.Rulesets.Mania.Tests
         {
             var ruleset = new ManiaRuleset();
             int variant = (int)PlayfieldType.Dual + keys;
-            Assert.That(ruleset.AvailableVariants, Does.Contain(variant));
+            Assert.That(ruleset.GameplayVariants, Does.Contain(variant));
             Assert.That(ruleset.GetVariantName(variant).ToString(), Is.EqualTo(name));
             var bound = ruleset.GetDefaultKeyBindings(variant).Where(binding => !binding.KeyCombination.Equals(new KeyCombination(InputKey.None))).ToArray();
             Assert.That(bound.Select(binding => binding.KeyCombination).Distinct().Count(), Is.EqualTo(keys));

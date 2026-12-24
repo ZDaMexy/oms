@@ -26,7 +26,7 @@ namespace osu.Game.Scoring
     /// A realm model containing metadata for a single score.
     /// </summary>
     [MapTo("Score")]
-    public class ScoreInfo : RealmObject, IHasGuidPrimaryKey, IHasRealmFiles, ISoftDelete, IEquatable<ScoreInfo>, IScoreInfo
+    public class ScoreInfo : RealmObject, IHasGuidPrimaryKey, IHasRealmFiles, ISoftDelete, IEquatable<ScoreInfo>, IScoreWithReplayData
     {
         [PrimaryKey]
         public Guid ID { get; set; }
@@ -81,8 +81,8 @@ namespace osu.Game.Scoring
 
         /// <summary>
         /// The version of processing applied to calculate total score as stored in the database.
-        /// If this does not match <see cref="LegacyScoreEncoder.LATEST_VERSION"/>,
-        /// the total score has not yet been updated to reflect the current scoring values.
+        /// OMS preserves scores from <see cref="LegacyScoreEncoder.FIRST_OMS_SCORE_VERSION"/>
+        /// onwards at their original version so that old and new totals can be compared separately.
         ///
         /// See <see cref="BackgroundDataStoreProcessor"/>'s conversion logic.
         /// </summary>
@@ -96,6 +96,7 @@ namespace osu.Game.Scoring
         /// </summary>
         /// <remarks>
         /// Not populated if <see cref="IsLegacyScore"/> is <c>false</c>.
+        /// Always 0 on scores set in lazer.
         /// </remarks>
         public long? LegacyTotalScore { get; set; }
 
@@ -211,9 +212,19 @@ namespace osu.Game.Scoring
         [MapTo(nameof(Rank))]
         public int RankInt { get; set; }
 
+        #region IScoreWithReplayData
+
         IRulesetInfo IScoreInfo.Ruleset => Ruleset;
         IBeatmapInfo? IScoreInfo.Beatmap => BeatmapInfo;
         IUser IScoreInfo.User => User;
+        IEnumerable<IConfiguredMod> IScoreInfo.Mods => APIMods;
+        IReadOnlyDictionary<HitResult, int> IScoreInfo.Statistics => Statistics;
+        IReadOnlyDictionary<HitResult, int> IScoreInfo.MaximumStatistics => MaximumStatistics;
+        IReadOnlyList<HitEvent> IScoreWithReplayData.HitEvents => HitEvents;
+        IReadOnlyList<HealthValue> IScoreWithReplayData.HealthGraph => HealthGraph;
+        bool IScoreInfo.IsReplayAvailable => Files.Any() || HasOnlineReplay;
+
+        #endregion
 
         #region Properties required to make things work with existing usages
 
@@ -223,6 +234,9 @@ namespace osu.Game.Scoring
 
         [Ignored]
         public List<HitEvent> HitEvents { get; set; } = new List<HitEvent>();
+
+        [Ignored]
+        public List<HealthValue> HealthGraph { get; set; } = new List<HealthValue>();
 
         public ScoreInfo DeepClone()
         {
@@ -376,37 +390,7 @@ namespace osu.Game.Scoring
                 : string.Empty;
         }
 
-        public IEnumerable<HitResultDisplayStatistic> GetStatisticsForDisplay()
-        {
-            var ruleset = Ruleset.CreateInstance();
-
-            foreach (var r in ruleset.GetHitResultsForDisplay())
-            {
-                int value = ruleset.GetDisplayCountForHitResult(this, r.result);
-
-                switch (r.result)
-                {
-                    case HitResult.SmallTickHit:
-                    case HitResult.LargeTickHit:
-                    case HitResult.SliderTailHit:
-                    case HitResult.LargeBonus:
-                    case HitResult.SmallBonus:
-                        if (MaximumStatistics.TryGetValue(r.result, out int count) && count > 0)
-                            yield return new HitResultDisplayStatistic(r.result, value, count, r.displayName);
-
-                        break;
-
-                    case HitResult.SmallTickMiss:
-                    case HitResult.LargeTickMiss:
-                        break;
-
-                    default:
-                        yield return new HitResultDisplayStatistic(r.result, value, null, r.displayName);
-
-                        break;
-                }
-            }
-        }
+        public IEnumerable<HitResultDisplayStatistic> GetStatisticsForDisplay() => ScoreInfoExtensions.GetStatisticsForDisplay(this);
 
         #endregion
 

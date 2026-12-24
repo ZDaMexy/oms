@@ -331,7 +331,7 @@ namespace osu.Game.Screens.Select
                     return;
 
                 var rulesetCriteria = currentCriteria.RulesetCriteria;
-                if (rulesetCriteria?.FilterMayChangeFromMods(m) == true)
+                if (rulesetCriteria?.FilterMayChangeFromMods(currentCriteria, m) == true)
                     updateCriteria();
             });
 
@@ -1199,7 +1199,7 @@ namespace osu.Game.Screens.Select
                 public CompositionEditor(BmsCompositionFilterControl owner, BmsCompositionRow row)
                 {
                     var input = new CapTextBox(row) { Width = 200, Height = 35, SelectAllOnFocus = true };
-                    var enabled = new ShearedToggleButton(200) { Text = $"启用 {row.Label} 上限", Height = 30 };
+                    var enabled = new ShearedToggleButton { Width = 200, Text = $"启用 {row.Label} 上限", Height = 30 };
                     enabled.Active.BindTo(row.Enabled);
                     var message = new OsuSpriteText { Font = OsuFont.Default.With(size: 12), Text = "按 Enter 应用，Esc 取消编辑" };
                     enabled.Active.BindValueChanged(change =>

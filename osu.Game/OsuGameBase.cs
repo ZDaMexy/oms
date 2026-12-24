@@ -11,6 +11,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using JetBrains.Annotations;
 using osu.Framework.Allocation;
 using osu.Framework.Audio;
 using osu.Framework.Audio.Track;
@@ -26,6 +27,7 @@ using osu.Framework.Input.Handlers;
 using osu.Framework.Input.Handlers.Joystick;
 using osu.Framework.Input.Handlers.Midi;
 using osu.Framework.Input.Handlers.Mouse;
+using osu.Framework.Input.Handlers.Pen;
 using osu.Framework.Input.Handlers.Tablet;
 using osu.Framework.Input.Handlers.Touch;
 using osu.Framework.IO.Stores;
@@ -52,8 +54,10 @@ using osu.Game.Online.API;
 using osu.Game.Online.Chat;
 using osu.Game.Online.IR;
 using osu.Game.Online.Leaderboards;
+using osu.Game.Screens.Play.Leaderboards;
 using osu.Game.Online.Metadata;
 using osu.Game.Online.Multiplayer;
+using osu.Game.Online.RankedPlay;
 using osu.Game.Online.Spectator;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Settings;
@@ -261,6 +265,9 @@ namespace osu.Game
         private IRulesetModStatePersistence rulesetModStatePersistence;
         private readonly HashSet<string> failedRulesetFallbacks = new HashSet<string>(StringComparer.Ordinal);
 
+        private OnlineAssetCachingStore onlineAssetStore;
+        private RankedPlayDivisionStore rankedPlayDivisionStore;
+
         private SessionAverageHitErrorTracker hitErrorTracker;
 
         protected SpectatorClient SpectatorClient { get; private set; }
@@ -350,6 +357,8 @@ namespace osu.Game
 
             dependencies.Cache(largeStore);
 
+            dependencies.Cache(onlineAssetStore = new OnlineAssetCachingStore(Host, OnlineFeaturesEnabled));
+
             dependencies.CacheAs(LocalConfig);
             dependencies.CacheAs<IGameplaySettings>(LocalConfig);
 
@@ -370,6 +379,7 @@ namespace osu.Game
 
             MessageFormatter.WebsiteRootUrl = endpoints.WebsiteUrl;
 
+            // Initialise localisation
             frameworkLocale = frameworkConfig.GetBindable<string>(FrameworkSetting.Locale);
             frameworkLocale.BindValueChanged(_ => updateLanguage());
 
@@ -417,6 +427,8 @@ namespace osu.Game
 
             dependencies.CacheAs<IRulesetConfigCache>(rulesetConfigCache = new RulesetConfigCache(ClientRealm, RulesetStore));
 
+            dependencies.CacheAs<IRankedPlayDivisionStore>(rankedPlayDivisionStore = new RankedPlayDivisionStore());
+
             var powerStatus = CreateBatteryInfo();
             if (powerStatus != null)
                 dependencies.CacheAs(powerStatus);
@@ -439,7 +451,10 @@ namespace osu.Game
             dependencies.CacheAs<IBindable<WorkingBeatmap>>(Beatmap);
             dependencies.CacheAs(Beatmap);
 
-            dependencies.Cache(LeaderboardManager = new LeaderboardManager());
+            dependencies.Cache(LeaderboardManager = new LeaderboardManager
+            {
+                DefaultScope = OnlineFeaturesEnabled ? BeatmapLeaderboardScope.Global : BeatmapLeaderboardScope.Local,
+            });
             base.Content.Add(LeaderboardManager);
 
             // add api components to hierarchy.
@@ -451,6 +466,8 @@ namespace osu.Game
             base.Content.Add(metadataClient);
 
             base.Content.Add(rulesetConfigCache);
+
+            base.Content.Add(rankedPlayDivisionStore);
 
             PreviewTrackManager previewTrackManager;
             dependencies.Cache(previewTrackManager = new PreviewTrackManager(BeatmapManager.BeatmapTrackStore, OnlineFeaturesEnabled));
@@ -568,7 +585,11 @@ namespace osu.Game
             AddFont(Resources, @"Fonts/Venera/Venera-Black");
 
             Fonts.AddStore(new OsuIcon.OsuIconStore(Textures));
+
+            var numericStore = new FontStore(Host.Renderer, new TimedExpiryGlyphStore(Resources, @"Fonts/Torus/Torus-Light-Numeric"), scaleAdjust: 600);
+            Fonts.AddStore(numericStore);
         }
+
 
         protected virtual IEnumerable<ICustomBeatmapLoader> CreateCustomBeatmapLoaders() => Enumerable.Empty<ICustomBeatmapLoader>();
 
@@ -589,6 +610,8 @@ namespace osu.Game
             host.ExceptionThrown += onExceptionThrown;
         }
 
+        #region Exit handling
+
         /// <summary>
         /// Use to programatically exit the game as if the user was triggering via alt-f4.
         /// By default, will keep persisting until an exit occurs (exit may be blocked multiple times).
@@ -603,10 +626,26 @@ namespace osu.Game
         }
 
         /// <summary>
+        /// An action that restarts the application after it has exited.
+        /// </summary>
+        [CanBeNull]
+        public Action RestartOnExitAction { private get; set; }
+
+        /// <summary>
+        /// Signals that the application should not be restarted after it is exited.
+        /// </summary>
+        public void CancelRestartOnExit()
+        {
+            RestartOnExitAction = null;
+        }
+
+        /// <summary>
         /// If supported by the platform, the game will automatically restart after the next exit.
         /// </summary>
         /// <returns>Whether a restart operation was queued.</returns>
         public virtual bool RestartAppWhenExited() => false;
+
+        #endregion
 
         /// <summary>
         /// Perform migration of user data to a specified path.
@@ -614,7 +653,7 @@ namespace osu.Game
         /// <param name="path">The path to migrate to.</param>
         /// <returns>Whether migration succeeded to completion. If <c>false</c>, some files were left behind.</returns>
         /// <exception cref="TimeoutException"></exception>
-        public bool Migrate(string path)
+        public bool MigrateUserData(string path)
         {
             Logger.Log($@"Migrating osu! data from ""{Storage.GetFullPath(string.Empty)}"" to ""{path}""...");
 
@@ -695,6 +734,9 @@ namespace osu.Game
 
                 case TouchHandler th:
                     return new TouchSettings(th);
+
+                case PenHandler ph:
+                    return new PenSettings(ph);
 
                 case MidiHandler:
                     return new InputSubsection(handler);
@@ -920,10 +962,13 @@ namespace osu.Game
             beatmapUpdater?.Dispose();
             localMetadataCache?.Dispose();
 
+            onlineAssetStore?.Dispose();
             ClientRealm?.Dispose();
 
             if (Host != null)
                 Host.ExceptionThrown -= onExceptionThrown;
+
+            RestartOnExitAction?.Invoke();
         }
 
         ControlPointInfo IBeatSyncProvider.ControlPoints => Beatmap.Value.BeatmapLoaded ? Beatmap.Value.Beatmap.ControlPointInfo : null;

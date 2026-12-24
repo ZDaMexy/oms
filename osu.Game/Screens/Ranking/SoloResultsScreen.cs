@@ -57,7 +57,7 @@ namespace osu.Game.Screens.Ranking
             var criteria = new LeaderboardCriteria(
                 Score.BeatmapInfo!,
                 Score.Ruleset,
-                leaderboardManager.CurrentCriteria?.Scope ?? BeatmapLeaderboardScope.Global,
+                leaderboardManager.CurrentScope,
                 leaderboardManager.CurrentCriteria?.ExactMods,
                 ScoreDisplayBucket: scoreDisplayBucket
             );

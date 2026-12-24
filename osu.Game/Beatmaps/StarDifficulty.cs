@@ -6,7 +6,7 @@ using osu.Game.Rulesets.Difficulty;
 
 namespace osu.Game.Beatmaps
 {
-    public readonly struct StarDifficulty
+    public readonly record struct StarDifficulty
     {
         /// <summary>
         /// Display value for a chart with no usable rating. Zero is a valid calculated difficulty.

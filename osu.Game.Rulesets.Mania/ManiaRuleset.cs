@@ -1,8 +1,12 @@
 ﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using osu.Game.Localisation.Mania;
+using osu.Game.Online.Placeholders;
+using osu.Game.Screens.RankingV2.Extended;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -46,6 +50,7 @@ using osu.Game.Rulesets.Scoring;
 using osu.Game.Rulesets.Scoring.Legacy;
 using osu.Game.Rulesets.UI;
 using osu.Game.Scoring;
+using osu.Game.Scoring.Legacy;
 using osu.Game.Screens.Edit.Setup;
 using osu.Game.Screens.Ranking.Statistics;
 using osu.Game.Screens.Select;
@@ -420,6 +425,8 @@ namespace osu.Game.Rulesets.Mania
             }
         }
 
+        public override ScoreMultiplierCalculator CreateScoreMultiplierCalculator(ScoreMultiplierContext context) => new ManiaScoreMultiplierCalculator(context);
+
         public override string Description => "osu!mania";
 
         public override string ShortName => SHORT_NAME;
@@ -440,7 +447,9 @@ namespace osu.Game.Rulesets.Mania
 
         public override RulesetSettingsSubsection CreateSettings() => new ManiaSettingsSubsection(this);
 
-        public override IEnumerable<int> AvailableVariants
+        public override LocalisableString VariantDescription => ManiaRulesetStrings.VariantDescription;
+
+        public override IEnumerable<int> GameplayVariants
         {
             get
             {
@@ -456,6 +465,15 @@ namespace osu.Game.Rulesets.Mania
 
         public override IEnumerable<KeyBinding> GetDefaultKeyBindings(int variant = 0)
         {
+            if (variant == EDITOR_VARIANT)
+            {
+                return
+                [
+                    new KeyBinding(InputKey.Number2, ManiaAction.EditorNoteTool),
+                    new KeyBinding(InputKey.Number3, ManiaAction.EditorHoldNoteTool),
+                ];
+            }
+
             switch (getPlayfieldType(variant))
             {
                 case PlayfieldType.Single:
@@ -471,6 +489,9 @@ namespace osu.Game.Rulesets.Mania
 
         public override LocalisableString GetVariantName(int variant)
         {
+            if (variant == EDITOR_VARIANT)
+                return base.GetVariantName(variant);
+
             switch (getPlayfieldType(variant))
             {
                 default:
@@ -511,9 +532,23 @@ namespace osu.Game.Rulesets.Mania
             };
         }
 
+        private static readonly string currentScoreBucket = LegacyScoreEncoder.LATEST_VERSION.ToString(CultureInfo.InvariantCulture);
+        private static readonly string originalScoreBucket = LegacyScoreEncoder.FIRST_OMS_SCORE_VERSION.ToString(CultureInfo.InvariantCulture);
+
+        public override string GetScoreDisplayBucket(ScoreInfo score)
+            => GetScoreDisplayBucket(null, score.TotalScoreVersion);
+
+        public override string GetScoreDisplayBucket(IReadOnlyList<Mod>? mods, int? totalScoreVersion = null)
+            => totalScoreVersion switch
+            {
+                null or LegacyScoreEncoder.LATEST_VERSION => currentScoreBucket,
+                LegacyScoreEncoder.FIRST_OMS_SCORE_VERSION => originalScoreBucket,
+                _ => totalScoreVersion.Value.ToString(CultureInfo.InvariantCulture),
+            };
+
         public override StatisticItem[] CreateStatisticsForScore(ScoreInfo score, IBeatmap playableBeatmap) => new[]
         {
-            new StatisticItem("Performance Breakdown", () => new PerformanceBreakdownChart(score, playableBeatmap)
+            new StatisticItem("Performance Breakdown", () => new PerformanceBreakdownChart(score)
             {
                 RelativeSizeAxes = Axes.X,
                 AutoSizeAxes = Axes.Y
@@ -539,6 +574,46 @@ namespace osu.Game.Rulesets.Mania
                 },
             }, requiresHitEvents: true)
         };
+
+        public override ExtendedRankingRulesetContent CreateStatisticsForResults(IScoreInfo score, IBeatmap playableBeatmap)
+        {
+            IEnumerable<Drawable> leftColumn()
+            {
+                if (score is IScoreWithReplayData scoreWithReplayData)
+                    yield return new TimingStatisticsPanel(scoreWithReplayData);
+
+                yield return new PerformanceBreakdownChartV2();
+            }
+
+            IEnumerable<Drawable> rightColumn()
+            {
+                if (score is not IScoreWithReplayData scoreWithReplayData || scoreWithReplayData.HitEvents.Count == 0)
+                {
+                    yield return new MessagePlaceholder(ResultsScreenStrings.NoReplayDataPlaceholder)
+                    {
+                        AutoSizeAxes = Axes.None,
+                        Height = 300,
+                    };
+
+                    yield break;
+                }
+
+                yield return new StatisticItemPanel(ResultsScreenStrings.TimingDistributionGraphPanelHeader)
+                {
+                    Child = new HitEventTimingDistributionGraph(scoreWithReplayData.HitEvents)
+                    {
+                        RelativeSizeAxes = Axes.X,
+                        Height = 200,
+                    },
+                };
+
+                yield return new HealthGraphPanel(scoreWithReplayData);
+            }
+
+            return new ExtendedRankingRulesetContent(
+                LeftColumn: leftColumn,
+                RightColumn: rightColumn);
+        }
 
         /// <seealso cref="ManiaHitWindows"/>
         public override BeatmapDifficulty GetAdjustedDisplayDifficulty(IBeatmapInfo beatmapInfo, IReadOnlyCollection<Mod> mods)
@@ -579,7 +654,7 @@ namespace osu.Game.Rulesets.Mania
 
             yield return new RulesetBeatmapAttribute(SongSelectStrings.KeyCount, @"KC", originalDifficulty.CircleSize, adjustedDifficulty.CircleSize, 18)
             {
-                Description = "Affects the number of key columns on the playfield."
+                Description = ManiaRulesetStrings.KeyCountDescription
             };
 
             var hitWindows = new ManiaHitWindows();
@@ -588,11 +663,11 @@ namespace osu.Game.Rulesets.Mania
             hitWindows.ClassicModActive = mods.Any(m => m is ManiaModClassic);
             yield return new RulesetBeatmapAttribute(SongSelectStrings.Accuracy, @"OD", originalDifficulty.OverallDifficulty, adjustedDifficulty.OverallDifficulty, 10)
             {
-                Description = "Affects timing requirements for notes.",
+                Description = ManiaRulesetStrings.AccuracyDescription,
                 AdditionalMetrics = hitWindows.GetAllAvailableWindows()
                                               .Reverse()
                                               .Select(window => new RulesetBeatmapAttribute.AdditionalMetric(
-                                                  $"{window.result.GetDescription().ToUpperInvariant()} hit window",
+                                                  SongSelectStrings.HitResultWindow(window.result.GetDescription().ToUpperInvariant()),
                                                   LocalisableString.Interpolate($@"±{hitWindows.WindowFor(window.result):0.##} ms"),
                                                   colours.ForHitResult(window.result)
                                               )).ToArray()
@@ -600,8 +675,24 @@ namespace osu.Game.Rulesets.Mania
 
             yield return new RulesetBeatmapAttribute(SongSelectStrings.HPDrain, @"HP", originalDifficulty.DrainRate, adjustedDifficulty.DrainRate, 10)
             {
-                Description = "Affects the harshness of health drain and the health penalties for missing."
+                Description = SongSelectStrings.HPDrainDescription
             };
+        }
+
+        public override IEnumerable<RulesetBeatmapAttribute> GetBeatmapAttributesForRankedPlayCard(IBeatmapInfo beatmapInfo, IReadOnlyCollection<Mod> mods)
+        {
+            var attributes = GetBeatmapAttributesForDisplay(beatmapInfo, mods).ToList();
+
+            // Key count attribute isn't relevant to ranked play (it's decided by the pool).
+            attributes.RemoveAll(a => a.Acronym == "KC");
+
+            float holdNoteRatio = beatmapInfo.TotalObjectCount == 0 ? 0 : (float)beatmapInfo.EndTimeObjectCount / beatmapInfo.TotalObjectCount;
+            attributes.Insert(0, new RulesetBeatmapAttribute(BeatmapStatisticStrings.HoldNotes, @"HN", holdNoteRatio, holdNoteRatio, 1)
+            {
+                ValueFormat = "P0"
+            });
+
+            return attributes;
         }
 
         public override IRulesetFilterCriteria CreateRulesetFilterCriteria()
@@ -641,6 +732,9 @@ namespace osu.Game.Rulesets.Mania
 
         public int GetKeyCount(IBeatmapInfo beatmapInfo, IReadOnlyList<Mod>? mods = null)
             => ManiaBeatmapConverter.GetColumnCount(LegacyBeatmapConversionDifficultyInfo.FromBeatmapInfo(beatmapInfo), mods);
+
+        public override int GetVariantForBeatmap(IBeatmapInfo beatmapInfo, IReadOnlyList<Mod>? mods = null)
+            => GetKeyCount(beatmapInfo, mods);
 
         public override int? GetGameplaySkinKeyCount(IBeatmap playableBeatmap)
             => playableBeatmap is ManiaBeatmap mania ? mania.TotalColumns : null;

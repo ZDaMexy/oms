@@ -1,6 +1,7 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using osu.Game.Overlays.Volume;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -29,7 +30,6 @@ using osu.Game.Input.Bindings;
 using osu.Game.Localisation;
 using osu.Game.Online.Placeholders;
 using osu.Game.Overlays;
-using osu.Game.Overlays.Volume;
 using osu.Game.Scoring;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Ranking.Expanded.Accuracy;
@@ -43,7 +43,7 @@ namespace osu.Game.Screens.Ranking
     [Cached]
     public abstract partial class ResultsScreen : ScreenWithBeatmapBackground, IKeyBindingHandler<GlobalAction>
     {
-        protected const float BACKGROUND_BLUR = 20;
+        protected const float BACKGROUND_BLUR = 10;
         private static readonly float screen_height = 768 - TwoLayerButton.SIZE_EXTENDED.Y;
 
         public override bool DisallowExternalBeatmapRulesetChanges => true;
@@ -129,7 +129,7 @@ namespace osu.Game.Screens.Ranking
                                 RelativeSizeAxes = Axes.Both,
                                 Children = new Drawable[]
                                 {
-                                    new GlobalScrollAdjustsVolume(),
+                                    new ScrollAdjustsVolume(),
                                     VerticalScrollContent = new VerticalScrollContainer
                                     {
                                         RelativeSizeAxes = Axes.Both,
@@ -599,7 +599,8 @@ namespace osu.Game.Screens.Ranking
             // This is a stop-gap safety against components holding references to gameplay after exiting the gameplay flow.
             // Right now, HitEvents are only used up to the results screen. If this changes in the future we need to remove
             // HitObject references from HitEvent.
-            Score?.HitEvents.Clear();
+            if (e.Next is not RankingV2.IResultsScreenV2)
+                Score?.HitEvents.Clear();
 
             if (!skipExitTransition)
                 this.FadeOut(100);
@@ -706,16 +707,6 @@ namespace osu.Game.Screens.Ranking
 
         public void OnReleased(KeyBindingReleaseEvent<GlobalAction> e)
         {
-        }
-
-        protected override bool OnScroll(ScrollEvent e)
-        {
-            // Match stable behaviour of only alt-scroll adjusting volume.
-            // This is the same behaviour as the song selection screen.
-            if (!e.CurrentState.Keyboard.AltPressed)
-                return true;
-
-            return base.OnScroll(e);
         }
 
         protected partial class VerticalScrollContainer : OsuScrollContainer

@@ -14,6 +14,7 @@ namespace osu.Game.Tests.Visual.Navigation
 {
     public partial class TestSceneStartupBeatmapSetDisplay : OsuGameTestScene
     {
+        private int requestedSets;
         private const int requested_beatmap_set_id = 1;
 
         protected override TestOsuGame CreateTestGame() => new TestOsuGame(LocalStorage, API, new[] { $"osu://s/{requested_beatmap_set_id}" });
@@ -26,6 +27,7 @@ namespace osu.Game.Tests.Visual.Navigation
                 switch (request)
                 {
                     case GetBeatmapSetRequest gbr:
+                        System.Threading.Interlocked.Increment(ref requestedSets);
 
                         var apiBeatmapSet = CreateAPIBeatmapSet();
                         apiBeatmapSet.OnlineID = requested_beatmap_set_id;
@@ -45,6 +47,14 @@ namespace osu.Game.Tests.Visual.Navigation
         [Test]
         public void TestBeatmapSetLink()
         {
+            if (Game?.OnlineFeaturesEnabled != true)
+            {
+                AddUntilStep("local beatmap panel loaded", () => Game.ChildrenOfType<BeatmapSetOverlay>().SingleOrDefault()?.IsLoaded == true);
+                AddAssert("legacy startup ID did not fetch a set", () => requestedSets, () => Is.Zero);
+                AddAssert("legacy link did not open the local panel", () => Game.ChildrenOfType<BeatmapSetOverlay>().Single().State.Value, () => Is.EqualTo(Visibility.Hidden));
+                return;
+            }
+
             AddUntilStep("Beatmap overlay displayed", () => Game.ChildrenOfType<BeatmapSetOverlay>().FirstOrDefault()?.State.Value == Visibility.Visible);
             AddUntilStep("Beatmap overlay showing content", () => Game.ChildrenOfType<BeatmapSetOverlay>().FirstOrDefault()?.Header.BeatmapSet.Value.OnlineID == requested_beatmap_set_id);
         }

@@ -373,6 +373,12 @@ namespace osu.Game.Rulesets.Bms.Tests
         }
 
         [Test]
+        public void TestEditorDoesNotRegisterDefaultGameplayBindings()
+        {
+            Assert.That(new BmsRuleset().GetDefaultKeyBindings(BmsRuleset.EDITOR_VARIANT), Is.Empty);
+        }
+
+        [Test]
         public void TestExposesLaneCoverFocusDefaultBinding()
         {
             var bindings = new BmsRuleset().GetDefaultKeyBindings().ToArray();

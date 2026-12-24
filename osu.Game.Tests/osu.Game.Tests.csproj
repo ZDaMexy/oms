@@ -24,6 +24,7 @@
     <!-- OMS 运行时已移除 Osu/Taiko/Catch，先排除仍强依赖这些规则集的上游测试，保留当前皮肤发布闸门链路。 -->
     <Compile Remove="Editing/Checks/Check*.cs" />
     <Compile Remove="Beatmaps/Formats/Legacy*.cs" />
+    <Compile Include="Beatmaps/Formats/LegacySkinEncoderTest.cs;Beatmaps/Formats/LegacyStoryboardDecoderTest.cs" />
     <Compile Remove="Visual/Editing/*.cs" />
 
     <Compile Remove="

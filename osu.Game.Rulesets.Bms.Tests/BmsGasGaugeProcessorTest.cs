@@ -148,14 +148,25 @@ namespace osu.Game.Rulesets.Bms.Tests
             };
 
             processor.ApplyBeatmap(beatmap);
-            processor.ApplyResult(createResult(emptyPoor, HitResult.Ok));
+            var judgement = createResult(emptyPoor, HitResult.Ok);
+            processor.ApplyResult(judgement);
+            var score = new ScoreInfo();
+            processor.PopulateScore(score);
 
             Assert.Multiple(() =>
             {
                 Assert.That(processor.GaugeType, Is.EqualTo(BmsGaugeType.ExHard));
                 Assert.That(processor.Health.Value, Is.EqualTo(1).Within(0.000001));
                 Assert.That(processor.HasFailed, Is.False);
+                Assert.That(score.HealthGraph, Is.EqualTo(new[] { new HealthValue(judgement.TimeAbsolute, 1) }));
             });
+
+            processor.RevertResult(judgement);
+            Assert.That(processor.GaugeType, Is.EqualTo(BmsGaugeType.Hazard));
+            Assert.That(score.HealthGraph, Is.Empty);
+            processor.ApplyResult(judgement);
+            Assert.That(processor.GaugeType, Is.EqualTo(BmsGaugeType.ExHard));
+            Assert.That(score.HealthGraph, Is.EqualTo(new[] { new HealthValue(judgement.TimeAbsolute, 1) }));
         }
 
         private static BmsBeatmap createBeatmap(double total, int noteCount)

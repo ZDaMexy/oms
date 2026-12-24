@@ -17,8 +17,8 @@ using osu.Framework.Logging;
 using osu.Framework.Screens;
 using osu.Game.Audio;
 using osu.Game.Beatmaps;
-using osu.Game.Configuration;
 using osu.Game.Database;
+using osu.Game.Graphics;
 using osu.Game.Graphics.Cursor;
 using osu.Game.Online;
 using osu.Game.Online.API.Requests.Responses;
@@ -28,7 +28,9 @@ using osu.Game.Online.Rooms;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Dialog;
 using osu.Game.Rulesets;
+using osu.Game.Scoring;
 using osu.Game.Screens.Footer;
+using osu.Game.Screens.OnlinePlay.Components;
 using osu.Game.Screens.OnlinePlay.Matchmaking.Match.Gameplay;
 using osu.Game.Screens.OnlinePlay.Multiplayer;
 using osu.Game.Users;
@@ -81,9 +83,6 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Match
 
         [Resolved]
         private AudioManager audio { get; set; } = null!;
-
-        [Resolved]
-        private OsuConfigManager config { get; set; } = null!;
 
         [Resolved]
         private PreviewTrackManager previewTrackManager { get; set; } = null!;
@@ -146,7 +145,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Match
                             {
                                 Horizontal = HORIZONTAL_OVERFLOW_PADDING,
                             },
-                            Child = new InverseScalingDrawSizePreservingFillContainer
+                            Child = new ScaleRestrainingContainer
                             {
                                 Anchor = Anchor.Centre,
                                 Origin = Anchor.Centre,
@@ -317,7 +316,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Match
                     if (beatmapSet == null)
                         return;
 
-                    beatmapDownloader.Download(beatmapSet, config.Get<bool>(OsuSetting.PreferNoVideo));
+                    beatmapDownloader.Download(beatmapSet, isAutomaticDownload: true);
                 }));
         }
 
@@ -375,7 +374,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Match
                 confirmDialog.PerformOkAction();
             else
             {
-                dialogOverlay.Push(new ConfirmDialog("Are you sure you want to leave this multiplayer match?", () =>
+                dialogOverlay.Push(new ConfirmExitMultiplayerMatchDialog(() =>
                 {
                     exitConfirmed = true;
                     if (this.IsCurrentScreen())
@@ -478,7 +477,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Match
                 InternalChild = new OsuContextMenuContainer
                 {
                     RelativeSizeAxes = Axes.Both,
-                    Child = new InverseScalingDrawSizePreservingFillContainer
+                    Child = new ScaleRestrainingContainer
                     {
                         Anchor = Anchor.Centre,
                         Origin = Anchor.Centre,

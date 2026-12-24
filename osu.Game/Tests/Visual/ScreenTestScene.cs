@@ -10,10 +10,14 @@ using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Cursor;
 using osu.Framework.Logging;
 using osu.Framework.Testing;
+using osu.Game.Configuration;
 using osu.Game.Graphics;
+using osu.Game.Graphics.Containers;
 using osu.Game.Overlays;
 using osu.Game.Screens;
 using osu.Game.Screens.Footer;
+using osuTK;
+using osuTK.Graphics;
 
 namespace osu.Game.Tests.Visual
 {
@@ -27,6 +31,10 @@ namespace osu.Game.Tests.Visual
         private readonly Container content;
         private readonly Container overlayContent;
 
+        [Cached(typeof(IScalingContainerDrawSizeSource))]
+        private DrawSizeProvider drawSizeProvider = new DrawSizeProvider();
+
+
         protected override Container<Drawable> Content => content;
 
         [Cached(typeof(IDialogOverlay))]
@@ -35,41 +43,52 @@ namespace osu.Game.Tests.Visual
         [Cached]
         protected ScreenFooter ScreenFooter { get; private set; }
 
+        protected ScalingContainer ScalingContainer { get; }
+
+        private float footerOffset => ScreenFooter.DrawHeight * (1 - (ScreenFooter.Y / ScreenFooterButton.HEIGHT));
+
         protected ScreenTestScene()
         {
             ScreenStackFooter screenStackFooter;
-            ScreenFooter.BackReceptor backReceptor;
+            ScreenFooter.InputReceptor inputReceptor;
 
-            base.Content.AddRange(new Drawable[]
+            base.Content.Add(ScalingContainer = new ScalingContainer(ScalingMode.Everything)
             {
-                backReceptor = new ScreenFooter.BackReceptor(),
-                new PopoverContainer
+                Anchor = Anchor.Centre,
+                Origin = Anchor.Centre,
+                BorderColour = Color4.Orange,
+                BorderThickness = 1,
+                Masking = true,
+                Children = new Drawable[]
                 {
-                    RelativeSizeAxes = Axes.Both,
-                    Children = new Drawable[]
+                    inputReceptor = new ScreenFooter.InputReceptor(),
+                    new PopoverContainer
                     {
-                        Stack = new OsuScreenStack
+                        RelativeSizeAxes = Axes.Both,
+                        Children = new Drawable[]
                         {
-                            Name = nameof(ScreenTestScene),
-                            RelativeSizeAxes = Axes.Both
-                        },
-                        // TODO: is this ever used? it probably shouldn't be.
-                        content = new Container { RelativeSizeAxes = Axes.Both },
-                        overlayContent = new Container
-                        {
-                            RelativeSizeAxes = Axes.Both,
-                            Child = DialogOverlay = new DialogOverlay()
-                        },
-                        screenStackFooter = new ScreenStackFooter(Stack, backReceptor)
-                        {
-                            BackButtonPressed = BackButtonPressed,
+                            Stack = new OsuScreenStack
+                            {
+                                Name = nameof(ScreenTestScene),
+                                RelativeSizeAxes = Axes.Both
+                            },
+                            // TODO: is this ever used? it probably shouldn't be.
+                            content = new Container { RelativeSizeAxes = Axes.Both },
+                            overlayContent = new Container
+                            {
+                                RelativeSizeAxes = Axes.Both,
+                                Child = DialogOverlay = new DialogOverlay()
+                            },
+                            screenStackFooter = new ScreenStackFooter(Stack, inputReceptor)
+                            {
+                                BackButtonPressed = BackButtonPressed,
+                            }
                         }
                     }
-                },
+                }
             });
 
             ScreenFooter = screenStackFooter.Footer;
-
             Stack.ScreenPushed += (_, newScreen) => Logger.Log($"{nameof(ScreenTestScene)} screen changed → {newScreen}");
             Stack.ScreenExited += (_, newScreen) => Logger.Log($"{nameof(ScreenTestScene)} screen changed ← {newScreen}");
         }
@@ -103,6 +122,11 @@ namespace osu.Game.Tests.Visual
                 Stack.Exit();
                 return false;
             });
+        }
+
+        private class DrawSizeProvider : IScalingContainerDrawSizeSource
+        {
+            public Vector2 ScalingContainerTargetDrawSize { get; set; } = OsuGame.DEFAULT_TARGET_DRAW_SIZE;
         }
 
         #region IOverlayManager

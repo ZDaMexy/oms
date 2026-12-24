@@ -1,6 +1,7 @@
 ﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using osu.Framework.Extensions.Color4Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Containers;
@@ -8,7 +9,6 @@ using osu.Framework.Graphics.Effects;
 using osu.Framework.Graphics.Shapes;
 using osu.Framework.Localisation;
 using osu.Game.Graphics;
-using osuTK;
 
 namespace osu.Game.Screens.Ranking.Statistics
 {
@@ -60,24 +60,58 @@ namespace osu.Game.Screens.Ranking.Statistics
                     new Box
                     {
                         Colour = ColourInfo.GradientVertical(
-                            OsuColour.Gray(0.25f),
-                            OsuColour.Gray(0.18f)
+                            OsuColour.Gray(0.25f).Opacity(0.8f),
+                            OsuColour.Gray(0.18f).Opacity(0.95f)
                         ),
-                        Alpha = 0.95f,
                         RelativeSizeAxes = Axes.Both,
                     },
-                    new FillFlowContainer
+                    new Container
                     {
                         RelativeSizeAxes = Axes.X,
                         AutoSizeAxes = Axes.Y,
-                        Direction = FillDirection.Vertical,
-                        Spacing = new Vector2(0, 8),
-                        Padding = new MarginPadding { Horizontal = 15, Vertical = 10 },
+                        Padding = new MarginPadding(2),
+                        Children = new[]
+                        {
+                            new Container
+                            {
+                                RelativeSizeAxes = Axes.X,
+                                AutoSizeAxes = Axes.Y,
+                                Padding = new MarginPadding(15) { Top = 40 },
+                                Child = item.CreateContent()
+                            },
+                        }
+                    },
+                    new Container
+                    {
+                        RelativeSizeAxes = Axes.Both,
                         Children = new Drawable[]
                         {
-                            new StatisticItemHeader { Text = item.Name },
-                            item.CreateContent(),
+                            new Box
+                            {
+                                Colour = ColourInfo.GradientVertical(
+                                    OsuColour.Gray(0.25f),
+                                    OsuColour.Gray(0.25f).Opacity(0)
+                                ),
+                                RelativeSizeAxes = Axes.X,
+                                Height = 30,
+                            },
+                            new Box
+                            {
+                                Anchor = Anchor.BottomLeft,
+                                Origin = Anchor.BottomLeft,
+                                Colour = ColourInfo.GradientVertical(
+                                    OsuColour.Gray(0.18f).Opacity(0),
+                                    OsuColour.Gray(0.18f)
+                                ),
+                                RelativeSizeAxes = Axes.X,
+                                Height = 20,
+                            },
                         }
+                    },
+                    new StatisticItemHeader
+                    {
+                        Text = item.Name,
+                        Margin = new MarginPadding { Horizontal = 12, Top = 8 },
                     },
                 }
             };

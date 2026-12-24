@@ -75,7 +75,7 @@ namespace osu.Game.Beatmaps.Formats
             offset = FormatVersion < 5 ? EARLY_VERSION_TIMING_OFFSET : 0;
         }
 
-        protected override Beatmap CreateTemplateObject()
+        public override Beatmap CreateTemplateObject()
         {
             var templateBeatmap = base.CreateTemplateObject();
             templateBeatmap.ControlPointInfo = new LegacyControlPointInfo();
@@ -205,7 +205,7 @@ namespace osu.Game.Beatmaps.Formats
             beatmap.BeatmapInfo.Ruleset = RulesetStore?.GetRuleset(0) ?? beatmap.BeatmapInfo.Ruleset;
         }
 
-        protected override void ParseLine(Beatmap beatmap, Section section, string line)
+        protected override void ParseLine(Beatmap beatmap, Section section, string line, bool isPrimaryStream)
         {
             switch (section)
             {
@@ -238,7 +238,7 @@ namespace osu.Game.Beatmaps.Formats
                     return;
             }
 
-            base.ParseLine(beatmap, section, line);
+            base.ParseLine(beatmap, section, line, isPrimaryStream);
         }
 
         private void handleGeneral(string line)

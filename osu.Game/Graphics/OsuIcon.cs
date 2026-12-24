@@ -30,6 +30,7 @@ namespace osu.Game.Graphics
         public static IconUsage RightCircle => get(OsuIconMapping.RightCircle);
         public static IconUsage Undo => get(OsuIconMapping.Undo);
 
+        public static IconUsage ArrowCycle => get(OsuIconMapping.ArrowCycle);
         public static IconUsage Audio => get(OsuIconMapping.Audio);
         public static IconUsage Beatmap => get(OsuIconMapping.Beatmap);
         public static IconUsage Calendar => get(OsuIconMapping.Calendar);
@@ -54,6 +55,7 @@ namespace osu.Game.Graphics
         public static IconUsage ExpandB => get(OsuIconMapping.ExpandB);
         public static IconUsage FeaturedArtist => get(OsuIconMapping.FeaturedArtist);
         public static IconUsage FeaturedArtistCircle => get(OsuIconMapping.FeaturedArtistCircle);
+        public static IconUsage Folder => get(OsuIconMapping.Folder);
         public static IconUsage GameplayA => get(OsuIconMapping.GameplayA);
         public static IconUsage GameplayB => get(OsuIconMapping.GameplayB);
         public static IconUsage GameplayC => get(OsuIconMapping.GameplayC);
@@ -61,6 +63,7 @@ namespace osu.Game.Graphics
         public static IconUsage Graphics => get(OsuIconMapping.Graphics);
         public static IconUsage Heart => get(OsuIconMapping.Heart);
         public static IconUsage Home => get(OsuIconMapping.Home);
+        public static IconUsage Information => get(OsuIconMapping.Information);
         public static IconUsage Input => get(OsuIconMapping.Input);
         public static IconUsage Maintenance => get(OsuIconMapping.Maintenance);
         public static IconUsage Megaphone => get(OsuIconMapping.Megaphone);
@@ -77,6 +80,7 @@ namespace osu.Game.Graphics
         public static IconUsage Prev => get(OsuIconMapping.Prev);
         public static IconUsage PrevCircle => get(OsuIconMapping.PrevCircle);
         public static IconUsage Ranking => get(OsuIconMapping.Ranking);
+        public static IconUsage Reel => get(OsuIconMapping.Reel);
         public static IconUsage Rulesets => get(OsuIconMapping.Rulesets);
         public static IconUsage Search => get(OsuIconMapping.Search);
         public static IconUsage Settings => get(OsuIconMapping.Settings);
@@ -90,6 +94,21 @@ namespace osu.Game.Graphics
         public static IconUsage Twitter => get(OsuIconMapping.Twitter);
         public static IconUsage UserInterface => get(OsuIconMapping.UserInterface);
         public static IconUsage Wiki => get(OsuIconMapping.Wiki);
+        public static IconUsage Add => get(OsuIconMapping.Add);
+        public static IconUsage Remove => get(OsuIconMapping.Remove);
+        public static IconUsage Solo => get(OsuIconMapping.Solo);
+        public static IconUsage Multi => get(OsuIconMapping.Multi);
+        public static IconUsage EditorHitCircle => get(OsuIconMapping.EditorHitCircle);
+        public static IconUsage EditorSlider => get(OsuIconMapping.EditorSlider);
+        public static IconUsage EditorSpinner => get(OsuIconMapping.EditorSpinner);
+        public static IconUsage EditorHit => get(OsuIconMapping.EditorHit);
+        public static IconUsage EditorDrumRoll => get(OsuIconMapping.EditorDrumRoll);
+        public static IconUsage EditorSwell => get(OsuIconMapping.EditorSwell);
+        public static IconUsage EditorFruit => get(OsuIconMapping.EditorFruit);
+        public static IconUsage EditorJuiceStream => get(OsuIconMapping.EditorJuiceStream);
+        public static IconUsage EditorHoldNote => get(OsuIconMapping.EditorHoldNote);
+        public static IconUsage EditorBananaShower => get(OsuIconMapping.EditorBananaShower);
+        public static IconUsage EditorGrid => get(OsuIconMapping.EditorGrid);
         public static IconUsage EditorAddControlPoint => get(OsuIconMapping.EditorAddControlPoint);
         public static IconUsage EditorConvertToStream => get(OsuIconMapping.EditorConvertToStream);
         public static IconUsage EditorDistanceSnap => get(OsuIconMapping.EditorDistanceSnap);
@@ -100,6 +119,15 @@ namespace osu.Game.Graphics
         public static IconUsage EditorSelect => get(OsuIconMapping.EditorSelect);
         public static IconUsage EditorSound => get(OsuIconMapping.EditorSound);
         public static IconUsage EditorWhistle => get(OsuIconMapping.EditorWhistle);
+        public static IconUsage EditorClap => get(OsuIconMapping.EditorClap);
+        public static IconUsage EditorBankAuto => get(OsuIconMapping.EditorBankAuto);
+        public static IconUsage EditorBankAutoCompact => get(OsuIconMapping.EditorBankAutoCompact);
+        public static IconUsage EditorBankNormal => get(OsuIconMapping.EditorBankNormal);
+        public static IconUsage EditorBankNormalCompact => get(OsuIconMapping.EditorBankNormalCompact);
+        public static IconUsage EditorBankSoft => get(OsuIconMapping.EditorBankSoft);
+        public static IconUsage EditorBankSoftCompact => get(OsuIconMapping.EditorBankSoftCompact);
+        public static IconUsage EditorBankDrum => get(OsuIconMapping.EditorBankDrum);
+        public static IconUsage EditorBankDrumCompact => get(OsuIconMapping.EditorBankDrumCompact);
         public static IconUsage Tortoise => get(OsuIconMapping.Tortoise);
         public static IconUsage Hare => get(OsuIconMapping.Hare);
 
@@ -121,6 +149,7 @@ namespace osu.Game.Graphics
         public static IconUsage ModApproachDifferent => get(OsuIconMapping.ModApproachDifferent);
         public static IconUsage ModAutopilot => get(OsuIconMapping.ModAutopilot);
         public static IconUsage ModAutoplay => get(OsuIconMapping.ModAutoplay);
+        public static IconUsage ModRottenFruits => get(OsuIconMapping.ModRottenFruits);
         public static IconUsage ModBarrelRoll => get(OsuIconMapping.ModBarrelRoll);
         public static IconUsage ModBlinds => get(OsuIconMapping.ModBlinds);
         public static IconUsage ModBloom => get(OsuIconMapping.ModBloom);
@@ -213,6 +242,9 @@ namespace osu.Game.Graphics
             [Description(@"RightCircle")]
             RightCircle,
 
+            [Description(@"arrow-cycle")]
+            ArrowCycle,
+
             [Description(@"audio")]
             Audio,
 
@@ -285,6 +317,9 @@ namespace osu.Game.Graphics
             [Description(@"featured-artist-circle")]
             FeaturedArtistCircle,
 
+            [Description(@"folder")]
+            Folder,
+
             [Description(@"gameplay-a")]
             GameplayA,
 
@@ -305,6 +340,9 @@ namespace osu.Game.Graphics
 
             [Description(@"home")]
             Home,
+
+            [Description(@"information")]
+            Information,
 
             [Description(@"input")]
             Input,
@@ -354,6 +392,9 @@ namespace osu.Game.Graphics
             [Description(@"ranking")]
             Ranking,
 
+            [Description(@"reel")]
+            Reel,
+
             [Description(@"rulesets")]
             Rulesets,
 
@@ -396,6 +437,52 @@ namespace osu.Game.Graphics
             [Description(@"wiki")]
             Wiki,
 
+            [Description(@"add")]
+            Add,
+
+            [Description(@"remove")]
+            Remove,
+
+            [Description(@"solo")]
+            Solo,
+
+            [Description(@"multi")]
+            Multi,
+
+            [Description(@"Editor/hitcircle")]
+            EditorHitCircle,
+
+            [Description(@"Editor/slider")]
+            EditorSlider,
+
+            [Description(@"Editor/spinner")]
+            EditorSpinner,
+
+            [Description(@"Editor/hit")]
+            EditorHit,
+
+            [Description(@"Editor/drum-roll")]
+            EditorDrumRoll,
+
+            [Description(@"Editor/swell")]
+            EditorSwell,
+
+            [Description(@"Editor/fruit")]
+            EditorFruit,
+
+            [Description(@"Editor/juice-stream")]
+            EditorJuiceStream,
+
+            [Description(@"Editor/banana-shower")]
+            EditorBananaShower,
+
+
+            [Description(@"Editor/hold-note")]
+            EditorHoldNote,
+
+            [Description(@"Editor/grid")]
+            EditorGrid,
+
             [Description(@"Editor/add-control-point")]
             EditorAddControlPoint = 1000,
 
@@ -425,6 +512,33 @@ namespace osu.Game.Graphics
 
             [Description(@"Editor/whistle")]
             EditorWhistle,
+
+            [Description(@"Editor/clap")]
+            EditorClap,
+
+            [Description(@"Editor/bank-auto")]
+            EditorBankAuto,
+
+            [Description(@"Editor/bank-auto-compact")]
+            EditorBankAutoCompact,
+
+            [Description(@"Editor/bank-normal")]
+            EditorBankNormal,
+
+            [Description(@"Editor/bank-normal-compact")]
+            EditorBankNormalCompact,
+
+            [Description(@"Editor/bank-soft")]
+            EditorBankSoft,
+
+            [Description(@"Editor/bank-soft-compact")]
+            EditorBankSoftCompact,
+
+            [Description(@"Editor/bank-drum")]
+            EditorBankDrum,
+
+            [Description(@"Editor/bank-drum-compact")]
+            EditorBankDrumCompact,
 
             [Description(@"tortoise")]
             Tortoise,
@@ -460,6 +574,9 @@ namespace osu.Game.Graphics
 
             [Description(@"Mods/mod-autoplay")]
             ModAutoplay,
+
+            [Description(@"Mods/mod-rotten-fruits")]
+            ModRottenFruits,
 
             [Description(@"Mods/mod-barrel-roll")]
             ModBarrelRoll,
@@ -684,11 +801,11 @@ namespace osu.Game.Graphics
 
             public class Glyph : ITexturedCharacterGlyph
             {
-                public float XOffset => default;
-                public float YOffset => default;
-                public float XAdvance => default;
-                public float Baseline => default;
-                public char Character => default;
+                public float XOffset => 0;
+                public float YOffset => 0;
+                public float XAdvance => 0;
+                public float Baseline => 0;
+                public char Character => '\0';
 
                 public float GetKerning<T>(T lastGlyph) where T : ICharacterGlyph => throw new NotImplementedException();
 

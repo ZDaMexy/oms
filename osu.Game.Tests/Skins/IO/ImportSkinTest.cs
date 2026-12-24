@@ -1,6 +1,7 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using osuTK.Graphics;
 using System;
 using System.IO;
 using System.Linq;
@@ -9,6 +10,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
+using NUnit.Framework.Legacy;
 using osu.Framework.Allocation;
 using osu.Framework.Extensions;
 using osu.Framework.Platform;
@@ -193,6 +195,28 @@ namespace osu.Game.Tests.Skins.IO
             Assert.That(import.PerformRead(r => r.Files.Count), Is.EqualTo(3));
         });
 
+        [Test]
+        public Task TestImportDefaultClassicWithCustomConfiguration() => runSkinTest(async osu =>
+        {
+            // Has changes to configuration via skin.ini
+            // Intended to cover the `SetDefaultConfiguration` flow in skin construction.
+            const string filename = "Archives/modified-classic-20261113.osk";
+            Live<SkinInfo> import = await loadSkinIntoOsu(osu, new ImportTask(TestResources.OpenResource(filename), filename));
+
+            import.PerformRead(live =>
+            {
+                var skinManager = osu.Dependencies.Get<SkinManager>();
+                var skin = live.CreateInstance(skinManager);
+
+                Assert.That(skin.Configuration.ConfigDictionary[nameof(SkinConfiguration.LegacySetting.AllowSliderBallTint)], Is.EqualTo("0"));
+
+                Assert.That(skin.Configuration.ComboColours![0], Is.EqualTo(new Color4(128, 128, 128, 255)));
+                Assert.That(skin.Configuration.ComboColours![1], Is.EqualTo(new Color4(128, 128, 128, 255)));
+                Assert.That(skin.Configuration.ComboColours![2], Is.EqualTo(new Color4(128, 128, 128, 255)));
+                Assert.That(skin.Configuration.ComboColours![3], Is.EqualTo(new Color4(128, 128, 128, 255)));
+            });
+        });
+
         #endregion
 
         #region Cases where imports should be uniquely imported
@@ -258,7 +282,7 @@ namespace osu.Game.Tests.Skins.IO
 
                 await new LegacySkinExporter(osu.Dependencies.Get<Storage>()).ExportToStreamAsync(skinManager.CurrentSkinInfo.Value, exportStream);
 
-                Assert.Greater(exportStream.Length, 0);
+                ClassicAssert.Greater(exportStream.Length, 0);
             });
 
             var imported = await skinManager.Import(new ImportTask(exportStream, "exported.osk"));
@@ -415,21 +439,61 @@ namespace osu.Game.Tests.Skins.IO
 
             await skinManager.CurrentSkinInfo.Value.PerformRead(async s =>
             {
-                Assert.IsFalse(s.Protected);
-                Assert.AreEqual(typeof(DefaultLegacySkin), s.CreateInstance(skinManager).GetType());
+                ClassicAssert.False(s.Protected);
+                ClassicAssert.AreEqual(typeof(DefaultLegacySkin), s.CreateInstance(skinManager).GetType());
 
                 await new LegacySkinExporter(osu.Dependencies.Get<Storage>()).ExportToStreamAsync(skinManager.CurrentSkinInfo.Value, exportStream);
 
-                Assert.Greater(exportStream.Length, 0);
+                ClassicAssert.Greater(exportStream.Length, 0);
             });
 
             var imported = await skinManager.Import(new ImportTask(exportStream, "exported.osk"));
 
             imported.PerformRead(s =>
             {
-                Assert.IsFalse(s.Protected);
-                Assert.AreNotEqual(originalSkinId, s.ID);
-                Assert.AreEqual(typeof(DefaultLegacySkin), s.CreateInstance(skinManager).GetType());
+                ClassicAssert.False(s.Protected);
+                ClassicAssert.AreNotEqual(originalSkinId, s.ID);
+                ClassicAssert.AreEqual(typeof(DefaultLegacySkin), s.CreateInstance(skinManager).GetType());
+            });
+        });
+
+        [Test]
+        public Task TestExportRenameThenImportClassicSkin() => runSkinTest(async osu =>
+        {
+            var skinManager = osu.Dependencies.Get<SkinManager>();
+
+            await selectSkinOnUpdateThread(osu, skinManager, skinManager.DefaultClassicSkin.SkinInfo);
+
+            Assert.That(await ensureMutableSkinOnUpdateThread(osu, skinManager), Is.True);
+            var copy = skinManager.CurrentSkinInfo.Value;
+            await selectSkinOnUpdateThread(osu, skinManager, skinManager.DefaultClassicSkin.SkinInfo);
+            skinManager.Rename(copy, "breadsticks");
+
+            MemoryStream exportStream = new MemoryStream();
+
+            Guid originalSkinId = copy.ID;
+
+            await copy.PerformRead(async s =>
+            {
+                Assert.That(s.Protected, Is.False);
+                Assert.That(s.CreateInstance(skinManager), Is.TypeOf<DefaultLegacySkin>());
+
+                await new LegacySkinExporter(osu.Dependencies.Get<Storage>()).ExportToStreamAsync(copy, exportStream);
+
+                Assert.That(exportStream.Length, Is.GreaterThan(0));
+            });
+
+            // ReSharper disable once MethodHasAsyncOverload
+            osu.Dependencies.Get<RealmAccess>().Write(r => r.Remove(r.Find<SkinInfo>(originalSkinId)!));
+
+            var imported = await skinManager.Import(new ImportTask(exportStream, "breadsticks.osk"));
+
+            imported.PerformRead(s =>
+            {
+                Assert.That(s.Protected, Is.False);
+                Assert.That(s.ID, Is.Not.EqualTo(originalSkinId));
+                Assert.That(s.CreateInstance(skinManager), Is.TypeOf<DefaultLegacySkin>());
+                Assert.That(s.Name, Is.EqualTo("breadsticks"));
             });
         });
 

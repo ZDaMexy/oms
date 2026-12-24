@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
@@ -67,9 +68,7 @@ namespace osu.Game.Scoring.Legacy
                 // TotalScoreVersion gets initialised to LATEST_VERSION.
                 // In the case where the incoming score has either an osu!stable or old lazer version, we need
                 // to mark it with the correct version increment to trigger reprocessing to new standardised scoring.
-                //
-                // See StandardisedScoreMigrationTools.ShouldMigrateToNewStandardised().
-                scoreInfo.TotalScoreVersion = version < 30000002 ? 30000001 : LegacyScoreEncoder.LATEST_VERSION;
+                scoreInfo.TotalScoreVersion = version < 30000002 ? 30000001 : version;
 
                 scoreInfo.User = new APIUser { Username = sr.ReadString() };
 
@@ -101,8 +100,7 @@ namespace osu.Game.Scoring.Legacy
                 // As this is baked into hitobject timing (see `LegacyBeatmapDecoder`) we also need to apply this to replay frame timing.
                 beatmapOffset = currentBeatmap.BeatmapVersion < 5 ? LegacyBeatmapDecoder.EARLY_VERSION_TIMING_OFFSET : 0;
 
-                /* score.HpGraphString = */
-                sr.ReadString();
+                score.ScoreInfo.HealthGraph = readHealthGraph(sr.ReadString());
 
                 scoreInfo.Date = sr.ReadDateTime();
 
@@ -162,7 +160,12 @@ namespace osu.Game.Scoring.Legacy
             if (score.ScoreInfo.IsLegacyScore)
                 score.ScoreInfo.LegacyTotalScore = score.ScoreInfo.TotalScore;
 
-            StandardisedScoreMigrationTools.UpdateFromLegacy(score.ScoreInfo, workingBeatmap);
+            // Keep recorded OMS totals tied to their original scoring version. Accuracy and rank
+            // may still need populating, but a replay import is not a new play.
+            if (score.ScoreInfo.TotalScoreVersion >= LegacyScoreEncoder.FIRST_OMS_SCORE_VERSION)
+                StandardisedScoreMigrationTools.UpdateFromLegacy(score.ScoreInfo, workingBeatmap);
+            else
+                StandardisedScoreMigrationTools.UpdateToLatestScoring(score.ScoreInfo, workingBeatmap);
 
             if (decodedRank != null)
                 score.ScoreInfo.Rank = decodedRank.Value;
@@ -173,6 +176,32 @@ namespace osu.Game.Scoring.Legacy
             score.ScoreInfo.BeatmapHash = workingBeatmap.BeatmapInfo.Hash;
 
             return score;
+        }
+
+        private List<HealthValue> readHealthGraph(string graphData)
+        {
+            var result = new List<HealthValue>();
+
+            if (string.IsNullOrWhiteSpace(graphData))
+                return result;
+
+            string[] points = graphData.Split(',');
+
+            foreach (string point in points)
+            {
+                if (string.IsNullOrWhiteSpace(point))
+                    continue;
+
+                // A malformed sample in this optional field must not discard the inputs or score.
+                int separator = point.IndexOf('|');
+                if (separator > 0
+                    && decimal.TryParse(point.AsSpan(0, separator), NumberStyles.Float, CultureInfo.InvariantCulture, out decimal time)
+                    && decimal.TryParse(point.AsSpan(separator + 1), NumberStyles.Float, CultureInfo.InvariantCulture, out decimal health)
+                    && health is >= 0 and <= 1)
+                    result.Add(new HealthValue((float)time, (float)health));
+            }
+
+            return result;
         }
 
         private void readCompressedData(byte[] data, Action<StreamReader> readFunc)
@@ -266,10 +295,11 @@ namespace osu.Game.Scoring.Legacy
 
         public static void PopulateTotalScoreWithoutMods(ScoreInfo score)
         {
-            double modMultiplier = 1;
+            Debug.Assert(score.BeatmapInfo != null);
 
-            foreach (var mod in score.Mods)
-                modMultiplier *= mod.ScoreMultiplier;
+            var ruleset = score.Ruleset.CreateInstance();
+            var scoreMultiplierCalculator = ruleset.CreateScoreMultiplierCalculator(new ScoreMultiplierContext(score.BeatmapInfo.Difficulty, score));
+            double modMultiplier = scoreMultiplierCalculator.CalculateFor(score.Mods);
 
             score.TotalScoreWithoutMods = (long)Math.Round(score.TotalScore / modMultiplier);
         }

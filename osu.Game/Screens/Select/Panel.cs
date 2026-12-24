@@ -181,7 +181,7 @@ namespace osu.Game.Screens.Select
 
         public partial class PulsatingBox : BeatSyncedContainer
         {
-            public int FlashOffset;
+            public int DepthLayer;
 
             private readonly Box box;
 
@@ -221,7 +221,7 @@ namespace osu.Game.Screens.Select
                 long interval = 1;
 
                 // Use the bar's factors first, so the slower layers stay aligned with the faster ones.
-                for (int depth = 0; depth < FlashOffset; depth++)
+                for (int depth = 0; depth < DepthLayer; depth++)
                 {
                     int factor = smallestPrimeFactor(beatsPerBar);
                     if (factor <= 1)
@@ -286,7 +286,7 @@ namespace osu.Game.Screens.Select
 
             // Slightly offset the flash animation based on the panel depth.
             // This assumes a minimum depth of -2 (groups).
-            selectionLayer.FlashOffset = -Item!.DepthLayer;
+            selectionLayer.DepthLayer = -Item!.DepthLayer;
 
             updateAccentColour();
 
@@ -412,7 +412,8 @@ namespace osu.Game.Screens.Select
                 if (ReferenceEquals(item, value))
                     return;
 
-                // If a new item is set and we already have an item, this is a case of reuse.
+                // If a new item is set and we already have an item, this is a special case of reuse.
+                // See https://github.com/ppy/osu/blob/033e13cb3b79e6195ddcd9f659b04095aa52fd2f/osu.Game/Graphics/Carousel/Carousel.cs#L1071
                 // To keep things simple, assume that we need to do a full refresh.
                 //
                 // In the future, this could be more contextual and check whether the associated model has actually changed.

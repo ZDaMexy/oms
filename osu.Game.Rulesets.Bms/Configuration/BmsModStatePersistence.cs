@@ -8,6 +8,7 @@ using osu.Framework.Bindables;
 using osu.Framework.Logging;
 using osu.Game.Configuration;
 using osu.Game.Online.API;
+using osu.Game.Scoring;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Utils;
 

@@ -17,6 +17,7 @@ using osu.Game.Overlays;
 using osu.Game.Overlays.Mods;
 using osu.Game.Screens;
 using osu.Game.Screens.Footer;
+using osuTK.Input;
 
 namespace osu.Game.Tests.Visual.Navigation
 {
@@ -322,6 +323,97 @@ namespace osu.Game.Tests.Visual.Navigation
             AddAssert("screen still shown", () => screen.IsCurrentScreen(), () => Is.True);
         }
 
+        [Test]
+        public void TestDisabledBackButtonRecoversOnLegacyFooter()
+        {
+            TestScreen screen = null!;
+            PushAndConfirm(() => screen = new TestScreen
+            {
+                FooterContent = { Value = ScreenFooterContent.Argon(allowBackButton: false) },
+            });
+            AddUntilStep("back disabled", () => !screenFooter.BackButton.Enabled.Value);
+            AddStep("press escape", () => InputManager.Key(Key.Escape));
+            AddAssert("screen still active", () => screen.IsCurrentScreen());
+
+            AddStep("use legacy back button", () => screen.FooterContent.Value = ScreenFooterContent.Legacy(showBackButton: true));
+            AddUntilStep("legacy back shown", () => Game.BackButton.State.Value == Visibility.Visible);
+            AddStep("press escape", () => InputManager.Key(Key.Escape));
+            AddUntilStep("screen exited", () => !screen.IsCurrentScreen());
+        }
+
+        [Test]
+        public void TestOverlayBlocksSelectUntilRestored()
+        {
+            TestScreen screen = null!;
+            ShearedButton retry = null!;
+            int attempts = 0;
+            PushAndConfirm(() => screen = new TestScreen
+            {
+                FooterContent =
+                {
+                    Value = ScreenFooterContent.Argon(
+                        leftButtons: () => [new ScreenFooterButton { Text = "Details" }],
+                        rightButtons: () => [retry = new ShearedButton { Text = "Retry", Width = 150, Action = () => attempts++ }]),
+                },
+            });
+            AddUntilStep("retry ready", () => retry?.IsLoaded == true && retry.Enabled.Value);
+            AddStep("show overlay", () => screen.Overlay.Show());
+            AddUntilStep("retry unavailable", () => !retry.Enabled.Value);
+            AddStep("press enter", () => InputManager.Key(Key.Enter));
+            AddAssert("no retry behind overlay", () => attempts, () => Is.Zero);
+
+            AddStep("hide overlay", () => screen.Overlay.Hide());
+            AddUntilStep("retry restored", () => retry.Enabled.Value);
+            AddStep("press enter", () => InputManager.Key(Key.Enter));
+            AddAssert("one retry", () => attempts, () => Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TestKeyboardNavigation()
+        {
+            PushAndConfirm(() => new TestScreen
+            {
+                FooterContent =
+                {
+                    Value = ScreenFooterContent.Argon(null, () =>
+                    [
+                        new ShearedButton
+                        {
+                            Text = "Button One",
+                            Width = 150,
+                            Action = () =>
+                            {
+                                Game.ScreenStack.Push(new TestScreen
+                                {
+                                    FooterContent =
+                                    {
+                                        Value = ScreenFooterContent.Argon(null, () =>
+                                        [
+                                            new ShearedButton
+                                            {
+                                                Text = "Button Two",
+                                                Width = 150,
+                                            }
+                                        ]),
+                                    },
+                                });
+                            }
+                        }
+                    ]),
+                },
+            });
+
+            AddUntilStep("button one shown", () => screenFooter.ChildrenOfType<ShearedButton>().First().Text.ToString(), () => Is.EqualTo("Button One"));
+
+            AddStep("press enter", () => InputManager.Key(Key.Enter));
+
+            AddUntilStep("button two shown", () => screenFooter.ChildrenOfType<ShearedButton>().First().Text.ToString(), () => Is.EqualTo("Button Two"));
+
+            AddStep("press escape", () => InputManager.Key(Key.Escape));
+
+            AddUntilStep("button one shown", () => screenFooter.ChildrenOfType<ShearedButton>().First().Text.ToString(), () => Is.EqualTo("Button One"));
+        }
+
         private void pushSubScreenAndConfirm(Func<TestScreenWithSubScreen> target, Func<Screen> newScreen)
         {
             Screen screen = null!;
@@ -434,8 +526,8 @@ namespace osu.Game.Tests.Visual.Navigation
                         AutoSizeAxes = Axes.Both,
                         Children = new[]
                         {
-                            new ShearedButton(200) { Text = "Action #1", Action = () => { } },
-                            new ShearedButton(140) { Text = "Action #2", Action = () => { } },
+                            new ShearedButton { Width = 200, Text = "Action #1", Action = () => { } },
+                            new ShearedButton { Width = 140, Text = "Action #2", Action = () => { } },
                         }
                     };
                 }

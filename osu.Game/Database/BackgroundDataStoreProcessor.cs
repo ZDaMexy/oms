@@ -5,12 +5,14 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
+using osu.Framework.Development;
 using osu.Framework.Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Logging;
@@ -74,9 +76,14 @@ namespace osu.Game.Database
 
         protected virtual int TimeToSleepDuringGameplay => 30000;
 
+        protected virtual bool SkipProcessing => DebugUtils.IsNUnitRunning;
+
         protected override void LoadComplete()
         {
             base.LoadComplete();
+
+            if (SkipProcessing)
+                return;
 
             ProcessingTask = Task.Factory.StartNew(() =>
             {
@@ -91,6 +98,7 @@ namespace osu.Game.Database
                     // Note that the previous method will also update these on a fresh run.
                     processBeatmapsWithMissingObjectCounts();
                     processScoresWithMissingStatistics();
+                    upgradeModMultipliers();
                     convertLegacyTotalScoreToStandardised();
                     upgradeScoreRanks();
                     backpopulateMissingSubmissionAndRankDates(metadata);
@@ -535,6 +543,72 @@ namespace osu.Game.Database
             completeNotification(notification, processedCount, scoreIds.Count, failedCount);
         }
 
+        private void upgradeModMultipliers()
+        {
+            Logger.Log("Querying for scores that need mod multiplier upgrade...");
+
+            HashSet<Guid> scoreIds = realmAccess.Run(r => new HashSet<Guid>(
+                r.All<ScoreInfo>()
+                 .Where(s => !s.BackgroundReprocessingFailed
+                             && s.BeatmapInfo != null
+                             // Stable scores need the full conversion below. Keep existing OMS scores in their own version.
+                             && !s.IsLegacyScore
+                             && s.TotalScoreVersion < LegacyScoreEncoder.FIRST_OMS_SCORE_VERSION
+                             && s.TotalScoreWithoutMods > 0)
+                 .AsEnumerable()
+                 // must be done after materialisation, as realm doesn't want to support
+                 // nested property predicates
+                 .Where(s => s.Ruleset.IsLegacyRuleset())
+                 .Select(s => s.ID)));
+
+            Logger.Log($"Found {scoreIds.Count} scores which require mod multiplier upgrade.");
+
+            if (scoreIds.Count == 0)
+                return;
+
+            var notification = showProgressNotification(scoreIds.Count, "Upgrading scores to new mod multipliers", "scores have been upgraded to the new mod multipliers");
+
+            int processedCount = 0;
+            int failedCount = 0;
+
+            foreach (var id in scoreIds)
+            {
+                if (notification?.State == ProgressNotificationState.Cancelled)
+                    break;
+
+                updateNotificationProgress(notification, processedCount, scoreIds.Count);
+
+                sleepIfRequired();
+
+                try
+                {
+                    // Can't use async overload because we're not on the update thread.
+                    // ReSharper disable once MethodHasAsyncOverload
+                    realmAccess.Write(r =>
+                    {
+                        ScoreInfo? s = r.Find<ScoreInfo>(id);
+                        if (s?.BeatmapInfo == null || s.TotalScoreVersion >= LegacyScoreEncoder.FIRST_OMS_SCORE_VERSION || s.IsLegacyScore || s.TotalScoreWithoutMods <= 0)
+                            return;
+
+                        StandardisedScoreMigrationTools.UpdateToLatestScoreMultipliers(s, s.BeatmapInfo.Difficulty);
+                        if (s.TotalScoreVersion < 30000013 && s.Rank != ScoreRank.F)
+                            s.Rank = StandardisedScoreMigrationTools.ComputeRank(s);
+
+                        s.TotalScoreVersion = LegacyScoreEncoder.LATEST_VERSION;
+                    });
+
+                    ++processedCount;
+                }
+                catch (Exception e) when (e is not ObjectDisposedException)
+                {
+                    recordScoreFailure(id, "upgrade mod multipliers", e);
+                    ++failedCount;
+                }
+            }
+
+            completeNotification(notification, processedCount, scoreIds.Count, failedCount);
+        }
+
         private void convertLegacyTotalScoreToStandardised()
         {
             Logger.Log("Querying for scores that need total score conversion...");
@@ -544,7 +618,7 @@ namespace osu.Game.Database
                  .Where(s => !s.BackgroundReprocessingFailed
                              && s.BeatmapInfo != null
                              && s.IsLegacyScore
-                             && s.TotalScoreVersion < LegacyScoreEncoder.LATEST_VERSION)
+                             && s.TotalScoreVersion < LegacyScoreEncoder.FIRST_OMS_SCORE_VERSION)
                  .AsEnumerable()
                  // must be done after materialisation, as realm doesn't want to support
                  // nested property predicates
@@ -576,7 +650,10 @@ namespace osu.Game.Database
                     // ReSharper disable once MethodHasAsyncOverload
                     realmAccess.Write(r =>
                     {
-                        ScoreInfo s = r.Find<ScoreInfo>(id)!;
+                        ScoreInfo? s = r.Find<ScoreInfo>(id);
+                        if (s?.BeatmapInfo == null || !s.IsLegacyScore || s.TotalScoreVersion >= LegacyScoreEncoder.FIRST_OMS_SCORE_VERSION)
+                            return;
+
                         StandardisedScoreMigrationTools.UpdateFromLegacy(s, beatmapManager.GetWorkingBeatmap(s.BeatmapInfo));
                         s.TotalScoreVersion = LegacyScoreEncoder.LATEST_VERSION;
                     });
@@ -600,7 +677,7 @@ namespace osu.Game.Database
         {
             Logger.Log($"Failed to {operation} for {id}: {error}");
             if (!isInterruptedRead(error))
-                realmAccess.Write(r => r.Find<ScoreInfo>(id)!.BackgroundReprocessingFailed = true);
+                realmAccess.Write(r => r.Find<ScoreInfo>(id)?.BackgroundReprocessingFailed = true);
         }
 
         private void upgradeScoreRanks()
@@ -610,8 +687,8 @@ namespace osu.Game.Database
             HashSet<Guid> scoreIds = realmAccess.Run(r => new HashSet<Guid>(
                 r.All<ScoreInfo>()
                  .Where(s => s.TotalScoreVersion < 30000013 && !s.BackgroundReprocessingFailed) // last total score version with a significant change to ranks
-                 // Legacy conversion computes rank as well. A deferred conversion must keep its old version.
-                 .Where(s => !s.IsLegacyScore || s.BeatmapInfo == null)
+                 // A deferred conversion or multiplier update must keep its old version for the next run.
+                 .Where(s => !s.IsLegacyScore && s.TotalScoreWithoutMods == 0)
                  .AsEnumerable()
                  // must be done after materialisation, as realm doesn't support
                  // filtering on nested property predicates or projection via `.Select()`
@@ -643,9 +720,15 @@ namespace osu.Game.Database
                     // ReSharper disable once MethodHasAsyncOverload
                     realmAccess.Write(r =>
                     {
-                        ScoreInfo s = r.Find<ScoreInfo>(id)!;
-                        s.Rank = StandardisedScoreMigrationTools.ComputeRank(s);
-                        s.TotalScoreVersion = LegacyScoreEncoder.LATEST_VERSION;
+                        ScoreInfo? s = r.Find<ScoreInfo>(id);
+                        if (s == null || s.TotalScoreVersion >= 30000013 || s.IsLegacyScore || s.TotalScoreWithoutMods != 0)
+                            return;
+
+                        if (s.Rank != ScoreRank.F)
+                            s.Rank = StandardisedScoreMigrationTools.ComputeRank(s);
+
+                        // No unmultiplied total is available to apply the newer scoring changes.
+                        s.TotalScoreVersion = 30000013;
                     });
 
                     ++processedCount;
@@ -762,7 +845,7 @@ namespace osu.Game.Database
         {
             if (!localMetadataSource.IsAtLeastVersion(3))
             {
-                Logger.Log(@"Local metadata cache has too low version to backpopulate user tags, attempting refetch...");
+                Logger.Log(@"Local metadata cache doesn't exist, or has too low version to backpopulate user tags, attempting refetch...");
                 localMetadataSource.FetchCache().WaitSafely();
 
                 if (!localMetadataSource.IsAtLeastVersion(3))
@@ -781,29 +864,31 @@ namespace osu.Game.Database
 
             if (metadataSourceFetchDate <= lastPopulation)
             {
-                Logger.Log($@"Skipping user tag population because the local metadata source hasn't been updated since the last time user tags were checked ({lastPopulation.Value:d})");
+                Logger.Log(
+                    $@"Skipping user tag population because the local metadata source hasn't been updated since the last time user tags were checked ({lastPopulation.Value.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)})");
                 return;
             }
 
-            Logger.Log(@"Querying for beatmaps that do not have user tags");
+            Logger.Log(@"Updating user tags");
 
-            // it is not an abnormal situation for a map not to have user tags.
             // while this is constrained to run every month or so (every time a new online.db cache is retrieved), there's some chance that this will still run much too often and be annoying to users.
             // if that turns out to be the case we may need a better way to debounce this (or just delete the backpopulation logic after some time has passed?)
             HashSet<Guid> beatmapIds = realmAccess.Run(r => new HashSet<Guid>(
                 r.All<BeatmapInfo>()
-                 .Filter($"{nameof(BeatmapInfo.Metadata)}.{nameof(BeatmapMetadata.UserTags)}.@count == 0 AND {nameof(BeatmapInfo.StatusInt)} IN {{ 1,2,4 }}")
+                 .Filter($"{nameof(BeatmapInfo.StatusInt)} IN {{ 1,2,4 }}")
                  .AsEnumerable()
                  .Select(b => b.ID)));
 
             if (beatmapIds.Count == 0)
                 return;
 
-            Logger.Log($@"Found {beatmapIds.Count} beatmaps with missing user tags.");
+            Logger.Log($@"Checking for tag updates for {beatmapIds.Count} beatmaps.");
 
-            var notification = showProgressNotification(beatmapIds.Count, @"Populating missing user tags", @"beatmaps have had their tags updated.");
+            var notification = showProgressNotification(beatmapIds.Count, @"Updating user tags",
+                @"beatmaps have had their tags updated. This runs once a month to allow searching user tags.");
 
             int processedCount = 0;
+            int updatedCount = 0;
             int failedCount = 0;
 
             foreach (var id in beatmapIds)
@@ -817,33 +902,37 @@ namespace osu.Game.Database
 
                 try
                 {
-                    // Can't use async overload because we're not on the update thread.
-                    // ReSharper disable once MethodHasAsyncOverload
-                    realmAccess.Write(r =>
+                    var beatmap = realmAccess.Run(r => r.Find<BeatmapInfo>(id)?.Detach());
+
+                    if (beatmap == null) continue;
+
+                    bool lookupSucceeded = localMetadataSource.TryLookup(beatmap, out var result);
+
+                    if (lookupSucceeded)
                     {
-                        BeatmapInfo beatmap = r.Find<BeatmapInfo>(id)!;
+                        Debug.Assert(result != null);
 
-                        bool lookupSucceeded = localMetadataSource.TryLookup(beatmap, out var result);
+                        HashSet<string> userTags = result.UserTags.ToHashSet();
 
-                        if (lookupSucceeded)
+                        if (!userTags.SetEquals(beatmap.Metadata.UserTags))
                         {
-                            Debug.Assert(result != null);
-
-                            var userTags = result.UserTags.ToHashSet();
-
-                            if (!userTags.SetEquals(beatmap.Metadata.UserTags))
+                            ++updatedCount;
+                            realmAccess.Write(r =>
                             {
+                                beatmap = r.Find<BeatmapInfo>(id);
+
+                                if (beatmap == null)
+                                    return;
+
                                 beatmap.Metadata.UserTags.Clear();
                                 beatmap.Metadata.UserTags.AddRange(userTags);
-                                return true;
-                            }
-
-                            return false;
+                            });
                         }
-
+                    }
+                    else
+                    {
                         Logger.Log(@$"Could not find {beatmap.GetDisplayString()} in local cache while backpopulating missing user tags");
-                        return false;
-                    });
+                    }
 
                     ++processedCount;
                 }
@@ -858,7 +947,9 @@ namespace osu.Game.Database
                 }
             }
 
-            completeNotification(notification, processedCount, beatmapIds.Count, failedCount);
+            // Report the updated item count rather than the total processed. Users don't really care about noops here.
+            completeNotification(notification, updatedCount, updatedCount, failedCount);
+
             config.SetValue(OsuSetting.LastOnlineTagsPopulation, metadataSourceFetchDate);
         }
 
@@ -879,7 +970,11 @@ namespace osu.Game.Database
             if (notification == null)
                 return;
 
-            if (processedCount == totalCount)
+            if (totalCount == 0)
+            {
+                notification.CompleteSilently();
+            }
+            else if (processedCount == totalCount)
             {
                 notification.CompletionText = $"{processedCount} {notification.CompletionText}";
                 notification.Progress = 1;

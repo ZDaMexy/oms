@@ -69,6 +69,10 @@ namespace osu.Game.Graphics.UserInterfaceV2
         /// </summary>
         public LocalisableString PlaceholderText { get; init; }
 
+        /// <summary>
+        /// If set to <see langword="true"/>, the selector will display a button,
+        /// which when clicked, will change <see cref="Current"/>'s value to <see langword="null"/>.
+        /// </summary>
         public bool AllowClear { get; init; }
 
         public Container PreviewContainer { get; private set; } = null!;
@@ -190,7 +194,7 @@ namespace osu.Game.Graphics.UserInterfaceV2
             initialChooserPath = Current.Value?.DirectoryName;
             placeholderText.Alpha = Current.Value == null ? 1 : 0;
             filenameText.Text = Current.Value?.Name ?? string.Empty;
-            background.Flash();
+            background.FlashOnCommit();
         }
 
         protected override bool OnClick(ClickEvent e)
@@ -242,12 +246,12 @@ namespace osu.Game.Graphics.UserInterfaceV2
 
         Task ICanAcceptFiles.Import(ImportTask[] tasks, ImportParameters parameters) => throw new NotImplementedException();
 
-        protected virtual FileChooserPopover CreatePopover(string[] handledExtensions, Bindable<FileInfo?> current, string? chooserPath) =>
-            new FileChooserPopover(handledExtensions, current, chooserPath, AllowClear);
+        protected virtual FileChooserPopover CreatePopover(string[] handledExtensions, Bindable<FileInfo?> current, string? chooserPath, bool allowClear) =>
+            new FileChooserPopover(handledExtensions, current, chooserPath, allowClear);
 
         public Popover GetPopover()
         {
-            var popover = CreatePopover(handledExtensions, Current, initialChooserPath);
+            var popover = CreatePopover(handledExtensions, Current, initialChooserPath, AllowClear);
             popoverState.UnbindBindings();
             popoverState.BindTo(popover.State);
             return popover;
@@ -262,43 +266,50 @@ namespace osu.Game.Graphics.UserInterfaceV2
 
             protected OsuFileSelector FileSelector;
 
-            public FileChooserPopover(string[] handledExtensions, Bindable<FileInfo?> current, string? chooserPath, bool allowClear = false)
+            public FileChooserPopover(string[] handledExtensions, Bindable<FileInfo?> current, string? chooserPath, bool allowClear)
                 : base(false)
             {
-                var content = new Container
+                Child = new Container
                 {
                     Size = new Vector2(600, 400),
                     // simplest solution to avoid underlying text to bleed through the bottom border
                     // https://github.com/ppy/osu/pull/30005#issuecomment-2378884430
                     Padding = new MarginPadding { Bottom = 1 },
-                    Child = new Container
+                    Children = new[]
                     {
-                        RelativeSizeAxes = Axes.Both,
-                        Padding = new MarginPadding { Bottom = allowClear ? 42 : 0 },
-                        Child = FileSelector = new OsuFileSelector(chooserPath, handledExtensions)
+                        new Container
                         {
                             RelativeSizeAxes = Axes.Both,
+                            Padding = new MarginPadding { Bottom = allowClear ? 50 : 0 },
+                            Child = FileSelector = new OsuFileSelector(chooserPath, handledExtensions)
+                            {
+                                RelativeSizeAxes = Axes.Both,
+                            },
                         },
+                        allowClear
+                            ? new Container
+                            {
+                                RelativeSizeAxes = Axes.X,
+                                AutoSizeAxes = Axes.Y,
+                                Anchor = Anchor.BottomCentre,
+                                Origin = Anchor.BottomCentre,
+                                Padding = new MarginPadding(5),
+                                Child = new DangerousRoundedButton
+                                {
+                                    Text = CommonStrings.ButtonsClear,
+                                    Action = () => OnFileSelected(null),
+                                    Enabled = { Value = current.Value != null },
+                                    Padding = new MarginPadding(5),
+                                    Anchor = Anchor.CentreRight,
+                                    Origin = Anchor.CentreRight,
+                                    Width = 60,
+                                }
+                            }
+                            : Empty()
                     },
                 };
 
                 this.current.BindTo(current);
-                if (allowClear)
-                {
-                    content.Add(new DangerousRoundedButton
-                    {
-                        Text = CommonStrings.ButtonsClear,
-                        Enabled = { Value = current.Value != null },
-                        Anchor = Anchor.BottomRight,
-                        Origin = Anchor.BottomRight,
-                        Width = 80,
-                        Height = 32,
-                        Margin = new MarginPadding(5),
-                        Action = () => this.current.Value = null,
-                    });
-                }
-
-                Child = content;
             }
 
             [BackgroundDependencyLoader]
@@ -333,7 +344,7 @@ namespace osu.Game.Graphics.UserInterfaceV2
                 };
             }
 
-            protected virtual void OnFileSelected(FileInfo file) => current.Value = file;
+            protected virtual void OnFileSelected(FileInfo? file) => current.Value = file;
         }
     }
 }

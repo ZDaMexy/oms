@@ -145,5 +145,14 @@ namespace osu.Game.Localisation
         public static LocalisableString BmsVisualOffsetHint => new TranslatableString(getKey(@"bms_visual_offset_hint"), @"正值使音符更早到达判定线，负值使音符更晚到达。关闭自动调整后保留当前值；输入 0 可恢复。不改变音乐或判定。");
 
         private static string getKey(string key) => $@"{prefix}:{key}";
+        /// <summary>
+        /// "Use legacy audio mode"
+        /// </summary>
+        public static LocalisableString LegacyAudioLabel => new TranslatableString(getKey(@"legacy_audio_label"), @"Use legacy audio mode");
+
+        /// <summary>
+        /// "Use this if you are experiencing audio issues. Note that audio latency will be higher when this is toggled on."
+        /// </summary>
+        public static LocalisableString LegacyAudioTooltip => new TranslatableString(getKey(@"legacy_audio_tooltip"), @"Use this if you are experiencing audio issues. Note that audio latency will be higher when this is toggled on.");
     }
 }

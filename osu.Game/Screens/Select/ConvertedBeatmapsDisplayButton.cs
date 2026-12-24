@@ -2,6 +2,7 @@
 
 using osu.Framework.Bindables;
 using osu.Framework.Extensions;
+using osu.Framework.Graphics;
 using osu.Game.Configuration;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
@@ -19,8 +20,13 @@ namespace osu.Game.Screens.Select
         public Bindable<ConvertedBeatmapsDisplay> Current { get; } = new Bindable<ConvertedBeatmapsDisplay>();
 
         public ConvertedBeatmapsDisplayButton(float? width = null, float height = 30f)
-            : base(width, height)
         {
+            if (width.HasValue)
+                Width = width.Value;
+            else
+                AutoSizeAxes = Axes.X;
+
+            Height = height;
             TooltipText = OmsSongSelectStrings.ManiaChartSourcesHint;
         }
 

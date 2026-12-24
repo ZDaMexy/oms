@@ -3,11 +3,11 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.IO;
 using System.Linq;
 using System.Text;
 using Newtonsoft.Json;
-using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Testing;
 using osu.Game.Screens.Edit;
@@ -19,8 +19,7 @@ namespace osu.Game.Overlays.SkinEditor
     {
         private readonly ISerialisableDrawableContainer? firstTarget;
 
-        // ReSharper disable once PrivateFieldCanBeConvertedToLocalVariable
-        private readonly BindableList<ISerialisableDrawable>? components;
+        private volatile bool disposed;
 
         public SkinEditorChangeHandler(Drawable targetScreen)
         {
@@ -33,8 +32,22 @@ namespace osu.Game.Overlays.SkinEditor
             if (firstTarget == null)
                 return;
 
-            components = new BindableList<ISerialisableDrawable> { BindTarget = firstTarget.Components };
-            components.BindCollectionChanged((_, _) => SaveState(), true);
+            firstTarget.Components.BindCollectionChanged(componentsChanged, true);
+        }
+
+        private void componentsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (!disposed)
+                SaveState();
+        }
+
+        protected override void Dispose(bool isDisposing)
+        {
+            disposed = true;
+            if (firstTarget != null)
+                firstTarget.Components.CollectionChanged -= componentsChanged;
+
+            base.Dispose(isDisposing);
         }
 
         protected override void WriteCurrentStateToStream(MemoryStream stream)

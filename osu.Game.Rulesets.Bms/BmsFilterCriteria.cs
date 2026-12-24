@@ -80,7 +80,7 @@ namespace osu.Game.Rulesets.Bms
             return false;
         }
 
-        public bool FilterMayChangeFromMods(ValueChangedEvent<IReadOnlyList<Mod>> mods) => false;
+        public bool FilterMayChangeFromMods(FilterCriteria criteria, ValueChangedEvent<IReadOnlyList<Mod>> mods) => false;
 
         private bool tryParseKeyCountCriteria(Operator op, string strValues)
         {

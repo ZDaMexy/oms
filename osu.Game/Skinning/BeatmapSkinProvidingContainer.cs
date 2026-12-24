@@ -7,7 +7,6 @@ using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Game.Audio;
-using osu.Game.Configuration;
 using osu.Game.Skinning.Gameplay;
 using osu.Game.Storyboards;
 
@@ -18,55 +17,19 @@ namespace osu.Game.Skinning
     /// </summary>
     public partial class BeatmapSkinProvidingContainer : SkinProvidingContainer
     {
-        private Bindable<bool> beatmapSkins = null!;
-        private Bindable<bool> beatmapColours = null!;
-        private Bindable<bool> beatmapHitsounds = null!;
+        public BindableWithCurrent<bool> BeatmapSkins = new BindableWithCurrent<bool>(true);
+        public BindableWithCurrent<bool> BeatmapColours = new BindableWithCurrent<bool>(true);
+        public BindableWithCurrent<bool> BeatmapHitsounds = new BindableWithCurrent<bool>(true);
 
-        protected override bool AllowConfigurationLookup
-        {
-            get
-            {
-                if (beatmapSkins == null)
-                    throw new InvalidOperationException($"{nameof(BeatmapSkinProvidingContainer)} needs to be loaded before being consumed.");
+        protected override bool AllowConfigurationLookup => BeatmapSkins.Value;
 
-                return beatmapSkins.Value;
-            }
-        }
+        protected override bool AllowColourLookup => BeatmapColours.Value;
 
-        protected override bool AllowColourLookup
-        {
-            get
-            {
-                if (beatmapColours == null)
-                    throw new InvalidOperationException($"{nameof(BeatmapSkinProvidingContainer)} needs to be loaded before being consumed.");
+        protected override bool AllowDrawableLookup(ISkinComponentLookup lookup) => BeatmapSkins.Value;
 
-                return beatmapColours.Value;
-            }
-        }
+        protected override bool AllowTextureLookup(string componentName) => BeatmapSkins.Value;
 
-        protected override bool AllowDrawableLookup(ISkinComponentLookup lookup)
-        {
-            if (beatmapSkins == null)
-                throw new InvalidOperationException($"{nameof(BeatmapSkinProvidingContainer)} needs to be loaded before being consumed.");
-
-            return beatmapSkins.Value;
-        }
-
-        protected override bool AllowTextureLookup(string componentName)
-        {
-            if (beatmapSkins == null)
-                throw new InvalidOperationException($"{nameof(BeatmapSkinProvidingContainer)} needs to be loaded before being consumed.");
-
-            return beatmapSkins.Value;
-        }
-
-        protected override bool AllowSampleLookup(ISampleInfo sampleInfo)
-        {
-            if (beatmapSkins == null)
-                throw new InvalidOperationException($"{nameof(BeatmapSkinProvidingContainer)} needs to be loaded before being consumed.");
-
-            return sampleInfo is StoryboardSampleInfo || beatmapHitsounds.Value;
-        }
+        protected override bool AllowSampleLookup(ISampleInfo sampleInfo) => sampleInfo is StoryboardSampleInfo || BeatmapHitsounds.Value;
 
         private readonly ISkin skin;
         private readonly ISkin? compatibilityFallback;
@@ -96,12 +59,6 @@ namespace osu.Game.Skinning
 
         protected override IReadOnlyDependencyContainer CreateChildDependencies(IReadOnlyDependencyContainer parent)
         {
-            var config = parent.Get<OsuConfigManager>();
-
-            beatmapSkins = config.GetBindable<bool>(OsuSetting.BeatmapSkins);
-            beatmapColours = config.GetBindable<bool>(OsuSetting.BeatmapColours);
-            beatmapHitsounds = config.GetBindable<bool>(OsuSetting.BeatmapHitsounds);
-
             return childDependencies = base.CreateChildDependencies(parent);
         }
 
@@ -110,9 +67,9 @@ namespace osu.Game.Skinning
         {
             CancellationToken loadCancellationToken = cancellationToken ?? CancellationToken.None;
 
-            beatmapSkins.BindValueChanged(_ => TriggerSourceChanged());
-            beatmapColours.BindValueChanged(_ => TriggerSourceChanged());
-            beatmapHitsounds.BindValueChanged(_ => TriggerSourceChanged());
+            BeatmapSkins.BindValueChanged(_ => TriggerSourceChanged());
+            BeatmapColours.BindValueChanged(_ => TriggerSourceChanged());
+            BeatmapHitsounds.BindValueChanged(_ => TriggerSourceChanged());
 
             currentSkin = skins.CurrentSkin.GetBoundCopy();
             currentSkin.BindValueChanged(_ =>

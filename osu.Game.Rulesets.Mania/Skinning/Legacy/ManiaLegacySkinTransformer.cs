@@ -16,6 +16,7 @@ using osu.Game.Rulesets.Mania.Beatmaps;
 using osu.Game.Rulesets.Objects.Legacy;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Screens.Play.HUD;
+using osu.Game.Screens.Play.HUD.HitErrorMeters;
 using osu.Game.Skinning;
 using osuTK;
 using osuTK.Graphics;
@@ -118,6 +119,7 @@ namespace osu.Game.Rulesets.Mania.Skinning.Legacy
                                 LegacyManiaComboCounter[] combos = container.ChildrenOfType<LegacyManiaComboCounter>().ToArray();
                                 var spectatorList = container.OfType<SpectatorList>().FirstOrDefault();
                                 var leaderboard = container.OfType<DrawableGameplayLeaderboard>().FirstOrDefault();
+                                var hitError = container.OfType<HitErrorMeter>().FirstOrDefault();
 
                                 for (int stageIndex = 0; stageIndex < combos.Length; stageIndex++)
                                     container.ApplyComboPlacement(combos[stageIndex], stageIndex);
@@ -136,6 +138,12 @@ namespace osu.Game.Rulesets.Mania.Skinning.Legacy
                                     leaderboard.X = 10;
                                 }
 
+                                if (hitError != null)
+                                {
+                                    hitError.Anchor = Anchor.BottomCentre;
+                                    hitError.Origin = Anchor.BottomCentre;
+                                }
+
                                 foreach (var d in container.OfType<ISerialisableDrawable>())
                                     d.UsesFixedAnchor = true;
                             })
@@ -146,6 +154,7 @@ namespace osu.Game.Rulesets.Mania.Skinning.Legacy
                                                      {
                                                          new SpectatorList(),
                                                          new DrawableGameplayLeaderboard(),
+                                                         new LegacyBarHitErrorMeter(),
                                                      }).ToArray(),
                             };
                     }

@@ -7,7 +7,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.Versioning;
 using Microsoft.Win32;
-using osu.Desktop.Performance;
+using osu.Desktop.IPC;
 using osu.Desktop.Security;
 using osu.Desktop.Windows;
 using osu.Framework;
@@ -38,6 +38,8 @@ namespace osu.Desktop
 {
     internal partial class OsuGameDesktop : OsuGame
     {
+        public bool EnableWebSocketServer { get; init; }
+
         private OsuSchemeLinkIPCChannel? osuSchemeLinkIPCChannel;
         private ArchiveImportIPCChannel? archiveImportIPCChannel;
         private BmsBeatmapImporter? bmsBeatmapImporter;
@@ -145,12 +147,12 @@ namespace osu.Desktop
         protected override UpdateManager CreateUpdateManager()
         {
             // If this is the first time we've run the game, ie it is being installed,
-            // reset the user's release stream to "lazer".
+            // reset the user's release stream specified by the installation target.
             //
-            // This ensures that if a user is trying to recover from a failed startup on an unstable release stream,
-            // the game doesn't immediately try and update them back to the release stream after starting up.
+            // This ensures that if a user is trying to recover from a failed startup, it will keep them
+            // on the stream which is imminently being reinstalled.
             if (IsFirstRun)
-                LocalConfig.SetValue(OsuSetting.ReleaseStream, ReleaseStream.Lazer);
+                LocalConfig.SetValue(OsuSetting.ReleaseStream, Version.Contains("-tachyon") ? ReleaseStream.Tachyon : ReleaseStream.Lazer);
 
             if (!IsInAppUpdateEnabled)
                 return new UpdateManager();
@@ -196,6 +198,14 @@ namespace osu.Desktop
 
         protected override void LoadComplete()
         {
+            // this is done before `base.LoadComplete` so that the game can immediately register data sources.
+            if (EnableWebSocketServer)
+            {
+                var provider = new OsuWebSocketProvider();
+                Add(provider);
+                Dependencies.CacheAs<IWebSocketProvider>(provider);
+            }
+
             base.LoadComplete();
 
             Add(relativeMouse);

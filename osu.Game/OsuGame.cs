@@ -3,6 +3,8 @@
 
 #nullable disable
 
+using osu.Game.Extensions;
+using osu.Game.Overlays.Volume;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -27,26 +29,31 @@ using osu.Framework.Graphics.Sprites;
 using osu.Framework.Input;
 using osu.Framework.Input.Bindings;
 using osu.Framework.Input.Events;
+using osu.Framework.Input.Handlers.Mouse;
+using osu.Framework.Input.Handlers.Pen;
 using osu.Framework.Input.Handlers.Tablet;
 using osu.Framework.Localisation;
 using osu.Framework.Logging;
 using osu.Framework.Platform;
 using osu.Framework.Screens;
 using osu.Framework.Threading;
+using osu.Framework.Utils;
 using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.Drawables.Cards;
 using osu.Game.Collections;
 using osu.Game.Configuration;
 using osu.Game.Database;
-using osu.Game.Extensions;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Input;
 using osu.Game.Input.Bindings;
 using osu.Game.IO;
+using osu.Game.IPC;
+using osu.Game.IPC.DataSources;
 using osu.Game.Localisation;
 using osu.Game.Online;
+using osu.Game.Online.API;
 using osu.Game.Online.API.Requests;
 using osu.Game.Online.Bms;
 using osu.Game.Online.Chat;
@@ -75,8 +82,8 @@ using osu.Game.Screens.OnlinePlay.Matchmaking.Queue;
 using osu.Game.Screens.OnlinePlay.Multiplayer;
 using osu.Game.Screens.OnlinePlay.Playlists;
 using osu.Game.Screens.Play;
-using osu.Game.Screens.Play.Leaderboards;
 using osu.Game.Screens.Ranking;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Screens.Select;
 using osu.Game.Seasonal;
 using osu.Game.Skinning;
@@ -99,7 +106,7 @@ namespace osu.Game
     /// for initial components that are generally retrieved via DI.
     /// </summary>
     [Cached(typeof(OsuGame))]
-    public partial class OsuGame : OsuGameBase, IKeyBindingHandler<GlobalAction>, ILocalUserPlayInfo, IPerformFromScreenRunner, IOverlayManager, ILinkHandler
+    public partial class OsuGame : OsuGameBase, IKeyBindingHandler<GlobalAction>, ILocalUserPlayInfo, IPerformFromScreenRunner, IOverlayManager, ILinkHandler, IScalingContainerDrawSizeSource
     {
 #if DEBUG
         // Different port allows running release and debug builds alongside each other.
@@ -107,6 +114,12 @@ namespace osu.Game
 #else
     public const string IPC_PIPE_NAME = "oms";
 #endif
+
+        /// <summary>
+        /// The basis for sizing of the game. If the window is at this resolution, sprites and sizes will match 1:1.
+        /// Used as default for <see cref="ScalingContainerTargetDrawSize"/>.
+        /// </summary>
+        public static readonly Vector2 DEFAULT_TARGET_DRAW_SIZE = new Vector2(1024, 768);
 
         /// <summary>
         /// The amount of global offset to apply when a left/right anchored overlay is displayed (ie. settings or notifications).
@@ -179,6 +192,9 @@ namespace osu.Game
 
         private UserProfileOverlay userProfile;
 
+
+        private NowPlayingOverlay nowPlayingOverlay;
+
         private BeatmapSetOverlay beatmapSetOverlay;
 
         private WikiOverlay wikiOverlay;
@@ -207,6 +223,8 @@ namespace osu.Game
 
         private OnScreenDisplay onScreenDisplay;
 
+        private DialogOverlay dialogOverlay;
+
         [Resolved]
         private FrameworkConfigManager frameworkConfig { get; set; }
 
@@ -221,8 +239,6 @@ namespace osu.Game
         private SentryLogger sentryLogger;
 
         public virtual StableStorage GetStorageForStableInstall() => null;
-
-        private float toolbarOffset => (Toolbar?.Position.Y ?? 0) + (Toolbar?.DrawHeight ?? 0);
 
         private IdleTracker idleTracker;
 
@@ -240,7 +256,7 @@ namespace osu.Game
 
         protected readonly Bindable<LocalUserPlayingState> UserPlayingState = new Bindable<LocalUserPlayingState>();
 
-        protected OsuScreenStack ScreenStack;
+        public OsuScreenStack ScreenStack { get; private set; }
 
         protected BackButton BackButton => screenStackFooter.BackButton;
         protected ScreenFooter ScreenFooter => screenStackFooter.Footer;
@@ -404,10 +420,10 @@ namespace osu.Game
             return userInputManager;
         }
 
-        private DependencyContainer dependencies;
+        protected new DependencyContainer Dependencies { get; private set; }
 
         protected override IReadOnlyDependencyContainer CreateChildDependencies(IReadOnlyDependencyContainer parent) =>
-            dependencies = new DependencyContainer(base.CreateChildDependencies(parent));
+            Dependencies = new DependencyContainer(base.CreateChildDependencies(parent));
 
         private readonly List<string> dragDropFiles = new List<string>();
         private ScheduledDelegate dragDropImportSchedule;
@@ -468,9 +484,9 @@ namespace osu.Game
         private void load()
         {
             if (BmsDownloadsEnabled)
-                dependencies.Cache(bmsDownloadManager = CreateBmsDownloadManager());
+                Dependencies.Cache(bmsDownloadManager = CreateBmsDownloadManager());
             if (ManiaDownloadsEnabled)
-                dependencies.Cache(maniaDownloadManager = CreateManiaDownloadManager());
+                Dependencies.Cache(maniaDownloadManager = CreateManiaDownloadManager());
 
             LocalConfig.BindWith(OsuSetting.BeatmapListingCardSize, BeatmapBrowserCardSize);
             BeatmapBrowserSource.BindValueChanged(change =>
@@ -481,10 +497,11 @@ namespace osu.Game
 
             sentryLogger.AttachUser(API.LocalUser);
 
-            if (SeasonalUIConfig.ENABLED)
-                dependencies.CacheAs(osuLogo = new OsuLogoChristmas { Alpha = 0 });
+            if (SeasonalUIConfig.Enabled)
+                // Logo handles disabling dynamically if user changes festive setting, so unnecessary to apply any special handling here.
+                Dependencies.CacheAs(osuLogo = new OsuLogoChristmas { Alpha = 0 });
             else
-                dependencies.CacheAs(osuLogo = new OsuLogo { Alpha = 0 });
+                Dependencies.CacheAs(osuLogo = new OsuLogo { Alpha = 0 });
 
             // bind config int to database RulesetInfo
             configRuleset = LocalConfig.GetBindable<string>(OsuSetting.Ruleset);
@@ -799,7 +816,7 @@ namespace osu.Game
 
         public void CopyToClipboard(string value) => waitForReady(() => onScreenDisplay, _ =>
         {
-            dependencies.Get<Clipboard>().SetText(value);
+            Dependencies.Get<Clipboard>().SetText(value);
             onScreenDisplay.Display(new CopiedToClipboardToast());
         });
 
@@ -912,9 +929,9 @@ namespace osu.Game
             else OpenUrlExternally(new Uri(new Uri(OmsIr.State.ServiceAddress), url).AbsoluteUri);
         }
 
-        public void ShowOmsPublicProfile(long id, string ruleset, string keymode = null)
+        public void ShowOmsPublicProfile(long id, string ruleset, string keymode = null, int? totalScoreVersion = null)
         {
-            var next = new OmsPageRoute { Kind = OmsPageKind.Profile, UserId = id, Ruleset = ruleset, Keymode = keymode, Sources = "oms" };
+            var next = new OmsPageRoute { Kind = OmsPageKind.Profile, UserId = id, Ruleset = ruleset, Keymode = keymode, TotalScoreVersion = totalScoreVersion, Sources = "oms" };
             OmsPageRoute previous = Ir?.CurrentRoute;
             bool fromBoard = Ir?.State.Value == Visibility.Visible && previous != null;
             Ir?.HideForNavigation();
@@ -1647,7 +1664,7 @@ namespace osu.Game
                 {
                     var newLeaderboard = currentLeaderboard != null
                         ? currentLeaderboard with { Beatmap = databasedBeatmap, Ruleset = localScore.Ruleset, ScoreDisplayBucket = scoreDisplayBucket }
-                        : new LeaderboardCriteria(databasedBeatmap, localScore.Ruleset, BeatmapLeaderboardScope.Global, null, ScoreDisplayBucket: scoreDisplayBucket);
+                        : new LeaderboardCriteria(databasedBeatmap, localScore.Ruleset, LeaderboardManager.DefaultScope, null, ScoreDisplayBucket: scoreDisplayBucket);
                     LeaderboardManager.FetchWithCriteria(newLeaderboard);
                 }
 
@@ -1658,7 +1675,10 @@ namespace osu.Game
                         break;
 
                     case ScorePresentType.Results:
-                        screen.Push(new SoloResultsScreen(localScore));
+                        if (LocalConfig.Get<bool>(OsuSetting.UseResultsV2))
+                            screen.Push(new SoloResultsScreenV2(localScore));
+                        else
+                            screen.Push(new SoloResultsScreen(localScore));
                         break;
                 }
             }, validScreens: validScreens);
@@ -1686,7 +1706,7 @@ namespace osu.Game
         /// Adjust the globally applied <see cref="DrawSizePreservingFillContainer.TargetDrawSize"/> in every <see cref="ScalingContainer"/>.
         /// Useful for changing how the game handles different aspect ratios.
         /// </summary>
-        public virtual Vector2 ScalingContainerTargetDrawSize { get; } = new Vector2(1024, 768);
+        public virtual Vector2 ScalingContainerTargetDrawSize { get; } = DEFAULT_TARGET_DRAW_SIZE;
 
         protected override Container CreateScalingContainer() => new ScalingContainer(ScalingMode.Everything);
 
@@ -1877,6 +1897,9 @@ namespace osu.Game
             BeatmapManager.PostNotification = n => Notifications.Post(n);
             BeatmapManager.PresentImport = items => PresentBeatmap(items.First().Value);
 
+            BeatmapDownloader.PresentDialog = d => dialogOverlay.Push(d);
+            LocalConfig.BindWith(OsuSetting.PreferNoVideo, BeatmapDownloader.PreferNoVideo);
+
             BeatmapDownloader.PostNotification = n => Notifications.Post(n);
             ScoreDownloader.PostNotification = n => Notifications.Post(n);
 
@@ -1891,9 +1914,12 @@ namespace osu.Game
             MultiplayerClient.PostNotification = n => Notifications.Post(n);
             MultiplayerClient.PresentMatch = PresentMultiplayerMatch;
 
-            ScreenFooter.BackReceptor backReceptor;
+            if (API is APIAccess api)
+                api.PostNotification = n => Notifications.Post(n);
 
-            dependencies.CacheAs(idleTracker = new GameIdleTracker(6000));
+            ScreenFooter.InputReceptor inputReceptor;
+
+            Dependencies.CacheAs(idleTracker = new GameIdleTracker(6000));
 
             var sessionIdleTracker = new GameIdleTracker(300000);
             sessionIdleTracker.IsIdle.BindValueChanged(idle =>
@@ -1925,7 +1951,7 @@ namespace osu.Game
                                     RelativeSizeAxes = Axes.Both,
                                     Children = new Drawable[]
                                     {
-                                        backReceptor = new ScreenFooter.BackReceptor(),
+                                        inputReceptor = new ScreenFooter.InputReceptor(),
                                         ScreenStack = new OsuScreenStack { RelativeSizeAxes = Axes.Both },
                                         logoContainer = new Container { RelativeSizeAxes = Axes.Both },
                                         footerBasedOverlayContent = new Container
@@ -1938,7 +1964,7 @@ namespace osu.Game
                                             // Ensure the footer is displayed above any content and/or overlays.
                                             Depth = -1,
                                             RelativeSizeAxes = Axes.Both,
-                                            Child = screenStackFooter = new ScreenStackFooter(ScreenStack, backReceptor)
+                                            Child = screenStackFooter = new ScreenStackFooter(ScreenStack, inputReceptor)
                                             {
                                                 RequestLogoInFront = inFront => screenContent.ChangeChildDepth(logoContainer, inFront ? float.MinValue : 0),
                                                 BackButtonPressed = handleBackButton
@@ -1962,10 +1988,14 @@ namespace osu.Game
                 },
                 topMostOverlayContent = new Container { RelativeSizeAxes = Axes.Both },
                 idleTracker,
-                new ConfineMouseTracker()
+                new ConfineMouseTracker(),
             });
 
-            dependencies.Cache(ScreenFooter);
+            // Load volume overlay before anything else, so users can adjust volume as soon as feasible after startup.
+            loadComponentSingleFile(volume = new VolumeOverlay(), leftFloatingOverlayContent.Add, true);
+            Add(new ScrollAdjustsVolume(requireAltPressed: true));
+
+            Dependencies.Cache(ScreenFooter);
 
             ScreenStack.ScreenPushed += screenPushed;
             ScreenStack.ScreenExited += screenExited;
@@ -2003,8 +2033,6 @@ namespace osu.Game
                         menuScreen.MakeCurrent();
                 },
             }, topMostOverlayContent.Add);
-
-            loadComponentSingleFile(volume = new VolumeOverlay(), leftFloatingOverlayContent.Add, true);
 
             onScreenDisplay = new OnScreenDisplay();
 
@@ -2083,7 +2111,7 @@ namespace osu.Game
                 Origin = Anchor.TopRight,
             }, rightFloatingOverlayContent.Add, true);
 
-            loadComponentSingleFile(new NowPlayingOverlay
+            loadComponentSingleFile(nowPlayingOverlay = new NowPlayingOverlay
             {
                 Anchor = Anchor.TopRight,
                 Origin = Anchor.TopRight,
@@ -2092,7 +2120,7 @@ namespace osu.Game
             if (OnlineFeaturesEnabled)
                 loadComponentSingleFile(new AccountCreationOverlay(), topMostOverlayContent.Add, true);
 
-            loadComponentSingleFile<IDialogOverlay>(new DialogOverlay(), topMostOverlayContent.Add, true);
+            loadComponentSingleFile<IDialogOverlay>(dialogOverlay = new DialogOverlay(), topMostOverlayContent.Add, true);
             loadComponentSingleFile(new MedalOverlay(), topMostOverlayContent.Add);
 
             loadComponentSingleFile(new BackgroundDataStoreProcessor(), Add);
@@ -2109,7 +2137,7 @@ namespace osu.Game
             }
 
             // side overlays which cancel each other.
-            var singleDisplaySideOverlays = new OverlayContainer[] { Settings, Notifications, FirstRunOverlay };
+            var singleDisplaySideOverlays = new OverlayContainer[] { Settings, Notifications, FirstRunOverlay, Account, nowPlayingOverlay };
 
             foreach (var overlay in singleDisplaySideOverlays)
             {
@@ -2157,6 +2185,14 @@ namespace osu.Game
             handleStartupImport();
 
             startManagedSkinFolderScan();
+
+            if (Dependencies.Get<IWebSocketProvider>() is { } provider)
+            {
+                AddRange([
+                    new UserActivityWebSocketDataSource(provider),
+                    new BeatmapStateWebSocketDataSource(provider)
+                ]);
+            }
         }
 
         private void startManagedSkinFolderScan()
@@ -2425,7 +2461,7 @@ namespace osu.Game
             where T : class
         {
             if (cache)
-                dependencies.CacheAs(component);
+                Dependencies.CacheAs(component);
 
             var drawableComponent = component as Drawable ?? throw new ArgumentException($"Component must be a {nameof(Drawable)}", nameof(component));
 
@@ -2647,6 +2683,8 @@ namespace osu.Game
         {
             base.UpdateAfterChildren();
 
+            float toolbarOffset = (Toolbar?.Position.Y ?? 0) + (Toolbar?.DrawHeight ?? 0);
+
             ScreenOffsetContainer.Padding = new MarginPadding { Top = toolbarOffset };
             overlayOffsetContainer.Padding = new MarginPadding { Top = toolbarOffset };
 
@@ -2655,20 +2693,32 @@ namespace osu.Game
             screenContent.Padding = new MarginPadding { Bottom = footerOffset };
             footerContainer.Padding = new MarginPadding { Bottom = -footerOffset };
 
-            float horizontalOffset = 0f;
-
-            // Content.ToLocalSpace() is used instead of this.ToLocalSpace() to correctly calculate the offset with scaling modes active.
-            // Content is a child of a scaling container with ScalingMode.Everything set, while the game itself is never scaled.
-            // this avoids a visible jump in the positioning of the screen offset container.
-            if (Settings.IsLoaded && Settings.IsPresent)
-                horizontalOffset += Content.ToLocalSpace(Settings.ScreenSpaceDrawQuad.TopRight).X * SIDE_OVERLAY_OFFSET_RATIO;
-            if (Notifications.IsLoaded && Notifications.IsPresent)
-                horizontalOffset += (Content.ToLocalSpace(Notifications.ScreenSpaceDrawQuad.TopLeft).X - Content.DrawWidth) * SIDE_OVERLAY_OFFSET_RATIO;
-
-            ScreenOffsetContainer.X = horizontalOffset;
-            overlayContent.X = horizontalOffset * 1.2f;
+            adjustGlobalScreenOffset();
 
             GlobalCursorDisplay.ShowCursor = (ScreenStack.CurrentScreen as IOsuScreen)?.CursorVisible ?? false;
+        }
+
+        private float horizontalOffsetAdjust;
+
+        /// <summary>
+        /// When a screen-edge overlay is present, we push the game content slightly in its direction to create a sense of depth.
+        /// </summary>
+        private void adjustGlobalScreenOffset()
+        {
+            float adjust = 0f;
+
+            if (Settings.IsLoaded && Settings.State.Value == Visibility.Visible)
+                adjust += SettingsPanel.WIDTH * SIDE_OVERLAY_OFFSET_RATIO;
+            if (Notifications.IsLoaded && Notifications.State.Value == Visibility.Visible)
+                adjust -= NotificationOverlay.WIDTH * SIDE_OVERLAY_OFFSET_RATIO;
+
+            horizontalOffsetAdjust = (float)Interpolation.DampContinuously(horizontalOffsetAdjust, adjust, 100, Time.Elapsed);
+            // Avoid having everything on the screen moving by miniscule amounts (can create overhead on busy screens).
+            if (adjust == 0 && Math.Abs(horizontalOffsetAdjust) < 0.2f)
+                horizontalOffsetAdjust = 0;
+
+            ScreenOffsetContainer.X = horizontalOffsetAdjust;
+            overlayContent.X = horizontalOffsetAdjust * 1.2f;
         }
 
         protected virtual void ScreenChanged([CanBeNull] IOsuScreen current, [CanBeNull] IOsuScreen newScreen)

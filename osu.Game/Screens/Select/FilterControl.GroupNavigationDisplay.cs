@@ -86,8 +86,9 @@ namespace osu.Game.Screens.Select
                                 Colour = colourProvider.Content1,
                                 Padding = new MarginPadding { Right = 80, Vertical = 5 }
                             },
-                            new ShearedButton(80)
+                            new ShearedButton
                             {
+                                Width = 80,
                                 Anchor = Anchor.CentreRight,
                                 Origin = Anchor.CentreRight,
                                 Text = CommonStrings.Back,

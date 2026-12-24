@@ -62,7 +62,7 @@ namespace osu.Game.Tests.NonVisual.Skinning
         [Test]
         public void TestSettingsEnumerationMatchesActualManiaInputVariants()
         {
-            int[] actualCounts = new ManiaRuleset().AvailableVariants
+            int[] actualCounts = new ManiaRuleset().GameplayVariants
                 .Select(variant => variant >= (int)PlayfieldType.Dual ? variant - (int)PlayfieldType.Dual : variant)
                 .Distinct().OrderBy(count => count).ToArray();
             Assert.That(SkinSelectionScope.GetSupportedKeyCounts("mania"), Is.EqualTo(actualCounts));

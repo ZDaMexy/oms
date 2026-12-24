@@ -3,8 +3,10 @@
 
 using System;
 using osu.Framework.Allocation;
+using osu.Framework.Extensions.LocalisationExtensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Game.Localisation;
 using osu.Game.Screens.Footer;
 
 namespace osu.Game.Graphics.UserInterface
@@ -16,7 +18,7 @@ namespace osu.Game.Graphics.UserInterface
 
         private readonly TwoLayerButton button;
 
-        public BackButton(ScreenFooter.BackReceptor? receptor = null)
+        public BackButton(ScreenFooter.InputReceptor? receptor = null)
         {
             Size = TwoLayerButton.SIZE_EXTENDED;
 
@@ -24,7 +26,7 @@ namespace osu.Game.Graphics.UserInterface
             {
                 Anchor = Anchor.TopLeft,
                 Origin = Anchor.TopLeft,
-                Text = @"back",
+                Text = CommonStrings.Back.ToLower(),
                 Icon = OsuIcon.LeftCircle,
                 Action = () => Action?.Invoke()
             };
@@ -32,10 +34,10 @@ namespace osu.Game.Graphics.UserInterface
             if (receptor == null)
             {
                 // if a receptor wasn't provided, create our own locally.
-                Add(receptor = new ScreenFooter.BackReceptor());
+                Add(receptor = new ScreenFooter.InputReceptor());
             }
 
-            receptor.OnBackPressed = () => button.TriggerClick();
+            receptor.OnBackPressed = () => button.TriggerClickWithSound();
         }
 
         [BackgroundDependencyLoader]

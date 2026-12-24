@@ -14,6 +14,8 @@ using osu.Game.Graphics.UserInterface;
 using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Localisation;
 using osu.Game.Online.Leaderboards;
+using osu.Game.Rulesets;
+using osu.Game.Scoring.Legacy;
 using osu.Game.Screens.Play.Leaderboards;
 using osuTK;
 
@@ -28,6 +30,12 @@ namespace osu.Game.Screens.Select
 
             private ShearedDropdown<BeatmapLeaderboardScope> scopeDropdown = null!;
             private ShearedDropdown<LeaderboardSortMode> sortDropdown = null!;
+            private ScoreVersionDropdown versionDropdown = null!;
+
+            public IBindable<int> TotalScoreVersion => versionDropdown.Current;
+
+            [Resolved]
+            private IBindable<RulesetInfo> ruleset { get; set; } = null!;
             private ShearedToggleButton selectedModsToggle = null!;
 
             public IBindable<Selection> Type => tabControl.Current;
@@ -80,6 +88,7 @@ namespace osu.Game.Screens.Select
                                     {
                                         Anchor = Anchor.CentreRight,
                                         Origin = Anchor.CentreRight,
+                                        AutoSizeAxes = Axes.X,
                                         Text = UserInterfaceStrings.SelectedMods,
                                         Height = 30f,
                                         // Eyeballed to make spacing match. Because shear is silly and implemented in different ways between dropdown and button.
@@ -92,6 +101,14 @@ namespace osu.Game.Screens.Select
                                         RelativeSizeAxes = Axes.X,
                                         Width = 0.4f,
                                         Items = Enum.GetValues<LeaderboardSortMode>(),
+                                    },
+                                    versionDropdown = new ScoreVersionDropdown
+                                    {
+                                        Anchor = Anchor.TopRight,
+                                        Origin = Anchor.TopRight,
+                                        RelativeSizeAxes = Axes.X,
+                                        Width = 0.4f,
+                                        Alpha = 0,
                                     },
                                     scopeDropdown = new ScopeDropdown
                                     {
@@ -123,6 +140,12 @@ namespace osu.Game.Screens.Select
                     scopeDropdown.Items = new[] { BeatmapLeaderboardScope.Local };
                     scopeDropdown.Current.Value = BeatmapLeaderboardScope.Local;
                     scopeDropdown.Current.Disabled = true;
+                    ruleset.BindValueChanged(mode =>
+                    {
+                        bool mania = mode.NewValue?.ShortName == "mania";
+                        versionDropdown.Alpha = mania ? 1 : 0;
+                        scopeDropdown.Alpha = mania ? 0 : 1;
+                    }, true);
                 }
                 else
                 {
@@ -235,6 +258,25 @@ namespace osu.Game.Screens.Select
 
                 [LocalisableDescription(typeof(SongSelectStrings), nameof(SongSelectStrings.Ranking))]
                 Ranking,
+            }
+
+            internal partial class ScoreVersionDropdown : ShearedDropdown<int>
+            {
+                public ScoreVersionDropdown()
+                    : base("本地")
+                {
+                    // Imported lazer replays may carry either intermediate version. They
+                    // remain accessible locally without being included on either OMS board.
+                    Items = new[] { LegacyScoreEncoder.LATEST_VERSION, LegacyScoreEncoder.FIRST_OMS_SCORE_VERSION, 30000018, 30000017 };
+                    Current.Value = LegacyScoreEncoder.LATEST_VERSION;
+                }
+
+                protected override LocalisableString GenerateItemText(int version) => version switch
+                {
+                    LegacyScoreEncoder.LATEST_VERSION => "1223",
+                    LegacyScoreEncoder.FIRST_OMS_SCORE_VERSION => "旧版",
+                    _ => version.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                };
             }
 
             private partial class ScopeDropdown : ShearedDropdown<BeatmapLeaderboardScope>

@@ -3,19 +3,23 @@
 
 #nullable disable
 
-using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Game.Online.Chat;
 using osuTK;
 using System;
 using System.Linq;
 using NUnit.Framework;
+using osu.Framework.Allocation;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Input.Events;
 using osu.Framework.Testing;
 using osu.Framework.Utils;
+using osu.Game.Graphics.Cursor;
+using osu.Game.Graphics.Sprites;
 using osu.Game.Online.API;
+using osu.Game.Online.API.Requests;
 using osu.Game.Online.API.Requests.Responses;
+using osu.Game.Overlays;
 using osu.Game.Overlays.Chat;
 using osuTK.Input;
 
@@ -30,13 +34,13 @@ namespace osu.Game.Tests.Visual.Online
             Colour = "f2ca34"
         };
 
-        private readonly APIUser redUser = new APIUser
+        private readonly APIUser firstUser = new APIUser
         {
             Username = "BanchoBot",
             Id = 3,
         };
 
-        private readonly APIUser blueUser = new APIUser
+        private readonly APIUser secondUser = new APIUser
         {
             Username = "Zallius",
             Id = 4,
@@ -49,6 +53,9 @@ namespace osu.Game.Tests.Visual.Online
         };
 
         private ChannelManager channelManager;
+        private DialogOverlay dialogOverlay;
+
+        private Container content;
 
         private TestStandAloneChatDisplay chatDisplay;
         private TestStandAloneChatDisplay chatWithTextBox;
@@ -57,27 +64,60 @@ namespace osu.Game.Tests.Visual.Online
 
         private Channel testChannel;
 
+        private DummyAPIAccess dummyAPI => (DummyAPIAccess)API;
+
+        protected override Container<Drawable> Content => content;
+
         protected override IReadOnlyDependencyContainer CreateChildDependencies(IReadOnlyDependencyContainer parent)
         {
-            var api = parent.Get<IAPIProvider>();
-
-            Add(channelManager = new ChannelManager(api));
-
             var dependencies = new DependencyContainer(base.CreateChildDependencies(parent));
+            var api = dependencies.Get<IAPIProvider>();
+
+            base.Content.AddRange([
+                channelManager = new ChannelManager(api),
+                content = new OsuContextMenuContainer
+                {
+                    RelativeSizeAxes = Axes.Both,
+                },
+                dialogOverlay = new DialogOverlay(),
+            ]);
 
             dependencies.Cache(channelManager);
+            dependencies.CacheAs<IDialogOverlay>(dialogOverlay);
 
             return dependencies;
         }
 
-        [SetUp]
-        public void SetUp() => Schedule(() =>
+        [SetUpSteps]
+        public void SetUpSteps()
         {
-            messageIdSequence = 0;
-            channelManager.CurrentChannel.Value = testChannel = new Channel();
+            AddStep("setup request handling", () =>
+            {
+                dummyAPI.HandleRequest = req =>
+                {
+                    switch (req)
+                    {
+                        case JoinChannelRequest joinChannel:
+                            joinChannel.TriggerSuccess();
+                            return true;
 
-            reinitialiseDrawableDisplay();
-        });
+                        case ChatReportRequest chatReport:
+                            chatReport.TriggerSuccess();
+                            return true;
+
+                        default:
+                            return false;
+                    }
+                };
+            });
+            AddStep("reset chat displays", () => Schedule(() =>
+            {
+                messageIdSequence = 0;
+                channelManager.CurrentChannel.Value = testChannel = new Channel();
+
+                reinitialiseDrawableDisplay();
+            }));
+        }
 
         private void reinitialiseDrawableDisplay()
         {
@@ -437,21 +477,21 @@ namespace osu.Game.Tests.Visual.Online
                 Content = "I am a wang!"
             }));
 
-            AddStep("message from team red", () => testChannel.AddNewMessages(new Message(messageIdSequence++)
+            AddStep("message from first user", () => testChannel.AddNewMessages(new Message(messageIdSequence++)
             {
-                Sender = redUser,
-                Content = "I am team red."
+                Sender = firstUser,
+                Content = "I am first user."
             }));
 
-            AddStep("message from team red", () => testChannel.AddNewMessages(new Message(messageIdSequence++)
+            AddStep("message from first user", () => testChannel.AddNewMessages(new Message(messageIdSequence++)
             {
-                Sender = redUser,
+                Sender = firstUser,
                 Content = "I plan to win!"
             }));
 
-            AddStep("message from team blue", () => testChannel.AddNewMessages(new Message(messageIdSequence++)
+            AddStep("message from second user", () => testChannel.AddNewMessages(new Message(messageIdSequence++)
             {
-                Sender = blueUser,
+                Sender = secondUser,
                 Content = "Not on my watch. Prepare to eat saaaaaaaaaand. Lots and lots of saaaaaaand."
             }));
 

@@ -8,6 +8,8 @@ using osu.Framework.Graphics.Containers;
 using osu.Framework.Testing;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests.Responses;
+using osu.Game.Online.Chat;
+using osu.Game.Online.IR;
 using osu.Game.Online.Metadata;
 using osu.Game.Online.Rooms;
 using osu.Game.Overlays;
@@ -20,16 +22,35 @@ namespace osu.Game.Tests.Visual.Menus
     {
         private OnlineMenuBanner onlineMenuBanner => Game.ChildrenOfType<OnlineMenuBanner>().Single();
 
-        public override void SetUpSteps()
+        [Test]
+        public void TestVolumeControlViaScroll()
         {
-            base.SetUpSteps();
-            AddStep("don't fetch online content", () => onlineMenuBanner.FetchOnlineContent = false);
-            AddStep("disable return to top on idle", () => Game.ChildrenOfType<ButtonSystem>().Single().ReturnToTopOnIdle = false);
+            AddUntilStep("wait for volume overlay loaded", () => Game.ChildrenOfType<VolumeOverlay>().Single().IsLoaded);
+            AddStep("reset volume", () => Audio.Volume.Value = 1);
+
+            AddStep("mouse in centre", () => InputManager.MoveMouseTo(Game.ScreenSpaceDrawQuad.Centre));
+
+            AddRepeatStep("scroll down", () => InputManager.ScrollVerticalBy(-10), 5);
+            AddAssert("volume lowered down", () => Audio.Volume.Value < 1);
+            AddRepeatStep("scroll up", () => InputManager.ScrollVerticalBy(10), 5);
+            AddAssert("volume raised up", () => Audio.Volume.Value == 1);
         }
 
         [Test]
         public void TestDailyChallenge()
         {
+            if (Game?.OnlineFeaturesEnabled != true)
+            {
+                AddStep("enter play menu", () => InputManager.Key(Key.P));
+                AddStep("open play options", () => InputManager.Key(Key.P));
+                AddAssert("no official daily challenge", () => !Game.ChildrenOfType<DailyChallengeButton>().Any());
+                AddStep("press daily shortcut", () => InputManager.Key(Key.D));
+                AddAssert("no hidden challenge launch", () => !Game.ChildrenOfType<Screens.OnlinePlay.DailyChallenge.DailyChallenge>().Any());
+                return;
+            }
+
+            AddStep("don't fetch online content", () => onlineMenuBanner.FetchOnlineContent = false);
+            AddStep("disable return to top on idle", () => Game.ChildrenOfType<ButtonSystem>().Single().ReturnToTopOnIdle = false);
             AddStep("set up API", () => ((DummyAPIAccess)API).HandleRequest = req =>
             {
                 switch (req)
@@ -70,9 +91,28 @@ namespace osu.Game.Tests.Visual.Menus
             AddUntilStep("wait for daily challenge screen", () => Game.ScreenStack.CurrentScreen, Is.TypeOf<Screens.OnlinePlay.DailyChallenge.DailyChallenge>);
         }
 
+        private void checkOfflineMenuLink(string target, bool expectedTrust)
+        {
+            AddStep("open menu", () => InputManager.Key(Key.Enter));
+            AddAssert("official banner not mounted", () => !Game.ChildrenOfType<OnlineMenuBanner>().Any());
+            AddAssert("only the configured service is trusted", () =>
+            {
+                var parsed = ExternalLinkOpener.ParseTarget(target, API.Endpoints.WebsiteUrl, OmsIrService.ServiceOrigin.AbsoluteUri, out bool trusted);
+                return parsed != null && trusted == expectedTrust;
+            });
+        }
+
         [Test]
         public void TestOnlineMenuBannerTrusted()
         {
+            if (Game?.OnlineFeaturesEnabled != true)
+            {
+                checkOfflineMenuLink(new Uri(OmsIrService.ServiceOrigin, "news").AbsoluteUri, true);
+                return;
+            }
+
+            AddStep("don't fetch online content", () => onlineMenuBanner.FetchOnlineContent = false);
+            AddStep("disable return to top on idle", () => Game.ChildrenOfType<ButtonSystem>().Single().ReturnToTopOnIdle = false);
             AddStep("set online content", () => onlineMenuBanner.Current.Value = new APIMenuContent
             {
                 Images = new[]
@@ -102,6 +142,14 @@ namespace osu.Game.Tests.Visual.Menus
         [Test]
         public void TestOnlineMenuBannerUntrustedDomain()
         {
+            if (Game?.OnlineFeaturesEnabled != true)
+            {
+                checkOfflineMenuLink("https://oms.zdamexy.work.example.org/news", false);
+                return;
+            }
+
+            AddStep("don't fetch online content", () => onlineMenuBanner.FetchOnlineContent = false);
+            AddStep("disable return to top on idle", () => Game.ChildrenOfType<ButtonSystem>().Single().ReturnToTopOnIdle = false);
             AddStep("set online content", () => onlineMenuBanner.Current.Value = new APIMenuContent
             {
                 Images = new[]

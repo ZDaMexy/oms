@@ -14,6 +14,7 @@ using osu.Game.Rulesets.Bms.UI;
 using osu.Game.Rulesets.Judgements;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Screens.Play.HUD;
+using osu.Game.Screens.Play.HUD.HitErrorMeters;
 using osu.Game.Skinning;
 using osu.Game.Skinning.Gameplay;
 
@@ -198,6 +199,14 @@ namespace osu.Game.Rulesets.Bms.Skinning
                     // Remove the upstream default combo counter and gameplay leaderboard from the wrapped HUD so they are
                     // not part of the BMS default-skin configuration at all (BMS shows its own combo; OMS is offline-first).
                     stripDefaultHudElements(skinnedComponent);
+
+                    // Lazer now places hit meters in the ruleset HUD. The shared skinnable
+                    // container must receive them directly for stage-specific replacement.
+                    // BmsHudLayoutPanel supplies the gameplay gauge and combo. A skin
+                    // with its own BMS HUD still needs the exact layout carrier below.
+                    if (skinnedComponent is DefaultSkinComponentsContainer defaults && defaults.OfType<HitErrorMeter>().Any()
+                        && !hasBmsHudLayer(null))
+                        return defaults;
 
                     Drawable gaugeBar = GetDrawableComponent(new BmsSkinComponentLookup(BmsSkinComponents.GaugeBar)) ?? new BmsGaugeBar();
                     ComboCounter comboCounter = (ComboCounter)(GetDrawableComponent(new BmsSkinComponentLookup(BmsSkinComponents.ComboCounter)) ?? new BmsComboCounter());

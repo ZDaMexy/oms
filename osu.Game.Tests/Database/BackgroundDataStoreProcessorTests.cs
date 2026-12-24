@@ -13,7 +13,11 @@ using osu.Framework.Testing;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
 using osu.Game.Extensions;
+using osu.Game.Overlays.Notifications;
+using osu.Game.Replays.Legacy;
 using osu.Game.Rulesets;
+using osu.Game.Rulesets.Mania.Mods;
+using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Scoring.Legacy;
 using osu.Game.Screens.Play;
@@ -100,6 +104,7 @@ namespace osu.Game.Tests.Database
                     {
                         IsLegacyScore = true,
                         LegacyTotalScore = 123456,
+                        TotalScoreWithoutMods = 234567,
                         TotalScoreVersion = 30000002,
                         StatisticsJson = @"{""Perfect"":1}",
                         MaximumStatisticsJson = missingMaxStatistics ? string.Empty : @"{""Perfect"":1}",
@@ -264,9 +269,107 @@ namespace osu.Game.Tests.Database
             AddStep("rank updated without changing total score", () => Realm.Run(r =>
             {
                 var score = r.Find<ScoreInfo>(id)!;
-                Assert.That(score.TotalScoreVersion, Is.EqualTo(LegacyScoreEncoder.LATEST_VERSION));
+                Assert.That(score.TotalScoreVersion, Is.EqualTo(30000013));
                 Assert.That(score.TotalScore, Is.EqualTo(654321));
                 Assert.That(score.Rank, Is.EqualTo(ScoreRank.X));
+            }));
+        }
+
+        [TestCase(30000016, 960000)]
+        [TestCase(LegacyScoreEncoder.LATEST_VERSION, 1000000)]
+        public void TestScoreIdentityAfterReprocessingAndReplayReimport(int version, long total)
+        {
+            byte[] replayBytes = null!;
+            ScoreInfo first = null!;
+
+            ScoreInfo importReplay() => Dependencies.Get<ScoreManager>()
+                                                       .Import(new ProgressNotification(), [new ImportTask(new MemoryStream(replayBytes), "classic.osr")])
+                                                       .GetResultSafely().Single().PerformRead(s => s.Detach());
+
+            AddStep("import a Classic replay", () =>
+            {
+                var chart = importedSet.Beatmaps.First();
+                var score = new Score
+                {
+                    ScoreInfo = new ScoreInfo(chart, chart.Ruleset)
+                    {
+                        Date = new DateTimeOffset(2026, 10, 19, 0, 0, 0, TimeSpan.Zero),
+                        ClientVersion = "2026.1019.0",
+                        RealmUser = { Username = "local" },
+                        TotalScoreVersion = version,
+                        TotalScoreWithoutMods = 1000000,
+                        TotalScore = total,
+                        Rank = ScoreRank.X,
+                        Mods = [new ManiaModClassic()],
+                        Statistics = { [HitResult.Perfect] = 1 },
+                        MaximumStatistics = { [HitResult.Perfect] = 1 },
+                    },
+                };
+                score.Replay.Frames.Add(new LegacyReplayFrame(1000, 1, 0, default));
+                using var encoded = new MemoryStream();
+                new LegacyScoreEncoder(score, null).Encode(encoded);
+                replayBytes = encoded.ToArray();
+                first = importReplay();
+            });
+            runBackgroundProcessor();
+            AddStep("reimport and play the same score", () =>
+            {
+                var again = importReplay();
+                var replay = Dependencies.Get<ScoreManager>().GetScore(again)!;
+                Assert.That(again.ID, Is.EqualTo(first.ID));
+                Assert.That(again.Hash, Is.EqualTo(first.Hash).And.Not.Empty);
+                Assert.That(again.RealmUser.Username, Is.EqualTo("local"));
+                Assert.That(again.Date, Is.EqualTo(first.Date));
+                Assert.That(again.ClientVersion, Is.EqualTo("2026.1019.0"));
+                Assert.That(replay.ScoreInfo.TotalScoreVersion, Is.EqualTo(version));
+                Assert.That(replay.ScoreInfo.TotalScore, Is.EqualTo(total));
+                Assert.That(replay.ScoreInfo.TotalScoreWithoutMods, Is.EqualTo(1000000));
+                Assert.That(replay.Replay.Frames.Single().Time, Is.EqualTo(1000));
+            });
+        }
+
+        [TestCase("mania", 30000012, false, LegacyScoreEncoder.LATEST_VERSION, 1000000, ScoreRank.X)]
+        [TestCase("mania", 30000016, true, 30000016, 960000, ScoreRank.A)]
+        [TestCase("bms", 30000012, false, 30000012, 960000, ScoreRank.A)]
+        public void TestSelectiveScoreUpgrade(string ruleset, int version, bool stable, int expectedVersion, long expectedTotal, ScoreRank expectedRank)
+        {
+            Guid id = default;
+            AddStep("insert a historical score", () => Realm.Write(r =>
+            {
+                var chart = r.Find<BeatmapInfo>(importedSet.Beatmaps.First().ID)!;
+                var score = new ScoreInfo(chart, r.Find<RulesetInfo>(ruleset)!)
+                {
+                    TotalScoreVersion = version,
+                    TotalScore = 960000,
+                    TotalScoreWithoutMods = 1000000,
+                    IsLegacyScore = stable,
+                    LegacyTotalScore = stable ? 876543 : null,
+                    Rank = ScoreRank.A,
+                    Accuracy = 1,
+                    OnlineID = 1234,
+                    RealmUser = { OnlineID = 2345 },
+                    StatisticsJson = @"{""Perfect"":1}",
+                    MaximumStatisticsJson = @"{""Perfect"":1}",
+                };
+                if (ruleset == "mania")
+                    score.Mods = [new ManiaModClassic()];
+                r.Add(score);
+                id = score.ID;
+            }));
+            runBackgroundProcessor();
+            AddStep("check score and identity", () => Realm.Run(r =>
+            {
+                var score = r.Find<ScoreInfo>(id)!;
+                Assert.That(score.BackgroundReprocessingFailed, Is.False);
+                Assert.That(score.TotalScoreVersion, Is.EqualTo(expectedVersion));
+                Assert.That(score.TotalScore, Is.EqualTo(expectedTotal));
+                Assert.That(score.TotalScoreWithoutMods, Is.EqualTo(1000000));
+                Assert.That(score.Rank, Is.EqualTo(expectedRank));
+                Assert.That(score.OnlineID, Is.EqualTo(1234));
+                Assert.That(score.RealmUser.OnlineID, Is.EqualTo(2345));
+                Assert.That(score.IsLegacyScore, Is.EqualTo(stable));
+                if (stable)
+                    Assert.That(score.LegacyTotalScore, Is.EqualTo(876543));
             }));
         }
 
@@ -304,6 +407,8 @@ namespace osu.Game.Tests.Database
 
         public partial class TestBackgroundDataStoreProcessor : BackgroundDataStoreProcessor
         {
+            protected override bool SkipProcessing => false;
+
             protected override int TimeToSleepDuringGameplay => 10;
 
             public bool Completed => ProcessingTask.IsCompletedSuccessfully;

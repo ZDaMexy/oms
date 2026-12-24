@@ -203,6 +203,15 @@ namespace osu.Game.Rulesets.Bms.Scoring
             };
         }
 
+        public override double AccuracyCutoffFromRank(ScoreRank rank) => rank switch
+        {
+            ScoreRank.S or ScoreRank.SH => BmsDjLevelCalculator.AAA_THRESHOLD,
+            ScoreRank.A => BmsDjLevelCalculator.AA_THRESHOLD,
+            ScoreRank.B => BmsDjLevelCalculator.A_THRESHOLD,
+            ScoreRank.C => BmsDjLevelCalculator.B_THRESHOLD,
+            _ => base.AccuracyCutoffFromRank(rank),
+        };
+
         public static int GetExScoreForResult(HitResult result)
             => result switch
             {

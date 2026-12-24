@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using JetBrains.Annotations;
 using osu.Framework.Allocation;
 using osu.Framework.Audio;
+using osu.Framework.Bindables;
 using osu.Framework.Development;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
@@ -30,6 +31,10 @@ namespace osu.Game.Skinning
     /// </summary>
     public partial class RulesetSkinProvidingContainer : SkinProvidingContainer
     {
+        public BindableWithCurrent<bool> BeatmapSkins = new BindableWithCurrent<bool>(true);
+        public BindableWithCurrent<bool> BeatmapColours = new BindableWithCurrent<bool>(true);
+        public BindableWithCurrent<bool> BeatmapHitsounds = new BindableWithCurrent<bool>(true);
+
         protected readonly Ruleset Ruleset;
         protected readonly IBeatmap Beatmap;
 
@@ -80,7 +85,12 @@ namespace osu.Game.Skinning
                 GetRulesetTransformedSkin(skinManager.DefaultOmsSkin),
                 prepareGameplaySkinLayout ? prepareGameplayLayout : null,
                 Content,
-                affectsGameplayLayoutPublication: prepareGameplaySkinLayout);
+                affectsGameplayLayoutPublication: prepareGameplaySkinLayout)
+            {
+                BeatmapSkins = BeatmapSkins,
+                BeatmapColours = BeatmapColours,
+                BeatmapHitsounds = BeatmapHitsounds,
+            };
         }
 
         private GameplaySkinLayoutPreparationResult prepareGameplayLayout(

@@ -1418,6 +1418,9 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             [Cached]
             private readonly Storyboard storyboard = new Storyboard { UseSkinSprites = true };
 
+            [Cached]
+            private readonly StoryboardTriggerController triggerController = new StoryboardTriggerController();
+
             public DrawableStoryboardSprite Sprite { get; }
 
             public Texture? Texture => Sprite.Texture;
@@ -1434,7 +1437,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                     LifetimeStart = double.MinValue,
                     LifetimeEnd = double.MaxValue
                 };
-                InternalChild = Sprite;
+                InternalChildren = [triggerController, Sprite];
             }
         }
     }

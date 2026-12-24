@@ -4,6 +4,11 @@ namespace osu.Game.Rulesets.Bms.Scoring
 {
     public static class BmsDjLevelCalculator
     {
+        internal const double AAA_THRESHOLD = 8d / 9;
+        internal const double AA_THRESHOLD = 7d / 9;
+        internal const double A_THRESHOLD = 6d / 9;
+        internal const double B_THRESHOLD = 5d / 9;
+
         public static BmsDjLevel Calculate(long exScore, long maxExScore)
         {
             if (maxExScore <= 0)
@@ -14,16 +19,16 @@ namespace osu.Game.Rulesets.Bms.Scoring
 
         public static BmsDjLevel Calculate(double exRatio)
         {
-            if (exRatio >= 8d / 9)
+            if (exRatio >= AAA_THRESHOLD)
                 return BmsDjLevel.AAA;
 
-            if (exRatio >= 7d / 9)
+            if (exRatio >= AA_THRESHOLD)
                 return BmsDjLevel.AA;
 
-            if (exRatio >= 6d / 9)
+            if (exRatio >= A_THRESHOLD)
                 return BmsDjLevel.A;
 
-            if (exRatio >= 5d / 9)
+            if (exRatio >= B_THRESHOLD)
                 return BmsDjLevel.B;
 
             if (exRatio >= 4d / 9)

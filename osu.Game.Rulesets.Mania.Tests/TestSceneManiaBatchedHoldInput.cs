@@ -8,11 +8,14 @@ using osu.Framework.Audio;
 using osu.Framework.Testing;
 using osu.Framework.Timing;
 using osu.Game.Beatmaps;
+using osu.Game.Replays;
 using osu.Game.Rulesets.Mania.Beatmaps;
 using osu.Game.Rulesets.Mania.Objects;
 using osu.Game.Rulesets.Mania.Objects.Drawables;
+using osu.Game.Rulesets.Mania.Replays;
 using osu.Game.Rulesets.Mania.UI;
 using osu.Game.Rulesets.Scoring;
+using osu.Game.Scoring;
 using osu.Game.Storyboards;
 using osu.Game.Tests.Visual;
 using osuTK.Input;
@@ -51,6 +54,62 @@ namespace osu.Game.Rulesets.Mania.Tests
 
         protected override WorkingBeatmap CreateWorkingBeatmap(IBeatmap beatmap, Storyboard? storyboard = null)
             => new ClockBackedTestWorkingBeatmap(beatmap, storyboard, referenceClock, audioManager);
+
+        [Test]
+        public void TestBodyBreakBindingRewindsWithPlayback()
+        {
+            const double break_time = 2700;
+            DrawableManiaRuleset renderer = null!;
+            DrawableHoldNote hold = null!;
+            var headChanges = new List<double?>();
+            var tailChanges = new List<double?>();
+
+            AddStep("load native mania player", LoadPlayer);
+            AddUntilStep("player loaded", () => Player?.IsLoaded == true && Player.DrawableRuleset is DrawableManiaRuleset);
+            AddStep("attach replay with an early release", () =>
+            {
+                renderer = (DrawableManiaRuleset)Player.DrawableRuleset;
+                var replay = new Replay
+                {
+                    Frames =
+                    {
+                        new ManiaReplayFrame(0),
+                        new ManiaReplayFrame(head_time, ManiaAction.Key1),
+                        new ManiaReplayFrame(break_time),
+                        new ManiaReplayFrame(16100),
+                    },
+                };
+                renderer.SetRecordTarget(null!);
+                renderer.SetReplayScore(new Score { Replay = replay, ScoreInfo = { Mods = renderer.Mods.ToArray() } });
+            });
+
+            seekTo(head_time + 200);
+            AddStep("observe the two pooled note pieces", () =>
+            {
+                hold = renderer.Playfield.Stages.Single().Columns.Single().HitObjectContainer.AliveObjects.OfType<DrawableHoldNote>().Single();
+                Assert.That(hold.Head.IsHit, Is.True);
+                Assert.That(hold.MissingStartTime.Value, Is.Null);
+                hold.Head.MissingStartTime.BindValueChanged(e => headChanges.Add(e.NewValue));
+                hold.Tail.MissingStartTime.BindValueChanged(e => tailChanges.Add(e.NewValue));
+            });
+            seekTo(break_time + 200);
+            AddUntilStep("drop starts at the recorded release", () => hold.MissingStartTime.Value == break_time);
+            seekTo(break_time - 200);
+            AddUntilStep("rewind removes the broken state", () => hold.MissingStartTime.Value == null && !hold.Body.HasHoldBreak);
+            seekTo(break_time + 200);
+            AddUntilStep("replay restores the break", () => hold.MissingStartTime.Value == break_time);
+            AddStep("both pieces followed the same hold", () =>
+            {
+                Assert.That(headChanges, Is.EqualTo(new double?[] { break_time, null, break_time }));
+                Assert.That(tailChanges, Is.EqualTo(headChanges));
+            });
+
+            void seekTo(double destination)
+            {
+                AddStep($"seek to {destination}", () => Player.GameplayClockContainer.Seek(destination));
+                AddUntilStep("replay clock reaches the target", () => renderer.FrameStableClock.CurrentTime, () => Is.EqualTo(destination).Within(0.01));
+            }
+        }
 
         [TestCase(true, false)]
         [TestCase(true, true)]

@@ -27,7 +27,7 @@ namespace osu.Game.Overlays.Settings.Sections.Input
         {
             var rulesetInstance = ruleset.CreateInstance();
 
-            foreach (int variant in rulesetInstance.AvailableVariants)
+            foreach (int variant in rulesetInstance.GameplayVariants)
                 Add(new VariantBindingsSubsection(ruleset, variant));
 
             foreach (var section in rulesetInstance.CreateKeyBindingSections())

@@ -154,6 +154,10 @@ namespace osu.Game.Skinning
                && candidate?.GetType() == typeof(Container) && candidate.Count == 0 && components.Count == 0
                && InternalChildren.Count == 1 && ReferenceEquals(InternalChildren[0], candidate);
 
+        internal bool CanPlace(ISerialisableDrawable component)
+            => (component is not IResultsSkinComponent || Lookup.Lookup == GlobalSkinnableContainers.ResultsV2)
+               && component.CanBePlaced(components);
+
         public void Reload()
         {
             if (Volatile.Read(ref revisionWorkShutdownRequested) != 0)
@@ -329,7 +333,14 @@ namespace osu.Game.Skinning
                     return;
                 }
 
-                components.AddRange(owned.Children.OfType<ISerialisableDrawable>());
+                foreach (var component in owned.Children.OfType<ISerialisableDrawable>().ToArray())
+                {
+                    if (CanPlace(component))
+                        components.Add(component);
+                    else
+                        owned.Remove((Drawable)component, true);
+                }
+
                 ComponentsLoaded = true;
                 OnComponentsLoaded?.Invoke(this);
             }

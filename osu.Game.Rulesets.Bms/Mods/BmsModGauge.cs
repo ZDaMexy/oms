@@ -9,7 +9,6 @@ namespace osu.Game.Rulesets.Bms.Mods
 {
     public abstract class BmsModGauge : Mod, IApplicableHealthProcessor
     {
-        public override double ScoreMultiplier => 1;
 
         public override bool Ranked => true;
 

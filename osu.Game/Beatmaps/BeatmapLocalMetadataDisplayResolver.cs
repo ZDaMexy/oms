@@ -145,7 +145,7 @@ namespace osu.Game.Beatmaps
         {
             bool mania = playRuleset?.ShortName == "mania";
             int? keys = mania
-                ? ((ILegacyRuleset)playRuleset!.CreateInstance()).GetKeyCount(beatmap, mods)
+                ? playRuleset!.CreateInstance().GetVariantForBeatmap(beatmap, mods)
                 : beatmap.GetNativeMode()?.GetKeyCount();
             string name = GetDisplayDifficultyName(beatmap, converted: mania);
 

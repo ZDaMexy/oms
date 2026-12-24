@@ -15,6 +15,7 @@ using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Input;
+using osu.Framework.Platform;
 using osu.Framework.Screens;
 using osu.Framework.Threading;
 using osu.Framework.Utils;
@@ -26,21 +27,23 @@ using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
 using osu.Game.Input;
 using osu.Game.Localisation;
+using osu.Game.Online.API;
 using osu.Game.Online.Leaderboards;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Notifications;
 using osu.Game.Overlays.Volume;
 using osu.Game.Performance;
+using osu.Game.Resources.Localisation.Web;
 using osu.Game.Screens.Footer;
 using osu.Game.Screens.Menu;
 using osu.Game.Screens.Play.HUD;
-using osu.Game.Screens.Play.Leaderboards;
 using osu.Game.Screens.Play.PlayerSettings;
 using osu.Game.Skinning;
 using osu.Game.Users;
 using osu.Game.Utils;
 using osuTK;
 using osuTK.Graphics;
+using NotificationsStrings = osu.Game.Localisation.NotificationsStrings;
 
 namespace osu.Game.Screens.Play
 {
@@ -89,6 +92,14 @@ namespace osu.Game.Screens.Play
         protected Task? LoadTask { get; private set; }
 
         protected Task? DisposalTask { get; private set; }
+
+        /// <summary>
+        /// Solo gameplay waits for the player to return to the window. Replays and spectating may start in the background.
+        /// </summary>
+        protected bool WindowShouldBeActiveForGameplayStart { get; init; } = true;
+
+        [Resolved]
+        private GameHost host { get; set; } = null!;
 
         private PendingAsyncDrawableOwnership<Player>? pendingPlayerOwnership;
         private CancellationTokenSource? playerLoadCancellation;
@@ -145,6 +156,7 @@ namespace osu.Game.Screens.Play
             && ReadyForGameplay;
 
         protected virtual bool ReadyForGameplay =>
+            (!WindowShouldBeActiveForGameplayStart || host.IsActive.Value) &&
             // not ready if the user is hovering one of the panes (logo is excluded), unless they are idle.
             (IsHovered || osuLogo?.IsHovered == true || idleTracker.IsIdle.Value)
             // not ready if the user is dragging a slider or otherwise.
@@ -219,7 +231,7 @@ namespace osu.Game.Screens.Play
         }
 
         [BackgroundDependencyLoader]
-        private void load(SessionStatics sessionStatics, OsuConfigManager config)
+        private void load(SessionStatics sessionStatics, OsuConfigManager config, IAPIProvider api)
         {
             muteWarningShownOnce = sessionStatics.GetBindable<bool>(Static.MutedAudioNotificationShownOnce);
             batteryWarningShownOnce = sessionStatics.GetBindable<bool>(Static.LowBatteryNotificationShownOnce);
@@ -229,7 +241,7 @@ namespace osu.Game.Screens.Play
 
             InternalChildren = new Drawable[]
             {
-                new GlobalScrollAdjustsVolume(),
+                new ScrollAdjustsVolume(),
                 (content = new LogoTrackingContainer
                 {
                     Anchor = Anchor.Centre,
@@ -328,6 +340,18 @@ namespace osu.Game.Screens.Play
                 disclaimers.Add(epilepsyWarning = new PlayerLoaderDisclaimer(PlayerLoaderStrings.EpilepsyWarningTitle, PlayerLoaderStrings.EpilepsyWarningContent));
             }
 
+            if (!string.IsNullOrEmpty(api.ScoreProcessingNoticeUrl))
+            {
+                disclaimers.Add(new PlayerLoaderDisclaimer(
+                    UsersStrings.ShowScoreProcessingTitle(UsersStrings.ShowScoreProcessingTitleLink),
+                    UsersStrings.ShowScoreProcessingMessage
+                )
+                {
+                    Action = () => (Game as OsuGame)?.OpenUrlExternally(api.ScoreProcessingNoticeUrl),
+                    IsImportant = true,
+                });
+            }
+
             switch (Beatmap.Value.BeatmapInfo.Status)
             {
                 case BeatmapOnlineStatus.Loved:
@@ -360,13 +384,16 @@ namespace osu.Game.Screens.Play
 
         private void refetchLeaderboard(bool force)
         {
-            string? scoreDisplayBucket = Ruleset.Value.CreateInstance().GetScoreDisplayBucket(Mods.Value);
+            var ruleset = Ruleset.Value.CreateInstance();
+            string? scoreDisplayBucket = this is ReplayPlayerLoader replay
+                ? ruleset.GetScoreDisplayBucket(replay.Score)
+                : ruleset.GetScoreDisplayBucket(Mods.Value);
 
             leaderboardManager?.FetchWithCriteria(new LeaderboardCriteria(
                 Beatmap.Value.BeatmapInfo,
                 Ruleset.Value,
-                leaderboardManager?.CurrentCriteria?.Scope ?? BeatmapLeaderboardScope.Global,
-                leaderboardManager?.CurrentCriteria?.ExactMods,
+                leaderboardManager.CurrentScope,
+                leaderboardManager.CurrentCriteria?.ExactMods,
                 ScoreDisplayBucket: scoreDisplayBucket), force);
         }
 
@@ -515,6 +542,8 @@ namespace osu.Game.Screens.Play
 
             if (!this.IsCurrentScreen())
                 return;
+
+            MetadataInfo.UserBlocked = !playerConsumed && pendingPlayerOwnership == null && CurrentPlayer?.LoadState == LoadState.Ready && !ReadyForGameplay;
 
             // We need to perform this check here rather than in OnHover as any number of children of VisualSettings
             // may also be handling the hover events.

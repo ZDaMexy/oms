@@ -122,6 +122,63 @@ namespace osu.Game.Rulesets.Mania.Tests
             });
         }
 
+        [TestCase(30000016, 960000, true)]
+        [TestCase(30000016, 960000, false)]
+        [TestCase(30000017, 1000000, false)]
+        [TestCase(LegacyScoreEncoder.LATEST_VERSION, 1000000, true)]
+        public void TestClassicReplayRetainsItsScoringVersion(int version, long total, bool includesUnmultipliedTotal)
+        {
+            var (score, beatmap) = createStoredScore(ScoreRank.X);
+            score.ScoreInfo.ClientVersion = "2026";
+            score.ScoreInfo.OnlineID = 3456;
+            score.ScoreInfo.RealmUser.OnlineID = 4567;
+            score.ScoreInfo.Statistics.Clear();
+            score.ScoreInfo.Statistics[HitResult.Perfect] = 1;
+            score.ScoreInfo.Mods = [new ManiaModClassic()];
+            score.ScoreInfo.TotalScore = total;
+            score.ScoreInfo.TotalScoreWithoutMods = includesUnmultipliedTotal ? 1000000 : 0;
+            score.ScoreInfo.TotalScoreVersion = version;
+
+            using var encoded = encodeStoredScore(score, beatmap);
+            var decoded = new NativeManiaScoreDecoder(beatmap).Parse(encoded);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(decoded.ScoreInfo.TotalScoreVersion, Is.EqualTo(version));
+                Assert.That(decoded.ScoreInfo.TotalScore, Is.EqualTo(total));
+                Assert.That(decoded.ScoreInfo.TotalScoreWithoutMods, Is.EqualTo(1000000));
+                Assert.That(decoded.ScoreInfo.OnlineID, Is.EqualTo(3456));
+                Assert.That(decoded.ScoreInfo.RealmUser.OnlineID, Is.EqualTo(4567));
+                Assert.That(decoded.ScoreInfo.ClientVersion, Is.EqualTo("2026"));
+            });
+        }
+
+        [TestCase("3020?1")]
+        [TestCase("30ZZ|1")]
+        [TestCase("3020|9")]
+        public void TestMalformedOptionalHealthSampleDoesNotDiscardReplay(string replacement)
+        {
+            var (score, beatmap) = createStoredScore(ScoreRank.F);
+            score.ScoreInfo.HealthGraph = [new HealthValue(1000, 0.25), new HealthValue(3020, 1), new HealthValue(6040, 0.5)];
+            score.Replay.Frames.Add(new ManiaReplayFrame(1000, ManiaAction.Key1));
+
+            using var encoded = encodeStoredScore(score, beatmap);
+            var bytes = encoded.GetBuffer().AsSpan(0, (int)encoded.Length);
+            int offset = bytes.IndexOf("3020|1"u8);
+            Assert.That(offset, Is.GreaterThan(0));
+            Encoding.ASCII.GetBytes(replacement, bytes[offset..]);
+
+            var decoded = new NativeManiaScoreDecoder(beatmap).Parse(encoded);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(decoded.ScoreInfo.HealthGraph, Is.EqualTo(new[] { new HealthValue(1000, 0.25), new HealthValue(6040, 0.5) }));
+                Assert.That(decoded.ScoreInfo.Rank, Is.EqualTo(ScoreRank.F));
+                Assert.That(decoded.ScoreInfo.Passed, Is.False);
+                Assert.That(decoded.Replay.Frames.OfType<ManiaReplayFrame>().Any(frame => frame.Actions.Contains(ManiaAction.Key1)), Is.True);
+            });
+        }
+
         [Test]
         public void TestExportOfPersistedFailedRankDoesNotWriteIgnoredPassedDefaultAsSuccess()
         {

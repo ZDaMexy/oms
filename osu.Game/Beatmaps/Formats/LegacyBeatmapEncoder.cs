@@ -16,7 +16,6 @@ using osu.Game.Rulesets.Objects.Types;
 using osu.Game.Skinning;
 using osu.Game.Storyboards;
 using osuTK;
-using osuTK.Graphics;
 
 namespace osu.Game.Beatmaps.Formats
 {
@@ -25,7 +24,6 @@ namespace osu.Game.Beatmaps.Formats
         public const int FIRST_LAZER_VERSION = 128;
 
         private readonly IBeatmap beatmap;
-
         private readonly ISkin? skin;
         private readonly Storyboard? storyboard;
         private readonly LegacyStoryboardEncoder? storyboardEncoder;
@@ -43,6 +41,9 @@ namespace osu.Game.Beatmaps.Formats
             this.beatmap = beatmap;
             this.skin = skin;
             this.storyboard = storyboard;
+            if (storyboard != null)
+                storyboardEncoder = new LegacyStoryboardEncoder(storyboard);
+
             if (storyboard != null)
                 storyboardEncoder = new LegacyStoryboardEncoder(storyboard);
 
@@ -132,6 +133,7 @@ namespace osu.Game.Beatmaps.Formats
             writer.WriteLine(FormattableString.Invariant($"BeatDivisor: {beatmap.BeatmapInfo.BeatDivisor}"));
             writer.WriteLine(FormattableString.Invariant($"GridSize: {beatmap.GridSize}"));
             writer.WriteLine(FormattableString.Invariant($"TimelineZoom: {beatmap.TimelineZoom}"));
+            writer.WriteLine(FormattableString.Invariant($@"VelocityPresets: {string.Join(',', beatmap.SliderVelocityPresets.Select(sv => sv.ToString(CultureInfo.InvariantCulture)))}"));
         }
 
         private void handleMetadata(TextWriter writer)
@@ -175,6 +177,7 @@ namespace osu.Game.Beatmaps.Formats
             else if (!string.IsNullOrEmpty(backgroundFile))
                 writer.WriteLine(FormattableString.Invariant($"{(int)LegacyEventType.Background},0,\"{backgroundFile}\",{storyboard?.BackgroundOffset.X ?? 0},{storyboard?.BackgroundOffset.Y ?? 0}"));
 
+            writer.WriteLine("// Break Periods");
             foreach (var b in beatmap.Breaks)
                 writer.WriteLine(FormattableString.Invariant($"{(int)LegacyEventType.Break},{b.StartTime},{b.EndTime}"));
 
@@ -405,23 +408,38 @@ namespace osu.Game.Beatmaps.Formats
 
         private void handleColours(TextWriter writer)
         {
-            var colours = skin?.GetConfig<GlobalSkinColours, IReadOnlyList<Color4>>(GlobalSkinColours.ComboColours)?.Value;
+            writer.WriteLine(@"[Colours]");
 
-            if (colours == null || colours.Count == 0)
-                return;
+            var comboColours = (skin as IHasComboColours)?.ComboColours;
 
-            writer.WriteLine("[Colours]");
-
-            for (int i = 0; i < Math.Min(colours.Count, LegacyBeatmapDecoder.MAX_COMBO_COLOUR_COUNT); i++)
+            if (comboColours != null)
             {
-                var comboColour = colours[i];
+                for (int i = 0; i < Math.Min(comboColours.Count, LegacyBeatmapDecoder.MAX_COMBO_COLOUR_COUNT); i++)
+                {
+                    var comboColour = comboColours[i];
 
-                writer.Write(FormattableString.Invariant($"Combo{1 + i}: "));
-                writer.Write(FormattableString.Invariant($"{(byte)(comboColour.R * byte.MaxValue)},"));
-                writer.Write(FormattableString.Invariant($"{(byte)(comboColour.G * byte.MaxValue)},"));
-                writer.Write(FormattableString.Invariant($"{(byte)(comboColour.B * byte.MaxValue)},"));
-                writer.Write(FormattableString.Invariant($"{(byte)(comboColour.A * byte.MaxValue)}"));
-                writer.WriteLine();
+                    writer.Write(FormattableString.Invariant($@"Combo{1 + i}: "));
+                    writer.Write(FormattableString.Invariant($@"{(byte)(comboColour.R * byte.MaxValue)},"));
+                    writer.Write(FormattableString.Invariant($@"{(byte)(comboColour.G * byte.MaxValue)},"));
+                    writer.Write(FormattableString.Invariant($@"{(byte)(comboColour.B * byte.MaxValue)},"));
+                    writer.Write(FormattableString.Invariant($@"{(byte)(comboColour.A * byte.MaxValue)}"));
+                    writer.WriteLine();
+                }
+            }
+
+            var customColours = (skin as IHasCustomColours)?.CustomColours;
+
+            if (customColours != null)
+            {
+                foreach ((string key, var colour) in customColours)
+                {
+                    writer.Write(FormattableString.Invariant($@"{key}: "));
+                    writer.Write(FormattableString.Invariant($@"{(byte)(colour.R * byte.MaxValue)},"));
+                    writer.Write(FormattableString.Invariant($@"{(byte)(colour.G * byte.MaxValue)},"));
+                    writer.Write(FormattableString.Invariant($@"{(byte)(colour.B * byte.MaxValue)},"));
+                    writer.Write(FormattableString.Invariant($@"{(byte)(colour.A * byte.MaxValue)}"));
+                    writer.WriteLine();
+                }
             }
         }
 

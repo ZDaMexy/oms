@@ -18,11 +18,14 @@ using osu.Framework.IO.Stores;
 using osu.Game.Audio;
 using osu.Game.Beatmaps.Formats;
 using osu.Game.Extensions;
+using osu.Game.Graphics;
 using osu.Game.IO;
 using osu.Game.Rulesets.Objects.Types;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Screens.Play.HUD;
 using osu.Game.Screens.Play.HUD.HitErrorMeters;
+using osu.Game.Screens.RankingV2.Legacy;
+using osu.Game.Skinning.Components;
 using osuTK;
 using osuTK.Graphics;
 
@@ -30,7 +33,14 @@ namespace osu.Game.Skinning
 {
     public class LegacySkin : Skin
     {
+        /// <summary>
+        /// Conversion factor from converting legacy positioning values (based in x480 dimensions) to x768.
+        /// </summary>
+        public const float STABLE_MAGIC_SCALE_FACTOR = 1.6f;
+
         protected virtual bool AllowManiaConfigLookups => true;
+
+        private bool hasRankingPanel => GetTexture(@"ranking-panel") != null;
 
         /// <summary>
         /// Whether this skin can use samples with a custom bank (custom sample set in stable terminology).
@@ -38,7 +48,7 @@ namespace osu.Game.Skinning
         /// </summary>
         protected virtual bool UseCustomSampleBanks => false;
 
-        private readonly Dictionary<int, LegacyManiaSkinConfiguration> maniaConfigurations = new Dictionary<int, LegacyManiaSkinConfiguration>();
+        internal readonly Dictionary<int, LegacyManiaSkinConfiguration> ManiaConfigurations = new Dictionary<int, LegacyManiaSkinConfiguration>();
 
         [UsedImplicitly(ImplicitUseKindFlags.InstantiatedWithFixedConstructorSignature)]
         public LegacySkin(SkinInfo skin, IStorageResourceProvider resources)
@@ -81,7 +91,7 @@ namespace osu.Game.Skinning
             var maniaList = new LegacyManiaSkinDecoder().Decode(GameplaySkinDocument);
 
             foreach (var config in maniaList)
-                maniaConfigurations[config.Keys] = config;
+                ManiaConfigurations[config.Keys] = config;
         }
 
         /// <summary>
@@ -90,11 +100,11 @@ namespace osu.Game.Skinning
         /// a missing bucket and therefore cannot be used as declaration-presence authority.
         /// </summary>
         internal IReadOnlyList<LegacyManiaSkinConfiguration> GetParsedManiaConfigurationsForGameplaySkinCompatibility()
-            => Array.AsReadOnly(maniaConfigurations.Values.OrderBy(configuration => configuration.Keys).ToArray());
+            => Array.AsReadOnly(ManiaConfigurations.Values.OrderBy(configuration => configuration.Keys).ToArray());
 
         internal bool ManiaLightFollowsHitTarget(int totalColumns)
             => GameplaySkinDocument.UsesLegacyGameplayVisuals
-               && (!maniaConfigurations.TryGetValue(totalColumns, out var config)
+               && (!ManiaConfigurations.TryGetValue(totalColumns, out var config)
                    || !config.AcceptedLightPosition.TryGetValue(out float lightPosition)
                    || lightPosition == config.HitPosition);
 
@@ -157,8 +167,8 @@ namespace osu.Game.Skinning
 
         private IBindable<TValue>? lookupForMania<TValue>(LegacyManiaSkinConfigurationLookup maniaLookup)
         {
-            if (!maniaConfigurations.TryGetValue(maniaLookup.TotalColumns, out var existing))
-                maniaConfigurations[maniaLookup.TotalColumns] = existing = new LegacyManiaSkinConfiguration(maniaLookup.TotalColumns);
+            if (!ManiaConfigurations.TryGetValue(maniaLookup.TotalColumns, out var existing))
+                ManiaConfigurations[maniaLookup.TotalColumns] = existing = new LegacyManiaSkinConfiguration(maniaLookup.TotalColumns);
 
             switch (maniaLookup.Lookup)
             {
@@ -422,6 +432,7 @@ namespace osu.Game.Skinning
                                     var combo = container.OfType<LegacyDefaultComboCounter>().FirstOrDefault();
                                     var spectatorList = container.OfType<SpectatorList>().FirstOrDefault();
                                     var leaderboard = container.OfType<DrawableGameplayLeaderboard>().FirstOrDefault();
+                                    var hitError = container.OfType<HitErrorMeter>().FirstOrDefault();
 
                                     Vector2 pos = new Vector2();
 
@@ -448,6 +459,12 @@ namespace osu.Game.Skinning
                                         leaderboard.X = 10;
                                     }
 
+                                    if (hitError != null)
+                                    {
+                                        hitError.Anchor = Anchor.BottomCentre;
+                                        hitError.Origin = Anchor.BottomCentre;
+                                    }
+
                                     foreach (var d in container.OfType<ISerialisableDrawable>())
                                         d.UsesFixedAnchor = true;
                                 })
@@ -455,6 +472,7 @@ namespace osu.Game.Skinning
                                     new LegacyDefaultComboCounter(),
                                     new SpectatorList(),
                                     new DrawableGameplayLeaderboard(),
+                                    new LegacyBarHitErrorMeter(),
                                 };
                             }
 
@@ -478,15 +496,6 @@ namespace osu.Game.Skinning
                                     songProgress.Y = container.ToLocalSpace(accuracy.ScreenSpaceDrawQuad.TopLeft).Y + (accuracy.ScreenSpaceDeltaToParentSpace(accuracy.ScreenSpaceDrawQuad.Size).Y / 2);
                                 }
 
-                                var hitError = container.OfType<HitErrorMeter>().FirstOrDefault();
-
-                                if (hitError != null)
-                                {
-                                    hitError.Anchor = Anchor.BottomCentre;
-                                    hitError.Origin = Anchor.CentreLeft;
-                                    hitError.Rotation = -90;
-                                }
-
                                 foreach (var d in container.OfType<ISerialisableDrawable>())
                                     d.UsesFixedAnchor = true;
                             })
@@ -496,9 +505,142 @@ namespace osu.Game.Skinning
                                     new LegacyScoreCounter(),
                                     new LegacyAccuracyCounter(),
                                     new LegacySongProgress(),
+
+                                    // to match stable, health bars are in front of everything else
+                                    // for the sake of hacky full screen area health bars
                                     new LegacyHealthDisplay(),
-                                    new BarHitErrorMeter(),
                                 }
+                            };
+
+                        case GlobalSkinnableContainers.ResultsV2:
+                            // A legacy ranking panel needs a matching asset set. OMS packages generally supply
+                            // gameplay art only and still need a complete, editable results page.
+                            if (this is not DefaultLegacySkin && this is not RetroSkin && !hasRankingPanel)
+                                return OmsSkinTransformer.CreateResultsLayout();
+
+                            return new DefaultSkinComponentsContainer(container =>
+                            {
+                                var backgroundOverlay = container.OfType<LegacyRankingBackgroundOverlay>().FirstOrDefault();
+                                var headerBox = container.OfType<BoxElement>().FirstOrDefault();
+                                var artistTitleText = container.OfType<BeatmapAttributeText>().ElementAtOrDefault(0);
+                                var creatorText = container.OfType<BeatmapAttributeText>().ElementAtOrDefault(1);
+                                var playedByText = container.OfType<ScoreAttributeText>().FirstOrDefault();
+                                var rankingTitle = container.OfType<SkinnableSprite>().FirstOrDefault();
+                                var rankingPanel = container.OfType<LegacyRankingPanel>().FirstOrDefault();
+                                var rankingGraph = container.OfType<LegacyRankingHealthGraph>().FirstOrDefault();
+                                var perfectIndicator = container.OfType<LegacyRankingPerfectIndicator>().FirstOrDefault();
+                                var rankingGrade = container.OfType<LegacyRankingGrade>().FirstOrDefault();
+                                var modDisplay = container.OfType<SkinnableModDisplay>().FirstOrDefault();
+                                var retryButton = container.OfType<LegacyRankingRetryButton>().FirstOrDefault();
+                                var watchReplayButton = container.OfType<LegacyRankingWatchReplayButton>().FirstOrDefault();
+                                var onlineRankingButton = container.OfType<LegacyOnlineRankingButton>().FirstOrDefault();
+
+                                bool useNewLayout = GetConfig<SkinConfiguration.LegacySetting, decimal>(SkinConfiguration.LegacySetting.Version)?.Value > 1M;
+
+                                // https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L662-L665
+                                backgroundOverlay?.Anchor = Anchor.TopRight;
+                                backgroundOverlay?.Origin = Anchor.Centre;
+                                backgroundOverlay?.Position = new Vector2(-180, useNewLayout ? 200 : 170) * STABLE_MAGIC_SCALE_FACTOR;
+
+                                // https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L681-L689
+                                headerBox?.Position = new Vector2(-5);
+                                headerBox?.Size = new Vector2(9999, 60) * STABLE_MAGIC_SCALE_FACTOR + new Vector2(5);
+                                headerBox?.CornerRadius.Value = 0;
+                                headerBox?.AccentColour.Value = Colour4.Black;
+                                headerBox?.Opacity.Value = 0.8f;
+
+                                // https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L807-L811
+                                artistTitleText?.Scale = new Vector2(22 * STABLE_MAGIC_SCALE_FACTOR / BeatmapAttributeText.DEFAULT_TEXT_SIZE);
+                                artistTitleText?.Template.Value = @"{Artist} - {Title} [{DifficultyName}]";
+                                artistTitleText?.Font.Value = Typeface.Inter;
+
+                                // https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L813-L817
+                                creatorText?.Position = new Vector2(1, 20) * STABLE_MAGIC_SCALE_FACTOR;
+                                creatorText?.Scale = new Vector2(16 * STABLE_MAGIC_SCALE_FACTOR / BeatmapAttributeText.DEFAULT_TEXT_SIZE);
+                                creatorText?.Template.Value = @"Beatmap by {Creator}";
+                                creatorText?.Font.Value = Typeface.Inter;
+
+                                // https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L819-L822
+                                playedByText?.Position = new Vector2(1, 34) * STABLE_MAGIC_SCALE_FACTOR;
+                                playedByText?.Scale = new Vector2(16 * STABLE_MAGIC_SCALE_FACTOR / ScoreAttributeText.DEFAULT_TEXT_SIZE);
+                                playedByText?.Template.Value = @"Played by {Username} on {Date}";
+                                playedByText?.Font.Value = Typeface.Inter;
+
+                                // https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L671-L675
+                                rankingTitle?.SpriteName.Value = @"ranking-title";
+                                rankingTitle?.Anchor = Anchor.TopRight;
+                                rankingTitle?.Origin = Anchor.TopRight;
+                                rankingTitle?.Position = new Vector2(-20, 0) * STABLE_MAGIC_SCALE_FACTOR;
+
+                                // https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L712-L715
+                                rankingPanel?.Position = new Vector2(0, useNewLayout ? 64 : 46) * STABLE_MAGIC_SCALE_FACTOR;
+
+                                // https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L707-L710
+                                rankingGraph?.Position = new Vector2(160, useNewLayout ? 380 : 360) * STABLE_MAGIC_SCALE_FACTOR;
+
+                                // https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L447
+                                perfectIndicator?.Origin = Anchor.Centre;
+                                perfectIndicator?.Position = new Vector2(useNewLayout ? 260 : 200, 430) * STABLE_MAGIC_SCALE_FACTOR;
+
+                                // https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L572-L575
+                                rankingGrade?.Anchor = Anchor.TopRight;
+                                rankingGrade?.Origin = Anchor.Centre;
+                                rankingGrade?.Position = new Vector2(-120, useNewLayout ? 200 : 170) * STABLE_MAGIC_SCALE_FACTOR;
+
+                                // y position taken from https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L557
+                                // x position, anchors, and scale arbitrarily adjusted to visually match
+                                modDisplay?.Anchor = Anchor.TopRight;
+                                modDisplay?.Origin = Anchor.CentreRight;
+                                modDisplay?.Position = new Vector2(-20, 260) * STABLE_MAGIC_SCALE_FACTOR;
+                                modDisplay?.Scale = new Vector2(1.5f);
+
+                                // https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L838
+                                retryButton?.Anchor = Anchor.TopRight;
+                                retryButton?.Origin = Anchor.CentreRight;
+                                retryButton?.Position = new Vector2(0, 360) * STABLE_MAGIC_SCALE_FACTOR;
+
+                                // https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L845
+                                watchReplayButton?.Anchor = Anchor.TopRight;
+                                watchReplayButton?.Origin = Anchor.CentreRight;
+                                watchReplayButton?.Position = new Vector2(0, 420) * STABLE_MAGIC_SCALE_FACTOR;
+
+                                // https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L878
+                                onlineRankingButton?.Anchor = Anchor.BottomCentre;
+                                onlineRankingButton?.Origin = Anchor.TopLeft;
+                                onlineRankingButton?.Position = new Vector2(-100, -26) * STABLE_MAGIC_SCALE_FACTOR;
+
+                                foreach (var d in container.OfType<ISerialisableDrawable>())
+                                    d.UsesFixedAnchor = true;
+                            })
+                            {
+                                // depth = 0.05
+                                new LegacyRankingBackgroundOverlay(),
+                                // depth = 0.2 (bg) - 0.8 (elements)
+                                new LegacyRankingPanel(),
+                                // depth = 0.85
+                                new LegacyRankingHealthGraph(),
+                                // depth = 0.9
+                                new LegacyRankingGrade(),
+                                // depth = 0.92
+                                new SkinnableModDisplay(),
+                                // depth = 0.94
+                                new LegacyRankingRetryButton(),
+                                // depth = 0.94
+                                new LegacyRankingWatchReplayButton(),
+                                // depth = 0.95
+                                new LegacyOnlineRankingButton(),
+                                // depth = 0.99
+                                new BoxElement(),
+                                // depth = 0.99
+                                new LegacyRankingPerfectIndicator(),
+                                // depth = 0.991
+                                new BeatmapAttributeText(),
+                                // depth = 0.991
+                                new BeatmapAttributeText(),
+                                // depth = 0.991
+                                new ScoreAttributeText(),
+                                // depth = 0.991
+                                new SkinnableSprite(),
                             };
                     }
 
@@ -607,8 +749,7 @@ namespace osu.Game.Skinning
 
             texture ??= Textures?.Get(componentName, wrapModeS, wrapModeT);
 
-            if (texture != null)
-                texture.ScaleAdjust = ratio;
+            texture?.ScaleAdjust = ratio;
 
             return texture;
         }

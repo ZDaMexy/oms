@@ -12,6 +12,27 @@ namespace osu.Game.Rulesets.Mania.Tests
     [TestFixture]
     public class ManiaScoreProcessorTest
     {
+        [Test]
+        public void TestLocalBestsAreComparableOnlyWithinTheRecordedVersion()
+        {
+            var ruleset = new ManiaRuleset();
+            var scores = new[]
+            {
+                new ScoreInfo { TotalScoreVersion = 30000016, TotalScore = 900000 },
+                new ScoreInfo { TotalScoreVersion = 30000017, TotalScore = 850000 },
+                new ScoreInfo { TotalScoreVersion = 30000018, TotalScore = 800000 },
+                new ScoreInfo { TotalScoreVersion = 30000019, TotalScore = 610000 },
+            };
+
+            Assert.That(scores.FilterToScoreDisplayBucket(ruleset, ruleset.GetScoreDisplayBucket([])), Is.EqualTo(new[] { scores[3] }));
+            foreach (var score in scores)
+            {
+                var bucket = ruleset.GetScoreDisplayBucket(score);
+                Assert.That(bucket, Is.EqualTo(ruleset.GetScoreDisplayBucket([], score.TotalScoreVersion)));
+                Assert.That(scores.FilterToScoreDisplayBucket(ruleset, bucket), Is.EqualTo(new[] { score }));
+            }
+        }
+
         [TestCase(ScoreRank.X, 1, HitResult.Perfect)]
         [TestCase(ScoreRank.X, 0.99, HitResult.Great)]
         [TestCase(ScoreRank.D, 0.1, HitResult.Great)]

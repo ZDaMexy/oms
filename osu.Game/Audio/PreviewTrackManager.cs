@@ -15,6 +15,7 @@ namespace osu.Game.Audio
     public partial class PreviewTrackManager : Component
     {
         private readonly IAdjustableAudioComponent mainTrackAdjustments;
+        public readonly BindableBool IsPlayingPreview = new BindableBool();
         private readonly bool onlinePreviewEnabled;
 
         private readonly BindableDouble muteBindable = new BindableDouble();
@@ -55,6 +56,7 @@ namespace osu.Game.Audio
                     CurrentTrack = playableTrack;
 
                 mainTrackAdjustments.AddAdjustment(AdjustableProperty.Volume, muteBindable);
+                IsPlayingPreview.Value = true;
             });
 
             track.Stopped += () => Schedule(() =>
@@ -64,6 +66,7 @@ namespace osu.Game.Audio
 
                 CurrentTrack = null;
                 mainTrackAdjustments.RemoveAdjustment(AdjustableProperty.Volume, muteBindable);
+                IsPlayingPreview.Value = false;
             });
 
             return track;

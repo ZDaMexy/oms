@@ -39,7 +39,7 @@ namespace osu.Game.Beatmaps.Formats
             SetFallbackDecoder<Storyboard>(() => new LegacyStoryboardDecoder());
         }
 
-        protected override Storyboard CreateTemplateObject()
+        public override Storyboard CreateTemplateObject()
         {
             variables.Clear();
             var sb = base.CreateTemplateObject();
@@ -63,7 +63,7 @@ namespace osu.Game.Beatmaps.Formats
                 storyboard.PreservedBeatmapVariables = variables.ToArray();
         }
 
-        protected override void ParseLine(Storyboard storyboard, Section section, string line)
+        protected override void ParseLine(Storyboard storyboard, Section section, string line, bool isPrimaryStream)
         {
             switch (section)
             {
@@ -74,7 +74,7 @@ namespace osu.Game.Beatmaps.Formats
                 case Section.Events:
                     try
                     {
-                        handleEvents(line);
+                        handleEvents(line, isPrimaryStream);
                     }
                     catch (Exception) when (source == StoryboardElementSource.Beatmap)
                     {
@@ -90,7 +90,7 @@ namespace osu.Game.Beatmaps.Formats
                     return;
             }
 
-            base.ParseLine(storyboard, section, line);
+            base.ParseLine(storyboard, section, line, isPrimaryStream);
         }
 
         private void handleGeneral(Storyboard storyboard, string line)
@@ -109,7 +109,7 @@ namespace osu.Game.Beatmaps.Formats
             }
         }
 
-        private void handleEvents(string line)
+        private void handleEvents(string line, bool isPrimaryStream)
         {
             decodeVariables(ref line);
 
@@ -133,6 +133,8 @@ namespace osu.Game.Beatmaps.Formats
 
                 if (!Enum.TryParse(split[0], out LegacyEventType type))
                     throw new InvalidDataException($@"Unknown event type: {split[0]}");
+
+                var source = isPrimaryStream ? StoryboardElementSource.Beatmap : StoryboardElementSource.Shared;
 
                 switch (type)
                 {

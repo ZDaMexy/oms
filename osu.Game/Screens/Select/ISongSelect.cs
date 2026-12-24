@@ -32,20 +32,23 @@ namespace osu.Game.Screens.Select
         void ManageCollections();
 
         /// <summary>
+        /// Whether <see cref="PresentScore"/> can be performed by this screen.
+        /// If <see langword="false"/>, <see cref="PresentScore"/> will have no effect.
+        /// </summary>
+        bool CanPresentScore { get; }
+
+        /// <summary>
         /// Opens results screen with the given score.
         /// This assumes active beatmap and ruleset selection matches the score.
         /// </summary>
-        void PresentScore(ScoreInfo score);
+        void PresentScore(ScoreInfo score, ScorePresentType presentType = ScorePresentType.Results);
 
         /// <summary>
         /// Replace the current filter text with the provided query.
         /// </summary>
-        void Search(string query);
-
-        /// <summary>
-        /// Append the provided string to the current filter text query.
-        /// </summary>
         void AddToSearch(string query);
+
+        void Search(string query);
 
         /// <summary>
         /// Gets relevant actionable items for beatmap context menus, based on the type of song select.

@@ -17,6 +17,14 @@ namespace osu.Game.Rulesets.Mania.Tests.Editor
     {
         protected override Ruleset CreateRuleset() => new ManiaRuleset();
 
+        [Test]
+        public void TestVideoPreviewAvailableInResources()
+        {
+            AddStep("go to setup screen", () => InputManager.Key(Key.F4));
+            AddUntilStep("video preview available", () => Editor.ChildrenOfType<ResourcesSection>()
+                .SingleOrDefault()?.ChildrenOfType<SetupScreenVideoPreview>().SingleOrDefault()?.IsLoaded == true);
+        }
+
         [TestCase(8)]
         [TestCase(13)]
         public void TestKeyCountChange(int keys)

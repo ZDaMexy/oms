@@ -6,11 +6,11 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
-using Humanizer;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Localisation;
 using osu.Framework.Logging;
 using osu.Framework.Screens;
 using osu.Game.Beatmaps;
@@ -23,6 +23,7 @@ using osu.Game.Overlays;
 using osu.Game.Overlays.Mods;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Scoring;
 using osu.Game.Screens.Footer;
 using osu.Game.Screens.Select;
 using osu.Game.Users;
@@ -30,11 +31,9 @@ using osu.Game.Utils;
 
 namespace osu.Game.Screens.OnlinePlay.Multiplayer
 {
-    public partial class MultiplayerMatchSongSelect : SongSelect, IOnlinePlaySubScreen
+    public partial class MultiplayerMatchSongSelect : SongSelect, ISongSelect
     {
-        public string ShortTitle => "song selection";
-
-        public override string Title => ShortTitle.Humanize();
+        public override LocalisableString Title => OnlinePlayStrings.SongSelectionTitle;
 
         [Resolved]
         private MultiplayerClient client { get; set; } = null!;
@@ -82,7 +81,7 @@ namespace osu.Game.Screens.OnlinePlay.Multiplayer
             initialItem = itemToEdit ?? room.Playlist.LastOrDefault();
 
             Padding = new MarginPadding { Horizontal = HORIZONTAL_OVERFLOW_PADDING };
-            LeftPadding = new MarginPadding { Top = CORNER_RADIUS_HIDE_OFFSET + Header.HEIGHT };
+            TopPadding = Header.HEIGHT - 10;
 
             freeModSelect = new FreeModSelectOverlay
             {
@@ -290,7 +289,7 @@ namespace osu.Game.Screens.OnlinePlay.Multiplayer
 
         protected override ModSelectOverlay CreateModSelectOverlay() => modSelect = new UserModSelectOverlay(OverlayColourScheme.Plum)
         {
-            IsValidMod = isValidRequiredMod
+            IsValidMod = isValidRequiredMod,
         };
 
         public override IReadOnlyList<ScreenFooterButton> CreateFooterButtons()
@@ -336,5 +335,9 @@ namespace osu.Game.Screens.OnlinePlay.Multiplayer
             base.Dispose(isDisposing);
             freeModSelectOverlayRegistration?.Dispose();
         }
+
+        bool ISongSelect.CanPresentScore => false;
+
+        void ISongSelect.PresentScore(ScoreInfo score, ScorePresentType presentType) { }
     }
 }

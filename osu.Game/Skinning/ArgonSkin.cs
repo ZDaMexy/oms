@@ -39,14 +39,16 @@ namespace osu.Game.Skinning
 
         [UsedImplicitly(ImplicitUseKindFlags.InstantiatedWithFixedConstructorSignature)]
         public ArgonSkin(SkinInfo skin, IStorageResourceProvider resources)
-            : base(
-                skin,
-                resources
-            )
+            : base(skin, resources)
         {
+        }
 
-            Configuration.CustomComboColours = new List<Color4>
-            {
+        protected override void SetDefaultConfiguration()
+        {
+            base.SetDefaultConfiguration();
+
+            Configuration.DefaultComboColours.Clear();
+            Configuration.DefaultComboColours.AddRange([
                 // Standard combo progression order is green - blue - red - yellow.
                 // But for whatever reason, this starts from index 1, not 0.
                 //
@@ -64,8 +66,8 @@ namespace osu.Game.Skinning
                 // Yellow
                 new Color4(232, 235, 0, 255),
                 // Purple
-                new Color4(92, 0, 241, 255),
-            };
+                new Color4(92, 0, 241, 255)
+            ]);
         }
 
         public override Texture? GetTexture(string componentName, WrapMode wrapModeS, WrapMode wrapModeT) => Textures?.Get(componentName, wrapModeS, wrapModeT);
@@ -111,9 +113,10 @@ namespace osu.Game.Skinning
                                     var leaderboard = container.OfType<DrawableGameplayLeaderboard>().FirstOrDefault();
                                     var comboCounter = container.OfType<ArgonComboCounter>().FirstOrDefault();
                                     var spectatorList = container.OfType<SpectatorList>().FirstOrDefault();
+                                    var hitError = container.OfType<HitErrorMeter>().FirstOrDefault();
+                                    var hitError2 = container.OfType<HitErrorMeter>().LastOrDefault();
 
-                                    if (leaderboard != null)
-                                        leaderboard.Position = new Vector2(36, 115);
+                                    leaderboard?.Position = new Vector2(36, 115);
 
                                     Vector2 pos = new Vector2(36, -66);
 
@@ -123,8 +126,21 @@ namespace osu.Game.Skinning
                                         pos -= new Vector2(0, comboCounter.DrawHeight * 1.4f + 20);
                                     }
 
-                                    if (spectatorList != null)
-                                        spectatorList.Position = pos;
+                                    spectatorList?.Position = pos;
+
+                                    if (hitError != null)
+                                    {
+                                        hitError.Anchor = Anchor.CentreLeft;
+                                        hitError.Origin = Anchor.CentreLeft;
+                                    }
+
+                                    if (hitError2 != null)
+                                    {
+                                        hitError2.Anchor = Anchor.CentreRight;
+                                        hitError2.Scale = new Vector2(-1, 1);
+                                        // origin flipped to match scale above.
+                                        hitError2.Origin = Anchor.CentreLeft;
+                                    }
 
                                     foreach (var d in container.OfType<ISerialisableDrawable>())
                                         d.UsesFixedAnchor = true;
@@ -144,7 +160,9 @@ namespace osu.Game.Skinning
                                         {
                                             Anchor = Anchor.BottomLeft,
                                             Origin = Anchor.BottomLeft,
-                                        }
+                                        },
+                                        new BarHitErrorMeter(),
+                                        new BarHitErrorMeter(),
                                     },
                                 };
                             }
@@ -204,38 +222,21 @@ namespace osu.Game.Skinning
                                         performancePoints.Origin = Anchor.TopRight;
                                     }
 
-                                    var hitError = container.OfType<HitErrorMeter>().FirstOrDefault();
-
-                                    if (hitError != null)
-                                    {
-                                        hitError.Anchor = Anchor.CentreLeft;
-                                        hitError.Origin = Anchor.CentreLeft;
-                                    }
-
-                                    var hitError2 = container.OfType<HitErrorMeter>().LastOrDefault();
-
-                                    if (hitError2 != null)
-                                    {
-                                        hitError2.Anchor = Anchor.CentreRight;
-                                        hitError2.Scale = new Vector2(-1, 1);
-                                        // origin flipped to match scale above.
-                                        hitError2.Origin = Anchor.CentreLeft;
-                                    }
-
                                     if (songProgress != null)
                                     {
                                         const float padding = 10;
                                         // Hard to find this at runtime, so taken from the most expanded state during replay.
                                         const float song_progress_offset_height = 36 + padding;
+                                        const float hit_error_offset_width = 26;
 
                                         songProgress.Position = new Vector2(0, -padding);
                                         songProgress.Scale = new Vector2(0.9f, 1);
 
-                                        if (keyCounter != null && hitError != null)
+                                        if (keyCounter != null)
                                         {
                                             keyCounter.Anchor = Anchor.BottomRight;
                                             keyCounter.Origin = Anchor.BottomRight;
-                                            keyCounter.Position = new Vector2(-(hitError.Width + padding), -(padding * 2 + song_progress_offset_height));
+                                            keyCounter.Position = new Vector2(-(hit_error_offset_width + padding), -(padding * 2 + song_progress_offset_height));
                                         }
                                     }
 
@@ -269,14 +270,15 @@ namespace osu.Game.Skinning
                                     {
                                         Scale = new Vector2(0.8f),
                                     },
-                                    new BarHitErrorMeter(),
-                                    new BarHitErrorMeter(),
                                     new ArgonSongProgress(),
                                     new ArgonKeyCounterDisplay(),
                                 }
                             };
 
                             return mainHUDComponents;
+
+                        case GlobalSkinnableContainers.ResultsV2:
+                            return OmsSkinTransformer.CreateResultsLayout();
                     }
 
                     return null;

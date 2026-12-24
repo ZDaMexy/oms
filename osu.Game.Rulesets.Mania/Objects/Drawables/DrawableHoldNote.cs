@@ -40,7 +40,12 @@ namespace osu.Game.Rulesets.Mania.Objects.Drawables
 
         private readonly Bindable<bool> isHolding = new Bindable<bool>();
 
-        internal double? MissingStartTime { get; private set; }
+        /// <summary>
+        /// The earliest missed head, broken hold or missed tail still present at the current replay time.
+        /// </summary>
+        public IBindable<double?> MissingStartTime => missingStartTime;
+
+        private readonly Bindable<double?> missingStartTime = new Bindable<double?>();
 
         public DrawableHoldNoteHead Head => headContainer.Child;
         public DrawableHoldNoteTail Tail => tailContainer.Child;
@@ -282,6 +287,7 @@ namespace osu.Game.Rulesets.Mania.Objects.Drawables
             // insert drawables in the hierarchy that are not a child of this DHO
             // (see `LegacyBodyPiece` and related machinations with `lightContainer` being added at column level)
             isHolding.Value = Result.IsHolding(Time.Current);
+            missingStartTime.Value = null;
             (bodyPiece.Drawable as IHoldNoteBody)?.Recycle();
         }
 
@@ -289,13 +295,14 @@ namespace osu.Game.Rulesets.Mania.Objects.Drawables
         {
             base.Update();
 
+            // A seek can undo the first break while the same drawable is still alive.
             double? missingStart = Head.Judged && !Head.IsHit ? Head.Result.TimeAbsolute : null;
             if (Body.HasHoldBreak)
                 missingStart = Math.Min(missingStart ?? double.PositiveInfinity, Body.Result.RawTime ?? Body.Result.TimeAbsolute);
             if (Tail.Judged && !Tail.IsHit)
                 missingStart = Math.Min(missingStart ?? double.PositiveInfinity, Tail.Result.TimeAbsolute);
 
-            MissingStartTime = missingStart;
+            missingStartTime.Value = missingStart;
             isHolding.Value = Result.IsHolding(Time.Current);
             bool restoring = double.IsNaN(lastSkinStateTime) || Time.Current < lastSkinStateTime
                              || Clock is IGameplayClock { IsRewinding: true };
@@ -482,7 +489,7 @@ namespace osu.Game.Rulesets.Mania.Objects.Drawables
 
         protected override void OnFree()
         {
-            MissingStartTime = null;
+            missingStartTime.Value = null;
 
             if (AllJudged && Clock is not IGameplayClock { IsRewinding: true })
             {

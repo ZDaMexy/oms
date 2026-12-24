@@ -460,6 +460,7 @@ namespace osu.Game.Overlays.SkinEditor
             restoreDraftLayout = currentSkin != null;
 
             changeHandler?.Dispose();
+            changeHandler = null;
 
             // Immediately clear the previous blueprint container to ensure it doesn't try to interact with the old target.
             if (content?.Child is SkinBlueprintContainer)
@@ -474,6 +475,8 @@ namespace osu.Game.Overlays.SkinEditor
 
                 if (!availableTargets.Any(t => t.Lookup.Equals(selectedTarget.Value)))
                     selectedTarget.SetDefault();
+                else
+                    selectedTarget.TriggerChange();
             }
         }
 
@@ -481,6 +484,9 @@ namespace osu.Game.Overlays.SkinEditor
         {
             if (currentSkin == null)
                 return;
+
+            changeHandler?.Dispose();
+            changeHandler = null;
 
             foreach (var toolbox in componentsSidebar.OfType<SkinComponentToolbox>())
                 toolbox.Expire();
@@ -539,7 +545,11 @@ namespace osu.Game.Overlays.SkinEditor
             {
                 SkinnableContainer container = (SkinnableContainer)d;
                 container.OnComponentsLoaded -= onComponentsLoaded;
-                Schedule(() => bindChangeHandler(container));
+                Schedule(() =>
+                {
+                    if (ReferenceEquals(container, getTarget(selectedTarget.Value)))
+                        bindChangeHandler(container);
+                });
             }
 
             void requestPlacement(Type type)
@@ -553,6 +563,7 @@ namespace osu.Game.Overlays.SkinEditor
 
             void bindChangeHandler(SkinnableContainer skinnableContainer)
             {
+                changeHandler?.Dispose();
                 changeHandler = new SkinEditorChangeHandler(skinnableContainer);
                 changeHandler.OnStateChange += () =>
                 {
@@ -591,11 +602,6 @@ namespace osu.Game.Overlays.SkinEditor
             // See https://github.com/ppy/osu/blob/8e6a4559e3ae8c9892866cf9cf8d4e8d1b72afd0/osu.Game/Skinning/SkinReloadableDrawable.cs#L76.
             Schedule(() =>
             {
-                var targetContainer = getTarget(selectedTarget.Value);
-
-                if (targetContainer != null)
-                    changeHandler = new SkinEditorChangeHandler(targetContainer);
-
                 hasBegunMutating = true;
                 restoreDraftLayout = true;
 
@@ -614,8 +620,11 @@ namespace osu.Game.Overlays.SkinEditor
         {
             var targetContainer = getTarget(selectedTarget.Value);
 
-            if (targetContainer == null)
+            if (targetContainer == null || !targetContainer.CanPlace(component))
+            {
+                ((Drawable)component).Dispose();
                 return false;
+            }
 
             var drawableComponent = (Drawable)component;
             if (component is SkinnableSprite sprite)
@@ -639,7 +648,8 @@ namespace osu.Game.Overlays.SkinEditor
                 return false;
             }
 
-            SelectedComponents.Add(component);
+            if (component.CanBeSelected)
+                SelectedComponents.Add(component);
 
             if (!component.UsesFixedAnchor)
                 SkinSelectionHandler.ApplyClosestAnchorOrigin(drawableComponent);
@@ -703,12 +713,12 @@ namespace osu.Game.Overlays.SkinEditor
             if (!canPaste.Value)
                 return;
 
-            changeHandler?.BeginChange();
-
             var drawableInfo = JsonConvert.DeserializeObject<SerialisedDrawableInfo[]>(clipboardContent.Value);
 
             if (drawableInfo == null)
                 return;
+
+            changeHandler?.BeginChange();
 
             var instances = drawableInfo.Select(d => d.CreateInstance())
                                         .OfType<ISerialisableDrawable>()
@@ -911,6 +921,8 @@ namespace osu.Game.Overlays.SkinEditor
         protected override void Dispose(bool isDisposing)
         {
             cancelDraftPreparation();
+            changeHandler?.Dispose();
+            changeHandler = null;
             base.Dispose(isDisposing);
 
             game?.UnregisterImportHandler(this);

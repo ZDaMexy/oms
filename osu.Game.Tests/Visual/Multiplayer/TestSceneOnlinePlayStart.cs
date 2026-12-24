@@ -41,23 +41,22 @@ namespace osu.Game.Tests.Visual.Multiplayer
                 room.Category = RoomCategory.DailyChallenge;
 
             AddStep("create local room", () => API.Perform(new CreateRoomRequest(room)));
-            OsuScreen screen = null!;
             if (daily)
-                AddStep("open challenge", () => LoadScreen(screen = new Screens.OnlinePlay.DailyChallenge.DailyChallenge(room)));
+                AddStep("open challenge", () => LoadScreen(new Screens.OnlinePlay.DailyChallenge.DailyChallenge(room)));
             else
             {
                 var playlists = new Screens.OnlinePlay.Playlists.Playlists();
-                AddStep("open playlists", () => LoadScreen(screen = playlists));
+                AddStep("open playlists", () => LoadScreen(playlists));
                 AddUntilStep("wait for lounge", () => playlists.IsCurrentScreen() && playlists.CurrentSubScreen?.IsCurrentScreen() == true);
                 AddStep("join playlist", () => playlists.Join(room));
             }
 
-            AddUntilStep("room ready", () => screen.ChildrenOfType<PlaylistsReadyButton>().SingleOrDefault()?.IsLoaded == true);
+            AddUntilStep("room ready", () => ScreenFooter.ChildrenOfType<PlaylistsPlayButton>().SingleOrDefault()?.IsLoaded == true);
             Action start = null!;
             var cover = new CoverScreen();
             AddStep("leave the room behind another screen", () =>
             {
-                start = screen.ChildrenOfType<PlaylistsReadyButton>().Single().Action!;
+                start = ScreenFooter.ChildrenOfType<PlaylistsPlayButton>().Single().Action!;
                 LoadScreen(cover);
             });
             AddUntilStep("room covered", () => cover.IsCurrentScreen());

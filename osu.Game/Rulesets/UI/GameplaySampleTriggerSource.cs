@@ -42,6 +42,9 @@ namespace osu.Game.Rulesets.UI
         [Resolved]
         private IGameplayClock? gameplayClock { get; set; }
 
+        [Resolved]
+        private GameplayState? gameplayState { get; set; }
+
         protected readonly AudioContainer AudioContainer;
 
         public GameplaySampleTriggerSource(HitObjectContainer hitObjectContainer)
@@ -98,6 +101,7 @@ namespace osu.Game.Rulesets.UI
             var hitSound = GetNextSample();
             ApplySampleInfo(hitSound, samples);
             hitSound.Play();
+            gameplayState?.ApplySamples(samples);
         });
 
         protected virtual void ApplySampleInfo(SkinnableSound hitSound, ISampleInfo[] samples)
@@ -229,7 +233,11 @@ namespace osu.Game.Rulesets.UI
         {
             foreach (var h in hitObject.NestedHitObjects)
             {
-                if (h.GetEndTime() > time && (candidate == null || h.GetEndTime() < candidate.GetEndTime()))
+                // A hold body and its release can end together. Prefer the actual release
+                // over its spanning body, including when the release is intentionally silent.
+                double endTime = h.GetEndTime();
+                if (endTime > time && (candidate == null || endTime < candidate.GetEndTime()
+                                                        || (endTime == candidate.GetEndTime() && h.StartTime > candidate.StartTime)))
                     candidate = h;
 
                 candidate = getNextNested(h, time, candidate);

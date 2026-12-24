@@ -25,6 +25,7 @@ using osu.Framework.Input;
 using osu.Framework.Input.Bindings;
 using osu.Framework.Input.Events;
 using osu.Framework.Input.StateChanges;
+using osu.Framework.Localisation;
 using osu.Framework.Logging;
 using osu.Framework.Screens;
 using osu.Framework.Threading;
@@ -51,6 +52,7 @@ using osu.Game.Screens.Footer;
 using osu.Game.Screens.Menu;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Ranking;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Screens.Select.Filter;
 using osu.Game.Skinning;
 using osu.Game.Skinning.Pages;
@@ -101,7 +103,11 @@ namespace osu.Game.Screens.Select
         /// </summary>
         protected bool ShowOsuLogo { get; init; } = true;
 
-        protected MarginPadding LeftPadding { get; init; }
+        /// <summary>
+        /// Additional padding to be added to the title wedge.
+        /// Generally set to show external content in this space.
+        /// </summary>
+        public float TopPadding { get; init; }
 
         private ModSelectOverlay modSelectOverlay = null!;
         private ModSpeedHotkeyHandler modSpeedHotkeyHandler = null!;
@@ -189,16 +195,19 @@ namespace osu.Game.Screens.Select
             FooterContent.Value = ScreenFooterContent.Argon(leftButtons: CreateFooterButtons);
         }
 
+        private Bindable<bool> configUseResultsV2 = null!;
+
         [BackgroundDependencyLoader]
         private void load(AudioManager audio, OsuConfigManager config)
         {
+            configUseResultsV2 = config.GetBindable<bool>(OsuSetting.UseResultsV2);
             bool onlineFeaturesEnabled = game?.OnlineFeaturesEnabled ?? true;
 
             errorSample = audio.Samples.Get(@"UI/generic-error");
 
             var songSelectChildren = new List<Drawable>
             {
-                new GlobalScrollAdjustsVolume(),
+                new ScrollAdjustsVolume(),
                 (mainContent = new Container
                 {
                     Anchor = Anchor.Centre,
@@ -255,7 +264,7 @@ namespace osu.Game.Screens.Select
                                                 {
                                                     RelativeSizeAxes = Axes.Both,
                                                     Direction = FillDirection.Vertical,
-                                                    Padding = LeftPadding,
+                                                    Padding = new MarginPadding { Top = TopPadding },
                                                     Children = new Drawable[]
                                                     {
                                                         new ShearAligningWrapper(titleWedge = new BeatmapTitleWedge()),
@@ -345,7 +354,7 @@ namespace osu.Game.Screens.Select
             LoadComponent(modSelectOverlay = CreateModSelectOverlay());
 
             configBackgroundBlur = config.GetBindable<bool>(OsuSetting.SongSelectBackgroundBlur);
-            configBackgroundBlur.BindValueChanged(e =>
+            configBackgroundBlur.BindValueChanged(_ =>
             {
                 if (!this.IsCurrentScreen())
                     return;
@@ -381,7 +390,7 @@ namespace osu.Game.Screens.Select
             new FooterButtonMods(modSelectOverlay)
             {
                 Hotkey = GlobalAction.ToggleModSelection,
-                Current = mods,
+                Mods = mods,
                 RequestDeselectAllMods = () =>
                 {
                     if (modSelectOverlay.State.Value == Visibility.Visible)
@@ -812,6 +821,7 @@ namespace osu.Game.Screens.Select
             mods.BindTo(Mods);
 
             modSelectOverlay.Beatmap.BindTo(Beatmap);
+            modSelectOverlay.Ruleset.BindTo(Ruleset);
             // required due to https://github.com/ppy/osu-framework/issues/3218
             modSelectOverlay.SelectedMods.Disabled = false;
             modSelectOverlay.SelectedMods.BindTo(mods);
@@ -869,6 +879,7 @@ namespace osu.Game.Screens.Select
             Beatmap.ValueChanged -= updateVariousState;
 
             modSelectOverlay.SelectedMods.UnbindFrom(mods);
+            modSelectOverlay.Ruleset.UnbindFrom(Ruleset);
             modSelectOverlay.Beatmap.UnbindFrom(Beatmap);
             modSelectOverlay.Hide();
 
@@ -1022,11 +1033,9 @@ namespace osu.Game.Screens.Select
 
             CarouselItemsPresented = true;
 
-            int count = carousel.MatchedBeatmapsCount;
-
             updateNoResultsPlaceholder();
 
-            FilterControl.StatusText = OmsSongSelectStrings.MatchCount(count);
+            FilterControl.StatusText = OmsSongSelectStrings.MatchCount(carousel.MatchedBeatmapsCount);
 
             // If there's already a selection update in progress, let's not interrupt it.
             // Interrupting could cause the debounce interval to be reduced.
@@ -1289,17 +1298,31 @@ namespace osu.Game.Screens.Select
 
         void ISongSelect.AddToSearch(string query) => FilterControl.AddToSearch(query);
 
-        void ISongSelect.PresentScore(ScoreInfo score)
+        bool ISongSelect.CanPresentScore => BeatmapCarouselFilterMatching.MatchesBmsPlayMode(Beatmap.Value.BeatmapInfo, BmsPlayMode);
+
+        void ISongSelect.PresentScore(ScoreInfo score, ScorePresentType presentType)
         {
-            if (!BeatmapCarouselFilterMatching.MatchesBmsPlayMode(Beatmap.Value.BeatmapInfo, BmsPlayMode))
+            if (!((ISongSelect)this).CanPresentScore)
                 return;
 
             mods.UnbindFrom(Mods);
 
-            Debug.Assert(Beatmap.Value.BeatmapInfo.Equals(score.BeatmapInfo));
-            Debug.Assert(Ruleset.Value.Equals(score.Ruleset));
+            switch (presentType)
+            {
+                case ScorePresentType.Results:
+                    Debug.Assert(Beatmap.Value.BeatmapInfo.Equals(score.BeatmapInfo));
+                    Debug.Assert(Ruleset.Value.Equals(score.Ruleset));
 
-            this.Push(new SoloResultsScreen(score));
+                    if (configUseResultsV2.Value)
+                        this.Push(new SoloResultsScreenV2(score));
+                    else
+                        this.Push(new SoloResultsScreen(score));
+                    break;
+
+                case ScorePresentType.Gameplay:
+                    (game as OsuGame)?.PresentScore(score, presentType);
+                    break;
+            }
         }
 
         #endregion
@@ -1376,7 +1399,7 @@ namespace osu.Game.Screens.Select
 
             if ((game?.OnlineFeaturesEnabled ?? true) && beatmap.OnlineID > 0)
             {
-                yield return new OsuMenuItem(CommonStrings.Details, MenuItemType.Standard, () => beatmapOverlay?.FetchAndShowBeatmap(beatmap.OnlineID));
+                yield return new OsuMenuItem(LocalisableString.Interpolate($@"{CommonStrings.Details}..."), MenuItemType.Standard, () => beatmapOverlay?.FetchAndShowBeatmap(beatmap.OnlineID));
 
                 if (beatmap.GetOnlineURL(api, Ruleset.Value) is string url)
                     yield return new OsuMenuItem(CommonStrings.CopyLink, MenuItemType.Standard, () => (game as OsuGame)?.CopyToClipboard(url));
@@ -1400,7 +1423,7 @@ namespace osu.Game.Screens.Select
                                        .AsEnumerable()
                                        .Select(c => new CollectionToggleMenuItem(c.ToLive(realm), beatmap)).Cast<OsuMenuItem>().ToList();
 
-            collectionItems.Add(new OsuMenuItem(CommonStrings.Manage, MenuItemType.Standard, () => manageCollectionsDialog?.Show()));
+            collectionItems.Add(new OsuMenuItem(LocalisableString.Interpolate($@"{CommonStrings.Manage}..."), MenuItemType.Standard, () => manageCollectionsDialog?.Show()));
 
             yield return new OsuMenuItem(CommonStrings.Collections) { Items = collectionItems };
         }

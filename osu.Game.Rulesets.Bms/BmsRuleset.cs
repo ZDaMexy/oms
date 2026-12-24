@@ -41,6 +41,7 @@ using osu.Game.Rulesets.Scoring;
 using osu.Game.Rulesets.UI;
 using osu.Game.Scoring;
 using osu.Game.Screens.Ranking.Statistics;
+using osu.Game.Screens.RankingV2.Extended;
 using osu.Game.Screens.Select;
 using osu.Game.Screens.Select.Filter;
 using osu.Game.Skinning;
@@ -145,7 +146,7 @@ namespace osu.Game.Rulesets.Bms
                 new BmsSupplementalBindingSettingsSection(this),
             };
 
-        public override IEnumerable<int> AvailableVariants => new[] { 6, 8, 9, 16 };
+        public override IEnumerable<int> GameplayVariants => new[] { 6, 8, 9, 16 };
 
         public override IEnumerable<Mod> GetModsFor(ModType type)
         {
@@ -202,6 +203,10 @@ namespace osu.Game.Rulesets.Bms
 
         public override IEnumerable<KeyBinding> GetDefaultKeyBindings(int variant = 0)
         {
+            // The editor has its own binding namespace and is not a 7K gameplay variant.
+            if (variant == EDITOR_VARIANT)
+                yield break;
+
             variant = OmsBmsActionMap.NormalizeVariant(variant);
 
             foreach (var binding in default_binding_store.GetDefaultBindings(variant))
@@ -404,7 +409,7 @@ namespace osu.Game.Rulesets.Bms
         public override string GetScoreDisplayBucket(ScoreInfo score)
             => getScoreDisplayBucket(BmsJudgeModeExtensions.GetJudgeMode(score), BmsScoreProcessor.GetLongNoteMode(score), BmsJudgeRankExtensions.GetJudgeRankOverride(score));
 
-        public override string GetScoreDisplayBucket(IReadOnlyList<Mod>? mods)
+        public override string GetScoreDisplayBucket(IReadOnlyList<Mod>? mods, int? totalScoreVersion = null)
             => getScoreDisplayBucket(BmsJudgeModeExtensions.GetJudgeMode(mods), BmsScoreProcessor.GetLongNoteMode(mods), BmsJudgeRankExtensions.GetJudgeRankOverride(mods));
 
         public override StatisticItem[] CreateStatisticsForScore(ScoreInfo score, IBeatmap playableBeatmap)
@@ -416,6 +421,19 @@ namespace osu.Game.Rulesets.Bms
                 new StatisticItem(string.Empty, () => new SkinnableBmsResultsSummaryPanelDisplay(summary)),
                 new StatisticItem(string.Empty, () => new SkinnableBmsGaugeHistoryPanelDisplay(BmsClearLampProcessor.CreateGaugeHistory(score, playableBeatmap)), requiresHitEvents: true)
             };
+        }
+
+        public override ExtendedRankingRulesetContent CreateStatisticsForResults(IScoreInfo score, IBeatmap playableBeatmap)
+        {
+            if (score is not ScoreInfo localScore)
+                return base.CreateStatisticsForResults(score, playableBeatmap);
+
+            var summary = createResultsSummaryData(localScore, playableBeatmap);
+            return new ExtendedRankingRulesetContent(
+                LeftColumn: () => [new SkinnableBmsResultsSummaryPanelDisplay(summary)],
+                RightColumn: () => localScore.HitEvents.Count > 0
+                    ? [new SkinnableBmsGaugeHistoryPanelDisplay(BmsClearLampProcessor.CreateGaugeHistory(localScore, playableBeatmap))]
+                    : []);
         }
 
         private static BmsResultsSummaryData createResultsSummaryData(ScoreInfo score, IBeatmap playableBeatmap)

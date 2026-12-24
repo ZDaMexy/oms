@@ -10,14 +10,14 @@ namespace osu.Game.Localisation
         private const string prefix = @"osu.Game.Resources.Localisation.GlobalActionKeyBinding";
 
         /// <summary>
-        /// "Toggle chat overlay"
+        /// "Toggle chat"
         /// </summary>
-        public static LocalisableString ToggleChat => new TranslatableString(getKey(@"toggle_chat"), @"Toggle chat overlay");
+        public static LocalisableString ToggleChat => new TranslatableString(getKey(@"toggle_chat"), @"Toggle chat");
 
         /// <summary>
-        /// "Toggle social overlay"
+        /// "Toggle dashboard"
         /// </summary>
-        public static LocalisableString ToggleSocial => new TranslatableString(getKey(@"toggle_social"), @"Toggle social overlay");
+        public static LocalisableString ToggleDashboard => new TranslatableString(getKey(@"toggle_dashboard"), @"Toggle dashboard");
 
         /// <summary>
         /// "Reset input settings"
@@ -70,6 +70,11 @@ namespace osu.Game.Localisation
         public static LocalisableString TakeScreenshot => new TranslatableString(getKey(@"take_screenshot"), @"Take screenshot");
 
         /// <summary>
+        /// "Take and upload screenshot"
+        /// </summary>
+        public static LocalisableString TakeAndUploadScreenshot => new TranslatableString(getKey(@"take_and_upload_screenshot"), @"Take and upload screenshot");
+
+        /// <summary>
         /// "Toggle gameplay mouse buttons"
         /// </summary>
         public static LocalisableString ToggleGameplayMouseButtons => new TranslatableString(getKey(@"toggle_gameplay_mouse_buttons"), @"Toggle gameplay mouse buttons");
@@ -115,9 +120,9 @@ namespace osu.Game.Localisation
         public static LocalisableString MusicPlay => new TranslatableString(getKey(@"music_play"), @"Play / pause");
 
         /// <summary>
-        /// "Toggle now playing overlay"
+        /// "Toggle now playing"
         /// </summary>
-        public static LocalisableString ToggleNowPlaying => new TranslatableString(getKey(@"toggle_now_playing"), @"Toggle now playing overlay");
+        public static LocalisableString ToggleNowPlaying => new TranslatableString(getKey(@"toggle_now_playing"), @"Toggle now playing");
 
         /// <summary>
         /// "Previous selection"
@@ -275,9 +280,9 @@ namespace osu.Game.Localisation
         public static LocalisableString SelectPreviousRandom => new TranslatableString(getKey(@"select_previous_random"), @"Rewind");
 
         /// <summary>
-        /// "Beatmap Options"
+        /// "Toggle beatmap options"
         /// </summary>
-        public static LocalisableString ToggleBeatmapOptions => new TranslatableString(getKey(@"toggle_beatmap_options"), @"Beatmap Options");
+        public static LocalisableString ToggleBeatmapOptions => new TranslatableString(getKey(@"toggle_beatmap_options"), @"Toggle beatmap options");
 
         /// <summary>
         /// "Verify mode"
@@ -365,9 +370,9 @@ namespace osu.Game.Localisation
         public static LocalisableString StepReplayBackward => new TranslatableString(getKey(@"step_replay_backward"), @"Step replay backward one frame");
 
         /// <summary>
-        /// "Fast forward replay (hold)"
+        /// "Fast forward replay"
         /// </summary>
-        public static LocalisableString FastForwardReplay => new TranslatableString(getKey(@"fast_forward_replay"), @"Fast forward replay (hold)");
+        public static LocalisableString FastForwardReplay => new TranslatableString(getKey(@"fast_forward_replay"), @"Fast forward replay");
 
         /// <summary>
         /// "Toggle chat focus"

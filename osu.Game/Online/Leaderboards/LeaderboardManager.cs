@@ -34,6 +34,10 @@ namespace osu.Game.Online.Leaderboards
 
         public LeaderboardCriteria? CurrentCriteria { get; private set; }
 
+        public BeatmapLeaderboardScope DefaultScope { get; init; } = BeatmapLeaderboardScope.Global;
+
+        public BeatmapLeaderboardScope CurrentScope => CurrentCriteria?.Scope ?? DefaultScope;
+
         private IDisposable? localScoreSubscription;
         private GetScoresRequest? inFlightOnlineRequest;
 

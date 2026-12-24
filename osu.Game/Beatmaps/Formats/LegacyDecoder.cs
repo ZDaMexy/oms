@@ -41,9 +41,12 @@ namespace osu.Game.Beatmaps.Formats
             Section section = Section.General;
 
             string? line;
+            int lineNumber = 0;
 
             while ((line = stream.ReadLine()) != null)
             {
+                lineNumber++;
+
                 if (ShouldSkipLine(line))
                     continue;
 
@@ -66,11 +69,12 @@ namespace osu.Game.Beatmaps.Formats
 
                 try
                 {
-                    ParseLine(output, section, line);
+                    ParseLine(output, section, line, isPrimaryStream);
                 }
                 catch (Exception e)
                 {
-                    Logger.Log($"Failed to process line \"{line}\" into \"{output}\": {e.Message}");
+                    const int line_length_limit = 50;
+                    Logger.Log($"Failed to process line {lineNumber} \"{(line.Length <= line_length_limit ? line : string.Concat(line.AsSpan(0, line_length_limit), "…"))}\" into \"{output}\": {e.Message}");
                 }
             }
         }
@@ -83,11 +87,11 @@ namespace osu.Game.Beatmaps.Formats
         /// receive the exact immutable token stream produced by <see cref="GameplaySkinDocumentCodec"/> and never
         /// reopen or retokenize the package configuration.
         /// </remarks>
-        internal T Decode(GameplaySkinDocument document)
+        internal T Decode(GameplaySkinDocument document, T? initial = default)
         {
             ArgumentNullException.ThrowIfNull(document);
 
-            T output = CreateTemplateObject();
+            T output = initial ?? CreateTemplateObject();
             Section section = Section.General;
 
             foreach (GameplaySkinLegacySection retainedSection in document.LegacySections)
@@ -126,7 +130,7 @@ namespace osu.Game.Beatmaps.Formats
         {
         }
 
-        protected virtual void ParseLine(T output, Section section, string line)
+        protected virtual void ParseLine(T output, Section section, string line, bool isPrimaryStream)
         {
             switch (section)
             {
@@ -142,7 +146,7 @@ namespace osu.Game.Beatmaps.Formats
         /// <see cref="GameplaySkinLegacyLine.Value"/> directly, without splitting source text a second time.
         /// </summary>
         protected virtual void ParseLine(T output, Section section, GameplaySkinLegacyLine line)
-            => ParseLine(output, section, line.NormalizedText);
+            => ParseLine(output, section, line.NormalizedText, true);
 
         protected static bool TryGetRetainedKeyValue(
             GameplaySkinLegacyLine line,

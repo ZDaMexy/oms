@@ -46,6 +46,8 @@ namespace osu.Game.Tests.Database
 
         public partial class TestBackgroundDataStoreProcessor : BackgroundDataStoreProcessor
         {
+            protected override bool SkipProcessing => false;
+
             public bool Completed => ProcessingTask.IsCompletedSuccessfully;
         }
     }

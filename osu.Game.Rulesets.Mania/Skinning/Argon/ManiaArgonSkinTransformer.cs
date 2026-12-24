@@ -10,6 +10,7 @@ using osu.Game.Beatmaps;
 using osu.Game.Rulesets.Mania.Beatmaps;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Screens.Play.HUD;
+using osu.Game.Screens.Play.HUD.HitErrorMeters;
 using osu.Game.Skinning;
 using osu.Game.Skinning.Gameplay;
 using osuTK;
@@ -46,9 +47,10 @@ namespace osu.Game.Rulesets.Mania.Skinning.Argon
                                 var leaderboard = container.OfType<DrawableGameplayLeaderboard>().FirstOrDefault();
                                 ArgonManiaComboCounter[] combos = container.ChildrenOfType<ArgonManiaComboCounter>().ToArray();
                                 var spectatorList = container.OfType<SpectatorList>().FirstOrDefault();
+                                var hitError = container.OfType<HitErrorMeter>().FirstOrDefault();
+                                var hitError2 = container.OfType<HitErrorMeter>().LastOrDefault();
 
-                                if (leaderboard != null)
-                                    leaderboard.Position = new Vector2(36, 115);
+                                leaderboard?.Position = new Vector2(36, 115);
 
                                 foreach (ArgonManiaComboCounter combo in combos)
                                     combo.ShowLabel.Value = false;
@@ -58,8 +60,21 @@ namespace osu.Game.Rulesets.Mania.Skinning.Argon
                                     container.ApplyComboPlacement(combos[stageIndex], stageIndex);
                                 }
 
-                                if (spectatorList != null)
-                                    spectatorList.Position = new Vector2(36, -66);
+                                spectatorList?.Position = new Vector2(36, -66);
+
+                                if (hitError != null)
+                                {
+                                    hitError.Anchor = Anchor.CentreLeft;
+                                    hitError.Origin = Anchor.CentreLeft;
+                                }
+
+                                if (hitError2 != null)
+                                {
+                                    hitError2.Anchor = Anchor.CentreRight;
+                                    hitError2.Scale = new Vector2(-1, 1);
+                                    // origin flipped to match scale above.
+                                    hitError2.Origin = Anchor.CentreLeft;
+                                }
 
                                 foreach (var d in container.OfType<ISerialisableDrawable>())
                                     d.UsesFixedAnchor = true;
@@ -68,6 +83,8 @@ namespace osu.Game.Rulesets.Mania.Skinning.Argon
                                 Children = new Drawable[]
                                 {
                                     new DrawableGameplayLeaderboard(),
+                                    new BarHitErrorMeter(),
+                                    new BarHitErrorMeter(),
                                 }.Concat(Enumerable.Range(0, beatmap.Stages.Count)
                                                    .Select(_ => (Drawable)new ArgonManiaComboCounter()))
                                  .Append(new SpectatorList

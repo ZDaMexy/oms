@@ -15,11 +15,6 @@ namespace osu.Game.Localisation
         public static LocalisableString ViewProfile => new TranslatableString(getKey(@"view_profile"), @"View profile");
 
         /// <summary>
-        /// "View beatmap"
-        /// </summary>
-        public static LocalisableString ViewBeatmap => new TranslatableString(getKey(@"view_beatmap"), @"View beatmap");
-
-        /// <summary>
         /// "Invite to room"
         /// </summary>
         public static LocalisableString InvitePlayer => new TranslatableString(getKey(@"invite_player"), @"Invite to room");
@@ -28,6 +23,11 @@ namespace osu.Game.Localisation
         /// "Spectate"
         /// </summary>
         public static LocalisableString SpectatePlayer => new TranslatableString(getKey(@"spectate_player"), @"Spectate");
+
+        /// <summary>
+        /// "Duel"
+        /// </summary>
+        public static LocalisableString DuelPlayer => new TranslatableString(getKey(@"duel_player"), @"Duel");
 
         /// <summary>
         /// "Are you sure you want to block {0}?"

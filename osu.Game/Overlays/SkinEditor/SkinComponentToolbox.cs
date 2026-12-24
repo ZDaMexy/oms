@@ -2,6 +2,7 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
+using System.Collections.Specialized;
 using System.Linq;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
@@ -52,12 +53,36 @@ namespace osu.Game.Overlays.SkinEditor
                 Direction = FillDirection.Vertical,
                 Spacing = new Vector2(EditorSidebar.PADDING)
             };
+        }
 
-            reloadComponents();
+        private volatile bool disposed;
+
+        protected override void LoadComplete()
+        {
+            base.LoadComplete();
+
+            // Observe the actual target. A two-way bound copy can deadlock against concurrent teardown.
+            target.Components.BindCollectionChanged(componentsChanged, true);
+        }
+
+        private void componentsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (!disposed)
+                Scheduler.AddOnce(reloadComponents);
+        }
+
+        protected override void Dispose(bool isDisposing)
+        {
+            disposed = true;
+            target.Components.CollectionChanged -= componentsChanged;
+            base.Dispose(isDisposing);
         }
 
         private void reloadComponents()
         {
+            if (disposed)
+                return;
+
             fill.Clear();
 
             var skinnableTypes = SerialisedDrawableInfo.GetAllAvailableDrawables(ruleset);
@@ -71,7 +96,11 @@ namespace osu.Game.Overlays.SkinEditor
             {
                 Drawable instance = (Drawable)Activator.CreateInstance(type)!;
 
-                if (!((ISerialisableDrawable)instance).IsEditable) return;
+                if (!target.CanPlace((ISerialisableDrawable)instance))
+                {
+                    instance.Dispose();
+                    return;
+                }
 
                 fill.Add(new ToolboxComponentButton(instance, target)
                 {

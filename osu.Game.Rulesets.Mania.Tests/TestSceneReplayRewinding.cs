@@ -10,11 +10,13 @@ using osu.Framework.Testing;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Replays;
 using osu.Game.Rulesets.Mania.Beatmaps;
+using osu.Game.Rulesets.Mania.Mods;
 using osu.Game.Rulesets.Mania.Objects;
 using osu.Game.Rulesets.Mania.Replays;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Rulesets.UI;
 using osu.Game.Scoring;
+using osu.Game.Scoring.Legacy;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Play.HUD;
 using osu.Game.Screens.Play.PlayerSettings;
@@ -25,7 +27,46 @@ namespace osu.Game.Rulesets.Mania.Tests
 {
     public partial class TestSceneReplayRewinding : RateAdjustedBeatmapTestScene
     {
+        protected override Ruleset CreateRuleset() => new ManiaRuleset();
+
         private ReplayPlayer currentPlayer = null!;
+
+        [TestCase(30000016, 960000)]
+        [TestCase(LegacyScoreEncoder.LATEST_VERSION, 1000000)]
+        public void TestClassicReplayUsesRecordedMultiplier(int version, long expectedTotal)
+        {
+            var beatmap = new ManiaBeatmap(new StageDefinition(4))
+            {
+                HitObjects = { new Note { StartTime = 1000, Column = 0 } },
+            };
+            var score = new Score
+            {
+                ScoreInfo = new ScoreInfo
+                {
+                    TotalScoreVersion = version,
+                    Mods = [new ManiaModClassic()],
+                },
+                Replay = new Replay
+                {
+                    Frames =
+                    {
+                        new ManiaReplayFrame(1000, ManiaAction.Key1),
+                        new ManiaReplayFrame(1050),
+                    }
+                },
+            };
+
+            AddStep("set beatmap", () => Beatmap.Value = CreateWorkingBeatmap(beatmap));
+            AddStep("set ruleset", () => Ruleset.Value = beatmap.BeatmapInfo.Ruleset);
+            AddStep("apply recorded mods", () => SelectedMods.Value = score.ScoreInfo.Mods);
+            AddStep("play replay", () => LoadScreen(currentPlayer = new ReplayPlayer(score)));
+            AddUntilStep("wait for replay to start", () => currentPlayer.IsCurrentScreen());
+            AddAssert("maximum uses recorded multiplier", () => currentPlayer.GameplayState.ScoreProcessor.MaximumTotalScore, () => Is.EqualTo(expectedTotal));
+            AddUntilStep("wait for note", () => currentPlayer.GameplayState.HasCompleted);
+            AddAssert("playback keeps original score", () => currentPlayer.Score.ScoreInfo.TotalScore, () => Is.EqualTo(expectedTotal));
+            AddAssert("scoring version unchanged", () => currentPlayer.Score.ScoreInfo.TotalScoreVersion, () => Is.EqualTo(version));
+            AddStep("exit player", () => currentPlayer.Exit());
+        }
 
         [Test]
         public void TestHoldingShiftDoublesReplayRateUntilRelease()
@@ -75,7 +116,7 @@ namespace osu.Game.Rulesets.Mania.Tests
             AddUntilStep("settings collapse", () => !settings().Expanded.Value);
             AddAssert("hidden slider has no focus", () => !speedSlider().Bar.HasFocus);
 
-            PlayerSettingsOverlay settings() => currentPlayer.ChildrenOfType<PlayerSettingsOverlay>().Single();
+            ReplaySettingsOverlay settings() => currentPlayer.ChildrenOfType<ReplaySettingsOverlay>().Single();
             PlayerSliderBar<double> speedSlider() => settings().ChildrenOfType<PlaybackSettings>().Single().ChildrenOfType<PlayerSliderBar<double>>().Single();
         }
 

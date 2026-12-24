@@ -55,6 +55,10 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             });
             AddUntilStep("all legacy hold parts are dimmed", () =>
                 legacyParts().All(part => part.Colour.TopLeft.SRGB == (Color4)Colour4.DarkGray));
+            AddAssert("both pieces follow the missed head", () => holdNotes.All(hold =>
+                hold.MissingStartTime.Value == hold.Head.Result.TimeAbsolute
+                && hold.Head.MissingStartTime.Value == hold.MissingStartTime.Value
+                && hold.Tail.MissingStartTime.Value == hold.MissingStartTime.Value));
 
             AddStep("reuse the same hold drawables for fresh notes", () =>
             {
@@ -67,6 +71,8 @@ namespace osu.Game.Rulesets.Mania.Tests.Skinning
             });
             AddUntilStep("all legacy hold parts on the new notes start white", () =>
                 legacyParts().Any() && legacyParts().All(part => part.Colour.TopLeft.SRGB == (Color4)Colour4.White));
+            AddAssert("new notes have no inherited miss", () => holdNotes.All(hold =>
+                hold.MissingStartTime.Value == null && hold.Head.MissingStartTime.Value == null && hold.Tail.MissingStartTime.Value == null));
         }
 
         private IEnumerable<Drawable> legacyParts() => holdNotes.SelectMany(hold =>

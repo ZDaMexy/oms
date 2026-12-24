@@ -4,10 +4,10 @@
 using System.Linq;
 using NUnit.Framework;
 using osu.Framework.Allocation;
-using osu.Framework.Graphics.Containers;
 using osu.Framework.Testing;
 using osu.Game.Configuration;
 using osu.Game.Rulesets.Edit;
+using osu.Game.Rulesets.Mania.Edit;
 using osu.Game.Rulesets.Mania.Objects;
 using osu.Game.Rulesets.Mania.UI;
 using osu.Game.Screens.Edit.Components.RadioButtons;
@@ -30,7 +30,7 @@ namespace osu.Game.Rulesets.Mania.Tests.Editor
             AddStep("Select note", () => InputManager.Key(Key.Number2));
             AddStep("Hover negative span", () =>
             {
-                InputManager.MoveMouseTo(this.ChildrenOfType<EditorRadioButton>().First(button => button.Button is HitObjectCompositionToolButton compositionTool && compositionTool.Tool.Name == "Note").ScreenSpaceDrawQuad.Centre);
+                InputManager.MoveMouseTo(this.ChildrenOfType<HitObjectCompositionToolButton>().First(compositionTool => compositionTool.Tool is NoteCompositionTool).ScreenSpaceDrawQuad.Centre);
             });
             AddStep("Click", () => InputManager.Click(MouseButton.Left));
             AddAssert("No notes placed", () => EditorBeatmap.HitObjects.All(x => x.StartTime >= 0));

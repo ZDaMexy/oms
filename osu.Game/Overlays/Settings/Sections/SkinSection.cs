@@ -657,7 +657,7 @@ namespace osu.Game.Overlays.Settings.Sections
             [BackgroundDependencyLoader]
             private void load()
             {
-                Text = CommonStrings.Rename;
+                Text = LocalisableString.Interpolate($@"{CommonStrings.Rename}...");
                 Action = this.ShowPopover;
             }
 

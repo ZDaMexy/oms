@@ -277,7 +277,7 @@ namespace osu.Game.Overlays.Settings.Sections
                 {
                     if (!current.Disabled)
                     {
-                        background.Flash();
+                        background.FlashOnCommit();
                         toggle();
                     }
                 };
