@@ -85,7 +85,7 @@ P1-F结合P1-G统一复核：
 - 已提前实现的Phase 2能力不代表Phase 1完成；1P/2P flip、dan、BSS/MSS等继续冻结。已授权的Omni Start/Floating/甩盘专项取[P1-A合同](../subline/P1-A/TECHNICAL_CONSTRAINTS.md#既有产品面硬约束未被-skin-v1-取代)，不据局部交互与读数签收完整原机FHS等价。
 - 2026-10-03 用户授权的 [P3-IR](../subline/P3-IR/DEVELOPMENT_PLAN.md) 独立按需服务已进入主动连接 / 公网试运行；2026-10-05 后续批准来源的官网谱面获取沿外部玩家网站专项推进。旧 osu! API、聊天与自动更新仍冻结。既有客户端公共下载沿 P1-A。
 - 多人联机当前隐藏并关闭，保留[多人房间与观战实现](../other/UPSTREAM.md#联机预留)。以后可以按需开放，服务来源和时间尚未决定。
-- 按[上游维护指南](../other/UPSTREAM.md)选择性接续上游。
+- 依照[上游维护指南](../other/UPSTREAM.md)从原始基线到目标版本复查保留功能、历史数据和 OMS 差异。
 
 ## 改动验收矩阵
 

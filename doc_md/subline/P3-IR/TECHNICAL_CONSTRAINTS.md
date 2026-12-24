@@ -39,10 +39,18 @@
 - BMS 采用 v7 最终数据，EX 由 perfect×2+great；最大 EX 同式读最大统计；EMPTY POOR 使用 ok；final_gauge 为 0..1；原生 clear_lamp 为整数。完整数据通过新 API 适配为对象，不假定旧 ForSubmission 字段足够。
 - BMS 的 IR `passed` 表示最终点灯成功，按 `clear_lamp >= 2` 投射；本地 `ScoreInfo.Passed` 可以只表示完成整曲，Normal 未达最终清条线仍为 true。适配不修改本地完成状态；整曲保存的 FAILED 点灯可以上传，中途退出 / 失败手动保存和历史回放不进入首版新局路径。
 - BMS keymode 从本局 BmsBeatmap.BmsInfo.KeymodeResolution 捕捉，9K BMS / PMS 明确区分。mania 从实际可玩谱 TotalColumns 捕捉，历史恢复要应用真实 score.Mods，不一概读 CircleSize。
-- mania 计分版本独立于 BMS ruleset data 版本；客户端必须读实际保存的 TotalScoreVersion。`30000016` 只表示计算版本，不能证明成绩真实性或新游玩来源。
+- 版本号不能证明成绩真实性或新游玩来源。交分取实际保存的 `TotalScoreVersion`，与 BMS 的 ruleset data 版本无关。
 - 分组不复用当前 display bucket / Mod.Ranked；GAS 的开始、下限、家族和自动降档条件参与分组，最后活动血条是结果，最佳分和最佳灯可来自不同局。辅助单组，全自动仅本人历史。
 - 已存在的判定、血条家族、固定血条、CN / HCN 和 GAS 规则 Mod 按正式 v1 边界接收，每轴最多一项、最多五轴，必须对应实际保存字段；ASCR / ANOT 保持默认空视觉设置，AT 仍独用。GAS 原设置保留，整数枚举和默认 / 有效下限按实际原生设置处理，不重写 body 或用规则 Mod 再造一份条件组。JD 原谱 header 与有效覆盖尚未独立表达，辅助视觉参数也未开放；明确拒绝并保全待交，不扩大玩法实现来绕过接收边界。
 - 首轮固定 client-reported、未经回放核验。输入校验、账号认证和幂等不构成反作弊证明。不支持的玩法明确失败并保全本地成绩与待交。
+
+## 分版计分
+
+12 月 24 日开发版新局写 `30000019`，保留 `30000016` 历史成绩与待交原文，不回填或混排。mania 个人最佳、最近更新、单谱榜、累计分、覆盖与本人名次按所选版本隔离。切换版本清条件和页码，直达旧链接优先使用已有真实组或条件，否则默认旧榜。旧服务缺版本不能代表新版。BMS 按原 EX、灯和游玩条件比较。共同口径见[成绩合同](../../../../oms-server/dev_bridge_md/doc_md/subline/oms-ir/constraints.md#成绩提交)和[玩家查询](../../../../oms-server/dev_bridge_md/doc_md/subline/oms-player-site/player-api.md#按计分版本查榜)。
+
+本地选歌榜默认按新局计分，mania 可在“本地”切回旧版。导入的 `30000017`、`30000018` 回放可在本地单独查阅，不是 OMSIR 的交分版本。选歌标记和新局以当前版本取最佳，回看按原局版本。旧链接默认旧榜的规则仅用于线上兼容。
+
+本轮不部署。现网仍只接受旧版本，新版提交可能被拒绝并暂停。不得改写版本或另造 UUID 重交。
 
 ## 来源查询与记录展示
 
