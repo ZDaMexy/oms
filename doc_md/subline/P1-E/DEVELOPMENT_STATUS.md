@@ -1,6 +1,6 @@
 # P1-E 开发进度：gameplay 与长条真实谱面验校
 
-> 2026-12-15 复核长条回放结果，真实谱与设备待验。
+> 2026-12-24 复核长条回放结果，真实谱与设备待验。
 > 全局状态见 [../../mainline/DEVELOPMENT_STATUS.md](../../mainline/DEVELOPMENT_STATUS.md)，当前执行顺序见 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)。
 
 ## 当前阶段
@@ -24,6 +24,8 @@
 | 实谱结果记录与人工汇总 | 未开始 | 依赖验校完成；本线记录、P1-G 汇总，影响全局门时摘要回主线 |
 
 ## 最近一次验证
+
+2026-12-24，[十二月开发版](../../mainline/CHANGELOG.md#2026-12-24-十二月稳定版接续)的 BMS Release 全量与同一构建单独执行中，13 项长条回放均通过，含 CN 提前松键倒带。本轮未复现超时，保留下一次复现的时钟对照。
 
 2026-12-15，[长条回放](../../../osu.Game.Rulesets.Bms.Tests/TestSceneBmsHoldReplayRewind.cs)在 BMS Release 全量中出现一次 CN 提前松键后倒带超时。第二次前进没有到达尾部，尚未执行结果对比。[同一构建定向复跑](../../mainline/CHANGELOG.md#2026-12-15-工作区存储与验收资料)和[隔离重编 Debug 的 13 项长条回放](../../mainline/CHANGELOG.md#2026-12-15-夜间清理与旧版恢复)均通过。原因仍待定位，下次复现先对照曲目、玩法和回放帧时钟。
 

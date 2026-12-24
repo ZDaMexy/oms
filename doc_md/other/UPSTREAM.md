@@ -4,8 +4,21 @@
 | --- | --- |
 | 上游原始基线 | [ppy/osu 2026.305.0-lazer](https://github.com/ppy/osu/releases/tag/2026.305.0-lazer)，`bb289363a2b8e6bf62be355f8570def018f0d7be` |
 | OMS 初始快照 | `0b97bbdd4348de47e1d597a65f0a7734ad184000`，单独起算的 Git 历史 |
-| 最近一次评估 | [2026-11-24 专项审查](UPSTREAM_AUDIT_20261124.md)以 3 月为原始基线。6 月发布到 11 月目标的界面续审见下节 |
-| 最近一次采用 | [2026-11-25 十一月底座接续](../mainline/CHANGELOG.md#2026-11-25-osulazer-十一月底座接续)、[2026-11-26 稳定版界面接续](../mainline/CHANGELOG.md#2026-11-26-稳定版界面接续) |
+| 最近一次评估 | [2026.1117.0-lazer](https://github.com/ppy/osu/releases/tag/2026.1117.0-lazer) 至 [2026.1223.1-lazer](https://github.com/ppy/osu/releases/tag/2026.1223.1-lazer)，终点 `fbbb469a0f91864804a1bd2b1f39a03b020a8add`，第一父链 115 条提交 |
+| 最近一次采用 | [2026-12-24 十二月稳定版接续](../mainline/CHANGELOG.md#2026-12-24-十二月稳定版接续)。下次增量复查从 `2026.1223.1-lazer` 起算，早期未采纳项仍查[三月到十一月审查](UPSTREAM_AUDIT_20261124.md)与下文 |
+
+## 十二月目标采用范围
+
+| 入口 | 本次采用与边界 |
+| --- | --- |
+| Windows | 采用目标项目文件锁定的 [框架](https://github.com/ppy/osu/commit/8fd32cf90b) 和 [资源](https://github.com/ppy/osu/commit/bf343356be)，均为 `2026.1222.0`。保留 OMS 的 Windows 库、Realm 版本、视频旁带、启动与发行方式。 |
+| 文件与谱库 | [导入并发](https://github.com/ppy/osu/pull/39224)按批次固定处理器顺序，异步等待期间注销只影响下一批。[本地元数据](https://github.com/ppy/osu/pull/39319)由游戏持有一份，查询和后台补全共用。维持离线禁取。[外链](https://github.com/ppy/osu/commit/8a665636a3)按解析后的目标检查，区分空站点和已配置的 OMSIR。 |
+| 菜单、设置与选歌 | [快速切回原背景](https://github.com/ppy/osu/pull/39270)同时取消延迟任务和待交接资源。接入设置分组、按键搜索、下拉框和提示布局。切到成绩时[分离底栏 Mod](https://github.com/ppy/osu/pull/39325)，[转换后对象计数](https://github.com/ppy/osu/pull/39339)使用同一轮选谱、玩法与 Mod，保留 BMS 等级和文件错误处理。 |
+| 加载和缩放 | [底栏切换](https://github.com/ppy/osu/pull/39125)、[加载页](https://github.com/ppy/osu/pull/39309)、[缩放更正](https://github.com/ppy/osu/pull/39388)及[宽屏修正](https://github.com/ppy/osu/pull/39389)沿用 OMS 单侧按钮和返回权限。已有的屏幕及内容校验覆盖 [加载竞态](https://github.com/ppy/osu/pull/39351)，补回归。未引入移动端比例策略和右侧按钮的 Select 快捷键。 |
+| 游玩、回放与编辑器 | [重试和退出](https://github.com/ppy/osu/pull/39279)同步衰减玩法键音。[旧式进度环](https://github.com/ppy/osu/pull/39272)服从回放交互权限，[进度条提示](https://github.com/ppy/osu/pull/39321)跟随拖动。[mania 长条工具](https://github.com/ppy/osu/pull/39276)在合法位置产生零时长时落单键，保留现有编辑快捷键。 |
+| 皮肤 | 新增[流动按键显示](https://github.com/ppy/osu/pull/38760)和[组件设置本地化](https://github.com/ppy/osu/pull/38194)，保留既有图层编号与默认布局。[作者缺省处理](https://github.com/ppy/osu/pull/39278)限新导入，历史署名不批量改写。外部编辑仍由 OMS 版本发布和只读约束管理，未照搬 [直接替换当前皮肤](https://github.com/ppy/osu/pull/39217)。 |
+
+[上游新结算](https://github.com/ppy/osu/pull/39369)已接入部分单人流程，[目标配置](https://github.com/ppy/osu/blob/fbbb469a0f91864804a1bd2b1f39a03b020a8add/osu.Game/Configuration/OsuConfigManager.cs)的 `UseResultsV2` 仍默认关闭。OMS 继续使用 `SoloResultsScreen`，保留 BMS 详情、作者布局、历史成绩和回放。待新版稳定后按这些入口再评估。官方在线偏移、排名、组队和节庆开关，以及移除玩法专属提交均未接入。此次未改计分、历史转换和旧回放身份。
 
 ## 十一月目标采用范围
 
@@ -26,7 +39,7 @@
 | --- | --- |
 | 主菜单、设置和按键 | 主菜单仍是稳定入口。接入设置侧栏 [#38640](https://github.com/ppy/osu/pull/38640)，BMS、mania 各自独立。按键页接入 [#38166](https://github.com/ppy/osu/pull/38166)、[#38316](https://github.com/ppy/osu/pull/38316) 和 [#38296](https://github.com/ppy/osu/pull/38296)，按现有玩法变体保留手台及游戏键绑定。接入连续视差 [#38443](https://github.com/ppy/osu/pull/38443)，从旧开关迁移。仍需单独处理 [#38608](https://github.com/ppy/osu/pull/38608) 对模式专用编辑键的存储变体，避免既有 BMS 和 mania 键位互相覆盖。 |
 | 选歌、暂停和回放 | 接入背景预览区域 [#38105](https://github.com/ppy/osu/pull/38105)、动态底部栏 [#39026](https://github.com/ppy/osu/pull/39026)，保留 OMS 选歌快捷键、Mod 面板和谱库筛选。暂停、失败和对话按钮接入 [#38357](https://github.com/ppy/osu/pull/38357)、[#38429](https://github.com/ppy/osu/pull/38429)；回放焦点和临时加速已在 11 月 25 日接入。 |
-| 结算与皮肤 | 稳定 `SoloResultsScreen` 采用详情卡片 [#38643](https://github.com/ppy/osu/pull/38643) 与时间误差图 [#39073](https://github.com/ppy/osu/pull/39073)。BMS 详情和皮肤结算页仍各自拥有布局和数据来源。Argon 和 Legacy 的全屏新结算属于 [#24996](https://github.com/ppy/osu/issues/24996)，目标 tag 的 `SoloResultsScreenV2` 仅由测试场景实例化。等正常入口启用后复核回放、历史成绩和作者布局，再决定新结算及其右侧底部栏。传统皮肤继承的 [#39175](https://github.com/ppy/osu/pull/39175) 改动跨 `skin.ini` 和合成默认值，需独立验证 OMS 默认、作者皮肤和外置只读目录。 |
+| 结算与皮肤 | 稳定 `SoloResultsScreen` 采用详情卡片 [#38643](https://github.com/ppy/osu/pull/38643) 与时间误差图 [#39073](https://github.com/ppy/osu/pull/39073)。BMS 详情和皮肤结算页仍各自拥有布局和数据来源。Argon 和 Legacy 的全屏新结算属于 [#24996](https://github.com/ppy/osu/issues/24996)，十一月 tag 的 `SoloResultsScreenV2` 仅由测试场景实例化。后续入口与采用决定见[十二月复核](#十二月目标采用范围)。传统皮肤继承的 [#39175](https://github.com/ppy/osu/pull/39175) 改动跨 `skin.ini` 和合成默认值，需独立验证 OMS 默认、作者皮肤和外置只读目录。 |
 | 编辑器与皮肤编辑器 | 接入时间线效果点、校验长文字换行、时间线选择排序、皮肤组件翻转位置和 Sprite 透明度。保持老皮肤的 `BoxAlpha` 序列化名称，并保留仅改动设置项时的默认外观。 |
 
 ## 同步与验收
@@ -49,18 +62,21 @@
 
 ## 复查命令
 
-在 OMS 客户端目录执行。示例使用最近一次已核对的正式 tag，下一次从发布页确认并替换目标。
+在 OMS 客户端目录执行。示例复核最近一次升级。下次将 `$previous` 更新为本次终点，并用发布页确认的稳定 tag 替换 fetch 和 `$upstream` 中的版本。
 
 ```powershell
-git fetch --no-tags upstream refs/tags/2026.1117.0-lazer:refs/remotes/upstream/lazer-2026.1117.0
+git fetch --no-tags upstream refs/tags/2026.1223.1-lazer:refs/remotes/upstream/lazer-2026.1223.1
 $original = 'bb289363a2b8e6bf62be355f8570def018f0d7be'
-$upstream = 'refs/remotes/upstream/lazer-2026.1117.0'
+$previous = '078f5a226368e62fd2974f8eb167303b41d71cab'
+$upstream = 'refs/remotes/upstream/lazer-2026.1223.1'
 git rev-parse HEAD origin/master $upstream
 git merge-base --is-ancestor $original $upstream
+git merge-base --is-ancestor $previous $upstream
+git diff --stat $previous $upstream
 git diff --name-status 0b97bbdd HEAD -- osu.Game osu.Game.Rulesets.Mania
 git diff --name-status $original HEAD
 git diff --name-status $original $upstream
-git log --first-parent --format='%H %s' "${original}..${upstream}"
+git log --first-parent --format='%H %s' "${previous}..${upstream}"
 git merge-tree --write-tree --name-only --messages --merge-base=$original HEAD $upstream
 ```
 

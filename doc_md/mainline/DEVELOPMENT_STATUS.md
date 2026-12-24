@@ -1,6 +1,6 @@
 # OMS 当前开发状态
 
-> 2026-12-15 核对开发客户端、输入测量、视频库及回归结果。发行和真人验收沿各自的证据日期。
+> 2026-12-24 核对开发客户端的上游接续、运行库和隔离启动。发行和真人验收沿各自的证据日期。
 > 本页只保留全局状态与风险。执行顺序见[当前计划](DEVELOPMENT_PLAN.md)，专项事实从[子线路由](../subline/README.md)进入，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 当前阶段
@@ -29,7 +29,7 @@ VS Code 非调试启动曾进入 Autoplay。完整谱库、旧待交与 IR 账�
 
 重跑旧展开包或取景宿主时，按[构建去重](CHANGELOG.md#2026-11-08工作区重复构建与候选资产清理)、[D 盘资料精简](CHANGELOG.md#2026-11-16d盘生成资料再精简)和[旧宿主回执](CHANGELOG.md#2026-11-22客户端存储清理与文档记忆复核)恢复同字节依赖，缺失的 `obj` 由对应工程重建。外置烘焙清单引用的来源沿原路径。
 
-VS Code 的 Debug 从 `osu.Desktop/bin/Debug/net10.0` 启动，`data/storage.ini` 指向的 `net8.0/data` 仍在使用。Windows 上不指定运行时标识时，[构建步骤](../../Directory.Build.targets)只复制 Windows 原生依赖。BMS 和 mania 的旧 Debug 测试输出已清理，按[对应工程](../../AGENTS.md#常用工程与命令)重新编译。
+VS Code 的 Debug 从 `osu.Desktop/bin/Debug/net10.0` 启动，`data/storage.ini` 指向的 `net8.0/data` 仍在使用。Windows 上不指定运行时标识时，[构建步骤](../../Directory.Build.targets)只复制 Windows 原生依赖。
 
 旧版隔离验收先按[12 月 15 日的恢复步骤](CHANGELOG.md#如何复跑旧版)核对路径和摘要。12 月 12 日的[展开目录与旧宿主](CHANGELOG.md#2026-12-12-本机清理与文档复核)、[工具和运行库副本](CHANGELOG.md#2026-12-12-追加清理与隔离重建)各有清单。
 
@@ -40,7 +40,7 @@ VS Code 的 Debug 从 `osu.Desktop/bin/Debug/net10.0` 启动，`data/storage.ini
 | 1 | BGA 作者窗口、共享播放会话与完整手册已具软件和桌面证据；oms iidx style 新画面取专项记录。真实素材、窗口/DPI、设备与长时体验待验 | [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md)、[P1-L](../subline/P1-L/DEVELOPMENT_STATUS.md) |
 | 2 | 缺少的必要部件已由内置包补齐；旧OmsSkin只保留历史/人工对照，物理删除仍待实机门 | [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md) |
 | 3 | 输入时间、轴模式与校准软件已接通；真实窗口、跨设备手感与实体HID待签收 | [P1-B](../subline/P1-B/DEVELOPMENT_STATUS.md)、[P1-D](../subline/P1-D/DEVELOPMENT_STATUS.md) |
-| 4 | [长条回放](../subline/P1-E/DEVELOPMENT_STATUS.md#最近一次验证)超时待查。真实谱面、音频、BGA、多窗与大库仍待验 | [性能验证](../other/GAMEPLAY_PERFORMANCE_20260930.md) |
+| 4 | [长条回放](../subline/P1-E/DEVELOPMENT_STATUS.md#最近一次验证)曾超时，原因待查。真实谱面、音频、BGA、多窗与大库仍待验 | [性能验证](../other/GAMEPLAY_PERFORMANCE_20260930.md) |
 | 5 | V-001～V-005及当前完整候选人工签收，承接公共下载与离线启动组合；2026-07-14恢复和旧 ZIP 验收不能代替新增能力的最终包验证 | [集中清单](../other/SKIN_V1_VISUAL_ACCEPTANCE_CHECKLIST.md)、[P1-F](../subline/P1-F/DEVELOPMENT_STATUS.md)、[P1-G](../subline/P1-G/DEVELOPMENT_STATUS.md) |
 
 谱库恢复、稀疏谱面键型确认、无改动扫描和便携日志导出见 [P1-H](../subline/P1-H/DEVELOPMENT_STATUS.md)。待核真实大库响应、现场资源不足原因和 Explorer 选中文件。长伴奏暂停、转谱长条发声与单轨上限筛选见 [P1-I](../subline/P1-I/DEVELOPMENT_STATUS.md) 和 [P1-J](../subline/P1-J/DEVELOPMENT_STATUS.md)。覆盖安装须保持原便携模式。
@@ -51,15 +51,17 @@ VS Code 的 Debug 从 `osu.Desktop/bin/Debug/net10.0` 启动，`data/storage.ini
 
 ## 最近一次验证
 
+12 月 24 日开发版已接续 [2026.1223.1-lazer](../other/UPSTREAM.md#十二月目标采用范围)，框架与资源均为 `2026.1222.0`。Windows 开发版构建、便携与自定义位置的隔离启动、编辑和回放对照见[升级记录](CHANGELOG.md#2026-12-24-十二月稳定版接续)。最终 BMS 全量 3,434 项通过、19 项跳过，mania 全量 1,042 项通过、2 项跳过，Core 定向 1,196 项通过。这批变化尚未进入发行包。
+
 12 月 15 日 Windows 开发版修正了[输入测量](../subline/P1-B/CHANGELOG.md#2026-12-15-输入稳态测量)、[视频库加载](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)和[曲库重开后的难度表写回](../subline/P1-H/CHANGELOG.md#重开曲库与文件占用)。12 月 11 日的发行候选仍含旧视频库。
 
 开发版还修复了[进歌时打开通知](../subline/P1-A/CHANGELOG.md#2026-12-15-进歌时打开通知)卡住、[移走原谱后进歌与恢复](../subline/P1-H/CHANGELOG.md#已登记的谱面变动后进歌与恢复)、[查看旧成绩与回放](../subline/P1-H/CHANGELOG.md#原谱缺失时打开成绩和回放)、[同编号换谱后的音符分布](../subline/P1-I/CHANGELOG.md#2026-12-15-同编号谱面替换后的音符分布)与[转谱覆盖原谱计数](../subline/P1-K/CHANGELOG.md#2026-12-15-原谱转谱与重复读谱)。
 
-Windows 开发版 Release 和 Debug 构建均为 0 警告、0 错误。12 月 15 日最后一轮 BMS 全量测试中 **CN 提前松键后倒带超时**，3,433 项通过、19 项跳过、1 项失败。同一构建两次定向复跑都通过，原因仍待查。复现位置、时钟对照和原始记录见[当天回归记录](CHANGELOG.md#2026-12-15-工作区存储与验收资料)。
+[12 月 15 日 BMS 全量](CHANGELOG.md#2026-12-15-工作区存储与验收资料)曾出现 CN 提前松键后倒带超时。当日定向复跑通过。12 月 24 日整套与单独执行的 13 项长条回放都通过，原因仍待查。
 
-同日 mania 全量 1,040 项通过、2 项跳过，核心定向 817 项通过。后续[皮肤改名验证](../subline/P1-A/CHANGELOG.md#oms-iidx-style)覆盖升级、选择和导出，未重跑上述倒带用例。DirectInput 模拟轴轮询 6,000 次，按下和释放各 6,000 次，测得 0 字节。
+12 月 15 日 DirectInput 模拟轴轮询 6,000 次，按下和释放各 6,000 次，测得 0 字节。[皮肤改名验证](../subline/P1-A/CHANGELOG.md#oms-iidx-style)覆盖升级、选择和导出。
 
-两套全量测试的 21 项跳过中，4 项已从[独立桌面入口](../subline/P1-A/CHANGELOG.md#2026-12-15-取景工具与临时存储)另验。15 项要求核准的真实资料备份，其中 6 项还要 C6 候选。另 2 项需要指定的 Omni 包和几何参照或 Xecus 谱面。
+12 月 15 日两套全量测试的 21 项跳过中，4 项已从[独立桌面入口](../subline/P1-A/CHANGELOG.md#2026-12-15-取景工具与临时存储)另验。15 项要求核准的真实资料备份，其中 6 项还要 C6 候选。另 2 项需要指定的 Omni 包和几何参照或 Xecus 谱面。
 
 [12 月 12 日](CHANGELOG.md#2026-12-12-客户端操作与开销)已核玩法切换、难度表重试和[本人查榜](../../../oms-server/oms_client_bridge_md/doc_md/other/oms-history-board-snapshot-20261212.md)。[双盘回放](../subline/P1-A/CHANGELOG.md#iidx-转盘的游玩与回放)已有软件对照，实体手台、反转惯性和延迟待现场核实。
 

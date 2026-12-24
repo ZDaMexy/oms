@@ -1,11 +1,11 @@
 # OMS 当前开发规划
 
-> 2026-12-15 核对视频库重编、下次发行复验和现场验收范围。
+> 2026-12-24 更新开发版的上游目标与下次发行复验范围。
 > 本页维护全局顺序、跨线依赖和改动验收；当前事实见[STATUS](DEVELOPMENT_STATUS.md)，专项动作从[子线路由](../subline/README.md)进入，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 当前目标
 
-当前界面、五个选歌模式与双内置皮肤已进入[当前 Windows 候选](../subline/P1-F/CHANGELOG.md#iidx-转盘-windows-候选)。现场启动、非便携旧库、实体输入与正式发行沿 [P1-F](../subline/P1-F/DEVELOPMENT_PLAN.md#当前剩余验收) 接续。十一月框架、资源和界面来源见[底座接续](CHANGELOG.md#2026-11-25-osulazer-十一月底座接续)与[界面接续](CHANGELOG.md#2026-11-26-稳定版界面接续)。
+当前界面、五个选歌模式与双内置皮肤已进入[当前 Windows 候选](../subline/P1-F/CHANGELOG.md#iidx-转盘-windows-候选)。现场启动、非便携旧库、实体输入与正式发行沿 [P1-F](../subline/P1-F/DEVELOPMENT_PLAN.md#当前剩余验收) 接续。开发版已接续[十二月稳定版](../other/UPSTREAM.md#十二月目标采用范围)。下次出包须用新依赖复验实体输入、重试键音、旧库回放、两种数据根和覆盖更新，保留 12 月 11 日候选的原验收范围。
 
 12 月 15 日[重编视频四库](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)修复偶发加载中止。当前 Windows 候选仍用旧四库和改名前的皮肤。下次按 [P1-F](../subline/P1-F/DEVELOPMENT_PLAN.md#当前剩余验收)复核四库、实际播放，以及内置皮肤 `oms iidx style` 和 SimpleTou 的显示与安装。
 
