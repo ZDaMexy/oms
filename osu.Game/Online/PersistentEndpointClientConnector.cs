@@ -22,7 +22,9 @@ namespace osu.Game.Online
         /// <summary>
         /// The current connection opened by this connector.
         /// </summary>
-        public PersistentEndpointClient? CurrentConnection { get; private set; }
+        public PersistentEndpointClient? CurrentConnection => currentConnection;
+
+        private PersistentEndpointClient? currentConnection;
 
         protected readonly IAPIProvider API;
 
@@ -56,30 +58,33 @@ namespace osu.Game.Online
             if (started)
                 return;
 
-            apiState.BindValueChanged(_ => Task.Run(connectIfPossible), true);
+            apiState.BindValueChanged(change => updateConnection(change.NewValue, forceReconnect: false), true);
             started = true;
         }
 
         public Task Reconnect()
         {
             Logger.Log($"{ClientName} reconnecting...", LoggingTarget.Network);
-            return Task.Run(connectIfPossible);
+            // A server shutdown requires a fresh transport even if the old hub still reports connected.
+            return updateConnection(apiState.Value, forceReconnect: true);
         }
 
-        private async Task connectIfPossible()
+        private Task updateConnection(APIState state, bool forceReconnect)
         {
-            switch (apiState.Value)
+            switch (state)
             {
-                case APIState.Failing:
                 case APIState.Offline:
-                    await disconnect(true).ConfigureAwait(true);
-                    break;
+                    // Observe logout before a subsequent sign-in can reuse the previous session.
+                    return disconnect(true);
 
                 case APIState.Online:
                 case APIState.RequiresSecondFactorAuth:
-                    await connect().ConfigureAwait(true);
+                    if (forceReconnect || !isConnected.Value)
+                        return Task.Run(connect);
                     break;
             }
+
+            return Task.CompletedTask;
         }
 
         private async Task connect()
@@ -110,12 +115,12 @@ namespace osu.Game.Online
                     try
                     {
                         // importantly, rebuild the connection each attempt to get an updated access token.
-                        CurrentConnection = await BuildConnectionAsync(cancellationToken).ConfigureAwait(false);
-                        CurrentConnection.Closed += ex => onConnectionClosed(ex, cancellationToken);
+                        currentConnection = await BuildConnectionAsync(cancellationToken).ConfigureAwait(false);
+                        currentConnection.Closed += ex => onConnectionClosed(ex, cancellationToken);
 
                         cancellationToken.ThrowIfCancellationRequested();
 
-                        await CurrentConnection.ConnectAsync(cancellationToken).ConfigureAwait(false);
+                        await currentConnection.ConnectAsync(cancellationToken).ConfigureAwait(false);
 
                         Logger.Log($"{ClientName} connected!", LoggingTarget.Network);
                         isConnected.Value = true;
@@ -162,7 +167,9 @@ namespace osu.Game.Online
 
         private async Task onConnectionClosed(Exception? ex, CancellationToken cancellationToken)
         {
-            bool hasBeenCancelled = cancellationToken.IsCancellationRequested;
+            // A late close from a replaced transport must not disconnect its successor.
+            if (cancellationToken.IsCancellationRequested)
+                return;
 
             await disconnect(true).ConfigureAwait(false);
 
@@ -171,9 +178,7 @@ namespace osu.Game.Online
             else
                 Logger.Log($"{ClientName} disconnected", LoggingTarget.Network);
 
-            // make sure a disconnect wasn't triggered (and this is still the active connection).
-            if (!hasBeenCancelled)
-                await Task.Run(connect, default).ConfigureAwait(false);
+            await updateConnection(apiState.Value, forceReconnect: false).ConfigureAwait(false);
         }
 
         protected Task Disconnect() => disconnect(true);
@@ -190,14 +195,14 @@ namespace osu.Game.Online
 
             try
             {
-                if (CurrentConnection != null)
-                    await CurrentConnection.DisposeAsync().ConfigureAwait(false);
+                var connectionToDispose = Interlocked.Exchange(ref currentConnection, null);
+                isConnected.Value = false;
+
+                if (connectionToDispose != null)
+                    await connectionToDispose.DisposeAsync().ConfigureAwait(false);
             }
             finally
             {
-                isConnected.Value = false;
-                CurrentConnection = null;
-
                 if (takeLock)
                     connectionLock.Release();
             }
