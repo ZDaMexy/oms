@@ -59,6 +59,8 @@ namespace osu.Game.Screens.RankingV2
 
         public bool IsLocalPlay { get; init; }
 
+        internal IScoreInfo Score => score.Value;
+
         [Cached(typeof(OverlayColourProvider))]
         private readonly OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Blue);
 

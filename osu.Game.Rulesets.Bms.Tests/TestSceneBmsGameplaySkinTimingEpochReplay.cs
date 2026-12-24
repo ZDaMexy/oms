@@ -18,7 +18,7 @@ using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Rulesets.UI;
 using osu.Game.Screens.Play;
-using osu.Game.Screens.Ranking;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Skinning.Gameplay;
 using osu.Game.Storyboards;
 using osu.Game.Tests.Visual;
@@ -147,7 +147,7 @@ namespace osu.Game.Rulesets.Bms.Tests
                 Assert.That(observer.TimesAreMonotonic, Is.True);
                 Assert.That(events.AuthoritativeGameplayTime, Is.EqualTo(clock.CurrentTime).Within(0.1));
             });
-            AddUntilStep("the completed replay reaches the normal results screen", () => Game.ScreenStack.CurrentScreen is ResultsScreen);
+            AddUntilStep("the completed replay reaches the normal results screen", () => Game.ScreenStack.CurrentScreen is SoloResultsScreenV2);
         }
 
         private static IBeatmap createChart(Ruleset ruleset, bool mania)

@@ -17,7 +17,7 @@ using osu.Game.Rulesets.Bms.Objects;
 using osu.Game.Rulesets.Bms.Skinning;
 using osu.Game.Rulesets.Bms.UI;
 using osu.Game.Rulesets.Scoring;
-using osu.Game.Screens.Ranking;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Skinning.Gameplay;
 
 namespace osu.Game.Rulesets.Bms.Tests.Skinning
@@ -541,15 +541,15 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
                     hits = score.HitEvents.Select(hit => new { hit.HitObject.StartTime, hit.TimeOffset, result = hit.Result.ToString() }).ToArray(),
                 }));
             });
-            AddUntilStep("the same normal Player naturally reaches results", () => Game.ScreenStack.CurrentScreen is ResultsScreen { IsLoaded: true });
+            AddUntilStep("the same normal Player naturally reaches results", () => Game.ScreenStack.CurrentScreen is SoloResultsScreenV2 { IsLoaded: true });
             AddStep("capture the real results screen", () =>
             {
-                var results = (ResultsScreen)Game.ScreenStack.CurrentScreen!;
+                var results = (SoloResultsScreenV2)Game.ScreenStack.CurrentScreen!;
                 File.WriteAllText(Path.Combine(outputDirectory, "judgement-timing-results.json"), JsonSerializer.Serialize(new
                 {
                     screen = results.GetType().Name,
                     nativeEx = score.TotalScore.Value,
-                    savedEx = results.Score?.TotalScore,
+                    savedEx = results.Score.TotalScore,
                     hostActivitySimulated = true,
                     inputs = judgementTimingInputs,
                     softwareClockControls = judgementTimingClockControls,
@@ -560,7 +560,7 @@ namespace osu.Game.Rulesets.Bms.Tests.Skinning
             AddStep("verify the actual results after preserving the native screenshot", () =>
             {
                 capture!.GetAwaiter().GetResult();
-                Assert.That(((ResultsScreen)Game.ScreenStack.CurrentScreen!).Score?.TotalScore, Is.GreaterThan(0));
+                Assert.That(((SoloResultsScreenV2)Game.ScreenStack.CurrentScreen!).Score.TotalScore, Is.GreaterThan(0));
             });
         }
 

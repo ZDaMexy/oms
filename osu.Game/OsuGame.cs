@@ -82,7 +82,6 @@ using osu.Game.Screens.OnlinePlay.Matchmaking.Queue;
 using osu.Game.Screens.OnlinePlay.Multiplayer;
 using osu.Game.Screens.OnlinePlay.Playlists;
 using osu.Game.Screens.Play;
-using osu.Game.Screens.Ranking;
 using osu.Game.Screens.RankingV2;
 using osu.Game.Screens.Select;
 using osu.Game.Seasonal;
@@ -1675,10 +1674,7 @@ namespace osu.Game
                         break;
 
                     case ScorePresentType.Results:
-                        if (LocalConfig.Get<bool>(OsuSetting.UseResultsV2))
-                            screen.Push(new SoloResultsScreenV2(localScore));
-                        else
-                            screen.Push(new SoloResultsScreen(localScore));
+                        screen.Push(new SoloResultsScreenV2(localScore));
                         break;
                 }
             }, validScreens: validScreens);

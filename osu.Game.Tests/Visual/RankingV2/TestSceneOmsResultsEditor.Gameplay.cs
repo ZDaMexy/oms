@@ -4,14 +4,10 @@ using System.Linq;
 using NUnit.Framework;
 using osu.Framework.Extensions;
 using osu.Framework.Testing;
-using osu.Game.Configuration;
-using osu.Game.Graphics.UserInterface;
-using osu.Game.Online;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Mania.Mods;
 using osu.Game.Scoring;
 using osu.Game.Screens.Play;
-using osu.Game.Screens.Ranking;
 using osu.Game.Screens.RankingV2;
 using osu.Game.Screens.RankingV2.Argon;
 using osu.Game.Screens.Select;
@@ -22,16 +18,14 @@ namespace osu.Game.Tests.Visual.RankingV2
 {
     public partial class TestSceneOmsResultsEditor
     {
-        [TestCase(false)]
-        [TestCase(true)]
-        public void TestSoloAndStoredReplayFinishOnSelectedResults(bool useV2)
+        [Test]
+        public void TestSoloAndStoredReplayFinishOnEditableResults()
         {
             ScoreInfo saved = null!;
 
             AddStep("start an offline mania play", () =>
             {
                 Assert.That(Game.OnlineFeaturesEnabled, Is.False);
-                Game.LocalConfig.SetValue(OsuSetting.UseResultsV2, useV2);
                 var set = BeatmapImportHelper.LoadQuickOszIntoOsu(Game).GetResultSafely();
                 var chart = set.Beatmaps.Single(b => b.DifficultyName == "Normal");
                 Game.PlayModes.Select(OmsPlayMode.Mania);
@@ -57,7 +51,7 @@ namespace osu.Game.Tests.Visual.RankingV2
             // The virtual quick fixture's final object is at 9857 ms. Let the processor
             // judge every note and schedule results through the normal completion path.
             AddStep("advance to the end of the chart", () => runningClock<SoloPlayer>()!.Seek(10300));
-            AddUntilStep("local play finished on selected layout", () => displayedScore(local: true) != null);
+            AddUntilStep("local play finished on editable results", () => displayedScore(local: true) != null);
             AddStep("score and replay committed together", () =>
             {
                 var displayed = displayedScore(local: true)!;
@@ -68,16 +62,8 @@ namespace osu.Game.Tests.Visual.RankingV2
                 Assert.That(saved.TotalScore, Is.EqualTo(displayed.TotalScore));
                 Assert.That(Game.ScoreManager.GetScore(saved)?.Replay.Frames, Is.Not.Empty);
             });
-            AddUntilStep("watch action resolves to a local file", () => Game.ScreenStack.CurrentScreen is SoloResultsScreenV2 modern
-                ? modern.CanWatchReplay.Value
-                : localReplayButton() != null);
-            AddStep("watch the saved replay", () =>
-            {
-                if (Game.ScreenStack.CurrentScreen is SoloResultsScreenV2 modern)
-                    modern.WatchReplay();
-                else
-                    localReplayButton()!.TriggerClick();
-            });
+            AddUntilStep("watch action resolves to a local file", () => Game.ScreenStack.CurrentScreen is SoloResultsScreenV2 results && results.CanWatchReplay.Value);
+            AddStep("watch the saved replay", () => ((SoloResultsScreenV2)Game.ScreenStack.CurrentScreen).WatchReplay());
             AddUntilStep("stored replay is running", () =>
             {
                 DismissAnyNotifications();
@@ -89,7 +75,7 @@ namespace osu.Game.Tests.Visual.RankingV2
                 Assert.That(player.Score.ScoreInfo.ID, Is.EqualTo(saved.ID));
                 player.Seek(10300);
             });
-            AddUntilStep("replay finished on selected layout", () => displayedScore(local: false)?.ID == saved.ID);
+            AddUntilStep("replay finished on editable results", () => displayedScore(local: false)?.ID == saved.ID);
             AddStep("replay did not create another score", () =>
             {
                 Assert.That(displayedScore(local: false)!.TotalScoreVersion, Is.EqualTo(saved.TotalScoreVersion));
@@ -101,16 +87,11 @@ namespace osu.Game.Tests.Visual.RankingV2
                     ? player.ChildrenOfType<GameplayClockContainer>().SingleOrDefault(c => c.IsRunning)
                     : null;
 
-            DownloadButton? localReplayButton() =>
-                Game.ChildrenOfType<ReplayDownloadButton>().Where(b => b.Score.Value?.ID == saved.ID && b.IsPresent)
-                    .SelectMany(b => b.ChildrenOfType<DownloadButton>()).FirstOrDefault(b => b.State.Value == DownloadState.LocallyAvailable);
-
             ScoreInfo? displayedScore(bool local) => Game.ScreenStack.CurrentScreen switch
             {
-                SoloResultsScreen original when !useV2 && original.IsLocalPlay == local && original.AllowRetry == local => original.Score,
-                SoloResultsScreenV2 modern when useV2 && modern.IsLocalPlay == local && modern.CanRetry == local
+                SoloResultsScreenV2 results when results.IsLocalPlay == local && results.CanRetry == local
                     && layer?.ComponentsLoaded == true && layer.Components.OfType<ArgonTotalScorePanel>().Any()
-                    => modern.ChildrenOfType<ResultsReplayHandler>().SingleOrDefault()?.Score.Value as ScoreInfo,
+                    => results.Score as ScoreInfo,
                 _ => null,
             };
         }

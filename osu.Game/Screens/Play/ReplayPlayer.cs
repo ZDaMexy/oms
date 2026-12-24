@@ -21,7 +21,6 @@ using osu.Game.Scoring.Legacy;
 using osu.Game.Screens.Play.HUD;
 using osu.Game.Screens.Play.Leaderboards;
 using osu.Game.Screens.Play.PlayerSettings;
-using osu.Game.Screens.Ranking;
 using osu.Game.Screens.Ranking.Expanded;
 using osu.Game.Screens.RankingV2;
 using osu.Game.Skinning;
@@ -143,10 +142,7 @@ namespace osu.Game.Screens.Play
                             return;
 
                         ValidForResume = false;
-                        if (config.Get<bool>(OsuSetting.UseResultsV2))
-                            this.Push(new SoloResultsScreenV2(Score.ScoreInfo));
-                        else
-                            this.Push(new SoloResultsScreen(Score.ScoreInfo));
+                        this.Push(new SoloResultsScreenV2(Score.ScoreInfo));
                     }
                 }
             });
@@ -179,24 +175,16 @@ namespace osu.Game.Screens.Play
 
         protected override IOsuScreen CreateResults(ScoreInfo score)
         {
-            if (UseResultsV2.Value)
+            var results = new SoloResultsScreenV2(score)
             {
-                var results = new SoloResultsScreenV2(score)
-                {
-                    AllowWatchingReplay = !isAutoplayPlayback,
-                    CanRetry = isAutoplayPlayback,
-                };
-                if (!score.User.IsBot)
-                    results.StartAnimating();
-                return results;
-            }
-
-            return new SoloResultsScreen(score)
-            {
-                // Only show the relevant button otherwise things look silly.
                 AllowWatchingReplay = !isAutoplayPlayback,
-                AllowRetry = isAutoplayPlayback,
+                CanRetry = isAutoplayPlayback,
             };
+
+            if (!score.User.IsBot)
+                results.StartAnimating();
+
+            return results;
         }
 
         public bool OnPressed(KeyBindingPressEvent<GlobalAction> e)

@@ -26,7 +26,7 @@
 | 游玩、回放与编辑器 | [重试和退出](https://github.com/ppy/osu/pull/39279)同步衰减玩法键音。[旧式进度环](https://github.com/ppy/osu/pull/39272)服从回放交互权限，[进度条提示](https://github.com/ppy/osu/pull/39321)跟随拖动。[mania 长条工具](https://github.com/ppy/osu/pull/39276)在合法位置产生零时长时落单键。资源页可预览当前难度的视频。 |
 | 皮肤 | 新增[流动按键显示](https://github.com/ppy/osu/pull/38760)和[组件设置本地化](https://github.com/ppy/osu/pull/38194)，保留既有图层编号与默认布局。[作者缺省处理](https://github.com/ppy/osu/pull/39278)限新导入，历史署名不批量改写。外部编辑仍由 OMS 版本发布和只读约束管理，未照搬 [直接替换当前皮肤](https://github.com/ppy/osu/pull/39217)。 |
 
-[上游新结算](https://github.com/ppy/osu/pull/39369)已接到单人完曲、回放、选歌成绩、历史成绩和皮肤编辑器。[目标配置](https://github.com/ppy/osu/blob/fbbb469a0f91864804a1bd2b1f39a03b020a8add/osu.Game/Configuration/OsuConfigManager.cs)和 OMS 的 `UseResultsV2` 都默认关闭。启用后从“原成绩详情”查看同一局的旧版详情。布局兼容与作者入口见[结算与选曲](../../skin-authoring/docs/REFERENCE.md#可选结算与选曲页)。
+[上游新结算](https://github.com/ppy/osu/pull/39369)已接到单人完曲、回放、选歌成绩、历史成绩和皮肤编辑器。[目标配置](https://github.com/ppy/osu/blob/fbbb469a0f91864804a1bd2b1f39a03b020a8add/osu.Game/Configuration/OsuConfigManager.cs)提供开关，OMS 固定使用可编辑结算。旧配置中保存的关闭值不影响显示。“原成绩详情”仍可查看同一局的详细数据。布局兼容与作者入口见[结算与选曲](../../skin-authoring/docs/REFERENCE.md#可选结算与选曲页)。
 
 新局沿用目标计分版本 `30000019`。OMS 保留原有 `30000016` 成绩的总分、版本、回放和身份，按录制版本计算 Classic 倍率；[交分与分榜](../subline/P3-IR/TECHNICAL_CONSTRAINTS.md#分版计分)已随 Windows 候选交付，服务端和官网同日部署。BMS 的 EX、点灯和 Gauge 继续由本玩法计算。编辑器工具使用独立变体，在按键设置中可单独修改 mania 的单键和长条工具键，BMS 手台和游戏键仍按原变体。
 

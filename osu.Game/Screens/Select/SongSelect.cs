@@ -51,7 +51,6 @@ using osu.Game.Scoring;
 using osu.Game.Screens.Footer;
 using osu.Game.Screens.Menu;
 using osu.Game.Screens.Play;
-using osu.Game.Screens.Ranking;
 using osu.Game.Screens.RankingV2;
 using osu.Game.Screens.Select.Filter;
 using osu.Game.Skinning;
@@ -195,12 +194,9 @@ namespace osu.Game.Screens.Select
             FooterContent.Value = ScreenFooterContent.Argon(leftButtons: CreateFooterButtons);
         }
 
-        private Bindable<bool> configUseResultsV2 = null!;
-
         [BackgroundDependencyLoader]
         private void load(AudioManager audio, OsuConfigManager config)
         {
-            configUseResultsV2 = config.GetBindable<bool>(OsuSetting.UseResultsV2);
             bool onlineFeaturesEnabled = game?.OnlineFeaturesEnabled ?? true;
 
             errorSample = audio.Samples.Get(@"UI/generic-error");
@@ -1313,10 +1309,7 @@ namespace osu.Game.Screens.Select
                     Debug.Assert(Beatmap.Value.BeatmapInfo.Equals(score.BeatmapInfo));
                     Debug.Assert(Ruleset.Value.Equals(score.Ruleset));
 
-                    if (configUseResultsV2.Value)
-                        this.Push(new SoloResultsScreenV2(score));
-                    else
-                        this.Push(new SoloResultsScreen(score));
+                    this.Push(new SoloResultsScreenV2(score));
                     break;
 
                 case ScorePresentType.Gameplay:

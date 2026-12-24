@@ -11,7 +11,6 @@ using osu.Framework.Testing;
 using osu.Game.Beatmaps;
 using osu.Game.Configuration;
 using osu.Game.Graphics.Sprites;
-using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Localisation;
 using osu.Game.Overlays.SkinEditor;
 using osu.Game.Rulesets;
@@ -39,25 +38,11 @@ namespace osu.Game.Tests.Visual.RankingV2
 
         [TestCase(false)]
         [TestCase(true)]
-        public void TestHistoryRespectsResultsPreference(bool bms)
+        public void TestHistoryOpensEditableResultsWithOriginalDetails(bool bms)
         {
             ScoreInfo score = null!;
             AddStep("store local score", () => score = importScore(bms));
-            AddAssert("original layout by default", () => !Game.LocalConfig.Get<bool>(OsuSetting.UseResultsV2));
             AddStep("show historical score", () => Game.PresentScore(score, ScorePresentType.Results));
-            AddUntilStep("original score displayed", () => Game.ScreenStack.CurrentScreen is SoloResultsScreen original && original.Score?.ID == score.ID);
-            AddAssert("no new layout on the original page", () => !((SoloResultsScreen)Game.ScreenStack.CurrentScreen).ChildrenOfType<ArgonTotalScorePanel>().Any());
-            AddStep("back to the menu", () => Game.ScreenStack.CurrentScreen.Exit());
-            ConfirmAtMainMenu();
-
-            FormCheckBox? toggle() => Game.Settings.SectionsContainer.ChildrenOfType<FormCheckBox>().SingleOrDefault(c => c.Caption == UserInterfaceStrings.UseNewResultsScreen);
-
-            AddStep("show settings", () => Game.Settings.Show());
-            AddUntilStep("new results switch available", () => toggle()?.IsLoaded == true);
-            AddStep("activate new results", () => toggle()!.TriggerClick());
-            AddUntilStep("new results enabled", () => Game.LocalConfig.Get<bool>(OsuSetting.UseResultsV2));
-            AddStep("close settings", () => Game.Settings.Hide());
-            AddStep("show the same score", () => Game.PresentScore(score, ScorePresentType.Results));
             AddUntilStep("new results loaded", () => layer?.ComponentsLoaded == true && layer.Components.OfType<ArgonTotalScorePanel>().Any());
             AddAssert("score and ruleset label match the saved play", () =>
             {
@@ -71,7 +56,7 @@ namespace osu.Game.Tests.Visual.RankingV2
             AddUntilStep("original details retain score identity", () => Game.ScreenStack.CurrentScreen is SoloResultsScreen details && details.Score?.ID == score.ID);
             AddStep("return to new results", () => Game.ScreenStack.CurrentScreen.Exit());
             AddUntilStep("the same new layout is still present", () => layer?.ComponentsLoaded == true);
-            AddAssert("the display preference remains enabled", () => Game.LocalConfig.Get<bool>(OsuSetting.UseResultsV2));
+            AddAssert("same play after returning", () => ((SoloResultsScreenV2)Game.ScreenStack.CurrentScreen).Score is ScoreInfo shown && shown.ID == score.ID);
         }
 
         [Test]
@@ -94,7 +79,6 @@ namespace osu.Game.Tests.Visual.RankingV2
                 old.TotalScore = 900000;
                 previous = Game.ScoreManager.Import(old)!.Value;
                 Game.LocalConfig.SetValue(OsuSetting.BeatmapDetailTab, BeatmapDetailTab.Local);
-                Game.LocalConfig.SetValue(OsuSetting.UseResultsV2, true);
             });
 
             PushAndConfirm(() => new SoloSongSelect());
@@ -114,6 +98,26 @@ namespace osu.Game.Tests.Visual.RankingV2
         }
 
         [Test]
+        public void TestEditorReturnsFromOriginalDetailsToEditableResults()
+        {
+            ScoreInfo score = null!;
+            AddStep("store and present a score", () =>
+            {
+                score = importScore(false);
+                Game.PresentScore(score, ScorePresentType.Results);
+            });
+            AddUntilStep("original details available", () => Game.ChildrenOfType<SoloResultsScreenV2.OriginalResultsButton>().Any(b => b.IsPresent));
+            AddStep("open details", () => Game.ChildrenOfType<SoloResultsScreenV2.OriginalResultsButton>().First(b => b.IsPresent).TriggerClick());
+            AddUntilStep("viewing original details", () => Game.ScreenStack.CurrentScreen is SoloResultsScreen);
+            AddStep("open editor", () => overlay.Show());
+            AddUntilStep("editor ready", () => overlay.ChildrenOfType<SkinEditor>().Any(e => e.DraftSkin != null));
+            AddStep("choose results", () => editor.ChildrenOfType<SkinEditorSceneLibrary.SceneButton>().Single(b => b.Text == SkinEditorStrings.Results).TriggerClick());
+            AddUntilStep("editing the same play", () => Game.ScreenStack.CurrentScreen is SoloResultsScreenV2 { Score: ScoreInfo shown }
+                && shown.ID == score.ID && layer?.ComponentsLoaded == true
+                && editor.ChildrenOfType<SkinEditor.WorkingLayerDropdown>().Any(c => c.Current.Value?.Lookup == GlobalSkinnableContainers.ResultsV2));
+        }
+
+        [Test]
         public void TestEditAndReopenResults()
         {
             Guid source = default;
@@ -127,11 +131,7 @@ namespace osu.Game.Tests.Visual.RankingV2
             }
 
             ScoreInfo score = null!;
-            AddStep("store a mania play", () =>
-            {
-                score = importScore(false);
-                Game.LocalConfig.SetValue(OsuSetting.UseResultsV2, true);
-            });
+            AddStep("store a mania play", () => score = importScore(false));
             PushAndConfirm(() => new SoloSongSelect());
             AddUntilStep("skin editor available", () => Game.Ruleset.Value.ShortName == "mania" && overlay.IsLoaded && !skins.CurrentSkin.Disabled);
             AddStep("open editor", () =>

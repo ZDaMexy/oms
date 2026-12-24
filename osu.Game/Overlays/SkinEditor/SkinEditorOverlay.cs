@@ -35,7 +35,6 @@ using osu.Game.Screens.Edit;
 using osu.Game.Screens.Edit.Components;
 using osu.Game.Screens.Menu;
 using osu.Game.Screens.Play;
-using osu.Game.Screens.Ranking;
 using osu.Game.Screens.RankingV2;
 using osu.Game.Screens.Select;
 using osu.Game.Skinning;
@@ -144,13 +143,10 @@ namespace osu.Game.Overlays.SkinEditor
             AddLayout(drawSizeLayout = new LayoutValue(Invalidation.DrawSize));
         }
 
-        private readonly BindableBool useResultsV2 = new BindableBool();
-
         [BackgroundDependencyLoader]
         private void load(OsuConfigManager config)
         {
             config.BindWith(OsuSetting.BeatmapSkins, beatmapSkins);
-            config.BindWith(OsuSetting.UseResultsV2, useResultsV2);
             config.BindWith(OsuSetting.HUDVisibilityMode, configVisibilityMode);
         }
 
@@ -456,7 +452,7 @@ namespace osu.Game.Overlays.SkinEditor
                 if (State.Value != Visibility.Visible)
                     return;
 
-                if (screen is ResultsScreen or IResultsScreenV2)
+                if (screen is IResultsScreenV2)
                     return;
 
                 var previewScore = getResultsPreviewScore();
@@ -467,24 +463,13 @@ namespace osu.Game.Overlays.SkinEditor
                     return;
                 }
 
-                if (useResultsV2.Value)
+                screen.Push(new SoloResultsScreenV2(previewScore)
                 {
-                    screen.Push(new SoloResultsScreenV2(previewScore)
-                    {
-                        CanRetry = false,
-                        AllowWatchingReplay = false,
-                        IsLocalPlay = isLocalScore(previewScore),
-                    });
-                    return;
-                }
-
-                screen.Push(new SoloResultsScreen(previewScore)
-                {
-                    AllowRetry = false,
+                    CanRetry = false,
                     AllowWatchingReplay = false,
                     IsLocalPlay = isLocalScore(previewScore),
                 });
-            }, new[] { typeof(SongSelect), typeof(ResultsScreen), typeof(IResultsScreenV2) });
+            }, new[] { typeof(SongSelect), typeof(IResultsScreenV2) });
         }
 
         private void presentGameplay(bool attemptedBeatmapSwitch)

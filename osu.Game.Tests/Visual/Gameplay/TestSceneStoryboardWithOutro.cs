@@ -22,7 +22,7 @@ using osu.Game.Rulesets.Mania.Objects;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Screens.Play;
-using osu.Game.Screens.Ranking;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Storyboards;
 using osuTK;
 
@@ -85,7 +85,7 @@ namespace osu.Game.Tests.Visual.Gameplay
             CreateTest();
             AddUntilStep("completion set by processor", () => Player.ScoreProcessor.HasCompleted.Value);
             AddStep("exit via pause", () => Player.ExitViaPause());
-            AddUntilStep("reached results screen", () => Stack.CurrentScreen is ResultsScreen);
+            AddUntilStep("reached results screen", () => Stack.CurrentScreen is SoloResultsScreenV2);
         }
 
         [TestCase(false)]
@@ -178,7 +178,7 @@ namespace osu.Game.Tests.Visual.Gameplay
             AddStep("disable storyboard", () => LocalConfig.SetValue(OsuSetting.ShowStoryboard, false));
             AddUntilStep("completion set by processor", () => Player.ScoreProcessor.HasCompleted.Value);
             AddStep("exit via pause", () => Player.ExitViaPause());
-            AddUntilStep("reached results screen", () => Stack.CurrentScreen is ResultsScreen);
+            AddUntilStep("reached results screen", () => Stack.CurrentScreen is SoloResultsScreenV2);
         }
 
         [Test]
@@ -233,7 +233,7 @@ namespace osu.Game.Tests.Visual.Gameplay
 
             public new FailOverlay FailOverlay => base.FailOverlay;
 
-            public bool IsScoreShown => !this.IsCurrentScreen() && this.GetChildScreen() is ResultsScreen;
+            public bool IsScoreShown => !this.IsCurrentScreen() && this.GetChildScreen() is SoloResultsScreenV2;
 
             private event Func<HealthProcessor, JudgementResult, bool> failConditions;
 

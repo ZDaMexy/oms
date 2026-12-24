@@ -133,9 +133,6 @@ namespace osu.Game.Screens.Play
         /// </summary>
         public IBindable<bool> ShowingOverlayComponents = new Bindable<bool>();
 
-        protected IBindable<bool> UseResultsV2 => useResultsV2;
-        private readonly Bindable<bool> useResultsV2 = new Bindable<bool>();
-
         /// <summary>
         /// A flag which can be checked to decide whether we are in a state where settings that affect
         /// game balance should be allowed to be applied at the current point in time.
@@ -274,7 +271,6 @@ namespace osu.Game.Screens.Play
         [BackgroundDependencyLoader(true)]
         private void load(OsuConfigManager config, OsuGameBase game, SkinManager skinManager, CancellationToken cancellationToken)
         {
-            config.BindWith(OsuSetting.UseResultsV2, useResultsV2);
             var gameplayMods = Mods.Value.Select(m => m.DeepClone()).ToArray();
 
             if (gameplayMods.Any(m => m is UnknownMod))

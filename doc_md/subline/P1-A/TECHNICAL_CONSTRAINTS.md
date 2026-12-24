@@ -162,7 +162,7 @@ Omni的Key beam是逐轨动态背景，使用现有`playfield.lane-surface`及Un
 
 ## 非游玩皮肤页面
 
-新版单人结算沿 `UseResultsV2` 选屏，`ResultsV2` 是独立的可编辑布局。原有 `Results` 叠加层编号和作者页保留。导入顺序、文件归属和编辑方法见[作者参考](../../../skin-authoring/docs/REFERENCE.md#可选结算与选曲页)。预览不能重试或观看回放，实际成绩按本局权限显示操作。新版打开“原成绩详情”时仍用同一成绩；返回不得丢失底栏操作。
+单人完曲、回放、选歌成绩、历史成绩和皮肤编辑器预览统一使用 `ResultsV2`。不提供版本开关，旧配置中的关闭值不生效。原有 `Results` 叠加层编号和作者页保留。导入顺序、文件归属和编辑方法见[作者参考](../../../skin-authoring/docs/REFERENCE.md#可选结算与选曲页)。预览不能重试或观看回放，实际成绩按本局权限显示操作。新版打开“原成绩详情”时仍用同一成绩；返回不得丢失底栏操作。
 
 可选`skin-pages.json`支持Results和原生SongSelect外观，作者合同与两页合计预算只在[作者参考](../../../skin-authoring/docs/REFERENCE.md#可选结算与选曲页)维护。默认保留原界面，仅有效声明开放切换；Results复用同一真实Score/SelectedScore与原重试、回放、收藏和列表操作，按该成绩实际玩法/键数选择皮肤，不暗改全局选择或玩家配置。
 

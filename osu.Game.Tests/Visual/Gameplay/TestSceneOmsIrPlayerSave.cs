@@ -25,7 +25,7 @@ using osu.Game.Rulesets.Mania.Beatmaps;
 using osu.Game.Rulesets.Mania.Objects;
 using osu.Game.Rulesets.Objects;
 using osu.Game.Scoring;
-using osu.Game.Screens.Ranking;
+using osu.Game.Screens.RankingV2;
 
 namespace osu.Game.Tests.Visual.Gameplay
 {
@@ -121,7 +121,7 @@ namespace osu.Game.Tests.Visual.Gameplay
             AddAssert("submitted original chart identity", () => (string?)receipts.Single().Payload["chart"]?["md5"] == chart_md5
                                                                   && (string?)receipts.Single().Payload["chart"]?["sha256"] == chart_sha256);
             AddUntilStep("receipt cleared durable pending", () => ir.State.PendingCount == 0 && !ir.State.Busy);
-            AddUntilStep("results are displayed", () => player.GetChildScreen() is ResultsScreen);
+            AddUntilStep("results are displayed", () => player.GetChildScreen() is SoloResultsScreenV2);
         }
 
         [Test]
@@ -131,7 +131,7 @@ namespace osu.Game.Tests.Visual.Gameplay
             CreateTest();
             finishPlay();
             AddUntilStep("real local score import completed", () => player.ImportCompleted);
-            AddUntilStep("results are displayed", () => player.GetChildScreen() is ResultsScreen);
+            AddUntilStep("results are displayed", () => player.GetChildScreen() is SoloResultsScreenV2);
             AddAssert("local saved score has a hash", () => !string.IsNullOrEmpty(readStoredHash(player.SavedScore!.ID)));
             AddAssert("IR never received a submission", () => receipts.IsEmpty);
             AddAssert("IR has no pending play", () => ir.State.PendingCount == 0);
@@ -148,7 +148,7 @@ namespace osu.Game.Tests.Visual.Gameplay
             AddAssert("IR login succeeded", () => accountOperation!.IsCompletedSuccessfully && ir.State.Account?.Id == 17);
             finishPlay();
             AddUntilStep("real local score import completed", () => player.ImportCompleted);
-            AddUntilStep("results are displayed", () => player.GetChildScreen() is ResultsScreen);
+            AddUntilStep("results are displayed", () => player.GetChildScreen() is SoloResultsScreenV2);
             AddAssert("anonymous play is still saved locally", () => !string.IsNullOrEmpty(readStoredHash(player.SavedScore!.ID)));
             AddAssert("later login did not claim the anonymous play", () => receipts.IsEmpty && ir.State.PendingCount == 0);
         }

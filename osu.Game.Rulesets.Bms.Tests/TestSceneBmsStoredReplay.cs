@@ -21,6 +21,7 @@ using osu.Game.Screens.Menu;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Ranking;
 using osu.Game.Screens.Ranking.Statistics;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Tests.Visual;
 using osuTK.Input;
 
@@ -76,7 +77,10 @@ namespace osu.Game.Rulesets.Bms.Tests
             if (type == ScorePresentType.Results)
             {
                 AddUntilStep("score opens with original points", () =>
-                    Game.ScreenStack.CurrentScreen is SoloResultsScreen screen && screen.Score?.TotalScore == 1000000);
+                    Game.ScreenStack.CurrentScreen is SoloResultsScreenV2 screen && screen.Score.TotalScore == 1000000);
+                AddUntilStep("original details available", () => Game.ChildrenOfType<SoloResultsScreenV2.OriginalResultsButton>().Any(b => b.IsPresent));
+                AddStep("open original details", () => Game.ChildrenOfType<SoloResultsScreenV2.OriginalResultsButton>().First(b => b.IsPresent).TriggerClick());
+                AddUntilStep("same saved score in details", () => Game.ScreenStack.CurrentScreen is SoloResultsScreen details && details.Score?.ID == saved.ID);
                 AddUntilStep("saved score panel visible and expanded", () =>
                     Game.ChildrenOfType<ScorePanelList>().SingleOrDefault() is { AllPanelsVisible: true } panels
                     && panels.GetScorePanels().SingleOrDefault(p => p.State == PanelState.Expanded)?.Score.ID == saved.ID);

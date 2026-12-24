@@ -46,9 +46,10 @@ using osu.Game.Overlays.Toolbar;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Mania.Beatmaps;
+using osu.Game.Scoring;
 using osu.Game.Screens.Menu;
 using osu.Game.Screens.Play;
-using osu.Game.Screens.Ranking;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Screens.Select;
 using osu.Game.Screens.Select.Filter;
 using osu.Game.Tests.Beatmaps.IO;
@@ -912,8 +913,8 @@ namespace osu.Game.Tests.Visual.Overlays
                     InputManager.ReleaseKey(Key.ControlLeft);
                 });
                 AddUntilStep("downloaded difficulty enters gameplay", () => Game.ScreenStack.CurrentScreen is Player);
-                AddUntilStep("entire selected difficulty finishes at results", () => Game.ScreenStack.CurrentScreen is ResultsScreen results
-                    && results.Score?.BeatmapInfo?.ID == target && results.Score.Combo > 0);
+                AddUntilStep("entire selected difficulty finishes at results", () => Game.ScreenStack.CurrentScreen is SoloResultsScreenV2 { Score: ScoreInfo score }
+                    && score.BeatmapInfo?.ID == target && score.Combo > 0);
             }
         }
 
