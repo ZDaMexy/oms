@@ -47,7 +47,7 @@
 | 搜索和回放有可用的新能力 | 按键数分组 [#37285](https://github.com/ppy/osu/pull/37285) 涉及已定制的 OMS 分组层，跟筛选 [#38228](https://github.com/ppy/osu/pull/38228) 一起核对原生和转谱；现有键数条件已存在。回放按住键短暂加速 [#38006](https://github.com/ppy/osu/pull/38006) 以独立体验候选推进。 | 键数分组沿 OMS ruleset 语义，核对 9K、14K、Dual Stages 和转谱范围。回放同时验释放、失焦、seek、音频、BGA 与现有手柄键绑定。 |
 | 局内键音独立可调 | [#38990](https://github.com/ppy/osu/pull/38990) 依赖 [osu-framework #6834](https://github.com/ppy/osu-framework/pull/6834)，还要带上 [#39208](https://github.com/ppy/osu/pull/39208) 的旧音量迁移。上游切换时钟与 Windows 偏移亦有联动，见 [#37856](https://github.com/ppy/osu/pull/37856)、[#38025](https://github.com/ppy/osu/pull/38025)。 | 先定原生 BMS 和转谱中普通键、皿、BGM、界面音效、storyboard 音效分别受哪个设置控制，再对照暂停、seek 和设备听感。音量变化须保持计分、回放和原 BMS 键音同帧。 |
 | storyboard 作者功能和结算扩展 | storyboard 保存相关修复 [#38877](https://github.com/ppy/osu/pull/38877)、[#38895](https://github.com/ppy/osu/pull/38895) 依赖新 [encoder #37790](https://github.com/ppy/osu/pull/37790)，OMS 当前树没有对应 encoder。结算和健康图 [#39078](https://github.com/ppy/osu/pull/39078) 会改变共享回放字段。 | 按完整功能安排。新作者功能证明编辑、持久化和重新加载。血条字段变化验历史 .osr、失败、TOTAL、BMS 灯和皮肤读取。 |
-| 评分或在线生态 | 新乘数 [#37967](https://github.com/ppy/osu/pull/37967)、评分/难度版本 [#38226](https://github.com/ppy/osu/pull/38226)、[Q2 SR/PP #37850](https://github.com/ppy/osu/pull/37850) 需要玩法和历史成绩兼容方案。上游在线账户、多人、自动更新、其它玩法及上游默认主题不进入 OMS 移植范围。 | 评分线单独对照旧分、新分、同谱 ID 和总分版本。影响 OMSIR 的事实或契约时遵循 Client Bridge 到 Dev Bridge 的现有链路。 |
+| 评分或在线生态 | 新乘数 [#37967](https://github.com/ppy/osu/pull/37967)、评分/难度版本 [#38226](https://github.com/ppy/osu/pull/38226)、[Q2 SR/PP #37850](https://github.com/ppy/osu/pull/37850) 需要玩法和历史成绩兼容方案。上游在线账户、多人、自动更新、其它玩法及上游默认主题未列入 11 月这轮移植。后续多人联机取舍见[联机预留](UPSTREAM.md#联机预留)。 | 评分线单独对照旧分、新分、同谱 ID 和总分版本。影响 OMSIR 的事实或契约时遵循 Client Bridge 到 Dev Bridge 的现有链路。 |
 
 ## 复跑与采用顺序
 

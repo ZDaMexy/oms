@@ -7,6 +7,12 @@
 | 最近一次评估 | [2026.1117.0-lazer](https://github.com/ppy/osu/releases/tag/2026.1117.0-lazer) 至 [2026.1223.1-lazer](https://github.com/ppy/osu/releases/tag/2026.1223.1-lazer)，终点 `fbbb469a0f91864804a1bd2b1f39a03b020a8add`，第一父链 115 条提交 |
 | 最近一次采用 | [2026-12-24 十二月稳定版接续](../mainline/CHANGELOG.md#2026-12-24-十二月稳定版接续)。下次增量复查从 `2026.1223.1-lazer` 起算，早期未采纳项仍查[三月到十一月审查](UPSTREAM_AUDIT_20261124.md)与下文 |
 
+## 联机预留
+
+[主菜单](../../osu.Game/Screens/Menu/ButtonSystem.cs)按 `OnlineFeaturesEnabled` 隐藏多人入口。[客户端](../../osu.Game/OsuGameBase.cs)当前关闭该开关，旧 osu! API 地址为空，仍保留[多人房间](../../osu.Game/Screens/OnlinePlay/Multiplayer/Multiplayer.cs)、[联机客户端](../../osu.Game/Online/Multiplayer/OnlineMultiplayerClient.cs)和[观战客户端](../../osu.Game/Online/Spectator/OnlineSpectatorClient.cs)。以后可以按需开放联机，服务来源未定。现有 OMSIR 的登录和成绩服务独立运行。
+
+升级时单独评估联机改动。涉及共用的回放、输入或界面时，核对离线玩法和预留实现的调用。仅在联机时生效的修复可留给后续接入评估。保留代码不代表联机已经可用，常规升级也不启用旧服务。
+
 ## 十二月目标采用范围
 
 | 入口 | 本次采用与边界 |
@@ -18,7 +24,9 @@
 | 游玩、回放与编辑器 | [重试和退出](https://github.com/ppy/osu/pull/39279)同步衰减玩法键音。[旧式进度环](https://github.com/ppy/osu/pull/39272)服从回放交互权限，[进度条提示](https://github.com/ppy/osu/pull/39321)跟随拖动。[mania 长条工具](https://github.com/ppy/osu/pull/39276)在合法位置产生零时长时落单键，保留现有编辑快捷键。 |
 | 皮肤 | 新增[流动按键显示](https://github.com/ppy/osu/pull/38760)和[组件设置本地化](https://github.com/ppy/osu/pull/38194)，保留既有图层编号与默认布局。[作者缺省处理](https://github.com/ppy/osu/pull/39278)限新导入，历史署名不批量改写。外部编辑仍由 OMS 版本发布和只读约束管理，未照搬 [直接替换当前皮肤](https://github.com/ppy/osu/pull/39217)。 |
 
-[上游新结算](https://github.com/ppy/osu/pull/39369)已接入部分单人流程，[目标配置](https://github.com/ppy/osu/blob/fbbb469a0f91864804a1bd2b1f39a03b020a8add/osu.Game/Configuration/OsuConfigManager.cs)的 `UseResultsV2` 仍默认关闭。OMS 继续使用 `SoloResultsScreen`，保留 BMS 详情、作者布局、历史成绩和回放。待新版稳定后按这些入口再评估。官方在线偏移、排名、组队和节庆开关，以及移除玩法专属提交均未接入。此次未改计分、历史转换和旧回放身份。
+[上游新结算](https://github.com/ppy/osu/pull/39369)已接入部分单人流程，[目标配置](https://github.com/ppy/osu/blob/fbbb469a0f91864804a1bd2b1f39a03b020a8add/osu.Game/Configuration/OsuConfigManager.cs)的 `UseResultsV2` 仍默认关闭。OMS 继续使用 `SoloResultsScreen`，保留 BMS 详情、作者布局、历史成绩和回放。待新版稳定后按这些入口再评估。本轮未启用官方在线偏移、排名、组队或节庆开关。已移除玩法的专属提交未采用。此次未改计分、历史转换和旧回放身份。
+
+1223 保留现有联机代码。后续接入时复查本轮暂缓的三项修复，包括 API 请求失败时的[观战连接处理](https://github.com/ppy/osu/pull/39218)、[断开连接时释放资源](https://github.com/ppy/osu/pull/39225)和[玩家先通关、观战端尚有回放帧时显示结算](https://github.com/ppy/osu/pull/38715)。
 
 ## 十一月目标采用范围
 
@@ -29,7 +37,7 @@
 | 游玩与回放 | 滚速 [#37149](https://github.com/ppy/osu/pull/37149) 及[更正](https://github.com/ppy/osu/commit/b3c15339d0)、长条 [#37008](https://github.com/ppy/osu/pull/37008)、回放 [#38006](https://github.com/ppy/osu/pull/38006) / [#38898](https://github.com/ppy/osu/pull/38898)、Mod 组合 [#38267](https://github.com/ppy/osu/pull/38267)、原生 mania 击键音量 [#38990](https://github.com/ppy/osu/pull/38990) / [#39208](https://github.com/ppy/osu/pull/39208)。 |
 | 谱面编辑 | Storyboard 保存 [#37790](https://github.com/ppy/osu/pull/37790) / [#38877](https://github.com/ppy/osu/pull/38877) / [#38895](https://github.com/ppy/osu/pull/38895) / [#38332](https://github.com/ppy/osu/pull/38332)、背景偏移 [#37841](https://github.com/ppy/osu/pull/37841)、视频 [#37857](https://github.com/ppy/osu/pull/37857)、Kiai [#38107](https://github.com/ppy/osu/pull/38107)、书签区域格式 [#38451](https://github.com/ppy/osu/pull/38451)、切换难度时钟 [#38042](https://github.com/ppy/osu/pull/38042)。 |
 
-后续判断仍取原[候选条件](UPSTREAM_AUDIT_20261124.md#下一批可取得的收益与条件)和已实施记录。上游 Windows 音频偏移修复以 WASAPI 默认切换为前置。OMS 已有 15 ms Windows 偏移，强制切换前须测既有外设上的听感和判定。归档 200 MiB 单条目补丁源于上游谱面站策略，OMS 的 BMS 大体积 BGA、文件夹谱库及现有包预算走各自实际入口。新的 storyboard 命中触发、回放血条数据和历史成绩重算须各自覆盖现有谱、成绩和回放。官方线上系统与已移除的模式依本页底线处理。
+后续判断仍取原[候选条件](UPSTREAM_AUDIT_20261124.md#下一批可取得的收益与条件)和已实施记录。上游 Windows 音频偏移修复以 WASAPI 默认切换为前置。OMS 已有 15 ms Windows 偏移，强制切换前须测既有外设上的听感和判定。归档 200 MiB 单条目补丁源于上游谱面站策略，OMS 的 BMS 大体积 BGA、文件夹谱库及现有包预算走各自实际入口。新的 storyboard 命中触发、回放血条数据和历史成绩重算须各自覆盖现有谱、成绩和回放。上游联机变动按[联机预留](#联机预留)复查。已移除玩法继续排除。
 
 ## 六月至十一月正式发布间的界面
 
