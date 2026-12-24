@@ -28,7 +28,7 @@
 
 [上游新结算](https://github.com/ppy/osu/pull/39369)已接到单人完曲、回放、选歌成绩、历史成绩和皮肤编辑器。[目标配置](https://github.com/ppy/osu/blob/fbbb469a0f91864804a1bd2b1f39a03b020a8add/osu.Game/Configuration/OsuConfigManager.cs)和 OMS 的 `UseResultsV2` 都默认关闭。启用后从“原成绩详情”查看同一局的旧版详情。布局兼容与作者入口见[结算与选曲](../../skin-authoring/docs/REFERENCE.md#可选结算与选曲页)。
 
-新局沿用目标计分版本 `30000019`。OMS 保留原有 `30000016` 成绩的总分、版本、回放和身份，按录制版本计算 Classic 倍率；[交分与分榜](../subline/P3-IR/TECHNICAL_CONSTRAINTS.md#分版计分)只在开发版配对，未部署。BMS 的 EX、点灯和 Gauge 继续由本玩法计算。编辑器工具使用独立变体，在按键设置中可单独修改 mania 的单键和长条工具键，BMS 手台和游戏键仍按原变体。
+新局沿用目标计分版本 `30000019`。OMS 保留原有 `30000016` 成绩的总分、版本、回放和身份，按录制版本计算 Classic 倍率；[交分与分榜](../subline/P3-IR/TECHNICAL_CONSTRAINTS.md#分版计分)已随 Windows 候选交付，服务端和官网同日部署。BMS 的 EX、点灯和 Gauge 继续由本玩法计算。编辑器工具使用独立变体，在按键设置中可单独修改 mania 的单键和长条工具键，BMS 手台和游戏键仍按原变体。
 
 保留 OMS 的 Windows 音频设备选择与既有校准、mania 独立击键音量、外部皮肤发布检查、Realm 结构、本地偏移及下载来源。不启用官方在线偏移、旧站排名或多人服务。桌面本地状态接口仅在显式设置 `OSU_WEBSOCKET_SERVER=1` 时启动，绑定回环地址，可读取谱面和活动信息。日常使用保持关闭。
 

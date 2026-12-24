@@ -9,11 +9,11 @@ OMS 处于 Phase 1.x 后段。osu!mania 首次默认 SimpleTou，BMS/PMS 首次�
 
 ## 产品与仓库基线
 
-[Windows 候选 20261211_2](../subline/P1-F/CHANGELOG.md#iidx-转盘-windows-候选)包含[五个选歌模式](../other/OMS_PLAY_MODES_20261201.md)和两款内置皮肤，并支持独立 IIDX 皮肤的盘贴正反转与回放。12 月 15 日的皮肤改名只在开发版生效。公开下载仍为 [20260626](https://github.com/ZDaMexy/oms/releases/tag/delta)。
+[Windows 候选 20261224](../subline/P1-F/CHANGELOG.md#2026-12-24-windows-1223-候选)包含[五个选歌模式](../other/OMS_PLAY_MODES_20261201.md)、两款内置皮肤、可编辑结算和分版计分。公开下载仍为 [20260626](https://github.com/ZDaMexy/oms/releases/tag/delta)。
 
 判定与性能见[10 月 19 日实测](../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md)，设备、长皿与校准见[输入审查](../other/INPUT_SIGNAL_REVIEW_20261021.md)。
 
-两款独立 Omni 去线版可直接导入上述候选，按键数选择后重新进歌。客户端自绘血条的改动晚于该包。各宿主版本见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。
+两款独立 Omni 去线版可直接导入上述候选，按键数选择后重新进歌。当前包包含客户端自绘血条的去线改动。各宿主版本见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。
 
 首次设置可按模式找谱或接入已有谱库。BMS 和 PMS 使用 Ginger Rush 或 616，osu!mania 使用 Sayobot。筛选和阅读位置按模式与来源保存。登录固定 OMSIR 后，新局保存即尝试上传。断网或服务退回的成绩可从个人菜单按谱查看，见 [P3-IR](../subline/P3-IR/DEVELOPMENT_STATUS.md)。
 
@@ -51,7 +51,7 @@ VS Code 的 Debug 从 `osu.Desktop/bin/Debug/net10.0` 启动，`data/storage.ini
 
 ## 最近一次验证
 
-12 月 24 日从三月基线[复核 1223](CHANGELOG.md#2026-12-24-按-1223-复核保留功能)，补齐首轮遗漏的结算编辑。开发版在设置 → 用户界面 → 常规启用新结算，默认关闭。完曲、回放和历史成绩可查看同一局的原详情。[分版计分](../subline/P3-IR/TECHNICAL_CONSTRAINTS.md#分版计分)保留旧成绩和回放，现网仍会拒绝新版本。多人实现保留，入口关闭。未发包或部署。
+12 月 24 日从三月基线[复核 1223](CHANGELOG.md#2026-12-24-按-1223-复核保留功能)，补齐首轮遗漏的结算编辑。开发版在设置 → 用户界面 → 常规启用新结算，默认关闭。完曲、回放和历史成绩可查看同一局的原详情。[分版计分](../subline/P3-IR/TECHNICAL_CONSTRAINTS.md#分版计分)保留旧成绩和回放，OMSIR 和官网已上线分版。多人实现保留，入口关闭。
 
 12 月 15 日 Windows 开发版修正了[输入测量](../subline/P1-B/CHANGELOG.md#2026-12-15-输入稳态测量)、[视频库加载](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)和[曲库重开后的难度表写回](../subline/P1-H/CHANGELOG.md#重开曲库与文件占用)。12 月 11 日的发行候选仍含旧视频库。
 
