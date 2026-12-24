@@ -116,6 +116,11 @@ namespace osu.Game.Tests.Visual.Overlays
                     response["chart"] = mania["chart"]!.DeepClone();
                     response["ruleset"] = "mania";
                     response["group"] = new JObject { ["id"] = group };
+                    if (group == new string('d', 64))
+                    {
+                        response["group"]!["total_score_version"] = 30000019;
+                        mania["total_score_version"] = 30000019;
+                    }
                     response["items"] = new JArray(new JObject
                     {
                         ["rank"] = 1,
@@ -206,8 +211,8 @@ namespace osu.Game.Tests.Visual.Overlays
             AddStep("return malformed server response", () => { malformed = true; click("刷新"); });
             AddUntilStep("bad response reports failure without breaking the overlay", () => hasText("列表格式不正确") && button("刷新").Enabled.Value);
             AddStep("open the chosen mania chart", () => { malformed = false; overlay.ShowRoute(new OmsPageRoute { Kind = OmsPageKind.Board, Md5 = new string('f', 32), Title = "合成 mania 原谱", Ruleset = "mania" }); });
-            AddUntilStep("mania original group available", () => buttonExists("mania · 原计分条件") && button("刷新").Enabled.Value);
-            AddStep("open original mania board", () => click("mania · 原计分条件"));
+            AddUntilStep("mania original group available", () => buttonExists("mania · 原计分条件 · 30000016") && button("刷新").Enabled.Value);
+            AddStep("open original mania board", () => click("mania · 原计分条件 · 30000016"));
             AddUntilStep("mania scoring remains v1", () => hasText("分数 900,000") && button("刷新").Enabled.Value);
             AddAssert("mania board does not claim a BMS best lamp", () => !hasText("点灯最佳") && !hasText("独立最佳灯"));
             AddStep("select a local original BMS", () => setCurrentBms(new string('d', 32)));
@@ -248,6 +253,7 @@ namespace osu.Game.Tests.Visual.Overlays
             reject("another chart on a direct link", mania, value => value["chart"]!["md5"] = new string('2', 32));
             reject("another mania group", mania, value => value["group"]!["id"] = new string('e', 64));
             reject("individual play for another group", mania, value => value["items"]![0]!["score"]!["group_id"] = new string('e', 64));
+            reject("another version in this group", mania, value => value["items"]![0]!["score"]!["total_score_version"] = 30000016);
             reject("BMS play inside mania response", mania, value => value["items"]![0]!["score"]!["ruleset"] = "bms");
             AddStep("retry recorded mania group", () => click("刷新"));
             AddUntilStep("correct group can still be opened", () => hasText("分数 900,000") && button("刷新").Enabled.Value);
@@ -276,13 +282,13 @@ namespace osu.Game.Tests.Visual.Overlays
             AddUntilStep("controls loaded", () => overlay.IsLoaded);
             AddStep("select native mania", () => setCurrentChart("mania", new string('1', 32)));
             AddStep("open selected mania conditions", () => overlay.ShowRoute(new OmsPageRoute { Kind = OmsPageKind.Board, Md5 = new string('1', 32), Title = "原生 mania", Ruleset = "mania" }));
-            AddUntilStep("actual conditions appear", () => hasText("选择计分条件") && buttonExists("mania · 原计分条件") && button("刷新").Enabled.Value);
+            AddUntilStep("actual conditions appear", () => hasText("选择计分条件") && buttonExists("mania · 原计分条件 · 30000016") && button("刷新").Enabled.Value);
             AddAssert("unselected mania group stays out of the URL", () => overlay.WebsiteUrl,
                 () => Is.EqualTo(OmsWebsite.ChartBoard(service.State.ServiceAddress, new string('1', 32), "mania")));
-            AddStep("select the actual group", () => click("mania · 原计分条件"));
+            AddStep("select the actual group", () => click("mania · 原计分条件 · 30000016"));
             AddUntilStep("selected mania board loads", () => hasText("分数 900,000") && button("刷新").Enabled.Value);
             AddAssert("website follows the exact mania group", () => overlay.WebsiteUrl,
-                () => Is.EqualTo(OmsWebsite.ChartBoard(service.State.ServiceAddress, new string('1', 32), "mania", group: new string('c', 64))));
+                () => Is.EqualTo(OmsWebsite.ChartBoard(service.State.ServiceAddress, new string('1', 32), "mania", group: new string('c', 64), totalScoreVersion: 30000016)));
             int beforeHistory = 0;
             AddStep("open the same conditions from a private mania score", () =>
             {
@@ -291,24 +297,26 @@ namespace osu.Game.Tests.Visual.Overlays
                 play["ruleset"] = "mania";
                 play["chart"]!["md5"] = new string('1', 32);
                 play["group_id"] = new string('d', 64);
+                play["total_score_version"] = 30000019;
                 play.Remove("max_ex_score");
                 overlay.ShowRoute(UserProfileOverlay.ScoreBoardRoute(play));
             });
             AddUntilStep("history goes straight to the recorded mania group", () => hasText("分数 900,000")
-                && button("刷新").Enabled.Value && lastBoardQuery.Contains("group=" + new string('d', 64), StringComparison.Ordinal));
+                && button("刷新").Enabled.Value && lastBoardQuery.Contains("total_score_version=30000019", StringComparison.Ordinal)
+                && lastBoardQuery.Contains("group=" + new string('d', 64), StringComparison.Ordinal));
             AddAssert("one chart request without a BMS source lookup", () => requests == beforeHistory + 1 && lastBoardMd5 == new string('1', 32));
             AddAssert("history website uses the same score group", () => overlay.WebsiteUrl,
-                () => Is.EqualTo(OmsWebsite.ChartBoard(service.State.ServiceAddress, new string('1', 32), "mania", group: new string('d', 64))));
+                () => Is.EqualTo(OmsWebsite.ChartBoard(service.State.ServiceAddress, new string('1', 32), "mania", group: new string('d', 64), totalScoreVersion: 30000019)));
             AddStep("change the original chart", () => setCurrentChart("mania", new string('2', 32)));
             AddUntilStep("old mania board is cleared", () => overlay.State.Value == Visibility.Hidden && !hasText("分数 900,000") && overlay.WebsiteUrl == null);
             AddStep("open the second mania chart", () => overlay.ShowRoute(new OmsPageRoute { Kind = OmsPageKind.Board, Md5 = new string('2', 32), Title = "第二张 mania", Ruleset = "mania" }));
-            AddUntilStep("second chart conditions appear", () => buttonExists("mania · 原计分条件") && button("刷新").Enabled.Value);
-            AddStep("select its actual group", () => click("mania · 原计分条件"));
+            AddUntilStep("second chart conditions appear", () => buttonExists("mania · 原计分条件 · 30000016") && button("刷新").Enabled.Value);
+            AddStep("select its actual group", () => click("mania · 原计分条件 · 30000016"));
             AddUntilStep("second mania board loads", () => hasText("分数 900,000") && button("刷新").Enabled.Value);
             AddStep("select a third mania chart", () => setCurrentChart("mania", new string('3', 32)));
             AddUntilStep("previous group is cleared", () => overlay.WebsiteUrl == null && !hasText("分数 900,000"));
             AddStep("return a different chart for the next read", () => { wrongManiaChart = true; overlay.ShowRoute(new OmsPageRoute { Kind = OmsPageKind.Board, Md5 = new string('3', 32), Title = "第三张 mania", Ruleset = "mania" }); });
-            AddUntilStep("wrong chart cannot provide a selectable condition", () => hasText("不符") && !buttonExists("mania · 原计分条件") && button("刷新").Enabled.Value);
+            AddUntilStep("wrong chart cannot provide a selectable condition", () => hasText("不符") && !buttonExists("mania · 原计分条件 · 30000016") && button("刷新").Enabled.Value);
             AddStep("clear malformed fixture", () => wrongManiaChart = false);
         }
 

@@ -62,6 +62,7 @@ namespace osu.Game.Overlays
         private View view;
         private string? chartMd5;
         private string? group;
+        private int? totalScoreVersion;
         private string? chartTitle;
         private JArray? sourceRegistry;
         private HashSet<string>? selectedSources;
@@ -82,6 +83,7 @@ namespace osu.Game.Overlays
             Condition = conditionId,
             Mode = boardMode,
             Group = view == View.Board ? group : null,
+            TotalScoreVersion = totalScoreVersion,
             Page = page,
             BoardScroll = (float)scroll.Current,
         };
@@ -294,6 +296,7 @@ namespace osu.Game.Overlays
             int requestedPage = page;
             string? requestedMd5 = chartMd5;
             string? requestedGroup = group;
+            int? requestedVersion = totalScoreVersion;
             string? requestedCondition = conditionId;
             string requestedMode = boardMode;
             string[]? requestedSources = selectedSources?.ToArray();
@@ -305,7 +308,7 @@ namespace osu.Game.Overlays
                     registry = required<JArray>(await service.GetSourcesAsync(token).ConfigureAwait(false), "items");
                 JObject response = requestedView switch
                 {
-                    View.Board when requestedMd5 != null && requestedGroup != null => await service.GetChartScoresAsync(requestedMd5, requestedGroup, requestedPage, token).ConfigureAwait(false),
+                    View.Board when requestedMd5 != null && requestedGroup != null => await service.GetChartScoresAsync(requestedMd5, requestedGroup, requestedPage, token, requestedVersion).ConfigureAwait(false),
                     View.ReferenceBoard when requestedMd5 != null => await service.GetSourceChartScoresAsync(requestedMd5, requestedSources, requestedMode, requestedCondition, requestedPage, token).ConfigureAwait(false),
                     View.ManiaConditions when requestedMd5 != null => await service.GetSourceChartAsync(requestedMd5, token).ConfigureAwait(false),
                     _ => throw new InvalidOperationException("A chart is required to read its leaderboard."),
@@ -352,11 +355,15 @@ namespace osu.Game.Overlays
                 {
                     var condition = entry as JObject ?? throw new JsonSerializationException("Invalid IR group.");
                     string id = stringValue(condition, "id");
-                    rows.Add(new RoundedButton { RelativeSizeAxes = Axes.X, Height = 40, Text = stringValue(condition, "label"), Action = () => openBoard(id) });
+                    int version = OmsIrService.ManiaScoreVersion(condition);
+                    if (totalScoreVersion.HasValue && version != totalScoreVersion) continue;
+                    string label = stringValue(condition, "label");
+                    if (!label.Contains(version.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)) label += $" · {version}";
+                    rows.Add(new RoundedButton { RelativeSizeAxes = Axes.X, Height = 40, Text = label, Action = () => openBoard(id, version) });
                 }
                 totalPages = 1;
                 pageText.Text = string.Empty;
-                actionStatus.Text = groups.Count == 0 ? "这张谱面还没有公开的计分条件。" : "选择计分条件查看 mania 谱面榜。";
+                actionStatus.Text = rows.Children.Count == 0 ? "这张谱面在当前范围内还没有公开的计分条件。" : "选择计分条件查看 mania 谱面榜。";
                 return;
             }
             JArray items = required<JArray>(response, "items");
@@ -369,6 +376,10 @@ namespace osu.Game.Overlays
                 showReferenceResponse(response, items, total, limit);
                 return;
             }
+            int boardVersion = OmsIrService.ManiaScoreVersion(required<JObject>(response, "group"));
+            if (totalScoreVersion.HasValue && totalScoreVersion != boardVersion)
+                throw new JsonSerializationException("Unexpected OMS board version.");
+            totalScoreVersion = boardVersion;
             var content = new List<Drawable>();
             if (items.Count == 0)
                 content.Add(flow("当前条件没有公开成绩。"));
@@ -376,7 +387,7 @@ namespace osu.Game.Overlays
             {
                 var item = entry as JObject ?? throw new JsonSerializationException("Invalid IR record.");
                 JObject score = required<JObject>(item, "score");
-                if (!matchesChart(score, "mania") || stringValue(score, "group_id") != group)
+                if (!matchesChart(score, "mania") || stringValue(score, "group_id") != group || OmsIrService.ManiaScoreVersion(score) != boardVersion)
                 {
                     actionStatus.Text = "成绩与所选谱面、玩法或计分条件不符，无法显示。";
                     return;
@@ -393,18 +404,19 @@ namespace osu.Game.Overlays
             rows.AddRange(content);
             totalPages = Math.Max(1, (int)Math.Ceiling((double)total / limit));
             pageText.Text = $"{page} / {totalPages} · 共 {total} 位玩家";
-            actionStatus.Text = string.Empty;
+            actionStatus.Text = $"mania · 计分版本 {boardVersion}";
         }
 
         private bool matchesChart(JObject data, string ruleset) =>
             stringValue(data, "ruleset") == ruleset && stringValue(required<JObject>(data, "chart"), "md5") == chartMd5;
 
-        private void openBoard(string id)
+        private void openBoard(string id, int version)
         {
             if (running)
                 return;
 
             group = id;
+            totalScoreVersion = version;
             navigate(View.Board);
         }
 
@@ -416,6 +428,7 @@ namespace osu.Game.Overlays
             chartMd5 = route.Md5;
             chartTitle = route.Title ?? route.Md5;
             group = route.Group;
+            totalScoreVersion = route.TotalScoreVersion;
             conditionId = route.Condition;
             boardMode = route.Mode;
             selectedSources = route.Sources == null ? null : route.Sources.Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
@@ -609,7 +622,7 @@ namespace osu.Game.Overlays
                     Text = "查看玩家资料",
                     RelativeSizeAxes = Axes.X,
                     Height = 36,
-                    Action = () => game?.ShowOmsPublicProfile(userId, ruleset, keymode)
+                    Action = () => game?.ShowOmsPublicProfile(userId, ruleset, keymode, totalScoreVersion)
                 });
         }
 

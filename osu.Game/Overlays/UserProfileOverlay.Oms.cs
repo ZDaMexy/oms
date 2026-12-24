@@ -276,7 +276,7 @@ namespace osu.Game.Overlays
 
             return ruleset switch
             {
-                "mania" => route with { Group = group },
+                "mania" => route with { Group = group, TotalScoreVersion = OmsIrService.ManiaScoreVersion(score) },
                 "bms" => route with { Mode = "comparable", Condition = group + ":" + requiredInteger(score, "max_ex_score").ToString(CultureInfo.InvariantCulture) },
                 _ => throw new JsonSerializationException("Unknown OMS history ruleset."),
             };
@@ -421,7 +421,7 @@ namespace osu.Game.Overlays
                 {
                     bool isBms = requiredString(score, "ruleset") == "bms";
                     string title = requiredString(requiredObject(score, "chart"), "title");
-                    string result = isBms ? $"EX {requiredInteger(score, "ex_score")} / {requiredInteger(score, "max_ex_score")}" : $"分数 {requiredInteger(score, "total_score"):N0}";
+                    string result = isBms ? $"EX {requiredInteger(score, "ex_score")} / {requiredInteger(score, "max_ex_score")}" : $"分数 {requiredInteger(score, "total_score"):N0} · 计分版本 {OmsIrService.ManiaScoreVersion(score)}";
                     string uuid = requiredString(score, "submission_id");
                     var actions = new FillFlowContainer { RelativeSizeAxes = Axes.X, AutoSizeAxes = Axes.Y, Direction = FillDirection.Vertical };
                     if (score["public_board"]?.Type == JTokenType.Boolean && score["public_board"]!.Value<bool>())

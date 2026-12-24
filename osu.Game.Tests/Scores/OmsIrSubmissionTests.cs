@@ -20,6 +20,7 @@ namespace osu.Game.Tests.Scores
     [TestFixture]
     public class OmsIrSubmissionTests
     {
+        [TestCase(30000019)]
         [TestCase(30000016)]
         [TestCase(30000015)]
         public void TestSubmissionUsesTheActualSavedIdAndFinalScoreVersion(int scoreVersion)

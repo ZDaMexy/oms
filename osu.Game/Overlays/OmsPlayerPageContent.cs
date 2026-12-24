@@ -46,7 +46,7 @@ namespace osu.Game.Overlays
         public void SelectMetric(string metric) => ReplaceRoute(route with { Metric = metric, Page = 1 });
 
         public void SelectRuleset(string ruleset) => ReplaceRoute(route with
-        { Ruleset = ruleset, Keymode = null, Sources = "oms", Condition = null, Metric = null, Page = 1, ScopePage = 1 });
+        { Ruleset = ruleset, Keymode = null, TotalScoreVersion = null, Sources = "oms", Condition = null, Metric = null, Page = 1, ScopePage = 1 });
 
         private async Task<Action> LoadRankingsAsync(OmsPageRoute requested, CancellationToken token)
         {
@@ -64,8 +64,19 @@ namespace osu.Game.Overlays
 
             if (current.Keymode != null && current.Sources!.Length > 0)
             {
-                string scopeQuery = playerQuery(current, false) + "&source=" + Uri.EscapeDataString(current.Sources);
-                JObject scopes = await service.GetPlayerPageAsync("rankings/scopes?" + scopeQuery
+                string scopeQuery() => playerQuery(current, false) + "&source=" + Uri.EscapeDataString(current.Sources!);
+                Task<JObject> getRanking() => service.GetPlayerPageAsync("rankings/players?" + scopeQuery()
+                    + "&metric=" + Uri.EscapeDataString(current.Metric!) + playerConditionQuery(current)
+                    + "&page=" + current.Page.ToString(CultureInfo.InvariantCulture) + "&limit=20", token);
+
+                JObject? resolved = null;
+                if (inferScoreVersion(current))
+                {
+                    resolved = await getRanking().ConfigureAwait(false);
+                    current = current with { TotalScoreVersion = OmsIrService.ManiaScoreVersion(Object(resolved, "scope")) };
+                }
+
+                JObject scopes = await service.GetPlayerPageAsync("rankings/scopes?" + scopeQuery()
                     + "&page=" + current.ScopePage.ToString(CultureInfo.InvariantCulture) + "&limit=20", token).ConfigureAwait(false);
                 validatePlayerScope(Object(scopes, "scope"), current, false);
                 conditions = playerObjects(Array(scopes, "items")).Select(playerCondition).ToArray();
@@ -76,9 +87,7 @@ namespace osu.Game.Overlays
                 // Conditions come from actual public records, never a fabricated default group.
                 if (current.Condition != null || current.Ruleset == "bms" && current.Metric == "coverage")
                 {
-                    JObject ranking = await service.GetPlayerPageAsync("rankings/players?" + scopeQuery
-                        + "&metric=" + Uri.EscapeDataString(current.Metric!) + playerConditionQuery(current)
-                        + "&page=" + current.Page.ToString(CultureInfo.InvariantCulture) + "&limit=20", token).ConfigureAwait(false);
+                    JObject ranking = resolved ?? await getRanking().ConfigureAwait(false);
                     JObject scope = Object(ranking, "scope");
                     validatePlayerScope(scope, current, false);
                     if (String(scope, "metric") != current.Metric || String(scope, "basis") != "current-public-bests" || Boolean(scope, "rating"))
@@ -151,8 +160,18 @@ namespace osu.Game.Overlays
 
             if (current.Keymode != null)
             {
-                string scopeQuery = playerQuery(current, true);
-                JObject performance = await service.GetPlayerPageAsync(userPath + "performance?" + scopeQuery, token).ConfigureAwait(false);
+                Task<JObject> getRecords() => service.GetPlayerPageAsync(userPath + (current.Recent ? "public-recent?" : "public-bests?")
+                    + playerQuery(current, true) + playerConditionQuery(current)
+                    + "&page=" + current.Page.ToString(CultureInfo.InvariantCulture) + "&limit=20", token);
+
+                JObject? resolved = null;
+                if (inferScoreVersion(current))
+                {
+                    resolved = await getRecords().ConfigureAwait(false);
+                    current = current with { TotalScoreVersion = OmsIrService.ManiaScoreVersion(Object(resolved, "scope")) };
+                }
+
+                JObject performance = await service.GetPlayerPageAsync(userPath + "performance?" + playerQuery(current, true), token).ConfigureAwait(false);
                 validatePlayerUser(performance, current.UserId);
                 validatePlayerScope(Object(performance, "scope"), current, true);
                 JObject totals = Object(performance, "totals");
@@ -163,9 +182,7 @@ namespace osu.Game.Overlays
                 validatePlayerTrust(performance, current.Ruleset);
                 playerSnapshot(performance);
 
-                JObject records = await service.GetPlayerPageAsync(userPath + (current.Recent ? "public-recent?" : "public-bests?")
-                    + scopeQuery + playerConditionQuery(current)
-                    + "&page=" + current.Page.ToString(CultureInfo.InvariantCulture) + "&limit=20", token).ConfigureAwait(false);
+                JObject records = resolved ?? await getRecords().ConfigureAwait(false);
                 validatePlayerUser(records, current.UserId);
                 JObject scope = Object(records, "scope");
                 validatePlayerScope(scope, current, true);
@@ -239,6 +256,13 @@ namespace osu.Game.Overlays
                     sourceControl,
                 } },
             });
+            if (current.Ruleset == "mania")
+                rows.Add(choice("计分版本", new[] { ("30000016", "30000016 · 旧版"), ("30000019", "30000019 · 1223") },
+                    (current.TotalScoreVersion ?? 30000016).ToString(CultureInfo.InvariantCulture),
+                    value => ReplaceRoute(current with
+                    {
+                        TotalScoreVersion = int.Parse(value, CultureInfo.InvariantCulture), Condition = null, Page = 1, ScopePage = 1
+                    })));
         }
 
         private Drawable sourceChoices(OmsPageRoute current, PlayerSource[] sources)
@@ -424,6 +448,7 @@ namespace osu.Game.Overlays
         private static OmsPageRoute normalisePlayerRoute(OmsPageRoute requested, bool ranking)
         {
             if (requested.Ruleset is not ("bms" or "mania") || requested.Page is < 1 or > 1000000 || requested.ScopePage is < 1 or > 1000000
+                || requested.TotalScoreVersion != null && (requested.Ruleset != "mania" || requested.TotalScoreVersion is not (30000016 or 30000019))
                 || requested.Keymode != null && !playerKeymodes(requested.Ruleset).Any(mode => mode.Code == requested.Keymode)
                 || requested.Condition != null && !playerDigest(requested.Condition, 64))
                 throw new OmsIrException("invalid_scope", "请选择实际玩法、键型和已公布的公开条件。");
@@ -477,13 +502,19 @@ namespace osu.Game.Overlays
         }
 
         private static string playerQuery(OmsPageRoute current, bool sources) => "ruleset=" + Uri.EscapeDataString(current.Ruleset)
+            + (current.TotalScoreVersion is int version ? "&total_score_version=" + version.ToString(CultureInfo.InvariantCulture) : string.Empty)
             + "&keymode=" + Uri.EscapeDataString(current.Keymode!) + (sources ? "&sources=" + Uri.EscapeDataString(current.Sources!) : string.Empty);
 
         private static string playerConditionQuery(OmsPageRoute current) => current.Condition == null ? string.Empty : "&condition=" + Uri.EscapeDataString(current.Condition);
 
+        // A shared condition URL may predate the selector. Resolve its version before asking for aggregate data.
+        private static bool inferScoreVersion(OmsPageRoute current) =>
+            current.Ruleset == "mania" && current.Condition != null && !current.TotalScoreVersion.HasValue;
+
         private static void validatePlayerScope(JObject scope, OmsPageRoute requested, bool multiple)
         {
             if (String(scope, "ruleset") != requested.Ruleset || String(scope, "keymode") != requested.Keymode
+                || requested.Ruleset == "mania" && OmsIrService.ManiaScoreVersion(scope) != (requested.TotalScoreVersion ?? 30000016)
                 || (multiple ? !playerStrings(Array(scope, "selected_sources")).SequenceEqual(requested.Sources!.Split(',', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal)
                              : String(scope, "source") != requested.Sources))
                 throw new JsonSerializationException("Unexpected OMS player scope.");
@@ -580,9 +611,9 @@ namespace osu.Game.Overlays
             if (current.Ruleset == "mania")
             {
                 long? total = nullablePlayerInteger(score, "total_score");
-                if (total is null or < 0 or > 9007199254740991 || nullablePlayerInteger(score, "total_score_version") != 30000016)
+                if (total is null or < 0 or > 9007199254740991 || nullablePlayerInteger(score, "total_score_version") != (current.TotalScoreVersion ?? 30000016))
                     throw new JsonSerializationException("Invalid OMS mania score.");
-                details.Add("总分：" + total.Value.ToString(CultureInfo.InvariantCulture) + " · 计分版本：30000016");
+                details.Add("总分：" + total.Value.ToString(CultureInfo.InvariantCulture) + " · 计分版本：" + (current.TotalScoreVersion ?? 30000016).ToString(CultureInfo.InvariantCulture));
                 requirePlayerNull(score, "ex_score");
                 requirePlayerNull(score, "max_ex_score");
                 requirePlayerNull(score, "lamp");

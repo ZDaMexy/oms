@@ -64,6 +64,22 @@ namespace osu.Game.Tests.Online.IR
             if (kind == OmsPageKind.Help) Assert.That(relative.HelpAnchor, Is.EqualTo("ir"));
         }
 
+        [TestCase("/rankings")]
+        [TestCase("/users/42")]
+        [TestCase("/beatmaps")]
+        public void ManiaScoreVersionRoundTripsThroughWebsite(string path)
+        {
+            string url = path + "?ruleset=mania&total_score_version=30000019";
+            if (path == "/beatmaps") url += "&md5=" + new string('a', 32);
+            Assert.That(OmsPageRoute.TryParse(origin, url, out var route), Is.True);
+            Assert.That(route.TotalScoreVersion, Is.EqualTo(30000019));
+            Assert.That(OmsPageRoute.TryParse(origin, route.WebsiteUrl(origin), out var again), Is.True);
+            Assert.That(again.TotalScoreVersion, Is.EqualTo(30000019));
+        }
+
+        [TestCase("/rankings?ruleset=mania&total_score_version=30000019&total_score_version=30000016")]
+        [TestCase("/rankings?ruleset=mania&total_score_version=30000017")]
+        [TestCase("/users/42?ruleset=bms&total_score_version=30000016")]
         [TestCase("https://other.example.test/community")]
         [TestCase("https://oms.zdamexy.work.evil.example.test/help")]
         [TestCase("http://oms.zdamexy.work/help")]

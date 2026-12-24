@@ -24,6 +24,7 @@ namespace osu.Game.Online.IR
         public string? Md5 { get; init; }
         public string? Title { get; init; }
         public string Ruleset { get; init; } = "bms";
+        public int? TotalScoreVersion { get; init; }
         public string? Keymode { get; init; }
         public string? Sources { get; init; }
         public string? Condition { get; init; }
@@ -66,7 +67,7 @@ namespace osu.Game.Online.IR
         {
             if (Kind is OmsPageKind.Chart or OmsPageKind.Board)
                 return OmsWebsite.ChartBoard(origin, Md5!, Ruleset, Ruleset == "bms" ? Mode : null,
-                    Ruleset == "bms" ? Condition : null, Sources?.Split(',', StringSplitOptions.RemoveEmptyEntries), Group, Page)!;
+                    Ruleset == "bms" ? Condition : null, Sources?.Split(',', StringSplitOptions.RemoveEmptyEntries), Group, Page, totalScoreVersion: TotalScoreVersion)!;
             string path = Kind switch
             {
                 OmsPageKind.Profile => "users/" + UserId.ToString(CultureInfo.InvariantCulture),
@@ -82,7 +83,7 @@ namespace osu.Game.Online.IR
             };
             var values = new List<(string Key, string? Value)>();
             if (Kind is OmsPageKind.Profile or OmsPageKind.Rankings)
-                values.AddRange(new[] { ("ruleset", (string?)Ruleset), ("keymode", Keymode), (Kind == OmsPageKind.Rankings ? "source" : "sources", Sources), ("condition", Condition), ("metric", Metric) });
+                values.AddRange(new[] { ("ruleset", (string?)Ruleset), ("keymode", Keymode), ("total_score_version", TotalScoreVersion?.ToString(CultureInfo.InvariantCulture)), (Kind == OmsPageKind.Rankings ? "source" : "sources", Sources), ("condition", Condition), ("metric", Metric) });
             if (Kind == OmsPageKind.Profile && Recent) values.Add(("section", "recent"));
             if (Kind == OmsPageKind.Rankings && ScopePage != 1) values.Add(("scope_page", ScopePage.ToString(CultureInfo.InvariantCulture)));
             if (Kind == OmsPageKind.Community)
@@ -119,6 +120,9 @@ namespace osu.Game.Online.IR
             string ruleset = read("ruleset") ?? "bms";
             int page = 1;
             int scopePage = 1;
+            string? version = read("total_score_version");
+            if (version != null && (ruleset != "mania" || version is not ("30000016" or "30000019")))
+                return false;
             if (ruleset is not ("bms" or "mania") || (read("page") is string pageText
                 && (!int.TryParse(pageText, NumberStyles.None, CultureInfo.InvariantCulture, out page) || page is < 1 or > 1000000))
                 || (read("scope_page") is string scopeText && (!int.TryParse(scopeText, NumberStyles.None, CultureInfo.InvariantCulture, out scopePage) || scopePage is < 1 or > 1000000)))
@@ -127,6 +131,7 @@ namespace osu.Game.Online.IR
             {
                 Ruleset = ruleset,
                 Keymode = read("keymode"),
+                TotalScoreVersion = version == null ? null : int.Parse(version, CultureInfo.InvariantCulture),
                 Sources = read("sources"),
                 Condition = read("condition"),
                 Metric = read("metric"),

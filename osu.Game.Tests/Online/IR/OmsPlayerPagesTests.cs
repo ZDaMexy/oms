@@ -130,7 +130,7 @@ namespace osu.Game.Tests.Online.IR
         public async Task ManiaKeepsActualColumnsAndAnExactCumulativeValueBeyondInt64(string keymode)
         {
             (await load(new OmsPageRoute { Kind = OmsPageKind.Rankings, Ruleset = "mania", Keymode = keymode, Condition = condition_id }))();
-            Assert.That(requests.Last().Query, Does.Contain("keymode=" + keymode).And.Contain("metric=best_total_score"));
+            Assert.That(requests.Single(r => r.Path.EndsWith("/rankings/players", StringComparison.Ordinal)).Query, Does.Contain("keymode=" + keymode).And.Contain("metric=best_total_score"));
             IReadOnlyList<OmsPlayerRank> players = tablePlayers(rows.Children.OfType<OmsPlayerRankingsTable>().Single());
             Assert.That(players.Select(player => player.Value), Is.All.EqualTo(exact_total));
             Assert.That(players.Select(player => player.Rank), Is.All.EqualTo(1), "Tied global ranks must not become row positions.");
@@ -268,6 +268,41 @@ namespace osu.Game.Tests.Online.IR
             Assert.That(text(), Does.Contain("游玩时间：").And.Contain("服务器接收时间：").And.Contain("累计分包含未通过局"));
             Assert.That(text(), Does.Not.Contain("独立最佳灯"));
             Assert.That(requests.Last().Query, Does.Contain("keymode=mania_10k").And.Contain("sources=oms"));
+        }
+
+        [TestCase(OmsPageKind.Profile, false)]
+        [TestCase(OmsPageKind.Rankings, false)]
+        [TestCase(OmsPageKind.Profile, true)]
+        [TestCase(OmsPageKind.Rankings, true)]
+        public async Task NewManiaConditionUsesItsOwnVersionForAggregates(OmsPageKind kind, bool explicitVersion)
+        {
+            response = (request, _) =>
+            {
+                JObject data = defaultResponse(request);
+                if (data["scope"] is JObject scope) scope["total_score_version"] = 30000019;
+                foreach (JToken score in data.SelectTokens("items[*].score")) score["total_score_version"] = 30000019;
+                return Task.FromResult(json(data));
+            };
+            (await load(new OmsPageRoute { Kind = kind, UserId = 42, Ruleset = "mania", Keymode = "mania_4k",
+                Condition = condition_id, TotalScoreVersion = explicitVersion ? 30000019 : null }))();
+
+            var scoped = requests.Where(r => r.Query.Contains("keymode=", StringComparison.Ordinal)).ToArray();
+            Assert.That(scoped, Has.Length.EqualTo(2));
+            Assert.That(scoped.Count(r => r.Query.Contains("total_score_version=30000019", StringComparison.Ordinal)), Is.EqualTo(explicitVersion ? 2 : 1));
+            Assert.That(scoped.Single(r => !r.Query.Contains("condition=", StringComparison.Ordinal)).Query, Does.Contain("total_score_version=30000019"));
+            Assert.That(choices().Single(c => c.Items.Contains("30000019")).Current.Value, Is.EqualTo("30000019"));
+            if (kind == OmsPageKind.Profile) Assert.That(text(), Does.Contain("计分版本：30000019"));
+        }
+
+        [TestCase(OmsPageKind.Profile)]
+        [TestCase(OmsPageKind.Rankings)]
+        public void LegacyServerCannotBeDisplayedAsNewManiaRanking(OmsPageKind kind)
+        {
+            Assert.ThrowsAsync<JsonSerializationException>(async () => await load(new OmsPageRoute
+            {
+                Kind = kind, UserId = 42, Ruleset = "mania", Keymode = "mania_4k", TotalScoreVersion = 30000019
+            }));
+            Assert.That(rows.Children, Is.Empty);
         }
 
         [Test]

@@ -304,12 +304,24 @@ namespace osu.Game.Online.IR
         public Task<JObject> GetChartsAsync(int page = 1, CancellationToken cancellationToken = default) => withNetworkAsync(token =>
             sendAsync(requireOrigin(), HttpMethod.Get, "charts?page=" + validPage(page) + "&limit=20", null, null, token), cancellationToken);
 
-        public Task<JObject> GetChartScoresAsync(string md5, string group, int page = 1, CancellationToken cancellationToken = default)
+        // Responses from the single-version server omit this field on groups and scopes.
+        internal static int ManiaScoreVersion(JObject scope)
+        {
+            JToken? version = scope["total_score_version"];
+            if (version == null) return 30000016;
+            if (version.Type != JTokenType.Integer || version.Value<long>() is not (30000016 or 30000019))
+                throw new JsonSerializationException("Invalid OMS mania score version.");
+            return version.Value<int>();
+        }
+
+        public Task<JObject> GetChartScoresAsync(string md5, string group, int page = 1, CancellationToken cancellationToken = default, int? totalScoreVersion = null)
         {
             if (md5.Length != 32 || group.Length != 64 || !md5.Concat(group).All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f'))
                 throw new OmsIrException("invalid_board", "请先选择谱面和游玩条件。");
             return withNetworkAsync(token => sendAsync(requireOrigin(), HttpMethod.Get,
-                "scores/chart/" + md5 + "?group=" + group + "&page=" + validPage(page) + "&limit=20", null, null, token), cancellationToken);
+                "scores/chart/" + md5 + "?group=" + group
+                + (totalScoreVersion.HasValue ? "&total_score_version=" + totalScoreVersion.Value.ToString(CultureInfo.InvariantCulture) : string.Empty)
+                + "&page=" + validPage(page) + "&limit=20", null, null, token), cancellationToken);
         }
 
         public Task<JObject> GetSourcesAsync(CancellationToken cancellationToken = default) => withNetworkAsync(token =>
