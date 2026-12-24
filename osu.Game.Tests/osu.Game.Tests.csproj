@@ -147,7 +147,6 @@
       Visual/Multiplayer/TestSceneMultiplayerSkipOverlay.cs;
       Visual/Multiplayer/TestSceneMultiplayerTeamResults.cs;
       Visual/Multiplayer/TestSceneMultiplayerUserModDisplay.cs;
-      Visual/Multiplayer/TestSceneMultiSpectatorScreen.cs;
       Visual/Multiplayer/TestScenePlaylistsRoomSettingsPlaylist.cs;
       Visual/Multiplayer/TestScenePlaylistsSongSelect.cs;
       Visual/Multiplayer/TestSceneRoomListing.cs;

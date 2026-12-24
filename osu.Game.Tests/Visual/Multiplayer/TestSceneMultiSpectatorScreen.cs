@@ -18,7 +18,10 @@ using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Online.Multiplayer;
 using osu.Game.Online.Multiplayer.MatchTypes.TeamVersus;
 using osu.Game.Online.Rooms;
-using osu.Game.Rulesets.Osu.Mods;
+using osu.Game.Online.Spectator;
+using osu.Game.Rulesets.Mania.Mods;
+using osu.Game.Rulesets.Objects;
+using osu.Game.Rulesets.Objects.Types;
 using osu.Game.Rulesets.UI;
 using osu.Game.Scoring;
 using osu.Game.Screens.OnlinePlay.Multiplayer.Spectate;
@@ -33,57 +36,130 @@ using osuTK.Input;
 
 namespace osu.Game.Tests.Visual.Multiplayer
 {
-    public partial class TestSceneMultiSpectatorScreen : MultiplayerTestScene
+    public abstract partial class MultiSpectatorTestScene : MultiplayerTestScene
     {
+        // Keep multi-user scenarios within the desktop runner's two-minute budget.
+        // Buffering deadlines below remain relative to the actual spectator clock.
+        protected override double TimePerAction => 50;
+
         [Resolved]
         private OsuGameBase game { get; set; } = null!;
 
         [Resolved]
-        private OsuConfigManager config { get; set; } = null!;
+        protected OsuConfigManager ConfigManager { get; private set; } = null!;
 
         [Resolved]
         private BeatmapManager beatmapManager { get; set; } = null!;
 
-        private MultiSpectatorScreen spectatorScreen = null!;
+        protected MultiSpectatorScreen SpectatorScreen { get; private set; } = null!;
         private Room room = null!;
 
-        private readonly List<MultiplayerRoomUser> playingUsers = new List<MultiplayerRoomUser>();
+        protected readonly List<MultiplayerRoomUser> PlayingUsers = new List<MultiplayerRoomUser>();
 
         private BeatmapSetInfo importedSet = null!;
         private BeatmapInfo importedBeatmap = null!;
 
-        private int importedBeatmapId;
+        protected int ImportedBeatmapId { get; private set; }
 
         [BackgroundDependencyLoader]
         private void load()
         {
             importedSet = BeatmapImportHelper.LoadOszIntoOsu(game, virtualTrack: true).GetResultSafely();
-            importedBeatmap = importedSet.Beatmaps.First(b => b.Ruleset.OnlineID == 0);
-            importedBeatmapId = importedBeatmap.OnlineID;
+            importedBeatmap = importedSet.Beatmaps.Single(b => b.DifficultyName == "Normal" && b.Ruleset.ShortName == "mania");
+            ImportedBeatmapId = importedBeatmap.OnlineID;
         }
 
         public override void SetUpSteps()
         {
             base.SetUpSteps();
 
-            AddStep("clear playing users", () => playingUsers.Clear());
+            // some tests modify the working beatmap
+            AddStep("refetch beatmap", () => beatmapManager.GetWorkingBeatmap(importedBeatmap, refetch: true));
+
+            AddStep("clear playing users", () => PlayingUsers.Clear());
 
             AddStep("create room", () => room = CreateDefaultRoom());
             AddStep("join room", () => JoinRoom(room));
             WaitForJoined();
         }
 
+        protected void LoadSpectateScreen(bool waitForPlayerLoad = true, Action<WorkingBeatmap>? applyToBeatmap = null)
+        {
+            AddStep("load screen", () =>
+            {
+                Beatmap.Value = beatmapManager.GetWorkingBeatmap(importedBeatmap);
+                Ruleset.Value = importedBeatmap.Ruleset;
+
+                applyToBeatmap?.Invoke(Beatmap.Value);
+
+                LoadScreen(SpectatorScreen = new MultiSpectatorScreen(room, PlayingUsers.ToArray()));
+            });
+
+            AddUntilStep("wait for screen load", () => SpectatorScreen.LoadState == LoadState.Loaded && (!waitForPlayerLoad || SpectatorScreen.AllPlayersLoaded));
+        }
+
+        protected void Start(int userId, int? beatmapId = null) => Start(new[] { userId }, beatmapId);
+
+        protected void Start(int[] userIds, int? beatmapId = null, APIMod[]? mods = null, bool teams = false)
+        {
+            AddStep("start play", () =>
+            {
+                for (int i = 0; i < userIds.Length; i++)
+                {
+                    int id = userIds[i];
+                    var user = new MultiplayerRoomUser(id)
+                    {
+                        User = new APIUser { Id = id },
+                        Mods = mods ?? Array.Empty<APIMod>(),
+                        MatchState = teams ? new TeamVersusUserState { TeamID = i % 2 } : null,
+                    };
+
+                    OnlinePlayDependencies.MultiplayerClient.AddUser(user, true);
+                    SpectatorClient.SendStartPlay(id, beatmapId ?? ImportedBeatmapId, mods);
+
+                    PlayingUsers.Add(user);
+                }
+            });
+        }
+
+        /// <summary>
+        /// Send new frames on behalf of a user.
+        /// Frames will last for count * 100 milliseconds.
+        /// </summary>
+        protected void SendFrames(int userId, int count = 10) => SendFrames(new[] { userId }, count);
+
+        protected void SendFrames(int[] userIds, int count = 10)
+        {
+            AddStep("send frames", () =>
+            {
+                foreach (int id in userIds)
+                    SpectatorClient.SendFramesFromUser(id, count);
+            });
+        }
+
+        protected void WaitUntilRunning(int userId)
+            => AddUntilStep($"{nameof(WaitUntilRunning)}({userId})", () => GetPlayer(userId).ChildrenOfType<GameplayClockContainer>().First().IsRunning);
+
+        protected Player GetPlayer(int userId) => GetInstance(userId).ChildrenOfType<Player>().Single();
+
+        protected PlayerArea GetInstance(int userId) => SpectatorScreen.ChildrenOfType<PlayerArea>().Single(p => p.UserId == userId);
+
+        protected int[] GetPlayerIds(int count) => Enumerable.Range(PLAYER_1_ID, count).ToArray();
+    }
+
+    public partial class TestSceneMultiSpectatorScreen : MultiSpectatorTestScene
+    {
         [TestCase(1)]
         [TestCase(4)]
         [TestCase(9)]
         public void TestGeneral(int count)
         {
-            int[] userIds = getPlayerIds(count);
+            int[] userIds = GetPlayerIds(count);
 
-            start(userIds);
-            loadSpectateScreen();
+            Start(userIds);
+            LoadSpectateScreen();
 
-            sendFrames(userIds, 1000);
+            SendFrames(userIds, 1000);
             AddWaitStep("wait a bit", 20);
         }
 
@@ -91,27 +167,27 @@ namespace osu.Game.Tests.Visual.Multiplayer
         [TestCase(16)]
         public void TestTeams(int count)
         {
-            int[] userIds = getPlayerIds(count);
+            int[] userIds = GetPlayerIds(count);
 
-            start(userIds, teams: true);
-            loadSpectateScreen();
+            Start(userIds, teams: true);
+            LoadSpectateScreen();
 
-            sendFrames(userIds, 1000);
+            SendFrames(userIds, 1000);
             AddWaitStep("wait a bit", 20);
         }
 
         [Test]
         public void TestMultipleStartRequests()
         {
-            int[] userIds = getPlayerIds(2);
+            int[] userIds = GetPlayerIds(2);
 
-            start(userIds);
-            loadSpectateScreen();
+            Start(userIds);
+            LoadSpectateScreen();
 
-            sendFrames(userIds, 1000);
+            SendFrames(userIds, 1000);
             AddWaitStep("wait a bit", 20);
 
-            start(userIds);
+            Start(userIds);
         }
 
         [Test]
@@ -122,19 +198,19 @@ namespace osu.Game.Tests.Visual.Multiplayer
                 OnlinePlayDependencies.MultiplayerClient.AddUser(new APIUser { Id = PLAYER_1_ID }, true);
                 OnlinePlayDependencies.MultiplayerClient.AddUser(new APIUser { Id = PLAYER_2_ID }, true);
 
-                playingUsers.Add(new MultiplayerRoomUser(PLAYER_1_ID));
-                playingUsers.Add(new MultiplayerRoomUser(PLAYER_2_ID));
+                PlayingUsers.Add(new MultiplayerRoomUser(PLAYER_1_ID));
+                PlayingUsers.Add(new MultiplayerRoomUser(PLAYER_2_ID));
             });
 
-            loadSpectateScreen(false);
+            LoadSpectateScreen(false);
 
             AddWaitStep("wait a bit", 10);
-            AddStep("load player first_player_id", () => SpectatorClient.SendStartPlay(PLAYER_1_ID, importedBeatmapId));
-            AddUntilStep("one player added", () => spectatorScreen.ChildrenOfType<Player>().Count() == 1);
+            AddStep("load player first_player_id", () => SpectatorClient.SendStartPlay(PLAYER_1_ID, ImportedBeatmapId));
+            AddUntilStep("one player added", () => SpectatorScreen.ChildrenOfType<Player>().Count() == 1);
 
             AddWaitStep("wait a bit", 10);
-            AddStep("load player second_player_id", () => SpectatorClient.SendStartPlay(PLAYER_2_ID, importedBeatmapId));
-            AddUntilStep("two players added", () => spectatorScreen.ChildrenOfType<Player>().Count() == 2);
+            AddStep("load player second_player_id", () => SpectatorClient.SendStartPlay(PLAYER_2_ID, ImportedBeatmapId));
+            AddUntilStep("two players added", () => SpectatorScreen.ChildrenOfType<Player>().Count() == 2);
         }
 
         [Test]
@@ -142,25 +218,27 @@ namespace osu.Game.Tests.Visual.Multiplayer
         {
             HUDVisibilityMode originalConfigValue = default;
 
-            AddStep("get original config hud visibility", () => originalConfigValue = config.Get<HUDVisibilityMode>(OsuSetting.HUDVisibilityMode));
-            AddStep("set config hud visibility to always", () => config.SetValue(OsuSetting.HUDVisibilityMode, HUDVisibilityMode.Always));
+            AddStep("get original config hud visibility", () => originalConfigValue = ConfigManager.Get<HUDVisibilityMode>(OsuSetting.HUDVisibilityMode));
+            AddStep("set config hud visibility to always", () => ConfigManager.SetValue(OsuSetting.HUDVisibilityMode, HUDVisibilityMode.Always));
 
-            start(new[] { PLAYER_1_ID, PLAYER_2_ID });
-            loadSpectateScreen(false);
+            Start(new[] { PLAYER_1_ID, PLAYER_2_ID });
+            LoadSpectateScreen(false);
 
             AddUntilStep("wait for player loaders", () => this.ChildrenOfType<PlayerLoader>().Count() == 2);
             AddAssert("all player loader settings hidden", () => this.ChildrenOfType<PlayerLoader>().All(l => !l.ChildrenOfType<FillFlowContainer<PlayerSettingsGroup>>().Any()));
 
-            AddUntilStep("wait for players to load", () => spectatorScreen.AllPlayersLoaded);
+            AddUntilStep("wait for players to load", () => SpectatorScreen.AllPlayersLoaded);
 
             // components wrapped in skinnable target containers load asynchronously, potentially taking more than one frame to load.
             // therefore use until step rather than direct assert to account for that.
             AddUntilStep("all interactive elements removed", () => this.ChildrenOfType<Player>().All(p =>
                 !p.ChildrenOfType<PlayerSettingsOverlay>().Any() &&
                 !p.ChildrenOfType<HoldForMenuButton>().Any() &&
-                p.ChildrenOfType<ArgonSongProgressBar>().SingleOrDefault()?.Interactive == false));
+                p.ChildrenOfType<SongProgress>().Any() &&
+                p.ChildrenOfType<SongProgress>().All(progress => !progress.Interactive.Value) &&
+                p.ChildrenOfType<SongProgressBar>().All(bar => !bar.Interactive)));
 
-            AddStep("restore config hud visibility", () => config.SetValue(OsuSetting.HUDVisibilityMode, originalConfigValue));
+            AddStep("restore ConfigManager hud visibility", () => ConfigManager.SetValue(OsuSetting.HUDVisibilityMode, originalConfigValue));
         }
 
         [Test]
@@ -180,29 +258,119 @@ namespace osu.Game.Tests.Visual.Multiplayer
                     TeamID = 1,
                 };
 
-                SpectatorClient.SendStartPlay(player1.UserID, importedBeatmapId);
-                SpectatorClient.SendStartPlay(player2.UserID, importedBeatmapId);
+                SpectatorClient.SendStartPlay(player1.UserID, ImportedBeatmapId);
+                SpectatorClient.SendStartPlay(player2.UserID, ImportedBeatmapId);
 
-                playingUsers.Add(player1);
-                playingUsers.Add(player2);
+                PlayingUsers.Add(player1);
+                PlayingUsers.Add(player2);
             });
 
-            loadSpectateScreen();
+            LoadSpectateScreen();
 
-            sendFrames(PLAYER_1_ID, 1000);
-            sendFrames(PLAYER_2_ID, 1000);
+            SendFrames(PLAYER_1_ID, 1000);
+            SendFrames(PLAYER_2_ID, 1000);
 
             AddWaitStep("wait a bit", 20);
         }
 
         [Test]
+        public void TestPlayersLeaveWhileSpectating()
+        {
+            Start(GetPlayerIds(4));
+            SendFrames(GetPlayerIds(4), 300);
+
+            LoadSpectateScreen();
+
+            for (int count = 3; count >= 0; count--)
+            {
+                int id = PLAYER_1_ID + count;
+
+                end(id);
+                AddUntilStep($"{id} area grayed", () => GetInstance(id).Colour != Color4.White);
+                AddUntilStep($"{id} score quit set", () => getLeaderboardScore(id).HasQuit.Value);
+                SendFrames(GetPlayerIds(count), 300);
+            }
+
+            Player? player = null;
+
+            AddStep($"get {PLAYER_1_ID} player instance", () => player = GetInstance(PLAYER_1_ID).ChildrenOfType<Player>().Single());
+
+            Start(new[] { PLAYER_1_ID });
+            SendFrames(PLAYER_1_ID, 300);
+
+            AddAssert($"{PLAYER_1_ID} player instance still same", () => GetInstance(PLAYER_1_ID).ChildrenOfType<Player>().Single() == player);
+            AddAssert($"{PLAYER_1_ID} area still grayed", () => GetInstance(PLAYER_1_ID).Colour != Color4.White);
+            AddAssert($"{PLAYER_1_ID} score quit still set", () => getLeaderboardScore(PLAYER_1_ID).HasQuit.Value);
+        }
+
+        [Test]
+        public void TestFRankDisplay()
+        {
+            int[] userIds = GetPlayerIds(1);
+
+            // mania does not drain health over time. A missed note with Sudden Death must produce an F.
+            Start(userIds, mods: new[] { new APIMod(new ManiaModSuddenDeath()) });
+            LoadSpectateScreen();
+
+            SendFrames(userIds, 1000);
+            AddUntilStep("player has F rank", () => GetPlayer(PLAYER_1_ID).GameplayState.ScoreProcessor.Rank.Value == ScoreRank.F);
+        }
+
+        [Test]
+        public void TestPassedUserDrainFrames()
+        {
+            int hitObjectCount = 0;
+
+            Start(PLAYER_1_ID);
+
+            // trim the beatmap to let results screen show quickly
+            LoadSpectateScreen(applyToBeatmap: b =>
+            {
+                List<HitObject> hitObjects = ((Beatmap)b.Beatmap).HitObjects;
+
+                hitObjects.RemoveAll(h => h.StartTime > 3000 || h is IHasDuration);
+                hitObjectCount = hitObjects.Count;
+                Assert.That(hitObjectCount, Is.Positive);
+            });
+
+            SendFrames(PLAYER_1_ID, 20);
+            AddStep("send last frames", () => SpectatorClient.SendFramesFromUser(PLAYER_1_ID, 20, initialResultCount: hitObjectCount));
+            WaitUntilRunning(PLAYER_1_ID);
+
+            // simulate that a user state changes to Passed while spectator hasn't reached the last hitobject yet
+            AddStep("send passed", () => SpectatorClient.SendEndPlay(PLAYER_1_ID, SpectatedUserState.Passed));
+            AddAssert("score not completed yet", () => !GetPlayer(PLAYER_1_ID).GameplayState.ScoreProcessor.HasCompleted.Value);
+
+            AddUntilStep("score completed", () => GetPlayer(PLAYER_1_ID).GameplayState.ScoreProcessor.HasCompleted.Value);
+            AddUntilStep("results screen shown", () => this.ChildrenOfType<MultiSpectatorResultsScreen>().SingleOrDefault()?.IsLoaded == true);
+        }
+
+        private void end(int userId)
+        {
+            AddStep($"end play for {userId}", () =>
+            {
+                var user = PlayingUsers.Single(u => u.UserID == userId);
+
+                SpectatorClient.SendEndPlay(userId);
+                OnlinePlayDependencies.MultiplayerClient.RemoveUser(user.User.AsNonNull());
+
+                PlayingUsers.Remove(user);
+            });
+        }
+
+        private DrawableGameplayLeaderboardScore getLeaderboardScore(int userId) => SpectatorScreen.Leaderboard.ChildrenOfType<DrawableGameplayLeaderboardScore>().Single(s => s.User?.OnlineID == userId);
+    }
+
+    public partial class TestSceneMultiSpectatorSync : MultiSpectatorTestScene
+    {
+        [Test]
         public void TestTimeDoesNotProgressWhileAllPlayersPaused()
         {
-            start(new[] { PLAYER_1_ID, PLAYER_2_ID });
-            loadSpectateScreen();
+            Start(new[] { PLAYER_1_ID, PLAYER_2_ID });
+            LoadSpectateScreen();
 
-            sendFrames(PLAYER_1_ID, 40);
-            sendFrames(PLAYER_2_ID, 20);
+            SendFrames(PLAYER_1_ID, 40);
+            SendFrames(PLAYER_2_ID, 20);
 
             waitUntilPaused(PLAYER_2_ID);
             checkRunningInstant(PLAYER_1_ID);
@@ -215,16 +383,16 @@ namespace osu.Game.Tests.Visual.Multiplayer
         [Test]
         public void TestPlayersMustStartSimultaneously()
         {
-            start(new[] { PLAYER_1_ID, PLAYER_2_ID });
-            loadSpectateScreen();
+            Start(new[] { PLAYER_1_ID, PLAYER_2_ID });
+            LoadSpectateScreen();
 
             // Send frames for one player only, both should remain paused.
-            sendFrames(PLAYER_1_ID, 20);
+            SendFrames(PLAYER_1_ID, 20);
             checkPausedInstant(PLAYER_1_ID);
             checkPausedInstant(PLAYER_2_ID);
 
             // Send frames for the other player, both should now start playing.
-            sendFrames(PLAYER_2_ID, 20);
+            SendFrames(PLAYER_2_ID, 20);
             checkRunningInstant(PLAYER_1_ID);
             checkRunningInstant(PLAYER_2_ID);
         }
@@ -232,11 +400,11 @@ namespace osu.Game.Tests.Visual.Multiplayer
         [Test]
         public void TestPlayersDoNotStartSimultaneouslyIfBufferingForMaximumStartDelay()
         {
-            start(new[] { PLAYER_1_ID, PLAYER_2_ID });
-            loadSpectateScreen();
+            Start(new[] { PLAYER_1_ID, PLAYER_2_ID });
+            LoadSpectateScreen();
 
             // Send frames for one player only, both should remain paused.
-            sendFrames(PLAYER_1_ID, 1000);
+            SendFrames(PLAYER_1_ID, 1000);
             checkPausedInstant(PLAYER_1_ID);
             checkPausedInstant(PLAYER_2_ID);
 
@@ -251,12 +419,12 @@ namespace osu.Game.Tests.Visual.Multiplayer
         [Test]
         public void TestPlayersContinueWhileOthersBuffer()
         {
-            start(new[] { PLAYER_1_ID, PLAYER_2_ID });
-            loadSpectateScreen();
+            Start(new[] { PLAYER_1_ID, PLAYER_2_ID });
+            LoadSpectateScreen();
 
             // Send initial frames for both players. A few more for player 1.
-            sendFrames(PLAYER_1_ID, 20);
-            sendFrames(PLAYER_2_ID);
+            SendFrames(PLAYER_1_ID, 20);
+            SendFrames(PLAYER_2_ID);
             checkRunningInstant(PLAYER_1_ID);
             checkRunningInstant(PLAYER_2_ID);
 
@@ -269,12 +437,12 @@ namespace osu.Game.Tests.Visual.Multiplayer
             checkPausedInstant(PLAYER_2_ID);
 
             // Send more frames for the first player only. Player 1 should start playing with player 2 remaining paused.
-            sendFrames(PLAYER_1_ID, 20);
+            SendFrames(PLAYER_1_ID, 20);
             checkPausedInstant(PLAYER_2_ID);
             checkRunningInstant(PLAYER_1_ID);
 
             // Send more frames for the second player. Both should be playing
-            sendFrames(PLAYER_2_ID, 20);
+            SendFrames(PLAYER_2_ID, 20);
             checkRunningInstant(PLAYER_2_ID);
             checkRunningInstant(PLAYER_1_ID);
         }
@@ -282,12 +450,12 @@ namespace osu.Game.Tests.Visual.Multiplayer
         [Test]
         public void TestPlayersCatchUpAfterFallingBehind()
         {
-            start(new[] { PLAYER_1_ID, PLAYER_2_ID });
-            loadSpectateScreen();
+            Start(new[] { PLAYER_1_ID, PLAYER_2_ID });
+            LoadSpectateScreen();
 
             // Send initial frames for both players. A few more for player 1.
-            sendFrames(PLAYER_1_ID, 1000);
-            sendFrames(PLAYER_2_ID, 30);
+            SendFrames(PLAYER_1_ID, 1000);
+            SendFrames(PLAYER_2_ID, 30);
             checkRunningInstant(PLAYER_1_ID);
             checkRunningInstant(PLAYER_2_ID);
 
@@ -296,7 +464,7 @@ namespace osu.Game.Tests.Visual.Multiplayer
             AddWaitStep("wait a few more frames", 10);
 
             // Send more frames for player 2. It should unpause.
-            sendFrames(PLAYER_2_ID, 1000);
+            SendFrames(PLAYER_2_ID, 1000);
             checkRunningInstant(PLAYER_2_ID);
 
             // Player 2 should catch up to player 1 after unpausing.
@@ -308,8 +476,8 @@ namespace osu.Game.Tests.Visual.Multiplayer
         [Explicit("Test relies on timing of arriving frames to exercise assertions which doesn't work headless.")]
         public void TestMaximisedUserIsAudioSource()
         {
-            start(new[] { PLAYER_1_ID, PLAYER_2_ID });
-            loadSpectateScreen();
+            Start(new[] { PLAYER_1_ID, PLAYER_2_ID });
+            LoadSpectateScreen();
 
             // With no frames, the synchronisation state will be TooFarAhead.
             // In this state, all players should be muted.
@@ -317,13 +485,13 @@ namespace osu.Game.Tests.Visual.Multiplayer
             assertMuted(PLAYER_2_ID, true);
 
             // Send frames for both players.
-            sendFrames(PLAYER_1_ID, 20);
-            sendFrames(PLAYER_2_ID, 40);
+            SendFrames(PLAYER_1_ID, 20);
+            SendFrames(PLAYER_2_ID, 40);
 
-            waitUntilRunning(PLAYER_1_ID);
+            WaitUntilRunning(PLAYER_1_ID);
             AddStep("maximise player 1", () =>
             {
-                InputManager.MoveMouseTo(getInstance(PLAYER_1_ID));
+                InputManager.MoveMouseTo(GetInstance(PLAYER_1_ID));
                 InputManager.Click(MouseButton.Left);
             });
             assertMuted(PLAYER_1_ID, false);
@@ -335,7 +503,7 @@ namespace osu.Game.Tests.Visual.Multiplayer
 
             AddStep("minimise player 1", () =>
             {
-                InputManager.MoveMouseTo(getInstance(PLAYER_1_ID));
+                InputManager.MoveMouseTo(GetInstance(PLAYER_1_ID));
                 InputManager.Click(MouseButton.Left);
             });
             assertMuted(PLAYER_1_ID, true);
@@ -343,21 +511,23 @@ namespace osu.Game.Tests.Visual.Multiplayer
 
             AddStep("maximise player 2", () =>
             {
-                InputManager.MoveMouseTo(getInstance(PLAYER_2_ID));
+                InputManager.MoveMouseTo(GetInstance(PLAYER_2_ID));
                 InputManager.Click(MouseButton.Left);
             });
             assertMuted(PLAYER_1_ID, true);
             assertMuted(PLAYER_2_ID, false);
 
             waitUntilPaused(PLAYER_2_ID);
-            sendFrames(PLAYER_1_ID, 60);
+            SendFrames(PLAYER_1_ID, 60);
+            WaitUntilRunning(PLAYER_1_ID);
+            waitForCatchup(PLAYER_1_ID);
 
             assertMuted(PLAYER_1_ID, true);
             assertMuted(PLAYER_2_ID, false);
 
             AddStep("minimise player 2", () =>
             {
-                InputManager.MoveMouseTo(getInstance(PLAYER_2_ID));
+                InputManager.MoveMouseTo(GetInstance(PLAYER_2_ID));
                 InputManager.Click(MouseButton.Left);
             });
             assertMuted(PLAYER_1_ID, false);
@@ -368,8 +538,8 @@ namespace osu.Game.Tests.Visual.Multiplayer
         [FlakyTest]
         public void TestMostInSyncUserIsAudioSourceIfNoneMaximised()
         {
-            start(new[] { PLAYER_1_ID, PLAYER_2_ID });
-            loadSpectateScreen();
+            Start(new[] { PLAYER_1_ID, PLAYER_2_ID });
+            LoadSpectateScreen();
 
             // With no frames, the synchronisation state will be TooFarAhead.
             // In this state, all players should be muted.
@@ -377,26 +547,26 @@ namespace osu.Game.Tests.Visual.Multiplayer
             assertMuted(PLAYER_2_ID, true);
 
             // Send frames for both players, with more frames for player 2.
-            sendFrames(PLAYER_1_ID, 5);
-            sendFrames(PLAYER_2_ID, 20);
+            SendFrames(PLAYER_1_ID, 5);
+            SendFrames(PLAYER_2_ID, 20);
 
             // While both players are running, one of them should be un-muted.
-            waitUntilRunning(PLAYER_1_ID);
+            WaitUntilRunning(PLAYER_1_ID);
             assertOnePlayerNotMuted();
 
             // After player 1 runs out of frames, the un-muted player should always be player 2.
             waitUntilPaused(PLAYER_1_ID);
-            waitUntilRunning(PLAYER_2_ID);
+            WaitUntilRunning(PLAYER_2_ID);
             assertMuted(PLAYER_1_ID, true);
             assertMuted(PLAYER_2_ID, false);
 
-            sendFrames(PLAYER_1_ID, 100);
+            SendFrames(PLAYER_1_ID, 100);
             waitForCatchup(PLAYER_1_ID);
             waitUntilPaused(PLAYER_2_ID);
             assertMuted(PLAYER_1_ID, false);
             assertMuted(PLAYER_2_ID, true);
 
-            sendFrames(PLAYER_2_ID, 100);
+            SendFrames(PLAYER_2_ID, 100);
             waitForCatchup(PLAYER_2_ID);
             assertMuted(PLAYER_1_ID, false);
             assertMuted(PLAYER_2_ID, true);
@@ -407,11 +577,11 @@ namespace osu.Game.Tests.Visual.Multiplayer
         {
             int[] players = { PLAYER_1_ID, PLAYER_2_ID };
 
-            start(players);
-            sendFrames(players, 300);
+            Start(players);
+            SendFrames(players, 300);
 
-            loadSpectateScreen();
-            sendFrames(players, 300);
+            LoadSpectateScreen();
+            SendFrames(players, 300);
 
             AddUntilStep("playing from correct point in time", () => this.ChildrenOfType<DrawableRuleset>().All(r => r.FrameStableClock.CurrentTime > 30000));
         }
@@ -419,60 +589,30 @@ namespace osu.Game.Tests.Visual.Multiplayer
         [Test]
         public void TestSpectatingDuringGameplayWithLateFrames()
         {
-            start(new[] { PLAYER_1_ID, PLAYER_2_ID });
-            sendFrames(new[] { PLAYER_1_ID, PLAYER_2_ID }, 300);
+            Start(new[] { PLAYER_1_ID, PLAYER_2_ID });
+            SendFrames(new[] { PLAYER_1_ID, PLAYER_2_ID }, 300);
 
-            loadSpectateScreen();
-            sendFrames(PLAYER_1_ID, 300);
+            LoadSpectateScreen();
+            SendFrames(PLAYER_1_ID, 300);
 
             AddWaitStep("wait maximum start delay seconds", (int)(SpectatorSyncManager.MAXIMUM_START_DELAY / TimePerAction));
-            waitUntilRunning(PLAYER_1_ID);
+            WaitUntilRunning(PLAYER_1_ID);
 
-            sendFrames(PLAYER_2_ID, 300);
-            AddUntilStep("player 2 playing from correct point in time", () => getPlayer(PLAYER_2_ID).ChildrenOfType<DrawableRuleset>().Single().FrameStableClock.CurrentTime > 30000);
+            SendFrames(PLAYER_2_ID, 300);
+            AddUntilStep("player 2 playing from correct point in time", () => GetPlayer(PLAYER_2_ID).ChildrenOfType<DrawableRuleset>().Single().FrameStableClock.CurrentTime > 30000);
         }
 
         [Test]
         public void TestGameplayRateAdjust()
         {
-            start(getPlayerIds(4), mods: new[] { new APIMod(new OsuModDoubleTime()) });
+            Start(GetPlayerIds(4), mods: new[] { new APIMod(new ManiaModDoubleTime()) });
 
-            loadSpectateScreen();
+            LoadSpectateScreen();
 
-            sendFrames(getPlayerIds(4), 300);
+            SendFrames(GetPlayerIds(4), 300);
 
             AddUntilStep("wait for correct track speed",
                 () => this.ChildrenOfType<MultiSpectatorPlayer>().All(player => player.ClockAdjustmentsFromMods.AggregateTempo.Value == 1.5));
-        }
-
-        [Test]
-        public void TestPlayersLeaveWhileSpectating()
-        {
-            start(getPlayerIds(4));
-            sendFrames(getPlayerIds(4), 300);
-
-            loadSpectateScreen();
-
-            for (int count = 3; count >= 0; count--)
-            {
-                int id = PLAYER_1_ID + count;
-
-                end(id);
-                AddUntilStep($"{id} area grayed", () => getInstance(id).Colour != Color4.White);
-                AddUntilStep($"{id} score quit set", () => getLeaderboardScore(id).HasQuit.Value);
-                sendFrames(getPlayerIds(count), 300);
-            }
-
-            Player? player = null;
-
-            AddStep($"get {PLAYER_1_ID} player instance", () => player = getInstance(PLAYER_1_ID).ChildrenOfType<Player>().Single());
-
-            start(new[] { PLAYER_1_ID });
-            sendFrames(PLAYER_1_ID, 300);
-
-            AddAssert($"{PLAYER_1_ID} player instance still same", () => getInstance(PLAYER_1_ID).ChildrenOfType<Player>().Single() == player);
-            AddAssert($"{PLAYER_1_ID} area still grayed", () => getInstance(PLAYER_1_ID).Colour != Color4.White);
-            AddAssert($"{PLAYER_1_ID} score quit still set", () => getLeaderboardScore(PLAYER_1_ID).HasQuit.Value);
         }
 
         /// <summary>
@@ -498,109 +638,30 @@ namespace osu.Game.Tests.Visual.Multiplayer
             b.Storyboard.GetLayer("Background").Add(sprite);
         });
 
-        [Test]
-        public void TestFRankDisplay()
-        {
-            int[] userIds = getPlayerIds(1);
-
-            start(userIds);
-            loadSpectateScreen();
-
-            sendFrames(userIds, 1000);
-            AddUntilStep("player has F rank", () => this.ChildrenOfType<MultiSpectatorPlayer>().All(msp => msp.GameplayState.ScoreProcessor.Rank.Value == ScoreRank.F));
-        }
-
         private void testLeadIn(Action<WorkingBeatmap>? applyToBeatmap = null)
         {
-            start(PLAYER_1_ID);
+            Start(PLAYER_1_ID);
 
-            loadSpectateScreen(false, applyToBeatmap);
+            LoadSpectateScreen(false, applyToBeatmap);
 
             // to ensure negative gameplay start time does not affect spectator, send frames exactly after StartGameplay().
             // (similar to real spectating sessions in which the first frames get sent between StartGameplay() and player load complete)
-            AddStep("send frames at gameplay start", () => getInstance(PLAYER_1_ID).OnGameplayStarted += () => SpectatorClient.SendFramesFromUser(PLAYER_1_ID, 100));
+            AddStep("send frames at gameplay start", () => GetInstance(PLAYER_1_ID).OnGameplayStarted += () => SpectatorClient.SendFramesFromUser(PLAYER_1_ID, 100));
 
-            AddUntilStep("wait for player load", () => spectatorScreen.AllPlayersLoaded);
+            AddUntilStep("wait for player load", () => SpectatorScreen.AllPlayersLoaded);
 
-            AddUntilStep("wait for clock running", () => getInstance(PLAYER_1_ID).SpectatorPlayerClock.IsRunning);
+            AddUntilStep("wait for clock running", () => GetInstance(PLAYER_1_ID).SpectatorPlayerClock.IsRunning);
 
             assertNotCatchingUp(PLAYER_1_ID);
-            waitUntilRunning(PLAYER_1_ID);
-        }
-
-        private void loadSpectateScreen(bool waitForPlayerLoad = true, Action<WorkingBeatmap>? applyToBeatmap = null)
-        {
-            AddStep("load screen", () =>
-            {
-                Beatmap.Value = beatmapManager.GetWorkingBeatmap(importedBeatmap);
-                Ruleset.Value = importedBeatmap.Ruleset;
-
-                applyToBeatmap?.Invoke(Beatmap.Value);
-
-                LoadScreen(spectatorScreen = new MultiSpectatorScreen(room, playingUsers.ToArray()));
-            });
-
-            AddUntilStep("wait for screen load", () => spectatorScreen.LoadState == LoadState.Loaded && (!waitForPlayerLoad || spectatorScreen.AllPlayersLoaded));
-        }
-
-        private void start(int userId, int? beatmapId = null) => start(new[] { userId }, beatmapId);
-
-        private void start(int[] userIds, int? beatmapId = null, APIMod[]? mods = null, bool teams = false)
-        {
-            AddStep("start play", () =>
-            {
-                for (int i = 0; i < userIds.Length; i++)
-                {
-                    int id = userIds[i];
-                    var user = new MultiplayerRoomUser(id)
-                    {
-                        User = new APIUser { Id = id },
-                        Mods = mods ?? Array.Empty<APIMod>(),
-                        MatchState = teams ? new TeamVersusUserState { TeamID = i % 2 } : null,
-                    };
-
-                    OnlinePlayDependencies.MultiplayerClient.AddUser(user, true);
-                    SpectatorClient.SendStartPlay(id, beatmapId ?? importedBeatmapId, mods);
-
-                    playingUsers.Add(user);
-                }
-            });
-        }
-
-        private void end(int userId)
-        {
-            AddStep($"end play for {userId}", () =>
-            {
-                var user = playingUsers.Single(u => u.UserID == userId);
-
-                SpectatorClient.SendEndPlay(userId);
-                OnlinePlayDependencies.MultiplayerClient.RemoveUser(user.User.AsNonNull());
-
-                playingUsers.Remove(user);
-            });
-        }
-
-        /// <summary>
-        /// Send new frames on behalf of a user.
-        /// Frames will last for count * 100 milliseconds.
-        /// </summary>
-        private void sendFrames(int userId, int count = 10) => sendFrames(new[] { userId }, count);
-
-        private void sendFrames(int[] userIds, int count = 10)
-        {
-            AddStep("send frames", () =>
-            {
-                foreach (int id in userIds)
-                    SpectatorClient.SendFramesFromUser(id, count);
-            });
+            WaitUntilRunning(PLAYER_1_ID);
         }
 
         private void checkRunningInstant(int userId)
         {
-            waitUntilRunning(userId);
+            WaitUntilRunning(userId);
 
             // Todo: The following should work, but is broken because SpectatorScreen retrieves the WorkingBeatmap via the BeatmapManager, bypassing the test scene clock and running real-time.
-            // AddAssert($"{userId} is {(state ? "paused" : "playing")}", () => getPlayer(userId).ChildrenOfType<GameplayClockContainer>().First().GameplayClock.IsRunning != state);
+            // AddAssert($"{userId} is {(state ? "paused" : "playing")}", () => GetPlayer(userId).ChildrenOfType<GameplayClockContainer>().First().GameplayClock.IsRunning != state);
         }
 
         private void checkPausedInstant(int userId)
@@ -608,35 +669,24 @@ namespace osu.Game.Tests.Visual.Multiplayer
             waitUntilPaused(userId);
 
             // Todo: The following should work, but is broken because SpectatorScreen retrieves the WorkingBeatmap via the BeatmapManager, bypassing the test scene clock and running real-time.
-            // AddAssert($"{userId} is {(state ? "paused" : "playing")}", () => getPlayer(userId).ChildrenOfType<GameplayClockContainer>().First().GameplayClock.IsRunning != state);
+            // AddAssert($"{userId} is {(state ? "paused" : "playing")}", () => GetPlayer(userId).ChildrenOfType<GameplayClockContainer>().First().GameplayClock.IsRunning != state);
         }
 
-        private void assertOnePlayerNotMuted() => AddAssert(nameof(assertOnePlayerNotMuted), () => spectatorScreen.ChildrenOfType<PlayerArea>().Count(p => !p.Mute) == 1);
+        private void assertOnePlayerNotMuted() => AddAssert(nameof(assertOnePlayerNotMuted), () => SpectatorScreen.ChildrenOfType<PlayerArea>().Count(p => !p.Mute) == 1);
 
         private void assertMuted(int userId, bool muted)
-            => AddAssert($"{nameof(assertMuted)}({userId}, {muted})", () => getInstance(userId).Mute == muted);
+            => AddAssert($"{nameof(assertMuted)}({userId}, {muted})", () => GetInstance(userId).Mute == muted);
 
         private void assertRunning(int userId)
-            => AddAssert($"{nameof(assertRunning)}({userId})", () => getInstance(userId).SpectatorPlayerClock.IsRunning);
+            => AddAssert($"{nameof(assertRunning)}({userId})", () => GetInstance(userId).SpectatorPlayerClock.IsRunning);
 
         private void waitUntilPaused(int userId)
-            => AddUntilStep($"{nameof(waitUntilPaused)}({userId})", () => !getPlayer(userId).ChildrenOfType<GameplayClockContainer>().First().IsRunning);
-
-        private void waitUntilRunning(int userId)
-            => AddUntilStep($"{nameof(waitUntilRunning)}({userId})", () => getPlayer(userId).ChildrenOfType<GameplayClockContainer>().First().IsRunning);
+            => AddUntilStep($"{nameof(waitUntilPaused)}({userId})", () => !GetPlayer(userId).ChildrenOfType<GameplayClockContainer>().First().IsRunning);
 
         private void assertNotCatchingUp(int userId)
-            => AddAssert($"{nameof(assertNotCatchingUp)}({userId})", () => !getInstance(userId).SpectatorPlayerClock.IsCatchingUp);
+            => AddAssert($"{nameof(assertNotCatchingUp)}({userId})", () => !GetInstance(userId).SpectatorPlayerClock.IsCatchingUp);
 
         private void waitForCatchup(int userId)
-            => AddUntilStep($"{nameof(waitForCatchup)}({userId})", () => !getInstance(userId).SpectatorPlayerClock.IsCatchingUp);
-
-        private Player getPlayer(int userId) => getInstance(userId).ChildrenOfType<Player>().Single();
-
-        private PlayerArea getInstance(int userId) => spectatorScreen.ChildrenOfType<PlayerArea>().Single(p => p.UserId == userId);
-
-        private DrawableGameplayLeaderboardScore getLeaderboardScore(int userId) => spectatorScreen.Leaderboard.ChildrenOfType<DrawableGameplayLeaderboardScore>().Single(s => s.User?.OnlineID == userId);
-
-        private int[] getPlayerIds(int count) => Enumerable.Range(PLAYER_1_ID, count).ToArray();
+            => AddUntilStep($"{nameof(waitForCatchup)}({userId})", () => !GetInstance(userId).SpectatorPlayerClock.IsCatchingUp);
     }
 }

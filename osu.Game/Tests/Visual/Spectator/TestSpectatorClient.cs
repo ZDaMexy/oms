@@ -52,6 +52,8 @@ namespace osu.Game.Tests.Visual.Spectator
         [Resolved]
         private RulesetStore rulesetStore { get; set; } = null!;
 
+        private RulesetInfo spectatorRuleset => rulesetStore.GetRuleset("mania")!;
+
         public TestSpectatorClient()
         {
             OnNewFrames += (i, bundle) => lastReceivedUserFrames[i] = bundle.Frames[^1];
@@ -84,7 +86,7 @@ namespace osu.Game.Tests.Visual.Spectator
             ((ISpectatorClient)this).UserFinishedPlaying(userId, new SpectatorState
             {
                 BeatmapID = beatmapId,
-                RulesetID = 0,
+                RulesetID = spectatorRuleset.OnlineID,
                 Mods = userModsDictionary[userId],
                 State = state
             });
@@ -109,7 +111,7 @@ namespace osu.Game.Tests.Visual.Spectator
             int currentFrameIndex = userNextFrameDictionary[userId];
             int lastFrameIndex = currentFrameIndex + count - 1;
 
-            var scoreProcessor = new ScoreProcessor(rulesetStore.GetRuleset(0)!.CreateInstance());
+            var scoreProcessor = new ScoreProcessor(spectatorRuleset.CreateInstance());
 
             for (int i = 0; i < initialResultCount; i++)
             {
@@ -125,8 +127,8 @@ namespace osu.Game.Tests.Visual.Spectator
                 if (frames.Count == FRAME_BUNDLE_SIZE)
                     flush();
 
-                var buttonState = currentFrameIndex == lastFrameIndex ? ReplayButtonState.None : ReplayButtonState.Left1;
-                frames.Add(new LegacyReplayFrame(currentFrameIndex * 100 + startTime, RNG.Next(0, 512), RNG.Next(0, 512), buttonState));
+                // mania stores held keys in MouseX. Send a deterministic idle replay, not random key presses.
+                frames.Add(new LegacyReplayFrame(currentFrameIndex * 100 + startTime, 0, null, ReplayButtonState.None));
             }
 
             flush();
@@ -197,7 +199,7 @@ namespace osu.Game.Tests.Visual.Spectator
             ((ISpectatorClient)this).UserBeganPlaying(userId, new SpectatorState
             {
                 BeatmapID = userBeatmapDictionary[userId],
-                RulesetID = 0,
+                RulesetID = spectatorRuleset.OnlineID,
                 Mods = userModsDictionary[userId],
                 State = SpectatedUserState.Playing
             });
