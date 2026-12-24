@@ -175,6 +175,15 @@ namespace osu.Game.Skinning
             // Cancel may wait for an executing callback which needs the graph gate. Never join it under that gate.
             maintenance?.Cancel();
 
+            // GameHost.Dispose may run after the last update. The scheduler can no longer drain and
+            // child removal requires a live update thread. Dispose the whole owner, which releases its
+            // channel leases only after tearing down the sample hierarchy.
+            if (HasHostStopped)
+            {
+                Dispose();
+                return;
+            }
+
             if (ThreadSafety.IsUpdateThread)
             {
                 reapRevisionWorkGraphForShutdown();
@@ -183,9 +192,7 @@ namespace osu.Game.Skinning
 
             try
             {
-                // Drawable/audio hierarchy mutation remains update-thread-owned. The manager waits WorkDetached while
-                // the normal host keeps updating; production game disposal enters this callback on the update thread
-                // and therefore never schedules into the very thread it is synchronously joining.
+                // A live host still owns hierarchy changes on its update thread.
                 RevisionPublicationScheduler.AddOnce(reapRevisionWorkGraphForShutdown);
             }
             catch

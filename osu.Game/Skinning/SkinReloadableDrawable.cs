@@ -39,6 +39,8 @@ namespace osu.Game.Skinning
         /// </summary>
         private protected Scheduler RevisionPublicationScheduler => gameHost.UpdateThread.Scheduler;
 
+        private protected bool HasHostStopped => gameHost.ExecutionState == ExecutionState.Stopped;
+
         /// <summary>
         /// Scheduler used for source invalidation rebuilds. Most drawables deliberately defer rebuilds while not alive;
         /// asynchronous resource owners may override this with <see cref="RevisionPublicationScheduler"/> when their
