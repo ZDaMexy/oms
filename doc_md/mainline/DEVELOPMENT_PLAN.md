@@ -5,7 +5,7 @@
 
 ## 当前目标
 
-[当前 Windows 候选](../subline/P1-F/CHANGELOG.md#2026-12-24-windows-1223-候选)已接续[十二月稳定版](../other/UPSTREAM.md#十二月目标采用范围)，已核便携与自定义保存位置、恢复和升级。现场启动、非便携旧库、实体输入、重试键音、历史回放与正式发行沿 [P1-F](../subline/P1-F/DEVELOPMENT_PLAN.md#当前剩余验收) 接续。
+[当前 Windows 候选](../subline/P1-F/CHANGELOG.md#2026-12-24-固定新版结算)已接续[十二月稳定版](../other/UPSTREAM.md#十二月目标采用范围)，首包已核便携、自定义保存位置、恢复和升级。第二包已核新安装，以及从关闭过新版结算的首包升级。现场启动、非便携旧库、实体输入、重试键音、历史回放与正式发行沿 [P1-F](../subline/P1-F/DEVELOPMENT_PLAN.md#当前剩余验收) 接续。
 
 当前包已核对[重编视频四库](../subline/P1-L/CHANGELOG.md#2026-12-15-修复视频库加载中止)与实际解码。实机继续核对 BGA 同步与内置皮肤显示。
 

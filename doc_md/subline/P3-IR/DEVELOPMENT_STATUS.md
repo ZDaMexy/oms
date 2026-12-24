@@ -2,7 +2,7 @@
 
 ## 原生在线服务
 
-2026-12-24，[Windows 候选](../P1-F/CHANGELOG.md#2026-12-24-windows-1223-候选)按[计分版本](TECHNICAL_CONSTRAINTS.md#分版计分)查榜。OMSIR 和官网已上线，公网核对两版玩家榜、版本冲突和空榜。合成账号的双版本写入和同谱名次仅在隔离站验证，真人交分待验。
+2026-12-24，[Windows 候选](../P1-F/CHANGELOG.md#2026-12-24-固定新版结算)按[计分版本](TECHNICAL_CONSTRAINTS.md#分版计分)查榜。OMSIR 和官网已上线，公网核对两版玩家榜、版本冲突和空榜。合成账号的双版本写入和同谱名次仅在隔离站验证，真人交分待验。
 
 2026-12-01 谱面列表分为 osu!mania、BMS (5K)、BMS (7K)、BMS (14K)、PMS (9K)，筛选和阅读位置按模式与来源恢复。四个原生 BMS 系模式共享 Ginger Rush / 616，osu!mania 使用 Sayobot。切换时等待首次挂载仍可关闭或改选。12 月 15 日开发版[精确查谱](CHANGELOG.md#2026-12-15-精确查谱保留下载来源)打开官网时保留手选下载源。[Ginger 原谱名称](CHANGELOG.md#2026-12-15-ginger-原谱名称)已按 421 张谱面与目录核对。五模式决定和软件验收取[客户端记录](../../other/OMS_PLAY_MODES_20261201.md)，2026-10-12 [受控内容宽度证据](../../../../oms-server/oms_client_bridge_md/doc_md/other/oms-beatmap-browser-mode-snapshot-20261012.md)保留原范围。正常窗口体验取[接续计划](CLIENT_NATIVE_SERVICES_PLAN.md)。
 

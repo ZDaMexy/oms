@@ -9,7 +9,7 @@ OMS 处于 Phase 1.x 后段。osu!mania 首次默认 SimpleTou，BMS/PMS 首次�
 
 ## 产品与仓库基线
 
-[Windows 候选 20261224](../subline/P1-F/CHANGELOG.md#2026-12-24-windows-1223-候选)包含[五个选歌模式](../other/OMS_PLAY_MODES_20261201.md)、两款内置皮肤、可编辑结算和分版计分。公开下载仍为 [20260626](https://github.com/ZDaMexy/oms/releases/tag/delta)。
+[Windows 候选 20261224_2](../subline/P1-F/CHANGELOG.md#2026-12-24-固定新版结算)包含[五个选歌模式](../other/OMS_PLAY_MODES_20261201.md)、两款内置皮肤、可编辑结算和分版计分。公开下载仍为 [20260626](https://github.com/ZDaMexy/oms/releases/tag/delta)。
 
 判定与性能见[10 月 19 日实测](../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md)，设备、长皿与校准见[输入审查](../other/INPUT_SIGNAL_REVIEW_20261021.md)。
 

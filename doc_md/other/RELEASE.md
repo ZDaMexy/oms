@@ -9,7 +9,7 @@
 
 `build-release.ps1` 目前从两套作者源打包。osu!mania 首次默认 SimpleTou，BMS/PMS 首次默认 oms iidx style。两种玩法缺少必要部件时均由 oms iidx style 补齐。旧内置星轨选择会迁回 oms iidx style，普通导入的同名作品照常保留。
 
-[本地候选 `20261224`](../subline/P1-F/CHANGELOG.md#2026-12-24-windows-1223-候选)含新版结算、双版本计分、改名后的内置皮肤及新视频库。公开下载仍为 `20260626`。候选和公开版的验收范围见 [P1-F 状态](../subline/P1-F/DEVELOPMENT_STATUS.md)。
+[本地候选 `20261224_2`](../subline/P1-F/CHANGELOG.md#2026-12-24-固定新版结算)固定使用可编辑结算，包含双版本计分、改名后的内置皮肤及新视频库。公开下载仍为 `20260626`。候选和公开版的验收范围见 [P1-F 状态](../subline/P1-F/DEVELOPMENT_STATUS.md)。
 
 ## 此前人工验收包
 
