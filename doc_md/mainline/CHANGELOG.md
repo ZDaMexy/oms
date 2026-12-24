@@ -1,5 +1,17 @@
 # OMS 更新日志
 
+## 2026-12-24 联机预留回归
+
+在[十二月升级](#2026-12-24-十二月稳定版接续)后继续复查隐藏的多人入口。[采用范围与来源](../other/UPSTREAM.md#联机预留)涵盖连接、观战和房间操作。保留实现供以后开放时复用。主菜单仍只提供单人游玩，旧 API、多人和观战地址仍为空，OMSIR 独立运行。
+
+恢复此前依赖已移除玩法的多人观战测试，改用本地 Renatus mania 谱和模拟房间。修前先收到通关消息时等不到结算。修后在最后一个音符前收到消息，继续处理余帧，计分完成后显示结算。另用 Sudden Death 验证失败评级，检查观战玩家不能操作进度条。切页后的房间开始回调和带草稿的聊天框上下键均有修前失败对照。
+
+在 `6bee296002`、`194d04e9de` 和 `75e4d3c62e` 中接入修复。短暂请求失败时保留已有连接。退出时先撤下连接再释放，立即登录也会建立新会话。服务器请求重连或连接真正关闭时会更换连接。修前失败的八项用例在同一组输入下全部通过。
+
+Windows Release 和 Debug 构建均为 0 警告、0 错误。Release 定向复查 BMS 缺谱恢复与长条回放 16 项、mania 旧回放与录制等 340 项、Core 连接、房间、主菜单、OMSIR 和单人游玩等 355 项，全部通过。这些检查与下方升级验证有重叠。本地结果在 `artifacts/upstream-20261223/` 的 `multi-bms.trx`、`multi-mania.trx` 和 `multi-final.trx`。
+
+Windows 图形宿主首次运行整组观战超过两分钟。保留全部场景和缓冲时限，分开运行房间与同步，切换音源前等待玩家追帧完毕。用 `--exact-test` 分别运行 `TestSceneMultiSpectatorScreen`、`TestSceneMultiSpectatorSync`、`TestSceneOnlinePlayStart` 和 `TestSceneStandAloneChatDisplay`，四组均正常退出。音源检查验证各玩家的静音状态。未连接真实服务器，未验收真人联机或实际听感。
+
 ## 2026-12-24 十二月稳定版接续
 
 从 OMS `3dd70604f9` 接续到 `08325de892`，另在 `2c3e13a29e` 补强缺谱成绩验收，对照 [ppy/osu 2026.1223.1-lazer](https://github.com/ppy/osu/releases/tag/2026.1223.1-lazer)。[上游维护](../other/UPSTREAM.md#十二月目标采用范围)列出合并来源和保留的 OMS 行为。本次更新开发版，未更换已有 Windows 候选或公开版本。

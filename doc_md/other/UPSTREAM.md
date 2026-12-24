@@ -11,7 +11,7 @@
 
 [主菜单](../../osu.Game/Screens/Menu/ButtonSystem.cs)按 `OnlineFeaturesEnabled` 隐藏多人入口。[客户端](../../osu.Game/OsuGameBase.cs)当前关闭该开关，旧 osu! API 地址为空，仍保留[多人房间](../../osu.Game/Screens/OnlinePlay/Multiplayer/Multiplayer.cs)、[联机客户端](../../osu.Game/Online/Multiplayer/OnlineMultiplayerClient.cs)和[观战客户端](../../osu.Game/Online/Spectator/OnlineSpectatorClient.cs)。以后可以按需开放联机，服务来源未定。现有 OMSIR 的登录和成绩服务独立运行。
 
-升级时单独评估联机改动。涉及共用的回放、输入或界面时，核对离线玩法和预留实现的调用。仅在联机时生效的修复可留给后续接入评估。保留代码不代表联机已经可用，常规升级也不启用旧服务。
+升级时核对保留的联机实现及共用的回放、输入和界面。能在本地模拟房间、回放帧或连接状态下复现的修复，按本轮升级范围接入并验证，同时检查主菜单和旧端点仍关闭。依赖新服务或协议的能力另行评估。本地模拟通过不能代替联网验收。
 
 ## 十二月目标采用范围
 
@@ -26,7 +26,10 @@
 
 [上游新结算](https://github.com/ppy/osu/pull/39369)已接入部分单人流程，[目标配置](https://github.com/ppy/osu/blob/fbbb469a0f91864804a1bd2b1f39a03b020a8add/osu.Game/Configuration/OsuConfigManager.cs)的 `UseResultsV2` 仍默认关闭。OMS 继续使用 `SoloResultsScreen`，保留 BMS 详情、作者布局、历史成绩和回放。待新版稳定后按这些入口再评估。本轮未启用官方在线偏移、排名、组队或节庆开关。已移除玩法的专属提交未采用。此次未改计分、历史转换和旧回放身份。
 
-1223 保留现有联机代码。后续接入时复查本轮暂缓的三项修复，包括 API 请求失败时的[观战连接处理](https://github.com/ppy/osu/pull/39218)、[断开连接时释放资源](https://github.com/ppy/osu/pull/39225)和[玩家先通关、观战端尚有回放帧时显示结算](https://github.com/ppy/osu/pull/38715)。
+1223 在隐藏入口下接入下列修复，采用范围与验证见[联机回归](../mainline/CHANGELOG.md#2026-12-24-联机预留回归)。
+
+- [API 短暂失败](https://github.com/ppy/osu/pull/39218)时保留连接。[断开时](https://github.com/ppy/osu/pull/39225)先撤下旧连接再释放。OMS 的房间和观战调用方在服务器关闭时会主动要求重连，这种请求仍须更换连接。退出与重新登录即使连续发生也要分开处理。
+- [多人观战](https://github.com/ppy/osu/pull/38715)先收到通关状态时继续播放余帧，失败和退出仍停止。[聊天框的上下键](https://github.com/ppy/osu/pull/39284)留给房间导航，保留编辑中的草稿。[Daily Challenge 和 Playlists](https://github.com/ppy/osu/pull/39360)切页后忽略迟到的开始操作。赛事计时、排位和官方在线服务未启用。
 
 ## 十一月目标采用范围
 
