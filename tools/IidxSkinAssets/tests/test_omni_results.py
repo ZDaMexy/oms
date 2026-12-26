@@ -47,6 +47,17 @@ class TestStandard(unittest.TestCase):
         self.assertNotIn("arrangements", page.document)
         self.assertFalse(any(e["id"].startswith(("tri-", "guest-", "blade-")) for e in page.elements))
 
+    def test_combo_break_rows_count_notes_without_relabelling_mania(self):
+        lightning = FixturePage()
+        with patch.object(lightning, "original", side_effect=lambda name: name):
+            results.lightning_counts(lightning)
+        elements = {element["id"]: element for element in lightning.elements}
+        for item in (self.elements["j-5"], elements["breaks"]):
+            self.assertEqual("score.combo-break-notes", item["source"])
+            self.assertEqual({"score.ruleset": "bms", "score.has-combo-break": True}, item["when"])
+        self.assertEqual("score.max-combo", elements["combo-value"]["source"])
+        self.assertEqual("hit.miss", self.elements["m-5"]["source"])
+
     def test_changed_layouts_never_relabel_or_cover_mania_statistics(self):
         layouts = self.page.document["arrangements"]
         for layout in layouts:

@@ -387,7 +387,7 @@ def lightning_counts(page):
                     when=MANIA, other=1739, entrance="counts")
     page.image("cb", RESULT + "waku_combobreak", 315, 971, 230, 40, other=1665, entrance="slide",
                when={"score.has-combo-break": True, "score.ruleset": "bms"})
-    page.digits("breaks", "hit.combo_break", 421, 979, 112, 20, numbers=figures, other=1771,
+    page.digits("breaks", "score.combo-break-notes", 421, 979, 112, 20, numbers=figures, other=1771,
                 entrance="breaks", when={"score.has-combo-break": True, "score.ruleset": "bms"})
     page.text("combo", "MAX COMBO", 308, 975, 166, 28, size=24, other=1658, when=MANIA, entrance="slide")
     page.digits("combo-value", "score.max-combo", 427, 979, 112, 20, numbers=figures,
@@ -671,7 +671,7 @@ def standard_score(page, reference):
               align="centre", other=893, colour=CYAN, entrance="figures")
     page.box("delta", CYAN, 295, 417, 74, 2, other=905, entrance="figures", when=("target.available", False))
     for i, (source, mania) in enumerate([("hit.perfect", None), ("hit.great", None), ("hit.good", None),
-                                        ("hit.meh", "hit.ok"), ("score.poor", "hit.meh"), ("hit.combo_break", "hit.miss"),
+                                        ("hit.meh", "hit.ok"), ("score.poor", "hit.meh"), ("score.combo-break-notes", "hit.miss"),
                                         ("score.fast", None), ("score.slow", None)]):
         rect = (184, (442, 470, 498, 526, 554, 588, 622, 650)[i], 80, 18)
         kw = dict(minimumDigits=4, colour=CYAN, other=1012, entrance="figures")

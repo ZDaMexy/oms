@@ -447,7 +447,11 @@ namespace osu.Game.Rulesets
         public readonly record struct ResultsDisplayValues(string? Grade, string? ClearType, double? FinalGauge = null, double? GaugeThreshold = null,
                                                            long? Notes = null, long? Poor = null, long? MissCount = null, bool FullCombo = false,
                                                            int? DeadNote = null, string? GaugeType = null, bool DoublePlay = false, bool ComboBreaksAvailable = true,
-                                                           long? MaximumScore = null, int? GradeOrder = null, int? LampOrder = null);
+                                                           long? MaximumScore = null, int? GradeOrder = null, int? LampOrder = null)
+        {
+            /// <summary>Notes judged with a combo-breaking result, including consecutive misses at zero combo.</summary>
+            public long? ComboBreakNotes { get; init; }
+        }
 
         public virtual ResultsDisplayValues GetResultsDisplayValues(ScoreInfo score)
             => new ResultsDisplayValues(score.Rank switch

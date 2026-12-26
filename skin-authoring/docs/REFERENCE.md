@@ -250,7 +250,7 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 - `resultsV2` 可指定 `"choiceOption":"frame"`。引用的选项须已在同包玩法配置中声明为 choice。按该成绩的玩法和键数解析设置，`skin.choice` 取规范值，`skin.choice.label` 取显示名。展示侧的选项值为 `p2` 或 `center-p2` 时，元素可用 `p2X` 替代 `x`。两侧都须位于画布内。
 - 资源的 `variants` 按声明顺序匹配。同一 `when` 中的条件要同时成立。首条命中的 `paths` 按成绩 ID 稳定选一张，没有匹配就用 `path`。不明灯色不匹配任一通关条件，基础图宜保持中性。首屏元素也可用 `when`，与 `visibleWhen` 二选一。
 - `sprite` 支持 `keepAspect: true`。起始连续的全画布底色和图片铺满区域，边缘可能裁切。单色 `box` 和其它内容按声明位置显示。`text` 选 `literal` 或 `source` 之一，可选 `font` 为 `torus`、`inter` 或 `venera`。绑定 `beatmap.version`、`beatmap.difficulty`、`score.grade` 或 `best.grade` 的文字可用 `"images":{"HYPER 10":"hyper10"}`。键按整个值匹配，不区分大小写。匹配时等比放入同页图片，找不到图名时显示源文字。
-- `digits` 按 0～9 引用十个不同资源 ID。数字去掉分组逗号后右对齐，`minimumDigits` 为 1～8，默认 1，不截掉高位。可绑定 `beatmap.level`、`score.value`、`score.max-combo`、`score.miss-count`、`score.poor`、`score.fast`、`score.slow`、`score.notes`、`score.dead-note`、`best.value`、`best.miss-count`、`target.value` 或 `hit.<name>`。没有对应数值时留空。
+- `digits` 按 0～9 引用十个不同资源 ID。数字去掉分组逗号后右对齐，`minimumDigits` 为 1～8，默认 1，不截掉高位。可绑定 `beatmap.level`、`score.value`、`score.max-combo`、`score.miss-count`、`score.poor`、`score.combo-break-notes`、`score.fast`、`score.slow`、`score.notes`、`score.dead-note`、`best.value`、`best.miss-count`、`target.value` 或 `hit.<name>`。没有对应数值时留空。
 - `health-graph` 按本局保存的血量和时间绘制，长记录保留分段峰谷，无有效跨度时不画线。`judgement-chart` 按玩法显示的各判定次数分配扇区，不重复计入断连。两种图各至多一个。`timing-bar` 必须指定 `resource` 和 `source`，显示 `score.fast` 或 `score.slow` 在两者合计中的占比，无样本时留空。首屏保留“更多统计”和“原成绩详情”入口。
 
 #### 动画、入场与分代排布
@@ -315,6 +315,7 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 | `beatmap.difficulty`、`beatmap.level` | 已导入的 BMS 只有在难度名与谱面头完全相符且标级为 1～99 的规范整数时拆开。其余情况保留难度原名，标级留空。不会从星数或末尾数字猜测 |
 | `score.notes`、`score.dead-note` | 玩法确认的音符总数，以及中途失败且有可靠判定记录时已判定的音符数。普通完曲未通关不生成中途失败点 |
 | `score.miss-count`、`score.poor` | BMS 的 MISS COUNT 合并 BAD 与 POOR，POOR 包含可核对的空 POOR。mania 的 MISS COUNT 使用 Miss，不补一个 BMS POOR |
+| `score.combo-break-notes` | BMS 中会断连的音符数，BAD 与漏掉的音符逐个累计，排除空 POOR。连击为零时漏掉的音符也计入。未分离空 POOR 的旧成绩、无统计和 mania 留空。`hit.combo_break` 仍表示打断已有连击的次数 |
 | `score.fast`、`score.slow`、`score.gauge-type` | 按游玩判定规则计算的早晚次数及已保存的固定血条类型。没有逐次记录时不补早晚次数 |
 | `best.value`、`best.grade`、`best.clear-type`、`best.miss-count` | 本地同一玩家、同谱且玩法允许比较的更早成绩。最高分、最高等级、最强灯、最低失误各自比较，可以来自不同局。历史成绩不引用之后的纪录 |
 | `target.kind`、`target.label`、`target.value`、`target.difference` | 实际采用的目标策略、名称、整数目标和本局相对目标的有符号差。只比较百分比时不产生整数目标 |

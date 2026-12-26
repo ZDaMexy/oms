@@ -34,7 +34,7 @@ namespace osu.Game.Skinning.Pages
                 "beatmap.title", "beatmap.artist", "beatmap.version", "beatmap.difficulty", "beatmap.level", "score.value", "score.label",
                 "score.accuracy", "score.accuracy.label", "score.max-combo", "score.max-combo.label", "score.rank", "score.passed", "score.cleared",
                 "score.grade", "score.clear-type", "score.final-gauge", "score.gauge-threshold", "score.gauge-type", "score.keys", "score.ruleset", "score.player", "skin.choice", "skin.choice.label",
-                "score.miss-count", "score.poor", "score.fast", "score.slow", "score.notes", "score.dead-note",
+                "score.miss-count", "score.poor", "score.combo-break-notes", "score.fast", "score.slow", "score.notes", "score.dead-note",
                 "best.grade", "best.clear-type", "best.value", "best.miss-count",
                 "target.kind", "target.label", "target.value", "target.difference",
             }.Concat(result_sources.Values.SelectMany(source => new[] { source, source + ".label" }))
@@ -124,6 +124,7 @@ namespace osu.Game.Skinning.Pages
                 ["score.grade"] = bounded(details.Grade ?? string.Empty),
                 ["score.notes"] = details.Notes?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                 ["score.poor"] = details.Poor?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                ["score.combo-break-notes"] = details.ComboBreakNotes?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                 ["score.miss-count"] = details.MissCount?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                 ["score.dead-note"] = details.DeadNote?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                 ["best.value"] = previousBest == null ? string.Empty : (bestDisplayedScore ?? previousBest.TotalScore).ToString("N0", CultureInfo.InvariantCulture),

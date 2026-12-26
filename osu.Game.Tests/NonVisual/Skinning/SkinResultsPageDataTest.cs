@@ -169,6 +169,39 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 "A completed failed lamp is not an early death.");
         }
 
+        [Test]
+        public void TestComboBreakingNotesAndInterruptedCombosAreIndependent()
+        {
+            var score = TestResources.CreateTestScoreInfo(new BmsRuleset().RulesetInfo);
+            score.Passed = true;
+            score.Statistics.Clear();
+            score.SetRulesetData(new BmsScoreInfoData { Version = 7, ClearLamp = BmsClearLamp.Failed, FinalGauge = 0.02 });
+            Assert.That(SkinResultsPageData.FromScore(score, 0).GetText("score.combo-break-notes"), Is.Empty);
+            score.Statistics[HitResult.Miss] = 435;
+            var missed = SkinResultsPageData.FromScore(score, 0);
+            Assert.Multiple(() =>
+            {
+                Assert.That(missed.GetText("score.combo-break-notes"), Is.EqualTo("435"));
+                Assert.That(missed.GetText("hit.combo_break"), Is.EqualTo("0"));
+                Assert.That(missed.GetText("score.miss-count"), Is.EqualTo("435"));
+            });
+
+            score.Passed = false;
+            score.Statistics[HitResult.Miss] = 61;
+            score.Statistics[HitResult.Meh] = 35;
+            score.Statistics[HitResult.Ok] = 110;
+            score.Statistics[HitResult.ComboBreak] = 3;
+            var interrupted = SkinResultsPageData.FromScore(score, 0);
+            Assert.Multiple(() =>
+            {
+                Assert.That(interrupted.GetText("score.poor"), Is.EqualTo("171"));
+                Assert.That(interrupted.GetText("score.combo-break-notes"), Is.EqualTo("96"));
+                Assert.That(interrupted.GetText("hit.combo_break"), Is.EqualTo("3"));
+                Assert.That(interrupted.GetText("score.miss-count"), Is.Empty);
+                Assert.That(missed.GetText("score.combo-break-notes"), Is.EqualTo("435"));
+            });
+        }
+
         [TestCase(5, "5", false)]
         [TestCase(7, "4", true)]
         public void TestBestIsASeparateSnapshotWithItsOwnPoorCompatibility(int version, string misses, bool hasBreaks)
@@ -196,6 +229,7 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 Assert.That(data.GetBoolean("best.improved"), Is.True);
                 Assert.That(data.GetBoolean("score.full-combo"), Is.True);
                 Assert.That(data.GetBoolean("score.has-combo-break"), Is.EqualTo(hasBreaks));
+                Assert.That(data.GetText("score.combo-break-notes"), Is.EqualTo(hasBreaks ? "3" : ""));
             });
             best.TotalScore = 224;
             Assert.That(data.GetText("best.value"), Is.EqualTo("208"));
@@ -295,6 +329,7 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 Assert.That(data.GetText("score.clear-type"), Is.EqualTo("CLEAR"));
                 Assert.That(data.GetText("score.final-gauge"), Is.Empty);
                 Assert.That(data.GetText("hit.combo_break"), Is.Empty);
+                Assert.That(data.GetText("score.combo-break-notes"), Is.Empty);
                 Assert.That(data.GetBoolean("score.has-health"), Is.False);
             });
         }

@@ -313,12 +313,18 @@ namespace osu.Game.Rulesets.Bms
             var dj = BmsDjLevelDisplayInfo.FromScore(score);
             string? grade = dj.MaxExScore > 0 ? dj.Level.ToString() : null;
             long? notes = score.MaximumStatistics.GetValueOrDefault(HitResult.Perfect) is > 0 and var count ? count : null;
-            long poor = (long)score.Statistics.GetValueOrDefault(HitResult.Miss) + BmsScoreProcessor.GetEmptyPoorCount(score);
-            long? missCount = score.Passed && score.Statistics.Count > 0 ? poor + score.Statistics.GetValueOrDefault(HitResult.Meh) : null;
+            bool separated = BmsScoreProcessor.UsesSeparatedEmptyPoorStatistics(score);
+            long missed = score.Statistics.GetValueOrDefault(HitResult.Miss);
+            int bad = score.Statistics.GetValueOrDefault(HitResult.Meh);
+            long poor = missed + BmsScoreProcessor.GetEmptyPoorCount(score);
+            long? missCount = score.Passed && score.Statistics.Count > 0 ? poor + bad : null;
             var values = new ResultsDisplayValues(grade, null, Notes: notes, Poor: score.Statistics.Count == 0 ? null : poor, MissCount: missCount,
                 DoublePlay: score.BeatmapInfo != null && GetGameplaySkinKeyCount(score.BeatmapInfo, score.Mods) == 14,
-                ComboBreaksAvailable: BmsScoreProcessor.UsesSeparatedEmptyPoorStatistics(score), MaximumScore: dj.MaxExScore,
-                GradeOrder: grade != null ? (int)dj.Level : null);
+                ComboBreaksAvailable: separated, MaximumScore: dj.MaxExScore, GradeOrder: grade != null ? (int)dj.Level : null)
+            {
+                // Empty POOR has no note. HitResult.ComboBreak only counts interruptions of a positive combo.
+                ComboBreakNotes = separated && score.Statistics.Count > 0 ? missed + bad : null,
+            };
             if (!BmsClearLampProcessor.TryGetStoredResult(score, out BmsClearLamp lamp, out double gauge) || getClearState(lamp) == null)
                 return values;
 
