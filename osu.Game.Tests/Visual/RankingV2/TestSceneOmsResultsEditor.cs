@@ -8,8 +8,10 @@ using osu.Framework.Extensions;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Screens;
 using osu.Framework.Testing;
+using osu.Framework.Threading;
 using osu.Game.Beatmaps;
 using osu.Game.Configuration;
+using osu.Game.Database;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Localisation;
 using osu.Game.Overlays.SkinEditor;
@@ -163,8 +165,31 @@ namespace osu.Game.Tests.Visual.RankingV2
                 Assert.That(saved, Is.Not.EqualTo(source));
                 Assert.That(skins.CurrentSkinInfo.Value.ID, Is.EqualTo(source));
             });
-            AddStep("close editor", () => overlay.Hide());
+            // Keep the restored panel off the update thread even if its samples finish loading immediately.
+            var callbacks = new Scheduler();
+            bool requestedDuringRestore = false;
+            Action<Live<SkinInfo>> previous = null!;
+            AddStep("close editor", () =>
+            {
+                layer!.ContentLoadCallbackScheduler = callbacks;
+                previous = skins.SelectionRequestBeforeCommitLock;
+                skins.SelectionRequestBeforeCommitLock = candidate =>
+                {
+                    if (candidate.ID == saved)
+                        requestedDuringRestore = true;
+                    previous(candidate);
+                };
+                overlay.Hide();
+            });
             AddUntilStep("editor hidden", () => overlay.State.Value == Visibility.Hidden && !overlay.ChildrenOfType<SkinEditor>().Any());
+            AddUntilStep("old panel waiting to be attached", () => layer?.PendingContentLoadTask?.IsCompleted == true && callbacks.HasPendingTasks);
+            AddStep("finish restoring the old panel", () =>
+            {
+                skins.SelectionRequestBeforeCommitLock = previous;
+                layer!.ContentLoadCallbackScheduler = null;
+                callbacks.Update();
+                Assert.That(requestedDuringRestore, Is.False);
+            });
             AddStep("leave preview", () =>
             {
                 if (Game.ScreenStack.CurrentScreen is SoloResultsScreenV2 results)

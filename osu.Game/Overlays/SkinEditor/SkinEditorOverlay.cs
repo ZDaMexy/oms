@@ -382,6 +382,7 @@ namespace osu.Game.Overlays.SkinEditor
             }
 
             finishingEditing = false;
+            SkinnableContainer[] restoring = [];
             if (skinEditor?.IsLoaded == true)
             {
                 skinEditor.Save(false);
@@ -390,7 +391,7 @@ namespace osu.Game.Overlays.SkinEditor
                 pendingRuleset = editorRuleset;
                 pendingScope = editorScope;
                 pendingSkinAssignment = editorSkinAssignment;
-                skinEditor.EndPreview();
+                restoring = skinEditor.EndPreview();
             }
 
             skinEditor?.Hide();
@@ -404,12 +405,13 @@ namespace osu.Game.Overlays.SkinEditor
             if (previewPlayer?.IsCurrentScreen() == true)
                 previewPlayer.Exit();
             previewPlayer = null;
-            Schedule(applyPendingDraft);
+            if (pendingDraft is { } saved)
+                Schedule(() => applyPendingDraft(saved, restoring));
         }
 
-        private void applyPendingDraft()
+        private void applyPendingDraft(Live<SkinInfo> saved, SkinnableContainer[] restoring)
         {
-            if (IsDisposed || pendingDraft == null)
+            if (IsDisposed || !ReferenceEquals(pendingDraft, saved))
                 return;
 
             // A later player choice wins over a deferred application from an earlier editing session.
@@ -420,14 +422,16 @@ namespace osu.Game.Overlays.SkinEditor
                 return;
             }
 
-            if (skinManager.CurrentSkinInfo.Disabled || skinManager.CaptureRevisionParticipantSnapshot(out _) == null)
+            // EndPreview reloads the old layout. Its children can still register load barriers after a successful
+            // snapshot, so wait for those containers to attach or release their content before trying to select.
+            if (skinManager.CurrentSkinInfo.Disabled || restoring.Any(target => target.PendingContentLoadTask != null)
+                || skinManager.CaptureRevisionParticipantSnapshot(out _) == null)
             {
                 // IsPresent keeps this scheduler alive while the preview/real player is detaching.
-                Scheduler.AddDelayed(applyPendingDraft, 250);
+                Scheduler.AddDelayed(() => applyPendingDraft(saved, restoring), 250);
                 return;
             }
 
-            var saved = pendingDraft;
             pendingDraft = null;
             if (pendingScope is SkinSelectionScope scope)
                 _ = applyScopedDraftAsync(scope, saved, pendingSkinAssignment);

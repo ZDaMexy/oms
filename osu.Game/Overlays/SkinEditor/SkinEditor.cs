@@ -79,16 +79,20 @@ namespace osu.Game.Overlays.SkinEditor
         internal Skin? DraftSkin => currentSkin?.Value;
 
         /// <summary>End the local preview before its draft becomes eligible for normal skin publication.</summary>
-        internal void EndPreview()
+        internal SkinnableContainer[] EndPreview()
         {
             restoreDraftLayout = false;
-            foreach (var target in availableTargets.ToArray())
+            var targets = availableTargets.ToArray();
+            foreach (var target in targets)
             {
                 foreach (var sprite in target.ChildrenOfType<SkinnableSprite>())
                     sprite.EditorSkin = null;
                 target.Reload();
             }
+
+            return targets;
         }
+
         private Bindable<string> clipboardContent = null!;
 
         [Resolved]
