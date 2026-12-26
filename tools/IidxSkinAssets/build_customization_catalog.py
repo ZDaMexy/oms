@@ -35,6 +35,7 @@ FAMILIES = [
     ("premium-icon", r"sub_customize_panel\d{3}(?:_[a-z0-9_]+)?"),
     ("premium-background", r"sub_customize_bg\d{3}"),
     ("graph-area", r"[01]/graph(?:_[ajk])?"),
+    ("results", r"[01]/result(?:_[ajk])?"),
     ("game-frame", r"(?:[01]/)?gmframe[^/]+"),
     ("shared-controls", r"[01]/(?:gameparts|common|basic_frame|sub_premium_area(?:_[ajk])?)|lnote00"),
 ]

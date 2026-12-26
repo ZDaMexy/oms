@@ -270,6 +270,10 @@ __pycache__/
 !/tools/IidxSkinAssets/requirements.txt
 !/tools/IidxSkinAssets/README.md
 !/tools/IidxSkinAssets/omni_results.py
+!/tools/IidxSkinAssets/omni_result_motion.py
+!/tools/IidxSkinAssets/omni_standard_panel.py
+!/tools/IidxSkinAssets/omni_standard_motion.py
+!/tools/IidxSkinAssets/tests/test_omni_results.py
 !/tools/IidxSkinAssets/standard_reference.py
 !/tools/IidxSkinAssets/standard_components.py
 !/tools/IidxSkinAssets/standard_controls.py

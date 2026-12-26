@@ -253,7 +253,7 @@ def to_recorded_animation(package, root, resource_ids):
                 hidden.add(source_id)
                 continue
             parent = mapped[node["parent"]] if node["parent"] >= 0 else -1
-            if state["blend"] not in (0, 1, 2, 8):
+            if state["blend"] not in (0, 1, 2, 3, 4, 8):
                 raise ValueError(f"Actual unsupported source blend: {state['blend']}")
             parent_blend = effective_blends.get(node["parent"], 0)
             source_blend = state["blend"]
@@ -262,7 +262,7 @@ def to_recorded_animation(package, root, resource_ids):
             effective_blends[source_id] = source_blend
             # Runtime mesh blend is explicit; source container inheritance is
             # resolved here while matrices/colours remain local to the tree.
-            blend = "additive" if source_blend == 8 else "normal"
+            blend = {3: "multiply", 4: "screen", 8: "additive"}.get(source_blend, "normal")
             key = (parent, source_id, blend)
             if key not in node_map:
                 node_map[key] = len(nodes)

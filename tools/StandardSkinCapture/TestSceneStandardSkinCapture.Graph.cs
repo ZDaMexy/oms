@@ -133,11 +133,19 @@ public partial class TestSceneStandardSkinCapture
                        && graph.CanonicalValue == "true";
         if (!enabled)
             Assert.That(graphScreenshots, Is.Empty, "Hidden Graph/cut-ins must not draw a notification.");
-        else if (IsNoClearCase)
+        else if (IsMissReplay)
         {
             var level = BmsDjLevelCalculator.Calculate(score.TotalScore.Value, completionState!.Score.MaximumScore);
-            Assert.That(graphScreenshots.Keys, Does.Contain(level.ToString().ToLowerInvariant()));
-            Assert.That(graphScreenshots.Keys, Does.Not.Contain("aaa"), "The omitted chord leaves this score below AAA.");
+            if (IsNoClearCase)
+                Assert.That(level, Is.AnyOf(BmsDjLevel.A, BmsDjLevel.AA), "The last omitted chord leaves a rank cut-in below AAA.");
+            foreach (var threshold in new[] { BmsDjLevel.A, BmsDjLevel.AA, BmsDjLevel.AAA })
+            {
+                string name = threshold.ToString().ToLowerInvariant();
+                if (threshold == level)
+                    Assert.That(graphScreenshots.Keys, Does.Contain(name));
+                else if (threshold > level)
+                    Assert.That(graphScreenshots.Keys, Does.Not.Contain(name));
+            }
         }
         else
             Assert.That(graphScreenshots.Keys, Does.Contain("aaa"), "The complete native FC reaches the highest rank and must show its actual source movie.");

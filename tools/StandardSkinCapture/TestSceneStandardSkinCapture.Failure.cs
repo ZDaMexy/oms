@@ -29,17 +29,29 @@ public partial class TestSceneStandardSkinCapture
 {
     private static bool IsNoClearCase => CaptureSettings.Current.ChartVariant == "no-clear";
 
-    // A normal gauge permits finishing below the clear border. Stop input before the final
-    // chord without touching the gauge, the stored lamp or the results transition.
-    private Score CreateNoClearReplay(IBeatmap beatmap, IReadOnlyList<Mod> mods)
+    private static bool IsMissReplay => IsNoClearCase || CaptureSettings.Current.MissChords > 0;
+
+    // Remove only replay input. Never set a judgement, lamp, gauge, grade or results transition.
+    private Score CreateMissReplay(IBeatmap beatmap, IReadOnlyList<Mod> mods)
     {
         Assert.That(mods.Any(mod => mod is ModAutoplay or ModNoFail), Is.False);
         Score plan = ruleset.GetAutoplayMod()!.CreateScoreFromReplayData(beatmap, mods);
-        double lastChord = beatmap.HitObjects.Max(hit => hit.StartTime);
-        var frames = plan.Replay.Frames.TakeWhile(frame => frame.Time < lastChord).ToList();
-        frames.Add(new BmsReplayFrame(lastChord));
-        frames.Add(new BmsReplayFrame(lastChord + 4000));
-        plan.Replay = new Replay { Frames = frames };
+        if (IsNoClearCase)
+        {
+            double lastChord = beatmap.HitObjects.Max(hit => hit.StartTime);
+            var frames = plan.Replay.Frames.TakeWhile(frame => frame.Time < lastChord).ToList();
+            frames.Add(new BmsReplayFrame(lastChord));
+            frames.Add(new BmsReplayFrame(lastChord + 4000));
+            plan.Replay = new Replay { Frames = frames };
+        }
+        else
+        {
+            double resumeAt = beatmap.HitObjects.Select(hit => hit.StartTime).Distinct().Order().ElementAt(settings.MissChords);
+            var frames = plan.Replay.Frames.SkipWhile(frame => frame.Time < resumeAt).ToList();
+            frames.Insert(0, new BmsReplayFrame(0));
+            plan.Replay = new Replay { Frames = frames };
+            settings.Write("late-start-input.json", new { settings.MissChords, resumeAt, frameCount = frames.Count });
+        }
         plan.ScoreInfo.User.Username = "OMS input fixture";
         return plan;
     }

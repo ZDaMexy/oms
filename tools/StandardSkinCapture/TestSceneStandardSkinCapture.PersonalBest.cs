@@ -29,7 +29,8 @@ namespace osu.Tools.StandardSkinCapture;
 
 public partial class TestSceneStandardSkinCapture
 {
-    private static bool IsPersonalBestCase => CaptureSettings.Current.ChartVariant == "graph-pb";
+    private static bool IsResultsBestCase => CaptureSettings.Current.ChartVariant == "results-pb";
+    private static bool IsPersonalBestCase => IsResultsBestCase || CaptureSettings.Current.ChartVariant == "graph-pb";
     private int personalBestPlayCount;
     private CaptureReadingPlayer personalBestWarmup = null!;
     private ScoreInfo personalBestSaved = null!;
@@ -161,7 +162,8 @@ public partial class TestSceneStandardSkinCapture
             Assert.That(player.Score.ScoreInfo.UserID, Is.EqualTo(personalBestSaved.UserID));
             Assert.That(player.Score.ScoreInfo.ModsJson, Is.EqualTo(personalBestSaved.ModsJson));
             GameplaySkinSceneRuntimeNode[] nodes = PersonalBestNodes();
-            AssertPersonalBestVisible(nodes);
+            if (!IsResultsBestCase)
+                AssertPersonalBestVisible(nodes);
             settings.Write("personal-best-native-read.json", new
             {
                 savedScore = PersonalBestScoreIdentity(personalBestSaved),

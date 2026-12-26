@@ -12,6 +12,7 @@ using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Configuration;
+using osu.Framework.Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Sprites;
@@ -21,6 +22,7 @@ using osu.Game;
 using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.ControlPoints;
 using osu.Game.Database;
+using osu.Game.Graphics.Cursor;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms;
 using osu.Game.Rulesets.Bms.Beatmaps;
@@ -74,6 +76,7 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
     private bool observedHostActivity;
     private bool activityBound;
     private readonly List<string> captured = new List<string>();
+    private readonly List<Task> resultSamples = new List<Task>();
     private GameplaySkinEventStateSnapshot? completionState;
     private string? bgaFixtureDirectory;
     private BgaCaptureWorkingBeatmap? bgaWorking;
@@ -131,7 +134,7 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
                 ? nativeMods.Append(new BmsModGaugeHazard()).ToArray()
                 : IsAutoScratchCase
                 ? nativeMods.Append(new BmsModAutoScratch { TintScratchNotes = { Value = false } }).ToArray()
-                : IsLongNoteTransitionCase || IsReadingCase || IsPersonalBestCase || IsNoClearCase ? nativeMods : nativeMods.Prepend(autoplay).ToArray();
+                : IsLongNoteTransitionCase || IsReadingCase || IsPersonalBestCase || IsMissReplay ? nativeMods : nativeMods.Prepend(autoplay).ToArray();
             settings.Write("chart.json", new
             {
                 source = settings.Ruleset == "bms" ? "Synthetic BMS fixture file through BmsBeatmapDecoder" : "Synthetic ManiaBeatmap with explicit native StageDefinition",
@@ -150,6 +153,11 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
                 observedHostActivity,
             });
             DismissAnyNotifications();
+            // The catalog must preload the choices that this isolated profile will play.
+            var preferences = Game.Dependencies.Get<SkinOptionPreferences>();
+            preferences.SetOverride(import.Result.ID, settings.Ruleset, "layout", settings.Presentation == "p2" ? "p2" : "p1");
+            foreach (KeyValuePair<string, string> choice in settings.Options)
+                preferences.SetOverride(import.Result.ID, settings.Ruleset, choice.Key, choice.Value);
             selection = Game.Dependencies.Get<SkinManager>().SelectSkinForScopeAsync(new SkinSelectionScope(settings.Ruleset), import.Result);
         });
         // Keep pumping the update thread during the large catalog read. The framework caps a single
@@ -164,7 +172,7 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
             });
         }
         AddUntilStep("wait for committed skin selection", () => selection.IsCompleted);
-        AddStep("verify selection and apply this case's explicit author choices", () =>
+        AddStep("verify selection and start the Player with the saved choices", () =>
         {
             Assert.That(selection.GetAwaiter().GetResult(), Is.True);
             var skins = Game.Dependencies.Get<SkinManager>();
@@ -172,17 +180,13 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
             Assert.That(skins.CurrentSkinInfo.Value.ID, Is.EqualTo(import.Result.ID));
             Assert.That(skins.CurrentSkinScope, Is.EqualTo(new SkinSelectionScope(settings.Ruleset)));
             Assert.That(skins.SelectionPreferences!.GetConfiguredSkinId(new SkinSelectionScope(settings.Ruleset)), Is.EqualTo(import.Result.ID));
-            var preferences = Game.Dependencies.Get<SkinOptionPreferences>();
-            preferences.SetOverride(import.Result.ID, settings.Ruleset, "layout", settings.Presentation == "p2" ? "p2" : "p1");
-            foreach (KeyValuePair<string, string> choice in settings.Options)
-                preferences.SetOverride(import.Result.ID, settings.Ruleset, choice.Key, choice.Value);
             settings.Write("skin-selection.json", new { importedId = import.Result.ID, selectedId = skins.CurrentSkinInfo.Value.ID, scope = skins.CurrentSkinScope.ToString() });
             Game.ScreenStack.Push(new PlayerLoader(() => player = IsFailureCase ? new CaptureFailurePlayer()
                 : IsPersonalBestCase ? new CaptureReadingPlayer { OmitFirstTwoChordsForPersonalBest = personalBestPlayCount++ == 0 }
                 : IsReadingCase ? new CaptureReadingPlayer()
                 : IsAutoScratchCase ? new ReplayPlayer(CreateAutoScratchReplay)
                 : IsLongNoteTransitionCase ? new ReplayPlayer(CreateTransitionReplay)
-                : IsNoClearCase ? new ReplayPlayer(CreateNoClearReplay)
+                : IsMissReplay ? new ReplayPlayer(CreateMissReplay)
                 : new ReplayPlayer(ruleset.GetAutoplayMod()!.CreateScoreFromReplayData)));
         });
         if (IsPersonalBestCase)
@@ -319,7 +323,9 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
                 }).ToArray(),
                 tracks = runtime.PreparedScene.Program.Tracks.Select(track => new { track.Id, target = track.TargetNodeId, clock = track.ClockSource.ToString(), property = track.Property.ToString() }).ToArray(),
             });
-            ExactVisualTestGame.ExposeGameFramebuffer(this, InputManager);
+            var outer = ExactVisualTestGame.ExposeGameFramebuffer(this, InputManager);
+            // The runner has its own cursor outside the isolated inner game.
+            outer.FindClosestParent<GlobalCursorDisplay>()!.MenuCursor.Colour = Colour4.Transparent;
             Game.Notifications.Hide();
             StartGraphObservations();
             if (IsAutoScratchCase)
@@ -358,7 +364,7 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
                 AddStep("propagate capture failures", () => screenshot!.GetAwaiter().GetResult());
             }
         }
-        if (IsPersonalBestCase)
+        if (IsPersonalBestCase && !IsResultsBestCase)
             AddPersonalBestCrossingCapture();
         AddUntilStep("finish scoring the complete chart", () => score.HasCompleted.Value);
         AddStep("retain real completion and score", () =>
@@ -371,7 +377,7 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
             Assert.That(player.Score.ScoreInfo.Passed, Is.True, "The replay must complete without a native failure.");
             Assert.That(player.GameplayState.HasFailed, Is.False);
             if (!IsAutoScratchCase)
-                Assert.That(score.IsFullCombo, Is.EqualTo(!IsLongNoteTransitionCase && !IsNoClearCase), "The input fixture, not the capture tool, determines full-combo eligibility.");
+                Assert.That(score.IsFullCombo, Is.EqualTo(!IsLongNoteTransitionCase && !IsMissReplay), "The input fixture, not the capture tool, determines full-combo eligibility.");
             Assert.That(runtime.RuntimeFaults, Is.Empty);
             completionState = ReadState();
             Assert.That(completionState.Completion?.IsFullCombo, Is.EqualTo(score.IsFullCombo));
@@ -389,7 +395,7 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
                 state = completionState,
             });
         });
-        if (!IsLongNoteTransitionCase && !IsNoClearCase)
+        if (!IsLongNoteTransitionCase && !IsMissReplay)
         {
             AddUntilStep("natural full-combo outro is visible after 300 ms", () =>
             {
@@ -439,9 +445,25 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
         AddUntilStep("natural transition reaches ordinary Results", () =>
         {
             results = Game.ScreenStack.CurrentScreen as SoloResultsScreenV2 ?? null!;
-            return results is { IsLoaded: true } && results.ChildrenOfType<SkinnableContainer>()
-                .Any(container => container.Lookup.Lookup == GlobalSkinnableContainers.ResultsV2 && container.ComponentsLoaded);
+            if (results is not { IsLoaded: true } || !results.ChildrenOfType<SkinnableContainer>()
+                .Any(container => container.Lookup.Lookup == GlobalSkinnableContainers.ResultsV2 && container.ComponentsLoaded))
+                return false;
+
+            // Park the test's virtual pointer away from the real toolbar so a news tooltip
+            // cannot cover the result header. No desktop cursor or hardware input is used.
+            InputManager.UseParentInput = false;
+            InputManager.MoveMouseTo(new osuTK.Vector2(-100, -100));
+            // The screen can re-show a hidden cursor on the following input update.
+            Game.GlobalCursorDisplay.MenuCursor.Colour = Colour4.Transparent;
+            return true;
         });
+        foreach (int ms in CaptureSettings.Current.ResultsTimes)
+            addResultObservation(ms);
+        if (CaptureSettings.Current.ResultsTimes.Count > 0)
+        {
+            AddUntilStep("wait for results sample framebuffers", () => resultSamples.All(task => task.IsCompleted));
+            AddStep("propagate results sample errors", () => Task.WhenAll(resultSamples).GetAwaiter().GetResult());
+        }
         AddWaitStep("let ordinary Results finish its entry", 40);
         AddStep("capture native Results with its real score", () =>
         {
@@ -463,6 +485,19 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
                 if (settings.Options.TryGetValue("frame", out string? frame))
                     Assert.That(actualPage.GetText("skin.choice"), Is.EqualTo(frame));
             }
+            if (IsResultsBestCase)
+            {
+                Assert.That(actualPage?.GetText("best.value"), Is.EqualTo(personalBestSaved.TotalScore.ToString("N0", CultureInfo.InvariantCulture)));
+                Assert.That(actualPage?.GetBoolean("best.improved"), Is.True);
+                Assert.That(actualPage?.GetText("best.grade"), Is.EqualTo(ruleset.GetResultsDisplayValues(personalBestSaved).Grade));
+            }
+            if (settings.MissChords > 0)
+            {
+                int lanes = settings.Keys == 14 ? 16 : settings.Keys + 1;
+                Assert.That(ResultScore.Statistics.GetValueOrDefault(HitResult.Miss), Is.EqualTo(lanes * settings.MissChords));
+                Assert.That(actualPage?.GetText("score.grade"), Is.EqualTo(ruleset.GetResultsDisplayValues(ResultScore).Grade));
+                Assert.That(actualPage?.GetText("score.clear-type"), Is.EqualTo(ruleset.GetResultsDisplayValues(ResultScore).ClearType));
+            }
             if (IsNoClearCase)
             {
                 Assert.That(BmsClearLampProcessor.TryGetStoredResult(ResultScore, out var lamp, out _), Is.True);
@@ -479,6 +514,10 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
                 healthTimeReversals = history.Zip(history.Skip(1)).Count(pair => pair.First.Time > pair.Second.Time),
                 hasTimeline = actualPage?.GetBoolean("score.has-health"),
                 scoreValues = actualPage?.Values,
+                newScore = actualPage?.GetBoolean("best.improved"),
+                newGrade = actualPage?.GetBoolean("best.improved-grade"),
+                newLamp = actualPage?.GetBoolean("best.improved-lamp"),
+                fewerMisses = actualPage?.GetBoolean("best.improved-miss-count"),
                 screen = results.GetType().FullName,
                 ruleset = ResultScore.Ruleset.ShortName,
                 ResultScore.TotalScore,
@@ -727,6 +766,30 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
             yield return child;
     }
 
+    private void addResultObservation(int requested)
+    {
+        AddUntilStep($"capture natural result at {requested} ms", () =>
+        {
+            var canvas = results.ChildrenOfType<CompositeDrawable>().Single(d => d.GetType().Name == "SkinResultsPageDisplay");
+            double? start = ReadField<double?>(canvas, "startedAt");
+            if (start == null || canvas.Clock.CurrentTime - start.Value < requested)
+                return false;
+            string name = $"result-{requested:00000}";
+            var animations = canvas.ChildrenOfType<CompositeDrawable>()
+                                   .Where(d => d.GetType().Name == "GameplaySkinRecordedAnimationDrawable")
+                                   .Select(d => new
+                                   {
+                                       id = d.Parent!.Name,
+                                       appliedFrame = ReadField<int>(d, "appliedFrame"),
+                                       visiblePieces = d.ChildrenOfType<Sprite>().Count(s => s.IsPresent && s.Texture != null && EffectiveAlpha(s) > 0.001),
+                                   }).ToArray();
+            double issued = canvas.Clock.CurrentTime - start.Value;
+            resultSamples.Add(Capture(name));
+            settings.Write(name + ".json", new { requested, issued, effectiveAlpha = EffectiveAlpha(canvas), animations });
+            return true;
+        });
+    }
+
     // Re-open only the skinnable container, keeping the original Player score untouched. The first
     // native-results capture above is the unmodified transition. These additional shots exercise
     // the key-count override even when it differs from the mode default used in gameplay.
@@ -743,7 +806,7 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
             container.Reload();
         });
         AddUntilStep("wait for frame publication", () => container.ComponentsLoaded && container.ChildrenOfType<AuthoredResultsPanel>().Any(panel => panel.IsPresent));
-        AddWaitStep("allow draw thread to present", 4);
+        AddWaitStep("allow result entry and draw thread to settle", 40);
         AddStep("capture the score with " + frameId, () =>
         {
             var canvas = container.ChildrenOfType<CompositeDrawable>().Single(d => d.GetType().Name == "SkinResultsPageDisplay");
@@ -786,6 +849,17 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
         };
         if (IsLongNoteTransitionCase)
             text = CreateTransitionBmsText(channels);
+        else if (settings.MissChords > 0)
+        {
+            // 16 equal short chords then a hold. With CN the head and tail
+            // give 18 equally weighted judgements per lane, spanning every DJ level.
+            foreach (string channel in channels)
+            {
+                for (int measure = 1; measure <= 8; measure++)
+                    text.Append("#00").Append(measure).Append(channel).Append(":0101\n");
+                text.Append("#009").Append(channel[0] == '1' ? "5" : "6").Append(channel[1]).Append(":0101\n");
+            }
+        }
         else
         {
             for (int measure = 1; measure <= 8; measure++)

@@ -54,8 +54,12 @@ internal static class Program
                 assemblies = new[] { "osu.Game.dll", "osu.Game.Rulesets.Bms.dll", "osu.Game.Rulesets.Mania.dll", "osu.Framework.dll" }
                     .Select(name => new { name, sha256 = CaptureSettings.Hash(Path.Combine(AppContext.BaseDirectory, name)) }).ToArray(),
                 isolation = "Portable host, current ExactVisualTestGame, fresh disposable inner storage, dummy offline API",
-                input = settings.ChartVariant == "graph-pb"
+                input = settings.ChartVariant is "graph-pb" or "results-pb"
                     ? "Two ordinary BmsSoloPlayer plays in one isolated store; the warmup omits the first two complete short-note chords, native Player/ScoreManager saves its completed result, and the second play reads the matching PB through the production query"
+                    : settings.ChartVariant == "no-clear"
+                    ? "Ordinary replay input stops before the last chord. The normal gauge finishes below its clear border."
+                    : settings.MissChords > 0
+                    ? $"Ordinary replay starts after {settings.MissChords} missed short-note chords. Score, grade and lamp are determined by the player."
                     : settings.ChartVariant == "failure-skip"
                     ? "Actual BmsSoloPlayer with Hazard and empty ordinary replay input; native misses cause failure, followed by ordinary InputManager Escape press/release to skip the outro"
                     : settings.ChartVariant == "failure"
@@ -161,17 +165,17 @@ internal static class Program
 
 internal sealed record CaptureSettings(string Package, string PackageSha256, string Output, string TemporaryRoot,
                                        string Ruleset, int Keys, string Presentation, string LongNoteMode, string ChartVariant,
-                                       string Assist, string ReadingMode,
-                                       IReadOnlyDictionary<string, string> Options, IReadOnlyList<string> ResultsFrames)
+                                       string Assist, string ReadingMode, int MissChords,
+                                       IReadOnlyDictionary<string, string> Options, IReadOnlyList<string> ResultsFrames, IReadOnlyList<int> ResultsTimes)
 {
     public static CaptureSettings Current { get; set; } = null!;
 
     public static CaptureSettings Parse(string[] args)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        string[] known = ["package", "sha256", "output", "temp-root", "ruleset", "keys", "presentation", "long-note-mode", "chart", "assist", "reading-mode", "options", "results-frames"];
+        string[] known = ["package", "sha256", "output", "temp-root", "ruleset", "keys", "presentation", "long-note-mode", "chart", "assist", "reading-mode", "options", "results-frames", "results-ms", "miss-chords"];
         if (args.Length == 0 || args.Length % 2 != 0)
-            throw new ArgumentException("Usage: --package <osk> --sha256 <hash> --output <fresh directory> --ruleset bms|mania --keys <count> --presentation p1|p2|dp [--options <JSON object>] [--results-frames <comma-separated frame ids>] [--long-note-mode ln|cn|hcn] [--chart standard|combo-stress|long-note-transitions|reading|failure|failure-skip|no-clear|graph-pb] [--assist none|scratch] [--reading-mode normal|floating|classic] [--temp-root <directory>]");
+            throw new ArgumentException("Usage: --package <osk> --sha256 <hash> --output <fresh directory> --ruleset bms|mania --keys <count> --presentation p1|p2|dp [--options <JSON object>] [--results-frames <comma-separated frame ids>] [--results-ms <ascending elapsed times>] [--long-note-mode ln|cn|hcn] [--chart standard|combo-stress|long-note-transitions|reading|failure|failure-skip|no-clear|late-start|graph-pb|results-pb] [--miss-chords <1..16>] [--assist none|scratch] [--reading-mode normal|floating|classic] [--temp-root <directory>]");
         for (int index = 0; index < args.Length; index += 2)
         {
             string key = args[index];
@@ -201,15 +205,23 @@ internal sealed record CaptureSettings(string Package, string PackageSha256, str
         if (longNoteMode is not ("ln" or "cn" or "hcn"))
             throw new ArgumentException("The BMS long-note mode must be ln, cn or hcn.");
         string chartVariant = values.GetValueOrDefault("chart", "standard");
-        if (chartVariant is not ("standard" or "combo-stress" or "long-note-transitions" or "reading" or "failure" or "failure-skip" or "no-clear" or "graph-pb"))
-            throw new ArgumentException("The chart must be standard, combo-stress, long-note-transitions, reading, failure, failure-skip, no-clear or graph-pb.");
+        if (chartVariant is not ("standard" or "combo-stress" or "long-note-transitions" or "reading" or "failure" or "failure-skip" or "no-clear" or "late-start" or "graph-pb" or "results-pb"))
+            throw new ArgumentException("The chart must be standard, combo-stress, long-note-transitions, reading, failure, failure-skip, no-clear, late-start, graph-pb or results-pb.");
         if (chartVariant == "combo-stress" && (ruleset != "mania" || keys != 16 || presentation != "dp"))
             throw new ArgumentException("The combo-stress chart requires mania 16K dp.");
+        int missChords = 0;
+        if (chartVariant == "late-start" || values.ContainsKey("miss-chords"))
+        {
+            if (chartVariant != "late-start" || ruleset != "bms"
+                || !int.TryParse(values.GetValueOrDefault("miss-chords"), NumberStyles.None, CultureInfo.InvariantCulture, out missChords)
+                || missChords is < 1 or > 16)
+                throw new ArgumentException("Use --chart late-start with BMS and --miss-chords 1 to 16.");
+        }
         if (chartVariant == "no-clear" && ruleset != "bms")
             throw new ArgumentException("The completed play below its gauge border requires BMS.");
         if (chartVariant is ("failure" or "failure-skip") && ruleset != "bms")
             throw new ArgumentException("The native Hazard failure chart requires BMS.");
-        if (chartVariant == "graph-pb" && ruleset != "bms")
+        if (chartVariant is ("graph-pb" or "results-pb") && ruleset != "bms")
             throw new ArgumentException("The two-play native personal-best chart requires BMS.");
         string assist = values.GetValueOrDefault("assist", "none");
         if (assist is not ("none" or "scratch") || assist == "scratch" && (ruleset != "bms" || chartVariant != "standard"))
@@ -237,7 +249,17 @@ internal sealed record CaptureSettings(string Package, string PackageSha256, str
         if (frames.Length > 32 || frames.Any(f => !Regex.IsMatch(f, @"\A[a-z0-9][a-z0-9_-]{0,63}\z", RegexOptions.CultureInvariant))
                                || frames.Distinct(StringComparer.Ordinal).Count() != frames.Length)
             throw new ArgumentException("Use at most 32 distinct frame ids for --results-frames.");
-        return new CaptureSettings(package, hash, output, temporary, ruleset, keys, presentation, longNoteMode, chartVariant, assist, readingMode, options, frames);
+        var moments = new List<int>();
+        if (values.TryGetValue("results-ms", out string? times))
+        {
+            foreach (string value in times.Split(','))
+            {
+                if (!int.TryParse(value, out int ms) || ms is < 0 or > 20000 || moments.Count >= 32 || moments.Count > 0 && ms <= moments[^1])
+                    throw new ArgumentException("Use up to 32 ascending results times from 0 to 20000 ms.");
+                moments.Add(ms);
+            }
+        }
+        return new CaptureSettings(package, hash, output, temporary, ruleset, keys, presentation, longNoteMode, chartVariant, assist, readingMode, missChords, options, frames, moments);
     }
 
     internal static void AssertNonSystemPlainDirectory(string path)

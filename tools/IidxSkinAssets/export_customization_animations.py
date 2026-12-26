@@ -56,10 +56,11 @@ def evaluator_tools(bemani_root, image_tools):
     return tools, source_swf, renderer
 
 
-def root_loop_control(movie):
+def root_loop_control(movie, *, playback_loop=False):
     """Recognise only the actual literal aeplib.gotoAndPlay(this, label) pattern.
 
-    Its source action is translated to closed heldLoop/releaseFrame control.
+    For a held input, translate it to heldLoop/releaseFrame control. Continuous
+    presentations opt in to the intro/loop form (also deepGotoAndPlay).
     All other bytecode remains in the offline evaluator and is checked for
     unsupported operations. The original actions are retained in the receipt.
     """
@@ -78,13 +79,22 @@ def root_loop_control(movie):
                 continue
             if not first["objects"][3].endswith(": aeplib)") or len(method["objects"]) != 1:
                 continue
-            if not method["objects"][0].endswith(": gotoAndPlay)"):
+            if not method["objects"][0].endswith(": gotoAndPlay)") and not (
+                    playback_loop and method["objects"][0].endswith(": deepGotoAndPlay)")):
                 continue
             label_repr = first["objects"][0]
             matches = [label for label in movie.labels if repr(label) == label_repr]
             if len(matches) != 1:
                 raise ValueError("A root self-loop names an unrecognised source label")
             target = matches[0]
+            if playback_loop:
+                loop = movie.labels[target]
+                if target != "loop" or not 0 <= loop <= frame_index < len(movie.frames):
+                    raise ValueError("Expected a single bounded repeat of the presentation loop")
+                controls.append({"tagIndex": index, "sourceFrame": frame_index, "loopStartFrame": loop,
+                                 "sourceBytecode": tag.bytecode.as_dict()})
+                tags.add(id(tag))
+                continue
             if not target.endswith("_loop"):
                 raise ValueError(f"Actual root gotoAndPlay target is not a supported hold loop: {target}")
             stem = target[:-5]
@@ -100,6 +110,8 @@ def root_loop_control(movie):
             tags.add(id(tag))
     if len(controls) > 1:
         raise ValueError("Actual root movie contains multiple incompatible hold-loop branches")
+    if playback_loop and not controls:
+        raise ValueError("Missing explicit presentation loop")
     return controls, tags
 
 
@@ -175,7 +187,7 @@ def node_for_reference(prefix, animation_id, stage, reference):
 
 
 def export_clip(library, package, movie, output, *, bemani_root, image_tools, prefix, loop, trigger, reference_bounds=None,
-                texture_dependencies=(), sample_frame=None):
+                texture_dependencies=(), sample_frame=None, playback_loop=False):
     """Return node/resources/animations/files/receipt for one genuine source movie.
 
     reference_bounds is [left, top, right, bottom] in unmodified source coordinates.
@@ -243,15 +255,17 @@ def export_clip(library, package, movie, output, *, bemani_root, image_tools, pr
         selected = movies[movie]
         if sample_frame is not None and (type(sample_frame) is not int or not 0 <= sample_frame < len(selected.frames)):
             raise ValueError("Explicit preview frame is outside the original movie")
-        controls, flow_tags = root_loop_control(selected)
-        if controls and (trigger != "input.key.down" or loop):
+        if playback_loop and (trigger != "gameplay.attach" or loop or sample_frame is not None):
+            raise ValueError("A source presentation loop needs an uncut attach timeline")
+        controls, flow_tags = root_loop_control(selected, playback_loop=playback_loop)
+        if controls and not playback_loop and (trigger != "input.key.down" or loop):
             raise ValueError("A genuine held-loop source needs non-whole-loop input.key.down playback")
 
         class TimelineRenderer(renderer_class):
             def _AFPRenderer__place(self, tag, clip, prefix=""):
                 if id(tag) in flow_tags and clip is self._AFPRenderer__root:
-                    # This exact source branch is represented by heldLoop and
-                    # releaseFrame; all original sequential frames are retained.
+                    # Translate only this root branch. The evaluator still runs
+                    # all other source actions and child timelines.
                     return None, False
                 return super()._AFPRenderer__place(tag, clip, prefix)
 
@@ -274,7 +288,13 @@ def export_clip(library, package, movie, output, *, bemani_root, image_tools, pr
     selected_root = root if sample_frame is None else {**root, "frames": [root["frames"][sample_frame], {"nodes": [], "camera": None}]}
     clip = to_recorded_animation(source_package, selected_root, resources)
     clip["loop"], clip["trigger"] = loop, trigger
-    if controls:
+    if playback_loop:
+        control = controls[0]
+        # A source can have trailing frames unreachable after the root jump.
+        clip["frames"] = clip["frames"][:control["sourceFrame"] + 1] + [{"nodes": [], "camera": None}]
+        clip["loop"] = True
+        clip["loopStartFrame"] = control["loopStartFrame"]
+    elif controls:
         clip["heldLoop"] = controls[0]["heldLoop"]
         clip["releaseFrame"] = controls[0]["releaseFrame"]
     location = selected.location
