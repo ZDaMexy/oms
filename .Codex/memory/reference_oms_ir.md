@@ -32,7 +32,8 @@
 - 旧 Player.prepareAndImportScoreAsync 中 SubmittingPlayer 网络准备早于 BMS 最终结果，直接接旧钩子会缺最终灯 / 血条；新 IR 消费最终保存成功并回写实际 UUID 的结果。
 - 数字 CircleSize=9 不能区分 BMS / PMS；取可玩谱 KeymodeResolution。mania 转换 / dual stage 的实际 TotalColumns 也不总等于 CircleSize。
 - BMS EMPTY POOR v6 起是 HitResult.Ok，非 combo_break；最大 EX 取 maximum_statistics，不能整字典求和当物件数。final_gauge 为 0..1，原生 clear_lamp 为整数，邻近 StringEnumConverter 不能外推。
-- 总分版本 30000016 也来自历史回放导入 / 重算，不证明新局；首接入不遍扫历史上传。converter 可复制丢 hash 的可玩 BeatmapInfo，原谱身份应取 loader 已验证来源，实际列数 / 键型仍取可玩谱。
+- 同一首 mania 的本地榜有分、旧网址空榜时，先对照[两边的默认计分版本](../../doc_md/subline/P3-IR/TECHNICAL_CONSTRAINTS.md#分版计分)。即使网址没有版本参数，也要查它是否带了指定组。对齐版本和组后再排查待交。历史回放也可带 `30000016`，仅凭版本无法证明新局或上传成功。初次接入不扫描历史成绩补传。
+- converter 可复制丢 hash 的可玩 BeatmapInfo，原谱身份应取 loader 已验证来源，实际列数 / 键型仍取可玩谱。
 - BMS Normal 完整结束却未清条时，本地 Passed 仍 true；IR passed 按最终 clear_lamp>=2 投射，不修改本地“已完成”来迎合接口。
 - mania 本人详情套 BMS 表会把 Ok 错叫 EMPTY POOR 并漏 Meh。核真实 ManiaRuleset + Capture/Create + ScoreDetails 六类计数，不能只比新数组；修展示不改保存 / 上传 payload。镜像 sid / bid 缺 chart MD5 时不能凭同名猜关联。
 
