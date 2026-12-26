@@ -248,10 +248,44 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 ```
 
 - `resultsV2` 可指定 `"choiceOption":"frame"`。引用的选项须已在同包玩法配置中声明为 choice。按该成绩的玩法和键数解析设置，`skin.choice` 取规范值，`skin.choice.label` 取显示名。展示侧的选项值为 `p2` 或 `center-p2` 时，元素可用 `p2X` 替代 `x`。两侧都须位于画布内。
-- 资源的 `variants` 按顺序匹配。单条 `when` 内条件须同时满足，可用 `skin.choice`、`score.ruleset`、`score.grade`、`score.clear-type`、`score.gauge-threshold` 和布尔值 `score.cleared`。首条命中的 `paths` 由成绩 ID 稳定选取一张，否则取 `path`。未知灯色不会匹配任一通关条件，基础图宜保持中性。
-- 首屏可用 `sprite`、`text`、`box`、`digits`、`health-graph` 和 `judgement-chart`。起始连续的全画布底色与背景图铺满可用区域，边缘可能裁切。其余内容等比完整显示。`sprite` 可用 `keepAspect: true` 等比放入矩形。`text` 在 `literal` 固定文字和 `source` 动态来源中选一个。
-- `digits` 用 `digits` 数组依次引用 0 到 9 的十个不同资源 ID。可显示 `score.value`、`score.max-combo` 或 `hit.<name>` 数值，省略分组逗号并右对齐。无对应判定时留空。
-- 两种图各至多一个。`health-graph` 使用本局保存的血量记录，按时间分布显示，长记录保留分段峰谷，缺少有效时间范围时不画曲线。`judgement-chart` 按玩法显示的各判定次数分配扇区，断连数不重复计入。首屏保留“更多统计”和“原成绩详情”入口。
+- 资源的 `variants` 按声明顺序匹配。同一 `when` 中的条件要同时成立。首条命中的 `paths` 按成绩 ID 稳定选一张，没有匹配就用 `path`。不明灯色不匹配任一通关条件，基础图宜保持中性。首屏元素也可用 `when`，与 `visibleWhen` 二选一。
+- `sprite` 支持 `keepAspect: true`。起始连续的全画布底色和图片铺满区域，边缘可能裁切。单色 `box` 和其它内容按声明位置显示。`text` 选 `literal` 或 `source` 之一，可选 `font` 为 `torus`、`inter` 或 `venera`。绑定 `beatmap.version`、`beatmap.difficulty`、`score.grade` 或 `best.grade` 的文字可用 `"images":{"HYPER 10":"hyper10"}`。键按整个值匹配，不区分大小写。匹配时等比放入同页图片，找不到图名时显示源文字。
+- `digits` 按 0～9 引用十个不同资源 ID。数字去掉分组逗号后右对齐，`minimumDigits` 为 1～8，默认 1，不截掉高位。可绑定 `beatmap.level`、`score.value`、`score.max-combo`、`score.miss-count`、`score.poor`、`score.fast`、`score.slow`、`score.notes`、`score.dead-note`、`best.value`、`best.miss-count`、`target.value` 或 `hit.<name>`。没有对应数值时留空。
+- `health-graph` 按本局保存的血量和时间绘制，长记录保留分段峰谷，无有效跨度时不画线。`judgement-chart` 按玩法显示的各判定次数分配扇区，不重复计入断连。两种图各至多一个。`timing-bar` 必须指定 `resource` 和 `source`，显示 `score.fast` 或 `score.slow` 在两者合计中的占比，无样本时留空。首屏保留“更多统计”和“原成绩详情”入口。
+
+#### 动画、入场与分代排布
+
+1. `animation` 指定包内 `path`（以 `.json.br` 结尾）和同页图片 ID 数组 `textures`。它使用下文的 `oms-gameplay-recorded-animation.v1`，仅接受 `gameplay.attach`，从首屏显示时开始。图片集合须和几何实际引用完全相同，纯色几何可用空数组。每个程序路径只能使用一次。只有全画布动画可以写 `"cover":true`，与背景同层铺满。成绩板、数字和曲线留在等比适配的前景。
+2. 页面可声明 `"entrances":[{"id":"rise","fps":60,"frames":[[0,4,0],[0,2,0.5],[0,0,1]]}]`，元素用 `"entrance":"rise"` 引用。每帧依次为水平偏移、垂直偏移、透明度。偏移不超过画布对应边长，透明度为 0～1，最后一帧固定为 `[0,0,1]`。最多 16 条入场轨，每条 1～240 帧、每秒 1～240 帧。
+3. `arrangements` 最多 16 项，按 `skin.choice` 和 `score.ruleset` 取第一项命中布局。`bounds` 以已有元素 ID 为键，值为 `[x,y,width,height]` 或附带第五项 `p2X`。`null` 隐藏元素，没列出的沿用默认位置。不能移动铺满背景的动画。下例将右侧玩家的分数移至横坐标 1060，隐藏原有文字标签，不改变成绩来源。
+
+```json
+{
+  "arrangements": [
+    {
+      "when": { "skin.choice": ["first", "second"], "score.ruleset": "bms" },
+      "bounds": { "score": [207, 323, 80, 17, 1060], "label": null }
+    }
+  ]
+}
+```
+
+#### 目标与旧成绩
+
+首屏可用 `scoreTarget` 引用同包选项。`option` 和可选的 `fallbackOption` 都是 choice，`policies` 要覆盖它们全部规范值，不得多写。`visibleOption` 是可选的 toggle。使用百分比时还要声明 `percentOption`，引用 0～100 范围内、步长 1、整数起点的 number。下例适用于只有这三个目标的配置。
+
+```json
+{
+  "scoreTarget": {
+    "option": "graph-target",
+    "visibleOption": "graph-visible",
+    "percentOption": "goal-percent",
+    "policies": { "max": "maximum", "best": "personal-best", "custom": "percentage" }
+  }
+}
+```
+
+`maximum` 取本谱对应计分上限，`personal-best` 取本局之前的可比分。`percentage` 给出百分比差，`floor-percent` 先向下取整为目标分数再比较。`a`、`aa`、`aaa`、`next`、`next-midpoint`、`next-increment` 仅适用 BMS，分别沿用等级线、原 NEXT、分段中点和 NEXT+ 的取整规则。主目标为 `none` 或无法计算时尝试次目标。关闭图表时不显示目标，已开启但缺少依据时显示 `NO DATA`。
 
 ### 原成绩详情与选曲
 
@@ -278,6 +312,12 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 | text source | 实际含义 |
 | --- | --- |
 | `beatmap.title/artist/version` | 本地谱面展示标题、作者和真实难度名 |
+| `beatmap.difficulty`、`beatmap.level` | 已导入的 BMS 只有在难度名与谱面头完全相符且标级为 1～99 的规范整数时拆开。其余情况保留难度原名，标级留空。不会从星数或末尾数字猜测 |
+| `score.notes`、`score.dead-note` | 玩法确认的音符总数，以及中途失败且有可靠判定记录时已判定的音符数。普通完曲未通关不生成中途失败点 |
+| `score.miss-count`、`score.poor` | BMS 的 MISS COUNT 合并 BAD 与 POOR，POOR 包含可核对的空 POOR。mania 的 MISS COUNT 使用 Miss，不补一个 BMS POOR |
+| `score.fast`、`score.slow`、`score.gauge-type` | 按游玩判定规则计算的早晚次数及已保存的固定血条类型。没有逐次记录时不补早晚次数 |
+| `best.value`、`best.grade`、`best.clear-type`、`best.miss-count` | 本地同一玩家、同谱且玩法允许比较的更早成绩。最高分、最高等级、最强灯、最低失误各自比较，可以来自不同局。历史成绩不引用之后的纪录 |
+| `target.kind`、`target.label`、`target.value`、`target.difference` | 实际采用的目标策略、名称、整数目标和本局相对目标的有符号差。只比较百分比时不产生整数目标 |
 | `score.value/label` | 当前ScoreManager显示分及玩法提供的标签；BMS沿EX-SCORE，不强套到mania |
 | `score.accuracy/max-combo` | 真实准确率及最大连击；各自的 `.label` 为 ACCURACY / MAX COMBO，不用 MISS COUNT 等其它含义的图片作标题 |
 | `score.rank` | 原生 ScoreGrade 枚举值 |
@@ -289,9 +329,15 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 | `score.cleared` | 玩法确认的bool? Clear状态，未知为空 |
 | `hit.<name>`及`.label` | 该玩法实际显示的判定计数及名称；name使用序列化HitResult名，不适用时为空，不造零 |
 
-两种结算的元素均可用 `"visibleWhen":{"source":"score.cleared","value":true}`，一次比较一个来源。原成绩详情只允许 `score.passed` 或 `score.cleared` 与布尔值比较，未知不匹配 true 或 false。首屏还支持上述资源条件的字符串比较，以及布尔值 `score.has-health`、`score.has-grade`、`score.has-clear`、`score.has-gauge`、`score.has-combo-break`。通关图应读取 cleared，完曲也可能未过关。
+原成绩详情可用 `"visibleWhen":{"source":"score.cleared","value":true}`。只允许 `score.passed` 或 `score.cleared` 与布尔值比较，未知不匹配 true 或 false。首屏可用相同写法，也可写多条件 `"when":{"score.cleared":true,"score.ruleset":"bms"}`。以下条件同样用于首屏资源的 `variants`。
 
-整份定义最多 64 KiB，JSON 深度最多 8。每个结算画布上限 128 个元素、32 个文字或数字元素，文字每项最多 256 字符，保守字形预算为 64 Mi 像素。三个页面合计最多 32 个图片资源，跨资源的 ID 和图片路径不可重复。仅接受包内规范相对 PNG/JPEG/WebP 路径，每张最多 8 MiB。每个资源按最大文件和最大像素面积计入同屏 32 MiB、16 Mi 像素上限。可另有最多 128 个候选文件，所有含变体的资源连同其基础图总计最多 128 MiB。CLI 验证全部候选图，客户端从同一版本中按资源选图解码。兼作玩法资源时还要满足玩法预算。未知字段、越界、缺图或超限会使声明无效。
+- 字符串可查 `skin.choice`、`score.ruleset`、`score.grade`、`score.clear-type`、`score.gauge-type`、`score.gauge-threshold`、`best.grade`、`best.clear-type` 和 `target.kind`。仅 `skin.choice` 还接受 1～32 个已声明选项值组成的数组，任意一项命中即可。
+- 首屏布尔条件包括 `score.passed`、`score.cleared`、`score.full-combo`、`score.double`、`skin.p2` 以及 `score.has-health`、`score.has-grade`、`score.has-clear`、`score.has-gauge`、`score.has-combo-break`、`score.has-timing`、`score.has-miss-count`、`score.has-death`。双盘用 `score.double`，右侧展示用 `skin.p2`。
+- 历史与目标条件为 `best.exists`、`best.has-lamp`、`best.has-miss-count`、`best.improved`、`best.improved-grade`、`best.improved-lamp`、`best.improved-miss-count`、`target.enabled` 和 `target.available`。没有旧纪录时不显示刷新标志。
+
+整份定义最多 64 KiB，JSON 深度最多 8。原成绩详情最多 128 个元素、32 个文字。首屏最多 192 个元素，其中最多 56 个文字、32 条数字和 32 个动画程序。文字每项最多 256 字符，每页保守字形预算 64 Mi 像素。所有程序各自的单帧最大片段数之和不超过 512，仍须满足记录动画的解码和几何预算。
+
+没有 `resultsV2` 时整包页面最多 32 个图片资源，含首屏时合计最多 256 个。资源 ID 和路径跨资源不重复。每张图片只允许包内规范相对 PNG/JPEG/WebP 路径，最多 8 MiB。每个资源按最大文件和最大像素面积计，合计 32 MiB，静态图片 16 Mi 像素，仅由首屏动画使用的纹理另计 24 Mi 像素。候选文件比资源数最多多 128 个，所有含变体的资源连同基础图总计最多 128 MiB。CLI 验证全部图片和动画。客户端按成绩选择资源，同一包同时用于游玩时还要满足玩法预算。未知字段、越界、缺图或超限会使声明无效。
 
 页面按实际成绩玩法/键数读取所选皮肤，所有文本与统计来自同一真实Score/SelectedScore；不能提交成绩、发送输入、读任意文件或新增联网。切换成绩重新取得对应准备结果；取消/卸载先回收显示再释放原lease，活跃页面继续阻止旧source reload。
 
@@ -396,7 +442,7 @@ BMS可额外显式Provide Stage `playfield.lift.fill` 与 `playfield.lift.decora
 
 记录节点还可显式写数值 `clock`，例如 `"clock":"preparation.elapsed"` 或 `"clock":"preparation.ready-elapsed"`，按该来源的毫秒采样原记录；不写时保持原trigger语义。此字段只允许在recorded-animation节点，布尔或文字来源不接受。所选clock不可用时隐藏片段；准备/READY来源分别沿对应准备状态，`presentation.elapsed`则在准备或真实Start任一可用时采样。终止空帧不参与循环，非循环片段到达该边界后隐藏，不延长末帧。它不产生按键、判定或脚本事件。
 
-合同为 `oms-gameplay-recorded-animation.v1`。必填width/height/fps/loop/trigger以及geometries/nodes/states/frames：geometry保留XYZUV顶点、三角形索引和纹理ID；纯色图形使用resource:null及colour RGBA。nodes使用指向前序父节点的parent、geometry索引或-1、normal/additive混合；state保留12个矩阵数、三维origin、affine/perspective投影、multiply/add/HSL颜色以及可空mask/20系数colourMatrix。frame按父先子后顺序给nodes的[node,state]对及可空camera[cx,cy,cz,focal]。最后必须有一个没有节点的终止帧；时长按其前面的实际源帧计算，循环不重复终止帧。
+合同为 `oms-gameplay-recorded-animation.v1`。必填width/height/fps/loop/trigger以及geometries/nodes/states/frames：geometry保留XYZUV顶点、三角形索引和纹理ID；纯色图形使用resource:null及colour RGBA。nodes使用指向前序父节点的parent、geometry索引或-1、normal/additive/screen/multiply 混合；state保留12个矩阵数、三维origin、affine/perspective投影、multiply/add/HSL颜色以及可空mask/20系数colourMatrix。frame按父先子后顺序给nodes的[node,state]对及可空camera[cx,cy,cz,focal]。最后必须有一个没有节点的终止帧；时长按其前面的实际源帧计算，循环不重复终止帧。
 
 循环片段可在记录文件中指定 `loopStartFrame`，表示开头播放一次后，重复从该帧到终止空帧之前的区间。例如301帧（第300帧为空）与 `loopStartFrame:180` 会先播放0～299，再重复180～299。此值只接受 `loop:true` 且无 `heldLoop` 的片段，范围为0～倒数第二帧；省略时为0，保留整段循环。它不截断或延长源帧，也不增加逐帧资源或运行时脚本。
 

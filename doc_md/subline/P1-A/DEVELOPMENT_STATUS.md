@@ -1,6 +1,6 @@
 # P1-A 当前状态：Skin V1、产品面与 release gate
 
-> 2026-12-26 更新 [Omni 单人结算](CHANGELOG.md#2026-12-26-两套-omni-的单人结算)。其余验收保留原日期。
+> 2026-12-27 更新 Omni 结算。其余验收保留原日期。
 > [主线状态](../../mainline/DEVELOPMENT_STATUS.md) · [计划](DEVELOPMENT_PLAN.md) · [技术约束](TECHNICAL_CONSTRAINTS.md) · [日志](CHANGELOG.md)
 
 ## 一句话状态
@@ -11,19 +11,17 @@
 
 ## IIDX 作品与平台维护状态
 
-[维护计划](IIDX_SKIN_MAINTENANCE.md) · [血条去线](CHANGELOG.md#游玩血条移除-clear-竖线) · [OMS 转盘](CHANGELOG.md#iidx-转盘的游玩与回放) · [beatoraja 回放](../../other/BEATORAJA_IIDX_SKINS_20261107.md#2026-12-11-原生转盘与数字皿输入)。
+[来源与缺口](IIDX_SKIN_MAINTENANCE.md#结算来源与缺口) · [血条去线](CHANGELOG.md#游玩血条移除-clear-竖线) · [OMS 转盘](CHANGELOG.md#iidx-转盘的游玩与回放) · [beatoraja 适配与回放](../../other/BEATORAJA_IIDX_SKINS_20261107.md#2026-12-11-原生转盘与数字皿输入)。
 
 | 作品 | 宿主 | 推进状态与证据 |
 | --- | --- | --- |
-| Lightning Model Skin Omni Until 33 | OMS | `v26122600`，27～33 和八支 BPL 随 Game Frame 切换结算。32、33 的普通单曲原图分主包及四组画集。保留游玩血条去线、常转、数字皿键和方向轴。[作品记录](../../other/OMNI_GAMEPLAY_COMPLETION_20261026.md) |
-| Standard Model Skin Omni Until 26 | OMS | `v26122600`，19 个主题均有单人结算。保留游玩血条去线与 22 种盘贴的常转、皿键、回放及轴输入。[主题来源](../../other/STANDARD_MODEL_SKIN_20261105.md#20-来源-oms-交付) |
+| Lightning Model Skin Omni Until 33 | OMS | `v26122700`。27～33、八队共 15 框。32、33 原结算动画，另五册共 139 张插画。[常转与皿键、方向轴](../../other/OMNI_GAMEPLAY_COMPLETION_20261026.md) |
+| Standard Model Skin Omni Until 26 | OMS | `v26122700`。19 框切换结算，20、21 独立排布。保留 [22 种盘贴与游玩](../../other/STANDARD_MODEL_SKIN_20261105.md#20-来源-oms-交付) |
 | Lightning Until33 | beatoraja | `v26121100`。Lightning 33 和 BPL TAITO STATION Tradz 已验单人左右与双打 |
 | Standard Until26 | beatoraja | `v26121100`，19 个主题。20 tricoro 已验单人左右与双打 |
 | IIDX 通用素材版（独立候选） | OMS | `v261211` 固定键座皿圈，盘贴独立转动。已验 5K、7K 右皿和 14K 双盘 |
 
-两套新版须使用含成绩面板的 OMS 当前构建。1223 引入了可编辑布局，12 月 24 日的候选尚不含这次新增的面板。选曲和原成绩详情保留。每套包均以隔离回放完曲，另在同一成绩逐项换框核对 19 + 15 种外观。分支测试和截图不等同每个框体独立打过实曲。
-
-Lightning 普通单曲在 32、33 按成绩取图。主包 42 张，四组画集补齐其余 97 张，合计 139 张不同原图。Standard 各库和 Lightning 27～31、BPL 按[各自可用原件](IIDX_SKIN_MAINTENANCE.md#结算来源与缺口)做 OMS 适配，未确认每代原机结算的完整构图和动画。beatoraja 沿[适配记录](../../other/BEATORAJA_IIDX_SKINS_20261107.md)。
+两套 Omni 须用当前 OMS，12 月 24 日的 1223 候选缺动画成绩面板。保留选曲、原成绩详情、重试和回放。
 
 ## 当前产品能力与剩余门
 
@@ -48,7 +46,7 @@ Lightning 普通单曲在 32、33 按成绩取图。主包 42 张，四组画集
 
 ## 最近一次验证
 
-12 月 26 日[单人结算](CHANGELOG.md#2026-12-26-两套-omni-的单人结算)核对真实完曲、低于通关线、历史成绩与编辑保存。BMS 的灯色和 DJ LEVEL 各取本局独立结果，mania 保留自己的评级与成绩。
+12 月 27 日[结算演出](CHANGELOG.md#2026-12-27-两套-omni-的结算演出)用合成谱实测 34 框、五册双代换框与旧纪录。BMS 独立判定灯和等级，mania 保留六项判定。
 
 12 月 15 日[改名与旧配置升级](CHANGELOG.md#oms-iidx-style)、[内置取景与键盘取色](CHANGELOG.md#2026-12-15-桌面键盘与内置皮肤取景)、[独立导入](CHANGELOG.md#2026-12-15-作者示例与内置包)与[退出清理](CHANGELOG.md#2026-12-15-取景工具与临时存储)通过。
 

@@ -15,7 +15,7 @@
 
 ### OMS 两套作品的单人结算
 
-2026-12-26 按用户要求将已有框体的结算纳入制作。当前成品与覆盖依据取[作品状态](DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。从对应作品和键数选择 Game Frame，核对单人首屏、未过线、原成绩详情及编辑器保存后重开。后续优先补各代独立结算美术与原机布局证据，按[来源分类](IIDX_SKIN_MAINTENANCE.md#结算来源与缺口)逐项替换适配。继续使用现有选曲，保留原玩法包各成员与旧版交付。
+按[作品状态](DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)与[逐代缺口](IIDX_SKIN_MAINTENANCE.md#结算来源与缺口)补本代结算。沿用游玩还原标准，同框、侧别、灯和等级对照入场、定格与循环，保留游玩、选曲和原详情。
 
 ### Standard Model Skin Omni Until 26
 

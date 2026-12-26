@@ -275,16 +275,22 @@ python -B -X utf8 tools/IidxSkinAssets/build_lighting_details.py --source 'Y:\Va
 
 ### Omni 单人结算首屏
 
-用 [omni_results.py](omni_results.py) 对未含旧页面的已核验 OMS Omni 游玩包追加 `ResultsV2.json`、`skin-pages.json` 与 `results/`。先对照本地交付记录核实父包，再提供同作品的 `build_library.py` 目录。命令的两个位置参数依次是父包与不存在的输出 OSK。
+从未加结算的同族游玩包（本次为 `v26121101`）重建。先核对父包校验和与各库的 `library.json`，再由 [Lightning 时间线](omni_result_motion.py) 或 [Standard 时间线](omni_standard_motion.py) 生成独立中间目录，最后由 [结算配方](omni_results.py) 追加 `ResultsV2.json`、`skin-pages.json` 和 `results/`。输出路径必须未占用。两族独立制作，不能混用图片。
 
 ```powershell
-python -B tools/IidxSkinAssets/omni_results.py $previousStandard $nextStandard --library "20=$bank20" --library "21=$bank21" --library "22=$bank22" --library "24=$bank24" --library "26=$bank26" > $standardReceipt
-python -B tools/IidxSkinAssets/omni_results.py $previousLightning $nextLightning --library "ldj=$custom" --library "ldj=$pages" --library "ldj=$supplement" --library "ldj=$results" --library "ldj=$grades" --library "ldj=$themes" --gallery 0 > $lightningReceipt
+$std = @('--library', "20=$bank20", '--library', "21=$bank21", '--library', "22=$bank22", '--library', "24=$bank24", '--library', "26=$bank26")
+$ldj = @('--library', "ldj=$custom", '--library', "ldj=$pages", '--library', "ldj=$supplement", '--library', "ldj=$results", '--library', "ldj=$grades", '--library', "ldj=$themes", '--library', "ldj=$controls")
+python -B tools/IidxSkinAssets/omni_standard_motion.py @std --bemani-root $bemani --image-tools $imageTools --output $standardMotion
+python -B tools/IidxSkinAssets/omni_result_motion.py --library $controls --custom $custom --bemani-root $bemani --image-tools $imageTools --output $lightningMotion
+python -B tools/IidxSkinAssets/omni_results.py $previousStandard $nextStandard @std --motion $standardMotion --references $guestManifest > $standardReceipt
+python -B tools/IidxSkinAssets/omni_results.py $previousLightning $nextLightning @ldj --motion $lightningMotion --gallery 0 > $lightningReceipt
+python -B -m unittest discover -s tools/IidxSkinAssets/tests -p test_omni_results.py
 ```
 
-- Standard 以 20、21、22、24、26 库区分原版、CUSTOM 与 ARC SCORE。Lightning 从同一作品的自定义、页面及补充库按包内相对路径取图。可按需重复 `--library`，同名不同内容会中止。生成器按来源清单比对 PNG，输出后逐项复核原文件内容，收据留在私有证据目录。
-- Lightning 默认画集为 0。1～4 分别生成可独立导入的补充画集，覆盖其余普通单曲等级图。每次均从原父包构建，分开命名，保留全部玩法文件。在一个包中选定框体，按实际通关状态和等级选图。画集拆分服从[作者预算](../../skin-authoring/docs/REFERENCE.md#可选结算与选曲页)，不会在运行时读取包外画集。
-- 生成后用公开作者工具检查解包目录，再用[隔离取景](../StandardSkinCapture/README.md)核对正常导入、实际完曲、未达通关线及换框后的同一局成绩。真实设备、原机位置和动态表现另验。
+- Standard 读取 20、21、22、24、26 的原库，按保留关系使用 23 和 25。11 段装饰出自标题、框体与共用演出。`--references` 是可选的本机 JSON，按 [空栏与装饰取样表](omni_standard_panel.py) 提供 `20-left` 等九项，各写 `path` 和 `sha256`。须核对实际原图、尺寸、来源和空白区域。包内保留整张无 EXIF 的访客 JPEG，绘制用 UV 选区，不取他人成绩、曲名、机台状态和投币栏。替换输入要重核几何及测试，不能只更新摘要。省略该参数使用自绘栏位，不含访客图。
+- Lightning 的 `$controls` 是含 0、1 两组 `result` 和 `result_j` 的已解析库，`$custom` 为同族框体库。保留原节点层级、采样和循环，切开固定装饰与实时成绩。只让互斥的 32、33 背景共用图片槽。30、31 使用该库中人物的完整子动画，不作为那两代结算调用证据。`$bemani` 指向已核对的本地解析器源码，`$imageTools` 为本机图像依赖目录。
+- 主包 `--gallery 0` 使用 32、33 动态背景。另从同一父包按 1～5 各生成一份独立的插画包，合计覆盖 139 张普通单曲原图。BMS 通关按 DJ LEVEL 选图，32 用 AAA～B，33 用 AAA～C。其余已知通关、未通关选各自底图，未知灯色不套失败分支。按[作者预算](../../skin-authoring/docs/REFERENCE.md#可选结算与选曲页)拆分，运行时不读取其它册。
+- 按命令逐步核对退出码。生成器对照清单逐张核实，写入后逐一回读父包文件和新增文件。对解包目录执行公开作者工具 `check`，再用[隔离取景](../StandardSkinCapture/README.md#结算首屏)核对实绘、非全连通关、灯色、旧纪录与同局换框。时间线输出、来源清单与运行收据单独留在本地。
 - 10 月的 `build_lighting_results_page.py`、`build_lighting_song_select.py` 仅作历史保全。保留原选曲、原成绩详情与原生底栏。私有成品、图片和收据不得进入公共仓库、内置皮肤或公开制作套件。
 
 `build_lighting_classic.py`将冻结的旧控制层升级为原Classic数字整条、专用cursor及NOTES TIME锚点；`build_lighting_dp_song_information.py`仅纠正冻结作者中33 DP的曲名/作者几何，并与普通`build_skin.py`的33 DP分支共用同一几何函数。两者必填完整父payload SHA；DP入口另需校正后的私有audit SHA、reference和library。只生成全新sibling与证据，不打包或验收。DP采用原(15,56)/(15,83)锚点，354px有界省略宽度及现字体明确为OMS适配，不能拿重复占位字540px当原机clip/fit。
