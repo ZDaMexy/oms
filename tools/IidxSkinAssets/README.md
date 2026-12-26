@@ -273,7 +273,19 @@ python -B -X utf8 tools/IidxSkinAssets/build_lighting_details.py --source 'Y:\Va
 
 ## 使用
 
-Omni当前SongSelect/Results扩展方案已取消，统一作者保留OMS原页面，不含两页样机。`build_lighting_results_page.py`、`build_lighting_song_select.py`及其来源只作历史保全，不作为当前重建步骤；通用PageAPI和普通可选页面闭包收集器保留，合同见[结算与选曲页](../../skin-authoring/docs/REFERENCE.md#可选结算与选曲页)。
+### Omni 单人结算首屏
+
+用 [omni_results.py](omni_results.py) 对未含旧页面的已核验 OMS Omni 游玩包追加 `ResultsV2.json`、`skin-pages.json` 与 `results/`。先对照本地交付记录核实父包，再提供同作品的 `build_library.py` 目录。命令的两个位置参数依次是父包与不存在的输出 OSK。
+
+```powershell
+python -B tools/IidxSkinAssets/omni_results.py $previousStandard $nextStandard --library "20=$bank20" --library "21=$bank21" --library "22=$bank22" --library "24=$bank24" --library "26=$bank26" > $standardReceipt
+python -B tools/IidxSkinAssets/omni_results.py $previousLightning $nextLightning --library "ldj=$custom" --library "ldj=$pages" --library "ldj=$supplement" --library "ldj=$results" --library "ldj=$grades" --library "ldj=$themes" --gallery 0 > $lightningReceipt
+```
+
+- Standard 以 20、21、22、24、26 库区分原版、CUSTOM 与 ARC SCORE。Lightning 从同一作品的自定义、页面及补充库按包内相对路径取图。可按需重复 `--library`，同名不同内容会中止。生成器按来源清单比对 PNG，输出后逐项复核原文件内容，收据留在私有证据目录。
+- Lightning 默认画集为 0。1～4 分别生成可独立导入的补充画集，覆盖其余普通单曲等级图。每次均从原父包构建，分开命名，保留全部玩法文件。在一个包中选定框体，按实际通关状态和等级选图。画集拆分服从[作者预算](../../skin-authoring/docs/REFERENCE.md#可选结算与选曲页)，不会在运行时读取包外画集。
+- 生成后用公开作者工具检查解包目录，再用[隔离取景](../StandardSkinCapture/README.md)核对正常导入、实际完曲、未达通关线及换框后的同一局成绩。真实设备、原机位置和动态表现另验。
+- 10 月的 `build_lighting_results_page.py`、`build_lighting_song_select.py` 仅作历史保全。保留原选曲、原成绩详情与原生底栏。私有成品、图片和收据不得进入公共仓库、内置皮肤或公开制作套件。
 
 `build_lighting_classic.py`将冻结的旧控制层升级为原Classic数字整条、专用cursor及NOTES TIME锚点；`build_lighting_dp_song_information.py`仅纠正冻结作者中33 DP的曲名/作者几何，并与普通`build_skin.py`的33 DP分支共用同一几何函数。两者必填完整父payload SHA；DP入口另需校正后的私有audit SHA、reference和library。只生成全新sibling与证据，不打包或验收。DP采用原(15,56)/(15,83)锚点，354px有界省略宽度及现字体明确为OMS适配，不能拿重复占位字540px当原机clip/fit。
 

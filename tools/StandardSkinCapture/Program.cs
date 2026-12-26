@@ -162,16 +162,16 @@ internal static class Program
 internal sealed record CaptureSettings(string Package, string PackageSha256, string Output, string TemporaryRoot,
                                        string Ruleset, int Keys, string Presentation, string LongNoteMode, string ChartVariant,
                                        string Assist, string ReadingMode,
-                                       IReadOnlyDictionary<string, string> Options)
+                                       IReadOnlyDictionary<string, string> Options, IReadOnlyList<string> ResultsFrames)
 {
     public static CaptureSettings Current { get; set; } = null!;
 
     public static CaptureSettings Parse(string[] args)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        string[] known = ["package", "sha256", "output", "temp-root", "ruleset", "keys", "presentation", "long-note-mode", "chart", "assist", "reading-mode", "options"];
+        string[] known = ["package", "sha256", "output", "temp-root", "ruleset", "keys", "presentation", "long-note-mode", "chart", "assist", "reading-mode", "options", "results-frames"];
         if (args.Length == 0 || args.Length % 2 != 0)
-            throw new ArgumentException("Usage: --package <osk> --sha256 <hash> --output <fresh directory> --ruleset bms|mania --keys <count> --presentation p1|p2|dp [--options <JSON object>] [--long-note-mode ln|cn|hcn] [--chart standard|combo-stress|long-note-transitions|reading|failure|failure-skip|graph-pb] [--assist none|scratch] [--reading-mode normal|floating|classic] [--temp-root <directory>]");
+            throw new ArgumentException("Usage: --package <osk> --sha256 <hash> --output <fresh directory> --ruleset bms|mania --keys <count> --presentation p1|p2|dp [--options <JSON object>] [--results-frames <comma-separated frame ids>] [--long-note-mode ln|cn|hcn] [--chart standard|combo-stress|long-note-transitions|reading|failure|failure-skip|no-clear|graph-pb] [--assist none|scratch] [--reading-mode normal|floating|classic] [--temp-root <directory>]");
         for (int index = 0; index < args.Length; index += 2)
         {
             string key = args[index];
@@ -201,10 +201,12 @@ internal sealed record CaptureSettings(string Package, string PackageSha256, str
         if (longNoteMode is not ("ln" or "cn" or "hcn"))
             throw new ArgumentException("The BMS long-note mode must be ln, cn or hcn.");
         string chartVariant = values.GetValueOrDefault("chart", "standard");
-        if (chartVariant is not ("standard" or "combo-stress" or "long-note-transitions" or "reading" or "failure" or "failure-skip" or "graph-pb"))
-            throw new ArgumentException("The chart must be standard, combo-stress, long-note-transitions, reading, failure, failure-skip or graph-pb.");
+        if (chartVariant is not ("standard" or "combo-stress" or "long-note-transitions" or "reading" or "failure" or "failure-skip" or "no-clear" or "graph-pb"))
+            throw new ArgumentException("The chart must be standard, combo-stress, long-note-transitions, reading, failure, failure-skip, no-clear or graph-pb.");
         if (chartVariant == "combo-stress" && (ruleset != "mania" || keys != 16 || presentation != "dp"))
             throw new ArgumentException("The combo-stress chart requires mania 16K dp.");
+        if (chartVariant == "no-clear" && ruleset != "bms")
+            throw new ArgumentException("The completed play below its gauge border requires BMS.");
         if (chartVariant is ("failure" or "failure-skip") && ruleset != "bms")
             throw new ArgumentException("The native Hazard failure chart requires BMS.");
         if (chartVariant == "graph-pb" && ruleset != "bms")
@@ -231,7 +233,11 @@ internal sealed record CaptureSettings(string Package, string PackageSha256, str
         AssertNonSystemPlainDirectory(output);
         AssertNonSystemPlainDirectory(temporary);
         AssertNonSystemPlainDirectory(AppContext.BaseDirectory);
-        return new CaptureSettings(package, hash, output, temporary, ruleset, keys, presentation, longNoteMode, chartVariant, assist, readingMode, options);
+        var frames = values.TryGetValue("results-frames", out string? list) ? list.Split(',') : Array.Empty<string>();
+        if (frames.Length > 32 || frames.Any(f => !Regex.IsMatch(f, @"\A[a-z0-9][a-z0-9_-]{0,63}\z", RegexOptions.CultureInvariant))
+                               || frames.Distinct(StringComparer.Ordinal).Count() != frames.Length)
+            throw new ArgumentException("Use at most 32 distinct frame ids for --results-frames.");
+        return new CaptureSettings(package, hash, output, temporary, ruleset, keys, presentation, longNoteMode, chartVariant, assist, readingMode, options, frames);
     }
 
     internal static void AssertNonSystemPlainDirectory(string path)

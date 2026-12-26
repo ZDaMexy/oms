@@ -260,6 +260,23 @@ namespace osu.Game.Rulesets.Bms.Scoring
         public static double GetFloorGauge(BmsGaugeType gaugeType, BmsGaugeRulesFamily gaugeRulesFamily, BmsKeymode keymode)
             => getGaugeSettings(gaugeRulesFamily, keymode, gaugeType).Minimum / 100.0;
 
+        internal static double? GetStoredClearThreshold(ScoreInfo score)
+        {
+            if (score.GetRulesetData<BmsScoreInfoData>() is not { HasResultStatistics: true, UsesGaugeAutoShift: false } data)
+                return null;
+
+            BmsKeymode? keymode = null;
+            if (data.GaugeRulesFamily == BmsGaugeRulesFamily.Beatoraja)
+            {
+                // The stored 9K count alone does not distinguish PMS from BMS. Their borders differ.
+                if (score.BeatmapInfo == null || !BmsRuleset.TryGetKeyCount(score.BeatmapInfo, out int keys) || keys == 9)
+                    return null;
+                keymode = keys == 5 ? BmsKeymode.Key5K : keys == 14 ? BmsKeymode.Key14K : BmsKeymode.Key7K;
+            }
+
+            return getGaugeSettings(data.GaugeRulesFamily, keymode, data.GaugeType).Border / 100.0;
+        }
+
         public static bool UsesSurvivalClear(BmsGaugeType gaugeType)
             => gaugeType is BmsGaugeType.Hard or BmsGaugeType.ExHard or BmsGaugeType.Hazard;
 

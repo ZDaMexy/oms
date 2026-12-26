@@ -38,6 +38,7 @@ using osu.Game.Screens.Edit;
 using osu.Game.Screens.Edit.Components;
 using osu.Game.Screens.Edit.Components.Menus;
 using osu.Game.Skinning;
+using osu.Game.Skinning.Pages;
 using osu.Game.Utils;
 using Web = osu.Game.Resources.Localisation.Web;
 
@@ -620,7 +621,8 @@ namespace osu.Game.Overlays.SkinEditor
         {
             var targetContainer = getTarget(selectedTarget.Value);
 
-            if (targetContainer == null || !targetContainer.CanPlace(component))
+            if (targetContainer == null || !targetContainer.CanPlace(component)
+                || (component is AuthoredResultsPanel && currentSkin.Value.ResultsPageOwner.Pages?.ResultsV2 == null))
             {
                 ((Drawable)component).Dispose();
                 return false;
@@ -630,7 +632,7 @@ namespace osu.Game.Overlays.SkinEditor
             if (component is SkinnableSprite sprite)
                 sprite.EditorSkin = currentSkin.Value;
 
-            if (applyDefaults)
+            if (applyDefaults && component is not AuthoredResultsPanel)
             {
                 // give newly added components a sane starting location.
                 drawableComponent.Origin = Anchor.TopCentre;

@@ -87,6 +87,32 @@ namespace osu.Game.Skinning.Gameplay
             => (Rulesets.Count == 0 || Rulesets.Contains(rulesetId, StringComparer.Ordinal))
                && (Keymodes.Count == 0 || Keymodes.Contains(keymodeId, StringComparer.Ordinal));
 
+        // Settings and saved scores identify the total number of keys, not a live lane topology.
+        internal bool AppliesTo(SkinSelectionScope scope)
+        {
+            if (Rulesets.Count != 0 && !Rulesets.Contains(scope.RulesetId, StringComparer.Ordinal))
+                return false;
+
+            if (scope.KeyCount == null || Keymodes.Count == 0)
+                return true;
+
+            return Keymodes.Any(key =>
+            {
+                if (scope.RulesetId == "bms")
+                    return key == scope.KeyCount + "k" || (scope.KeyCount == 9 && key is "9k-bms" or "9k-pms");
+
+                int total = 0;
+                foreach (string stage in key.Split('-'))
+                {
+                    if (!stage.EndsWith('k') || !int.TryParse(stage.AsSpan(0, stage.Length - 1), out int count))
+                        return false;
+                    total += count;
+                }
+
+                return total == scope.KeyCount;
+            });
+        }
+
         public bool TryValidateValue(string value, out GameplaySkinOptionValue validated)
         {
             validated = default;

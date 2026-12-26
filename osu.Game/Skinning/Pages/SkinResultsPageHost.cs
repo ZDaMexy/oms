@@ -78,12 +78,9 @@ namespace osu.Game.Skinning.Pages
             PreparationError = null;
             AvailabilityChanged?.Invoke();
             ScoreInfo? score = selectedScore.Value;
-            if (score == null || score.Ruleset.ShortName is not ("bms" or "mania"))
+            if (score == null || SkinResultsPageData.GetScope(score) is not { } scope)
                 return;
 
-            var ruleset = score.Ruleset.CreateInstance();
-            int? keys = score.BeatmapInfo == null ? null : ruleset.GetGameplaySkinKeyCount(score.BeatmapInfo, score.Mods);
-            var scope = new SkinSelectionScope(score.Ruleset.ShortName, keys);
             Scope = scope;
             var target = skinManager.GetConfiguredSkin(scope);
             var cancellation = new CancellationTokenSource();

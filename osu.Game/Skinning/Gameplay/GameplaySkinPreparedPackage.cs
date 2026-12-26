@@ -88,14 +88,22 @@ namespace osu.Game.Skinning.Gameplay
                     throw fail(GameplaySkinSceneDiagnosticCode.BudgetExceeded);
                 return reference.ReadOwnedBytes();
             }
-            SkinPagePreparedPackage? pages = SkinPageCodec.Prepare(readPageResource, packageRevision, cancellationToken);
+            SkinPagePreparedPackage? pages = SkinPageCodec.Prepare(readPageResource, packageRevision, cancellationToken, retainResource);
             byte[]? manifestBytes = read(GameplaySkinSceneContracts.MANIFEST_FILE_NAME, GameplaySkinSceneBudgets.MAX_MANIFEST_BYTES);
             if (manifestBytes == null)
+            {
+                pages?.Document.ResultsV2?.ValidateChoice(null);
                 return new GameplaySkinPreparedPackage(packageRevision, null, null, Array.Empty<GameplaySkinCapturedSceneResource>(), null, null, pages: pages);
+            }
 
             GameplaySkinSceneManifest manifest = RequireValid(GameplaySkinSceneCodec.DecodeManifest(manifestBytes));
             if (manifest.ContentCatalogFile != null)
-                return GameplaySkinCapturedContentCatalog.Capture(read, packageRevision, recordId, authorizations, manifest, manifestBytes, cancellationToken, retainResource).withPages(pages);
+            {
+                var package = GameplaySkinCapturedContentCatalog.Capture(read, packageRevision, recordId, authorizations, manifest, manifestBytes, cancellationToken, retainResource);
+                pages?.Document.ResultsV2?.ValidateChoice(package.Manifest!.Options);
+                return package.withPages(pages);
+            }
+            pages?.Document.ResultsV2?.ValidateChoice(manifest.Options);
             byte[] sceneBytes = read(manifest.SceneFile, GameplaySkinSceneBudgets.MAX_SCENE_BYTES)
                                 ?? throw fail(GameplaySkinSceneDiagnosticCode.InvalidReference);
             cancellationToken.ThrowIfCancellationRequested();

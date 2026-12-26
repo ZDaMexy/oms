@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,6 +19,7 @@ using osu.Framework.Screens;
 using osu.Framework.Threading;
 using osu.Game.Audio;
 using osu.Game.Beatmaps;
+using osu.Game.Database;
 using osu.Game.Extensions;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
@@ -37,6 +39,9 @@ using osu.Game.Screens.Play.Leaderboards;
 using osu.Game.Screens.Ranking;
 using osu.Game.Screens.RankingV2.Extended;
 using osu.Game.Skinning;
+using osu.Game.Skinning.Gameplay;
+using osu.Game.Skinning.Gameplay.Scripting;
+using osu.Game.Skinning.Pages;
 using osu.Game.Utils;
 
 namespace osu.Game.Screens.RankingV2
@@ -58,6 +63,8 @@ namespace osu.Game.Screens.RankingV2
         private readonly Bindable<bool> canWatchReplay = new BindableBool();
 
         public bool IsLocalPlay { get; init; }
+
+        internal bool IsEditorPreview { get; init; }
 
         internal IScoreInfo Score => score.Value;
 
@@ -130,7 +137,7 @@ namespace osu.Game.Screens.RankingV2
                             AutoSizeAxes = Axes.Y,
                             Children =
                             [
-                                mainScreen = new SkinnableResultsContainer(),
+                                mainScreen = new SkinnableResultsContainer(player == null && !IsEditorPreview ? score.Value as ScoreInfo : null),
                                 extendedView = new Container
                                 {
                                     RelativeSizeAxes = Axes.X,
@@ -561,13 +568,105 @@ namespace osu.Game.Screens.RankingV2
 
         private partial class SkinnableResultsContainer : SkinnableContainer
         {
-            public SkinnableResultsContainer()
+            private readonly SkinSelectionScope? historyScope;
+            private CancellationTokenSource? preparation;
+
+            public SkinnableResultsContainer(ScoreInfo? historyScore)
                 : base(new GlobalSkinnableContainerLookup(GlobalSkinnableContainers.ResultsV2))
             {
+                historyScope = historyScore == null ? null : SkinResultsPageData.GetScope(historyScore);
                 RelativeSizeAxes = Axes.X;
                 // set so that child components can load themselves fully
                 // even when the entire container is hidden
                 AlwaysPresent = true;
+            }
+
+            protected override void ReloadFromSkin()
+            {
+                cancelPreparation();
+                if (historyScope is not { } scope || CurrentSkin is not SkinManager manager)
+                {
+                    base.ReloadFromSkin();
+                    return;
+                }
+
+                var target = manager.GetConfiguredSkin(scope);
+                if (target.ID == manager.CurrentSkin.Value.SkinInfo.ID)
+                {
+                    base.ReloadFromSkin();
+                    return;
+                }
+
+                // History can belong to a different key count from the chart selected behind it.
+                // Read that profile without changing the next play or the editor's active skin.
+                var request = preparation = new CancellationTokenSource();
+                _ = prepareHistoryAsync(manager, scope, target, request);
+            }
+
+            private async Task prepareHistoryAsync(SkinManager manager, SkinSelectionScope scope, Live<SkinInfo> target, CancellationTokenSource request)
+            {
+                var token = request.Token;
+                var scheduler = RevisionPublicationScheduler;
+                SkinSettingsPreview? preview = null;
+                try
+                {
+                    preview = await manager.PrepareSettingsSkinAsync(target, token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException
+                                               or GameplaySkinScenePreparationException or GameplaySkinScriptException)
+                {
+                    Logger.Error(ex, "无法读取这条成绩的皮肤，已保留默认结算界面。");
+                }
+
+                // The global scheduler may stop before the next update. Cancellation still owns the read until
+                // this callback takes it over, then the actual layout keeps its resources through async disposal.
+                var registration = preview == null ? default : token.Register(preview.Dispose);
+                scheduler.Add(() =>
+                {
+                    if (!ReferenceEquals(Interlocked.CompareExchange(ref preparation, null, request), request))
+                        return;
+
+                    registration.Dispose();
+                    request.Dispose();
+                    try
+                    {
+                        if (manager.GetConfiguredSkin(scope).ID != target.ID)
+                        {
+                            Reload();
+                            return;
+                        }
+
+                        if (preview?.Skin.GetDrawableComponent(new UserSkinComponentLookup(Lookup)) is AuthoredResultsLayout layout)
+                        {
+                            layout.HistoryPreview = preview;
+                            preview = null;
+                            Reload(layout);
+                        }
+                        else
+                            Reload(OmsSkinTransformer.CreateResultsLayout());
+                    }
+                    finally
+                    {
+                        preview?.Dispose();
+                    }
+                });
+            }
+
+            private void cancelPreparation()
+            {
+                var pending = Interlocked.Exchange(ref preparation, null);
+                pending?.Cancel();
+                pending?.Dispose();
+            }
+
+            protected override void Dispose(bool isDisposing)
+            {
+                cancelPreparation();
+                base.Dispose(isDisposing);
             }
 
             protected override IReadOnlyDependencyContainer CreateChildDependencies(IReadOnlyDependencyContainer parent)

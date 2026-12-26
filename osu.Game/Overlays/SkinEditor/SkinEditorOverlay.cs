@@ -465,6 +465,7 @@ namespace osu.Game.Overlays.SkinEditor
 
                 screen.Push(new SoloResultsScreenV2(previewScore)
                 {
+                    IsEditorPreview = true,
                     CanRetry = false,
                     AllowWatchingReplay = false,
                     IsLocalPlay = isLocalScore(previewScore),

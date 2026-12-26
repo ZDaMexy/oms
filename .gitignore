@@ -269,6 +269,7 @@ __pycache__/
 !/tools/IidxSkinAssets/selection-26-hdd.json
 !/tools/IidxSkinAssets/requirements.txt
 !/tools/IidxSkinAssets/README.md
+!/tools/IidxSkinAssets/omni_results.py
 !/tools/IidxSkinAssets/standard_reference.py
 !/tools/IidxSkinAssets/standard_components.py
 !/tools/IidxSkinAssets/standard_controls.py

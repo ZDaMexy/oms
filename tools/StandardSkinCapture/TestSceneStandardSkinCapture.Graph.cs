@@ -9,6 +9,7 @@ using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Testing;
+using osu.Game.Rulesets.Bms.Scoring;
 using osu.Game.Rulesets.Bms.UI;
 using osu.Game.Rulesets.Objects;
 using osu.Game.Skinning.Gameplay;
@@ -130,10 +131,16 @@ public partial class TestSceneStandardSkinCapture
                        && cutin.CanonicalValue == "true"
                        && runtime.Publication.Snapshot.Context.OptionValues.TryGetValue("graph-visible", out var graph)
                        && graph.CanonicalValue == "true";
-        if (enabled)
-            Assert.That(graphScreenshots.Keys, Does.Contain("aaa"), "The complete native FC reaches the highest rank and must show its actual source movie.");
-        else
+        if (!enabled)
             Assert.That(graphScreenshots, Is.Empty, "Hidden Graph/cut-ins must not draw a notification.");
+        else if (IsNoClearCase)
+        {
+            var level = BmsDjLevelCalculator.Calculate(score.TotalScore.Value, completionState!.Score.MaximumScore);
+            Assert.That(graphScreenshots.Keys, Does.Contain(level.ToString().ToLowerInvariant()));
+            Assert.That(graphScreenshots.Keys, Does.Not.Contain("aaa"), "The omitted chord leaves this score below AAA.");
+        }
+        else
+            Assert.That(graphScreenshots.Keys, Does.Contain("aaa"), "The complete native FC reaches the highest rank and must show its actual source movie.");
         settings.Write("graph-notification-observations.json", new
         {
             source = "Actual ScoreChanged envelopes and source-movie drawables; no score, event, clock or frame is injected",

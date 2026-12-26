@@ -22,7 +22,7 @@ using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Scoring.Legacy;
 using osu.Game.Screens.Play;
-using osu.Game.Screens.Ranking;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Skinning.Gameplay;
 
 namespace osu.Tools.StandardSkinCapture;
@@ -123,11 +123,11 @@ public partial class TestSceneStandardSkinCapture
             });
         });
         AddUntilStep("the warmup naturally reaches Results after native score import", () =>
-            Game.ScreenStack.CurrentScreen is ResultsScreen { IsLoaded: true, Score: not null });
+            Game.ScreenStack.CurrentScreen is SoloResultsScreenV2 { IsLoaded: true });
         AddStep("verify the native saved score and restart through the real PlayerLoader", () =>
         {
-            var firstResults = (ResultsScreen)Game.ScreenStack.CurrentScreen;
-            ScoreInfo actual = firstResults.Score!;
+            var firstResults = (SoloResultsScreenV2)Game.ScreenStack.CurrentScreen;
+            ScoreInfo actual = ReadProperty<ScoreInfo>(firstResults, "Score");
             personalBestSaved = Game.ScoreManager.Query(saved => saved.ID == actual.ID)
                 ?? throw new InvalidOperationException("Native Player did not save the completed warmup score.");
             AssertPersonalBestStoredIdentity(personalBestSaved, actual);
@@ -221,9 +221,9 @@ public partial class TestSceneStandardSkinCapture
         Assert.That(second.OmittedChords, Is.Empty, "The second play must retain the full original native input plan.");
         GameplaySkinEventStateSnapshot completed = completionState
             ?? throw new InvalidOperationException("The second Player did not retain its genuine completion snapshot.");
-        ScoreInfo savedSecond = Game.ScoreManager.Query(saved => saved.ID == results.Score!.ID)
+        ScoreInfo savedSecond = Game.ScoreManager.Query(saved => saved.ID == ResultScore.ID)
             ?? throw new InvalidOperationException("The second native completed score was not saved.");
-        AssertPersonalBestStoredIdentity(savedSecond, results.Score!);
+        AssertPersonalBestStoredIdentity(savedSecond, ResultScore);
         Assert.That(savedSecond.ID, Is.Not.EqualTo(personalBestSaved.ID));
         Assert.That(savedSecond.TotalScore, Is.GreaterThan(personalBestSaved.TotalScore));
         Assert.That(completed.ChartPresentation?.PersonalBestScore, Is.EqualTo(personalBestSaved.TotalScore),

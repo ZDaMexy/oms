@@ -6421,6 +6421,7 @@ namespace osu.Game.Skinning
             Skin draft = copied.PerformRead(info => info.CreateInstance(this));
             try
             {
+                draft.RetainEditorPageSource(sourceLease.Revision);
                 Save(draft);
                 return draft;
             }

@@ -1,6 +1,7 @@
 // Copyright (c) OMS contributors. Licensed under the MIT Licence.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -8,6 +9,7 @@ using NUnit.Framework;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Testing;
+using osu.Game.Beatmaps;
 using osu.Game.Replays;
 using osu.Game.Rulesets.Bms;
 using osu.Game.Rulesets.Bms.Mods;
@@ -25,6 +27,23 @@ namespace osu.Tools.StandardSkinCapture;
 
 public partial class TestSceneStandardSkinCapture
 {
+    private static bool IsNoClearCase => CaptureSettings.Current.ChartVariant == "no-clear";
+
+    // A normal gauge permits finishing below the clear border. Stop input before the final
+    // chord without touching the gauge, the stored lamp or the results transition.
+    private Score CreateNoClearReplay(IBeatmap beatmap, IReadOnlyList<Mod> mods)
+    {
+        Assert.That(mods.Any(mod => mod is ModAutoplay or ModNoFail), Is.False);
+        Score plan = ruleset.GetAutoplayMod()!.CreateScoreFromReplayData(beatmap, mods);
+        double lastChord = beatmap.HitObjects.Max(hit => hit.StartTime);
+        var frames = plan.Replay.Frames.TakeWhile(frame => frame.Time < lastChord).ToList();
+        frames.Add(new BmsReplayFrame(lastChord));
+        frames.Add(new BmsReplayFrame(lastChord + 4000));
+        plan.Replay = new Replay { Frames = frames };
+        plan.ScoreInfo.User.Username = "OMS input fixture";
+        return plan;
+    }
+
     private static bool IsFailureSkipCase => CaptureSettings.Current.ChartVariant == "failure-skip";
     private static bool IsFailureCase => CaptureSettings.Current.ChartVariant is "failure" or "failure-skip";
     private double stoppedFailureClock;

@@ -1,6 +1,6 @@
 # P1-A 当前状态：Skin V1、产品面与 release gate
 
-> 2026-12-15 复核谱面列表与[转谱筛选](CHANGELOG.md#2026-12-14-在-osumania-选择谱面来源)。
+> 2026-12-26 更新 [Omni 单人结算](CHANGELOG.md#2026-12-26-两套-omni-的单人结算)。其余验收保留原日期。
 > [主线状态](../../mainline/DEVELOPMENT_STATUS.md) · [计划](DEVELOPMENT_PLAN.md) · [技术约束](TECHNICAL_CONSTRAINTS.md) · [日志](CHANGELOG.md)
 
 ## 一句话状态
@@ -15,13 +15,15 @@
 
 | 作品 | 宿主 | 推进状态与证据 |
 | --- | --- | --- |
-| Lightning Model Skin Omni Until 33 | OMS | `v26121101`，27～33 和八支 BPL 均已去线，支持常转、数字皿键与方向轴。[作品记录](../../other/OMNI_GAMEPLAY_COMPLETION_20261026.md) |
-| Standard Model Skin Omni Until 26 | OMS | `v26121101`，19 个主题已去线，22 种盘贴支持常转、皿键、回放与轴输入。[主题来源](../../other/STANDARD_MODEL_SKIN_20261105.md#20-来源-oms-交付) |
+| Lightning Model Skin Omni Until 33 | OMS | `v26122600`，27～33 和八支 BPL 随 Game Frame 切换结算。32、33 的普通单曲原图分主包及四组画集。保留游玩血条去线、常转、数字皿键和方向轴。[作品记录](../../other/OMNI_GAMEPLAY_COMPLETION_20261026.md) |
+| Standard Model Skin Omni Until 26 | OMS | `v26122600`，19 个主题均有单人结算。保留游玩血条去线与 22 种盘贴的常转、皿键、回放及轴输入。[主题来源](../../other/STANDARD_MODEL_SKIN_20261105.md#20-来源-oms-交付) |
 | Lightning Until33 | beatoraja | `v26121100`。Lightning 33 和 BPL TAITO STATION Tradz 已验单人左右与双打 |
 | Standard Until26 | beatoraja | `v26121100`，19 个主题。20 tricoro 已验单人左右与双打 |
 | IIDX 通用素材版（独立候选） | OMS | `v261211` 固定键座皿圈，盘贴独立转动。已验 5K、7K 右皿和 14K 双盘 |
 
-安装与缺口取[适配记录](../../other/BEATORAJA_IIDX_SKINS_20261107.md)。OMS选曲/Results沿[原界面决定](CHANGELOG.md#2026-10-28omni两页拟真硬门)。
+两套新版须使用含成绩面板的 OMS 当前构建。1223 引入了可编辑布局，12 月 24 日的候选尚不含这次新增的面板。选曲和原成绩详情保留。每套包均以隔离回放完曲，另在同一成绩逐项换框核对 19 + 15 种外观。分支测试和截图不等同每个框体独立打过实曲。
+
+Lightning 普通单曲在 32、33 按成绩取图。主包 42 张，四组画集补齐其余 97 张，合计 139 张不同原图。Standard 各库和 Lightning 27～31、BPL 按[各自可用原件](IIDX_SKIN_MAINTENANCE.md#结算来源与缺口)做 OMS 适配，未确认每代原机结算的完整构图和动画。beatoraja 沿[适配记录](../../other/BEATORAJA_IIDX_SKINS_20261107.md)。
 
 ## 当前产品能力与剩余门
 
@@ -39,12 +41,14 @@
 | oms iidx style 游玩外观 | Beam 与音符取自 SimpleTou，皿红及两项四档尺寸见[12 月 5 日记录](CHANGELOG.md#2026-12-05-静线-scratch-皿红)。BGA 有框，判定无框、红线贴底，皿盘随输入旋转。双皿边轨[裁切已修复](CHANGELOG.md#2026-12-05-静线读谱区边框) | 实体皿及完整歌曲待验 |
 | SimpleTou 游玩外观 | 支持 mania 1～16K、BMS 5K/7K 四站位、9K BMS/PMS 与 14K 双皿。mania 信息贴顶，进度条贴底横贯全屏，[按键光柱](CHANGELOG.md#2026-11-29-simpletou-的-mania-按键光柱开关)默认开启 | [作者源](../../../skin-authoring/sources/oms-simpletou/) |
 | 实时演奏信息 | 实时判定与断连统计、EX SCORE/HiSpeed、MIN/当前/MAX BPM；曲名、作者标级与独立的表名/表内等级 | 读取规则真实状态；表归类不替代作者难度，皮肤不改变判定/计分、时间或难度表导入 |
-| 皮肤布局与公共页面 | 作者声明stage/lane位置、留空槽和键区，不创建输入；BMS最多16个`BgaViewports`，逐窗fit/fill/stretch或none。通用选曲/Results接口共用真实数据及原操作，默认原界面 | 显式field不被旧BGA自适应挪动；冲突整组零窗并诊断，9K/PMS不套黑白比。BGA归[P1-L](../P1-L/DEVELOPMENT_STATUS.md)；Omni当前两页方案取消、保留OMS原界面 |
+| 皮肤布局与公共页面 | 作者声明stage/lane位置、留空槽和键区，不创建输入；BMS最多16个`BgaViewports`，逐窗fit/fill/stretch或none。单人结算首屏可由作者面板显示本局成绩，原操作由 OMS 管理 | 显式field不被旧BGA自适应挪动；冲突整组零窗并诊断，9K/PMS不套黑白比。BGA归[P1-L](../P1-L/DEVELOPMENT_STATUS.md)；选曲及原成绩详情保留原入口 |
 | 作者制作与可选演出 | [完整套件](../../../skin-authoring/README.md)含制作、元素文件/尺寸/动画、INI/scene/script字段与预算、刷新打包；示例区分完整包与练习片段，手册/图片随套件发行 | 示例工具检查/打包和真实挂载已验证；历史实机图与素材示意分开。原编辑器可改既有组件并存独立副本，无完整scene/script可视化编辑器；不据手册代签视觉或旧三包演练 |
 | Lightning 与 BPL 第三方作品 | 默认33，27～33与八支BPL共15框体；1271款美术/539图，13模块/32项配置。BMS5/7/14、mania5/6/7/8/14/16与两侧/DP保持；当前行为和交付身份取上方作品记录 | 原机数学/变速谱、实体手感、转盘/Graph/外框时序、FAST/SLOW、PG、lane345、CUSTOM、默认/滤镜及DP末端仍有未验项，HCN不由教学代签。26属独立Standard，Until34不在范围；继续独立私下分享 |
 | 安装与发行 | [当前候选与升级记录](../P1-F/DEVELOPMENT_STATUS.md#最近一次验证) | 独立账户非便携、真实设备、长期体验与公开发行待验 |
 
 ## 最近一次验证
+
+12 月 26 日[单人结算](CHANGELOG.md#2026-12-26-两套-omni-的单人结算)核对真实完曲、低于通关线、历史成绩与编辑保存。BMS 的灯色和 DJ LEVEL 各取本局独立结果，mania 保留自己的评级与成绩。
 
 12 月 15 日[改名与旧配置升级](CHANGELOG.md#oms-iidx-style)、[内置取景与键盘取色](CHANGELOG.md#2026-12-15-桌面键盘与内置皮肤取景)、[独立导入](CHANGELOG.md#2026-12-15-作者示例与内置包)与[退出清理](CHANGELOG.md#2026-12-15-取景工具与临时存储)通过。
 

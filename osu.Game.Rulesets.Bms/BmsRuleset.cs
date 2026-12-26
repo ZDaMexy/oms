@@ -275,7 +275,11 @@ namespace osu.Game.Rulesets.Bms
             if (!BmsClearLampProcessor.TryGetStoredResult(score, out BmsClearLamp lamp, out _))
                 return null;
 
-            return lamp switch
+            return getClearState(lamp);
+        }
+
+        private static bool? getClearState(BmsClearLamp lamp)
+            => lamp switch
             {
                 BmsClearLamp.Failed => false,
                 BmsClearLamp.AssistEasyClear or BmsClearLamp.EasyClear or BmsClearLamp.NormalClear
@@ -283,6 +287,15 @@ namespace osu.Game.Rulesets.Bms
                     or BmsClearLamp.FullCombo or BmsClearLamp.Perfect => true,
                 _ => null,
             };
+
+        public override (string? Grade, string? ClearType, double? FinalGauge, double? GaugeThreshold) GetResultsDisplayValues(ScoreInfo score)
+        {
+            var dj = BmsDjLevelDisplayInfo.FromScore(score);
+            string? grade = dj.MaxExScore > 0 ? dj.Level.ToString() : null;
+            if (!BmsClearLampProcessor.TryGetStoredResult(score, out BmsClearLamp lamp, out double gauge) || getClearState(lamp) == null)
+                return (grade, null, null, null);
+
+            return (grade, BmsClearLampProcessor.GetDisplayName(lamp), gauge, BmsGaugeProcessor.GetStoredClearThreshold(score));
         }
 
         public override Drawable? CreateBeatmapDetailsComponent(IBindable<WorkingBeatmap> beatmap) => new BmsNoteDistributionGraph(beatmap);

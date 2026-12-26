@@ -15,6 +15,7 @@ using osu.Game.Localisation;
 using osu.Game.Overlays.SkinEditor;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms;
+using osu.Game.Rulesets.Bms.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Screens;
 using osu.Game.Screens.Ranking;
@@ -175,7 +176,7 @@ namespace osu.Game.Tests.Visual.RankingV2
                 && !layer.Components.OfType<ArgonPlayerInfoPanel>().Any());
         }
 
-        private ScoreInfo importScore(bool bms)
+        private ScoreInfo importScore(bool bms, bool failedLamp = false)
         {
             BeatmapInfo chart;
             if (bms)
@@ -197,6 +198,12 @@ namespace osu.Game.Tests.Visual.RankingV2
             score.User = API.LocalUser.Value;
             score.Mods = [];
             score.TotalScore = bms ? 1632 : 714532;
+            if (failedLamp)
+            {
+                score.Passed = true;
+                score.SetRulesetData(new BmsScoreInfoData { ClearLamp = BmsClearLamp.Failed, FinalGauge = 0.62 });
+            }
+
             return Game.ScoreManager.Import(score)!.Value;
         }
     }

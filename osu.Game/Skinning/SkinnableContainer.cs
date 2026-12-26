@@ -163,6 +163,11 @@ namespace osu.Game.Skinning
             if (Volatile.Read(ref revisionWorkShutdownRequested) != 0)
                 return;
 
+            ReloadFromSkin();
+        }
+
+        protected virtual void ReloadFromSkin()
+        {
             Reload((
                     CurrentSkin.GetDrawableComponent(new UserSkinComponentLookup(Lookup))
                     ?? CurrentSkin.GetDrawableComponent(Lookup))

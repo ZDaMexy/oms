@@ -84,8 +84,7 @@ namespace osu.Game.Overlays.Settings.Sections
                 return;
             }
             GameplaySkinOptionDefinition[] definitions = skin.PreparedGameplaySkinPackage?.Manifest?.Options
-                .Where(option => (option.Rulesets.Count == 0 || option.Rulesets.Contains(mode, StringComparer.Ordinal))
-                    && appliesToKeyCount(option, target)).ToArray()
+                .Where(option => option.AppliesTo(target)).ToArray()
                 ?? [];
             if (definitions.Length == 0)
             {
@@ -191,25 +190,6 @@ namespace osu.Game.Overlays.Settings.Sections
                     }
                 }
             }
-        }
-
-        private static bool appliesToKeyCount(GameplaySkinOptionDefinition option, SkinSelectionScope target)
-        {
-            if (target.KeyCount == null || option.Keymodes.Count == 0)
-                return true;
-            return option.Keymodes.Any(key =>
-            {
-                if (target.RulesetId == "bms")
-                    return key == target.KeyCount + "k" || (target.KeyCount == 9 && key is "9k-bms" or "9k-pms");
-                int total = 0;
-                foreach (string stage in key.Split('-'))
-                {
-                    if (!stage.EndsWith('k') || !int.TryParse(stage.AsSpan(0, stage.Length - 1), out int count))
-                        return false;
-                    total += count;
-                }
-                return total == target.KeyCount;
-            });
         }
 
         private static OsuTextFlowContainer text(string value) => new()

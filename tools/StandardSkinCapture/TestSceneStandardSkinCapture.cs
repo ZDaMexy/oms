@@ -36,7 +36,10 @@ using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Rulesets.UI;
 using osu.Game.Screens.Play;
-using osu.Game.Screens.Ranking;
+using osu.Game.Screens.RankingV2;
+using osu.Game.Screens.RankingV2.Argon;
+using osu.Game.Scoring;
+using osu.Game.Skinning.Pages;
 using osu.Game.Skinning;
 using osu.Game.Skinning.Gameplay;
 using osu.Game.Tests;
@@ -65,7 +68,8 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
     private ScoreProcessor score = null!;
     private GameplayClockContainer clock = null!;
     private Task? screenshot;
-    private ResultsScreen results = null!;
+    private SoloResultsScreenV2 results = null!;
+    private ScoreInfo ResultScore => ReadProperty<ScoreInfo>(results, "Score");
     private readonly BindableBool hostActivity = new BindableBool();
     private bool observedHostActivity;
     private bool activityBound;
@@ -127,7 +131,7 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
                 ? nativeMods.Append(new BmsModGaugeHazard()).ToArray()
                 : IsAutoScratchCase
                 ? nativeMods.Append(new BmsModAutoScratch { TintScratchNotes = { Value = false } }).ToArray()
-                : IsLongNoteTransitionCase || IsReadingCase || IsPersonalBestCase ? nativeMods : nativeMods.Prepend(autoplay).ToArray();
+                : IsLongNoteTransitionCase || IsReadingCase || IsPersonalBestCase || IsNoClearCase ? nativeMods : nativeMods.Prepend(autoplay).ToArray();
             settings.Write("chart.json", new
             {
                 source = settings.Ruleset == "bms" ? "Synthetic BMS fixture file through BmsBeatmapDecoder" : "Synthetic ManiaBeatmap with explicit native StageDefinition",
@@ -148,6 +152,17 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
             DismissAnyNotifications();
             selection = Game.Dependencies.Get<SkinManager>().SelectSkinForScopeAsync(new SkinSelectionScope(settings.Ruleset), import.Result);
         });
+        // Keep pumping the update thread during the large catalog read. The framework caps a single
+        // UntilStep at ten seconds, while the runner has a two-minute watchdog for the entire play.
+        for (int i = 0; i < 3; i++)
+        {
+            var elapsed = new System.Diagnostics.Stopwatch();
+            AddUntilStep("prepare the imported catalog", () =>
+            {
+                elapsed.Start();
+                return selection.IsCompleted || elapsed.ElapsedMilliseconds >= 8000;
+            });
+        }
         AddUntilStep("wait for committed skin selection", () => selection.IsCompleted);
         AddStep("verify selection and apply this case's explicit author choices", () =>
         {
@@ -167,6 +182,7 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
                 : IsReadingCase ? new CaptureReadingPlayer()
                 : IsAutoScratchCase ? new ReplayPlayer(CreateAutoScratchReplay)
                 : IsLongNoteTransitionCase ? new ReplayPlayer(CreateTransitionReplay)
+                : IsNoClearCase ? new ReplayPlayer(CreateNoClearReplay)
                 : new ReplayPlayer(ruleset.GetAutoplayMod()!.CreateScoreFromReplayData)));
         });
         if (IsPersonalBestCase)
@@ -355,7 +371,7 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
             Assert.That(player.Score.ScoreInfo.Passed, Is.True, "The replay must complete without a native failure.");
             Assert.That(player.GameplayState.HasFailed, Is.False);
             if (!IsAutoScratchCase)
-                Assert.That(score.IsFullCombo, Is.EqualTo(!IsLongNoteTransitionCase), "The input fixture, not the capture tool, determines full-combo eligibility.");
+                Assert.That(score.IsFullCombo, Is.EqualTo(!IsLongNoteTransitionCase && !IsNoClearCase), "The input fixture, not the capture tool, determines full-combo eligibility.");
             Assert.That(runtime.RuntimeFaults, Is.Empty);
             completionState = ReadState();
             Assert.That(completionState.Completion?.IsFullCombo, Is.EqualTo(score.IsFullCombo));
@@ -373,7 +389,7 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
                 state = completionState,
             });
         });
-        if (!IsLongNoteTransitionCase)
+        if (!IsLongNoteTransitionCase && !IsNoClearCase)
         {
             AddUntilStep("natural full-combo outro is visible after 300 ms", () =>
             {
@@ -422,31 +438,61 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
         }
         AddUntilStep("natural transition reaches ordinary Results", () =>
         {
-            results = Game.ScreenStack.CurrentScreen as ResultsScreen ?? null!;
-            return results is { IsLoaded: true, Score: not null };
+            results = Game.ScreenStack.CurrentScreen as SoloResultsScreenV2 ?? null!;
+            return results is { IsLoaded: true } && results.ChildrenOfType<SkinnableContainer>()
+                .Any(container => container.Lookup.Lookup == GlobalSkinnableContainers.ResultsV2 && container.ComponentsLoaded);
         });
         AddWaitStep("let ordinary Results finish its entry", 40);
         AddStep("capture native Results with its real score", () =>
         {
-            Assert.That(results.Score!.TotalScore, Is.EqualTo(score.TotalScore.Value));
-            Assert.That(results.Score.Passed, Is.True);
-            Assert.That(results.Score.Mods.OfType<ModNoFail>(), Is.Empty);
+            Assert.That(ResultScore.TotalScore, Is.EqualTo(score.TotalScore.Value));
+            Assert.That(ResultScore.Passed, Is.True);
+            Assert.That(ResultScore.Mods.OfType<ModNoFail>(), Is.Empty);
             if (IsPersonalBestCase)
                 ValidatePersonalBestCompletion();
+            var panel = results.ChildrenOfType<AuthoredResultsPanel>().SingleOrDefault();
+            SkinResultsPageData? actualPage = null;
+            if (Game.Dependencies.Get<SkinManager>().CurrentSkin.Value.Pages?.ResultsV2 != null)
+            {
+                Assert.That(panel?.IsPresent, Is.True, "The authored results panel must be visible on the first results screen.");
+                Assert.That(results.ChildrenOfType<ArgonResultsFooter>().Single().IsLoaded, Is.True);
+                Assert.That(panel!.ChildrenOfType<Sprite>().Any(s => s.IsPresent && s.Texture != null && EffectiveAlpha(s) > 0.01), Is.True);
+                var canvas = panel!.ChildrenOfType<CompositeDrawable>().Single(d => d.GetType().Name == "SkinResultsPageDisplay");
+                actualPage = ReadField<SkinResultsPageData>(canvas, "data");
+                Assert.That(actualPage.GetText("score.keys"), Is.EqualTo(settings.Keys + "K"));
+                if (settings.Options.TryGetValue("frame", out string? frame))
+                    Assert.That(actualPage.GetText("skin.choice"), Is.EqualTo(frame));
+            }
+            if (IsNoClearCase)
+            {
+                Assert.That(BmsClearLampProcessor.TryGetStoredResult(ResultScore, out var lamp, out _), Is.True);
+                Assert.That(lamp, Is.EqualTo(BmsClearLamp.Failed));
+                Assert.That(actualPage?.GetBoolean("score.cleared"), Is.False);
+                Assert.That(actualPage?.GetText("score.clear-type"), Is.EqualTo("FAILED"));
+            }
+
+            var history = ResultScore.HealthGraph;
             settings.Write("results.json", new
             {
+                hasAuthoredPanel = panel != null,
+                healthSamples = ResultScore.HealthGraph.Count,
+                healthTimeReversals = history.Zip(history.Skip(1)).Count(pair => pair.First.Time > pair.Second.Time),
+                hasTimeline = actualPage?.GetBoolean("score.has-health"),
+                scoreValues = actualPage?.Values,
                 screen = results.GetType().FullName,
-                ruleset = results.Score.Ruleset.ShortName,
-                results.Score.TotalScore,
-                results.Score.MaxCombo,
-                results.Score.Passed,
-                actualMods = results.Score.Mods.Select(mod => new { mod.Acronym, type = mod.GetType().FullName }).ToArray(),
+                ruleset = ResultScore.Ruleset.ShortName,
+                ResultScore.TotalScore,
+                ResultScore.MaxCombo,
+                ResultScore.Passed,
+                actualMods = ResultScore.Mods.Select(mod => new { mod.Acronym, type = mod.GetType().FullName }).ToArray(),
                 noFail = false,
-                statistics = results.Score.Statistics.ToDictionary(pair => pair.Key.ToString(), pair => pair.Value),
+                statistics = ResultScore.Statistics.ToDictionary(pair => pair.Key.ToString(), pair => pair.Value),
             });
             screenshot = Capture("native-results");
         });
         AddUntilStep("wait for Results framebuffer", () => screenshot?.IsCompleted == true);
+        foreach (string frameId in CaptureSettings.Current.ResultsFrames)
+            addResultFrameSteps(frameId);
         AddStep("finish the exact-package evidence receipt", () =>
         {
             screenshot!.GetAwaiter().GetResult();
@@ -681,6 +727,38 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
             yield return child;
     }
 
+    // Re-open only the skinnable container, keeping the original Player score untouched. The first
+    // native-results capture above is the unmodified transition. These additional shots exercise
+    // the key-count override even when it differs from the mode default used in gameplay.
+    private void addResultFrameSteps(string frameId)
+    {
+        SkinnableContainer container = null!;
+        AddStep("load the saved frame " + frameId, () =>
+        {
+            screenshot!.GetAwaiter().GetResult();
+            var skins = Game.Dependencies.Get<SkinManager>();
+            Assert.That(skins.CurrentSkin.Value.GameplayOptions.Single(option => option.Id == "frame").Choices.Any(c => c.Value == frameId), Is.True);
+            Game.Dependencies.Get<SkinOptionPreferences>().SetOverride(import.Result.ID, settings.Ruleset, "frame", frameId, keyCount: settings.Keys);
+            container = results.ChildrenOfType<SkinnableContainer>().Single(c => c.Lookup.Lookup == GlobalSkinnableContainers.ResultsV2);
+            container.Reload();
+        });
+        AddUntilStep("wait for frame publication", () => container.ComponentsLoaded && container.ChildrenOfType<AuthoredResultsPanel>().Any(panel => panel.IsPresent));
+        AddWaitStep("allow draw thread to present", 4);
+        AddStep("capture the score with " + frameId, () =>
+        {
+            var canvas = container.ChildrenOfType<CompositeDrawable>().Single(d => d.GetType().Name == "SkinResultsPageDisplay");
+            var data = ReadField<SkinResultsPageData>(canvas, "data");
+            Assert.That(data.GetText("skin.choice"), Is.EqualTo(frameId));
+            Assert.That(data.GetText("score.keys"), Is.EqualTo(settings.Keys + "K"));
+            Assert.That(container.ChildrenOfType<ArgonResultsFooter>().Single().IsLoaded, Is.True);
+            Assert.That(EffectiveAlpha(canvas), Is.GreaterThan(0.99));
+            Assert.That(ResultScore.TotalScore, Is.EqualTo(score.TotalScore.Value));
+            settings.Write("frame-" + frameId + ".json", new { frameId, scoreValues = data.Values, hasTimeline = data.GetBoolean("score.has-health") });
+            screenshot = Capture("frame-" + frameId);
+        });
+        AddUntilStep("wait for frame capture", () => screenshot?.IsCompleted == true);
+    }
+
     private async Task Capture(string name)
     {
         using Image<Rgba32>? image = await host.TakeScreenshotAsync().ConfigureAwait(false);
@@ -742,6 +820,9 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
             resourcePath = "BmsBgaPlayer.WorkingBeatmapFileStore -> WorkingBeatmap.GetStream -> read-only fixture FileStream",
         });
         var beatmap = new BmsDecodedBeatmap(decoded) { BeatmapInfo = { Ruleset = bms.RulesetInfo } };
+        // The regular importer copies the native key count to the saved difficulty. This lightweight
+        // test wrapper bypasses import and must not leave the default 5K metadata on a 7K/14K score.
+        beatmap.BeatmapInfo.Difficulty.CircleSize = BmsRuleset.GetKeyCount(decoded.BeatmapInfo.Keymode);
         beatmap.BeatmapInfo.Metadata.Title = decoded.BeatmapInfo.Title;
         beatmap.BeatmapInfo.Metadata.Artist = decoded.BeatmapInfo.Artist;
         return beatmap;

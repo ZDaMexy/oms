@@ -434,6 +434,15 @@ namespace osu.Game.Rulesets
         /// </summary>
         public virtual bool? GetResultsClearState(ScoreInfo score) => score.Passed;
 
+        /// <summary>Grade, lamp and final gauge for an authored results layout. A missing measurement stays absent.</summary>
+        public virtual (string? Grade, string? ClearType, double? FinalGauge, double? GaugeThreshold) GetResultsDisplayValues(ScoreInfo score)
+            => (score.Rank switch
+            {
+                ScoreRank.X or ScoreRank.XH => "SS",
+                ScoreRank.SH => "S",
+                _ => score.Rank.ToString(),
+            }, score.Passed ? "CLEAR" : "FAILED", null, null);
+
         /// <summary>
         /// Returns optional label text to display above the main score counter in the expanded results panel.
         /// </summary>

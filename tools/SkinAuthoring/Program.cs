@@ -287,9 +287,9 @@ namespace SkinAuthoring
                 foreach (string reference in layoutStrings(layout.RootElement))
                     nativeImageReferences.Add(reference);
             }
-            foreach (var resource in pages.Resources)
-                if (!nativeImageReferences.Any(reference => refersToPng(reference, resource.Path)))
-                    result.Add(resource.Path);
+            foreach (string path in pages.Resources.SelectMany(r => r.Paths))
+                if (!nativeImageReferences.Any(reference => refersToPng(reference, path)))
+                    result.Add(path);
             return result;
         }
 

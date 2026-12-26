@@ -17,6 +17,7 @@ using osu.Game.Localisation;
 using osu.Game.Rulesets;
 using osu.Game.Screens.Edit.Components;
 using osu.Game.Skinning;
+using osu.Game.Skinning.Pages;
 using osuTK;
 
 namespace osu.Game.Overlays.SkinEditor
@@ -26,6 +27,9 @@ namespace osu.Game.Overlays.SkinEditor
         public Action<Type>? RequestPlacement;
 
         private readonly SkinnableContainer target;
+
+        [Resolved]
+        private SkinEditor? editor { get; set; }
 
         private readonly RulesetInfo? ruleset;
 
@@ -92,6 +96,9 @@ namespace osu.Game.Overlays.SkinEditor
 
         private void attemptAddComponent(Type type)
         {
+            if (type == typeof(AuthoredResultsPanel) && editor?.DraftSkin?.ResultsPageOwner.Pages?.ResultsV2 == null)
+                return;
+
             try
             {
                 Drawable instance = (Drawable)Activator.CreateInstance(type)!;

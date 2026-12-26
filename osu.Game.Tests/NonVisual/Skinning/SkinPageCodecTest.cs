@@ -9,9 +9,12 @@ using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
+using osu.Game.Rulesets.Mania;
+using osu.Game.Scoring;
 using osu.Game.Skinning;
 using osu.Game.Skinning.Gameplay;
 using osu.Game.Skinning.Pages;
+using osu.Game.Tests.Resources;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -259,6 +262,134 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 files.Remove("pages/result.png");
             Assert.Throws<InvalidDataException>(() => GameplaySkinPreparedPackage.Prepare((path, _) => files.GetValueOrDefault(path),
                 "revision", Guid.NewGuid(), null, CancellationToken.None));
+        }
+
+        private static JObject scorecard() => JObject.Parse("""
+            {"contract":"oms-skin-pages.v1","resultsV2":{"width":1920,"height":1080,
+             "resources":[{"id":"art","path":"pages/result.png","variants":[
+               {"when":{"score.ruleset":"mania","score.cleared":true,"score.grade":"SS"},"paths":["pages/top.png","pages/top2.png"]},
+               {"when":{"score.cleared":true},"paths":["pages/pass.png"]}]}],
+             "elements":[
+               {"id":"art","type":"sprite","x":0,"y":0,"width":1920,"height":1080,"resource":"art","keepAspect":true},
+               {"id":"grade","type":"text","x":0,"y":0,"width":230,"height":83,"fontSize":38,"p2X":1690,"source":"score.grade"},
+               {"id":"label","type":"text","x":100,"y":150,"width":500,"height":80,"fontSize":24,"literal":"RANK","visibleWhen":{"source":"score.ruleset","value":"mania"}},
+               {"id":"graph","type":"health-graph","x":20,"y":30,"width":500,"height":260,"visibleWhen":{"source":"score.has-health","value":true}},
+               {"id":"pie","type":"judgement-chart","x":30,"y":750,"width":160,"height":160}
+             ]}}
+            """);
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TestScorecardChoosesAnExactRetainedImageAndStableGradeBeforeGenericPass(bool retained)
+        {
+            var files = PageFiles(scorecard());
+            foreach (string suffix in new[] { "top", "top2", "pass" })
+                files["pages/" + suffix + ".png"] = files["pages/result.png"].ToArray();
+
+            var capture = SkinPackageRevisionCapsuleFactory.Create(files.Select(file => SkinPackageCapturedEntry.CreateFile(file.Key, file.Value)).ToArray());
+            using var capsule = capture.Capsule!;
+            using var view = capsule.CreateResourceView();
+            var prepared = GameplaySkinPreparedPackage.Prepare((path, _) => view.Get(path), capsule.ContentRevision, Guid.NewGuid(), null,
+                CancellationToken.None, retained ? capsule.CaptureResourceReference : null).Pages!;
+            var page = prepared.Document.ResultsV2!;
+            Assert.That(prepared.Document.Results, Is.Null);
+            Assert.That(page.Elements[1].Rectangle.PlayerTwoX, Is.EqualTo(1690));
+            Assert.That(prepared.Resources, Is.Empty, "Only selected full-resolution alternatives should be decoded for display.");
+            var score = TestResources.CreateTestScoreInfo(new ManiaRuleset().RulesetInfo);
+            score.Passed = true;
+            score.Rank = ScoreRank.X;
+            var data = SkinResultsPageData.FromScore(score, 0);
+            var resource = page.Resources.Single();
+            string path = resource.SelectPath(data);
+            Assert.That(path, Is.AnyOf("pages/top.png", "pages/top2.png"));
+            Assert.That(resource.SelectPath(SkinResultsPageData.FromScore(score, 123)), Is.EqualTo(path));
+            files.Clear();
+            using Image<Rgba32> image = prepared.Select(resource, data).CreateImage();
+            Assert.That(image[0, 0], Is.EqualTo(new Rgba32(23, 77, 131, 255)));
+            score.Rank = ScoreRank.B;
+            Assert.That(resource.SelectPath(SkinResultsPageData.FromScore(score, 0)), Is.EqualTo("pages/pass.png"));
+            score.Passed = false;
+            Assert.That(resource.SelectPath(SkinResultsPageData.FromScore(score, 0)), Is.EqualTo("pages/result.png"));
+        }
+
+        [Test]
+        public void TestPresentationComesFromTheApplicableOptionOnly()
+        {
+            var page = SkinPageCodec.Decode(DocumentBytes(scorecard())).ResultsV2!;
+            var bms = new GameplaySkinOptionDefinition("left", "BMS", GameplaySkinOptionKind.Choice, "p1",
+                [new GameplaySkinOptionChoice("p1", "Left"), new GameplaySkinOptionChoice("center-p2", "Right")],
+                0, 0, 0, ["bms"], ["7k"], GameplaySkinOptionEffect.Presentation);
+            var mania = new GameplaySkinOptionDefinition("right", "Mania", GameplaySkinOptionKind.Choice, "p2",
+                [new GameplaySkinOptionChoice("p2", "Right")], 0, 0, 0, ["mania"], ["8k"], GameplaySkinOptionEffect.Presentation);
+            var right = new Dictionary<string, string> { ["left"] = "center-p2" };
+            Assert.That(page.ResolveOptions([bms, mania], new SkinSelectionScope("bms", 7), null).PlayerTwo, Is.False);
+            Assert.That(page.ResolveOptions([bms, mania], new SkinSelectionScope("bms", 7), right).PlayerTwo, Is.True);
+            Assert.That(page.ResolveOptions([bms, mania], new SkinSelectionScope("bms", 14), right).PlayerTwo, Is.False);
+            Assert.That(page.ResolveOptions([bms, mania], new SkinSelectionScope("mania", 8), null).PlayerTwo, Is.True);
+        }
+
+        [TestCase("missing")]
+        [TestCase("unknown")]
+        public void TestScorecardChoiceMustMatchAnActualDeclaredOption(string error)
+        {
+            var source = scorecard();
+            var page = source["resultsV2"]!;
+            page["choiceOption"] = "frame";
+            page["resources"]![0]!["variants"]![0]!["when"]!["skin.choice"] = "blue";
+            var definition = SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!;
+            var choice = new GameplaySkinOptionDefinition("frame", "Frame", GameplaySkinOptionKind.Choice, "red",
+                [new GameplaySkinOptionChoice("red", "Red")], 0, 0, 0, [], [], GameplaySkinOptionEffect.None);
+            Assert.Throws<InvalidDataException>(() => definition.ValidateChoice(error == "missing" ? null : [choice]));
+            page["resources"]![0]!["variants"]![0]!["when"]!["skin.choice"] = "red";
+            SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.ValidateChoice([choice]);
+        }
+
+        [TestCase("path")]
+        [TestCase("no-condition")]
+        [TestCase("bad-outcome")]
+        [TestCase("too-many")]
+        [TestCase("bad-side")]
+        [TestCase("duplicate-graph")]
+        [TestCase("old-statistics")]
+        [TestCase("literal-and-source")]
+        [TestCase("digits")]
+        [TestCase("legacy-page")]
+        public void TestScorecardVariantsAndGeometryAreClosed(string error)
+        {
+            var source = scorecard();
+            var page = source["resultsV2"]!;
+            var choice = page["resources"]![0]!["variants"]![0]!;
+            var elements = (JArray)page["elements"]!;
+            switch (error)
+            {
+                case "path": choice["paths"]![1] = "../escape.png"; break;
+                case "no-condition": choice["when"] = new JObject(); break;
+                case "bad-outcome": choice["when"]!["score.cleared"] = "true"; break;
+                case "too-many": choice["paths"] = new JArray(Enumerable.Range(0, 129).Select(i => $"{i}.png")); break;
+                case "bad-side": elements[1]!["p2X"] = 1691; break;
+                case "duplicate-graph": elements[4]!["type"] = "health-graph"; break;
+                case "old-statistics": elements[4]!["type"] = "native-statistics"; break;
+                case "literal-and-source": elements[1]!["literal"] = "fixed"; break;
+                case "digits":
+                    elements[4]!["type"] = "digits";
+                    elements[4]!["digits"] = new JArray(Enumerable.Repeat("art", 10));
+                    elements[4]!["source"] = "score.value";
+                    break;
+                case "legacy-page":
+                    source["results"] = page;
+                    source.Remove("resultsV2");
+                    break;
+            }
+            Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
+        }
+
+        [Test]
+        public void TestUnusedAlternativeStillRequiresPixelsAtTheAuthorBoundary()
+        {
+            var files = PageFiles(scorecard());
+            files["pages/top.png"] = files["pages/top2.png"] = files["pages/result.png"];
+            Assert.Throws<InvalidDataException>(() => GameplaySkinPreparedPackage.Prepare((path, _) => files.GetValueOrDefault(path),
+                "test", Guid.NewGuid(), null, CancellationToken.None));
         }
 
         [Test]

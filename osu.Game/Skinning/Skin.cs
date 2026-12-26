@@ -134,6 +134,17 @@ namespace osu.Game.Skinning
 
         internal SkinPagePreparedPackage? PreparedPages => PreparedGameplaySkinPackage?.Pages;
 
+        // The editor mutates the draft's layout, never the source page or its artwork. Keep the
+        // exact revision copied into the draft available through save, undo and target changes.
+        private SkinCurrentRevisionLease? editorPageSource;
+        internal Skin ResultsPageOwner => editorPageSource?.Revision.Owner ?? this;
+
+        internal void RetainEditorPageSource(SkinCurrentRevision source)
+        {
+            if (source.Owner.Pages?.ResultsV2 != null)
+                editorPageSource = source.AcquireOperationLease();
+        }
+
         /// <summary>Freezes one selected combination for a new gameplay root, without changing this skin or an active root.</summary>
         public GameplaySkinContentSelection PrepareGameplaySkinContent(GameplaySkinOptionValues options, CancellationToken cancellationToken = default)
         {
@@ -508,6 +519,14 @@ namespace osu.Game.Skinning
                             if (!LayoutInfos.TryGetValue(containerLookup.Lookup, out var layoutInfo)) return null;
                             if (!layoutInfo.TryGetDrawableInfo(containerLookup.Ruleset, out var drawableInfos)) return null;
 
+                            if (containerLookup.Lookup == GlobalSkinnableContainers.ResultsV2)
+                            {
+                                // A layout with an authored panel and no matching page cannot supply a score.
+                                if (ResultsPageOwner.Pages?.ResultsV2 == null && drawableInfos.Any(d => d.Type == typeof(AuthoredResultsPanel)))
+                                    return null;
+                                return new AuthoredResultsLayout(ResultsPageOwner) { ChildrenEnumerable = drawableInfos.Select(i => i.CreateInstance()) };
+                            }
+
                             return new Container
                             {
                                 RelativeSizeAxes = Axes.Both,
@@ -566,7 +585,13 @@ namespace osu.Game.Skinning
             // a results screen would try to resolve its score before the layer could reject it.
             bool allowResults = target is GlobalSkinnableContainers.Results or GlobalSkinnableContainers.ResultsV2;
             foreach (var (key, drawables) in layout.DrawableInfo.ToArray())
-                layout.DrawableInfo[key] = [.. drawables.Where(d => isValidDrawable(d, allowResults))];
+            {
+                // Each panel owns a whole page of textures. Reject duplicates before any children are loaded.
+                var valid = drawables.Where(d => isValidDrawable(d, allowResults)).ToArray();
+                if (valid.Count(d => d.Type == typeof(AuthoredResultsPanel)) > 1)
+                    throw new InvalidDataException("OMS-SKIN-PAGE-duplicate-panel");
+                layout.DrawableInfo[key] = valid;
+            }
 
             return layout;
         }
@@ -585,7 +610,7 @@ namespace osu.Game.Skinning
 
             foreach (var child in di.Children)
             {
-                if (!isValidDrawable(child, allowResults))
+                if (!isValidDrawable(child, allowResults) || child.Type == typeof(AuthoredResultsPanel))
                     return false;
             }
 
@@ -652,6 +677,8 @@ namespace osu.Game.Skinning
 
             isDisposed = true;
 
+            editorPageSource?.Dispose();
+            editorPageSource = null;
             PreparedGameplaySkinPackage = null;
 
             Textures?.Dispose();

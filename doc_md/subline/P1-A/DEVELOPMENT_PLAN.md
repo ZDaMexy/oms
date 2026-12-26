@@ -13,22 +13,26 @@
 
 多作品调度、远期分组及beatoraja首版后的维护沿[维护计划](IIDX_SKIN_MAINTENANCE.md)。下方为OMS作品边界，不阻止已获准的beatoraja维护。
 
+### OMS 两套作品的单人结算
+
+2026-12-26 按用户要求将已有框体的结算纳入制作。当前成品与覆盖依据取[作品状态](DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。从对应作品和键数选择 Game Frame，核对单人首屏、未过线、原成绩详情及编辑器保存后重开。后续优先补各代独立结算美术与原机布局证据，按[来源分类](IIDX_SKIN_MAINTENANCE.md#结算来源与缺口)逐项替换适配。继续使用现有选曲，保留原玩法包各成员与旧版交付。
+
 ### Standard Model Skin Omni Until 26
 
 按实际游玩反馈定位配置、谱面与宿主，再修复及补必要同包回归；已有结果取[20来源闭环](../../other/STANDARD_MODEL_SKIN_20261105.md#20-来源双宿主闭环)。更早代须先取得可靠来源并独立分类；20原版、22 CUSTOM与26 ARC SCORE保持身份。设备、长期体验及完整Start等差异沿[维护门](IIDX_SKIN_MAINTENANCE.md#beatoraja首版后的维护与扩展门)，优先CLI/API。
 
 ### Lightning Model Skin Omni Until 33（停止自动推进）
 
-Lightning的OMS自动推进保持停止，下列缺口不进入Standard或beatoraja队列；恢复这些OMS功能仍需明确授权。
+本次只恢复用户点名的 OMS 单人结算。Lightning 其余玩法缺口仍按原停止决定处理，不进入 Standard 或 beatoraja 队列。
 
-若恢复Lightning，只使用公开作者链，由实际组件不足驱动能力补齐；来源与界面边界取[素材作品约束](TECHNICAL_CONSTRAINTS.md#iidx-素材作品约束)，Lightning 的安排独立于两套内置皮肤。
+若恢复 Lightning 其余玩法，只使用公开作者链，由实际组件不足驱动能力补齐；来源与界面边界取[素材作品约束](TECHNICAL_CONSTRAINTS.md#iidx-素材作品约束)，Lightning 的安排独立于两套内置皮肤。
 
 恢复后按[游玩Start复核](../../other/OMNI_GAMEPLAY_CONTROLS_20261025.md)及[设置复核](../../other/OMNI_START_OPTIONS_20261024.md)在正常窗口重编、重启并导入最新交付，复核读谱/挡板、Graph和真实判定时间。交互与原版资格沿原记录；静态素材、有限运动和隔离Player不代签原机、前台性能或设备。保留Reset、epoch单调、真人PG早晚及模式/键数的显式值和恢复语义。
 
 1. v52交付与核验状态只取[STATUS](DEVELOPMENT_STATUS.md)，原失败保留在[收尾记录](CHANGELOG.md#2026-10-29omni候选核验收尾与停止推进)。若恢复，先明确可见产出，没有新改动或失败时不重做已过门。已有[R13内部精度](CHANGELOG.md#2026-10-29原版独立bpm与内部速度核对)/[R15有限运动](CHANGELOG.md#2026-10-29原版demo自然运动标尺)不外推完整原版等价；模式切换/变速运动、整数挡板、DP字体/clip及27真实文字绑定仍缺可靠来源。原版复测直接使用现有本体HDD，必要修改按[素材约束](TECHNICAL_CONSTRAINTS.md#iidx-素材作品约束)只备份涉及文件，不重建完整副本；原timer/start配置与证据保留，[读谱合同](TECHNICAL_CONSTRAINTS.md#既有产品面硬约束未被-skin-v1-取代)保持。
 2. 26与更早来源归上方独立Standard作品，不合并为Lightning的Game Frame。来源资格及依赖取其作品记录；27～33及BPL已完成项从STATUS读取，不重复登记。
 3. 已核源结构及已接入组件只取STATUS。进一步原版校准须取得可实际操作的CUSTOM入口、同步游戏/渲染时钟与命中原点；新原机demo已证PGREAT内部blue/green/pink完整配对，现有截图接口仍无法确定精确周期与起相，当前100ms分相明确为OMS作者适配。lane345双循环来源已核，原机parent-loop仍待可靠运行证据。继续保留Hazard、中心平移、判定锚点、数字/视频布局、长条脉冲/松手色及完整FC资格的原机缺口；31背景底693px与红线/键灯716/728px的关系、32纵缩亦不能凭单个源占位升为运行事实。各代截图不互相代签；来源不足按“版本 / 组件 / 已查来源 / 缺口”登记。
-4. 通用PageAPI和内部数据/操作证据保留，不把它们当页面交付或用户认可。未来只有新的可靠拟真路线才重评Omni两页；当前方案取消不代表技术永久不可能，也不构成恢复gameplay自动推进或导入整个IIDX运行时的授权。
+4. 10 月取消的两页样机继续与成品分开。当前结算沿 1223 可编辑布局实现，后续原机校准需同代证据。选曲拟真、其它玩法功能与整套原运行时不在此次制作范围。
 
 扩展键数、配置和BPL现状只取[STATUS](DEVELOPMENT_STATUS.md)。恢复后的修改须复验键数/两侧、保存/重置与普通包；新能力随实际作者消费者交付，不得在引擎写死作品特例。原设备、整曲和发行门保持，原版美术不并入canonical或公开发行。
 

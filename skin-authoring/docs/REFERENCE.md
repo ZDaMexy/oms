@@ -205,9 +205,57 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 
 - 编辑器保存新版布局到包根 `ResultsV2.json`。它优先于 `Results.json`，不要用旧页面文件覆盖新布局。
 - 导入 1223 皮肤时，若 `Results.json` 包含新版专用结算组件（含组合内的组件），用它作为新版布局。只有通用组件或空列表时仍按旧版叠加层处理，新版使用自己的默认布局。
-- 下文的 `skin-pages.json` 装饰原页面，使用独立声明和预算。编辑结算布局无需创建该文件。
+- 仅排布原生组件时，用编辑器就能完成。要让结算首屏随皮肤选项和成绩换图，可在根目录增加 `skin-pages.json`，用其中的 `resultsV2` 定义一块可移动、可缩放的成绩面板。需要支持该组件的客户端。
 
-包根可选`skin-pages.json`，合同为`oms-skin-pages.v1`；可声明`results`、`songSelect`或两者，至少一页。两页均默认原界面，有效声明才开放“皮肤界面／原界面”切换。结算的原成绩列表与重试、回放、收藏等操作继续由客户端管理。
+包根 `skin-pages.json` 使用 `oms-skin-pages.v1`，至少声明 `resultsV2`、`results`、`songSelect` 之一。三者可以共存。
+
+### 单人结算首屏
+
+在 `ResultsV2.json` 的全局布局中放置一个 `AuthoredResultsPanel`，并保留原生底栏。该面板只能放在顶层，不能重复或嵌套。没有可用的 `resultsV2` 声明时，含该面板的布局回到原生结算。下例为完整的布局文件。
+
+```json
+{
+  "Version": 1,
+  "DrawableInfo": {
+    "global": [
+      { "Type": "osu.Game.Skinning.Pages.AuthoredResultsPanel, osu.Game", "Anchor": "Centre", "Origin": "Centre", "UsesFixedAnchor": true },
+      { "Type": "osu.Game.Screens.RankingV2.Argon.ArgonResultsFooter, osu.Game", "UsesFixedAnchor": true }
+    ]
+  }
+}
+```
+
+将下例保存为 `skin-pages.json`，配齐包内的两张图片。例中只有玩法已确认未过关时才使用失败背景。进入同一皮肤的编辑器可以排布面板和其它原生组件。保存副本后，从历史成绩重新打开，检查图像、分数和“原成绩详情”。
+
+```json
+{
+  "contract": "oms-skin-pages.v1",
+  "resultsV2": {
+    "width": 1920, "height": 1080,
+    "resources": [
+      { "id": "art", "path": "pages/neutral.png",
+        "variants": [{ "when": { "score.cleared": false }, "paths": ["pages/failed.png"] }] }
+    ],
+    "elements": [
+      { "id": "back", "type": "sprite", "x": 0, "y": 0, "width": 1920, "height": 1080, "resource": "art" },
+      { "id": "plate", "type": "box", "x": 80, "p2X": 1200, "y": 120, "width": 640, "height": 440, "colour": "101726ea" },
+      { "id": "title", "type": "text", "x": 100, "p2X": 1220, "y": 145, "width": 600, "height": 68, "source": "beatmap.title", "fontSize": 42 },
+      { "id": "total", "type": "text", "x": 100, "p2X": 1220, "y": 216, "width": 600, "height": 84, "source": "score.value", "fontSize": 68 },
+      { "id": "graph", "type": "health-graph", "x": 100, "p2X": 1220, "y": 326, "width": 600, "height": 210, "colour": "84ffcaff" }
+    ]
+  }
+}
+```
+
+- `resultsV2` 可指定 `"choiceOption":"frame"`。引用的选项须已在同包玩法配置中声明为 choice。按该成绩的玩法和键数解析设置，`skin.choice` 取规范值，`skin.choice.label` 取显示名。展示侧的选项值为 `p2` 或 `center-p2` 时，元素可用 `p2X` 替代 `x`。两侧都须位于画布内。
+- 资源的 `variants` 按顺序匹配。单条 `when` 内条件须同时满足，可用 `skin.choice`、`score.ruleset`、`score.grade`、`score.clear-type`、`score.gauge-threshold` 和布尔值 `score.cleared`。首条命中的 `paths` 由成绩 ID 稳定选取一张，否则取 `path`。未知灯色不会匹配任一通关条件，基础图宜保持中性。
+- 首屏可用 `sprite`、`text`、`box`、`digits`、`health-graph` 和 `judgement-chart`。起始连续的全画布底色与背景图铺满可用区域，边缘可能裁切。其余内容等比完整显示。`sprite` 可用 `keepAspect: true` 等比放入矩形。`text` 在 `literal` 固定文字和 `source` 动态来源中选一个。
+- `digits` 用 `digits` 数组依次引用 0 到 9 的十个不同资源 ID。可显示 `score.value`、`score.max-combo` 或 `hit.<name>` 数值，省略分组逗号并右对齐。无对应判定时留空。
+- 两种图各至多一个。`health-graph` 使用本局保存的血量记录，按时间分布显示，长记录保留分段峰谷，缺少有效时间范围时不画曲线。`judgement-chart` 按玩法显示的各判定次数分配扇区，断连数不重复计入。首屏保留“更多统计”和“原成绩详情”入口。
+
+### 原成绩详情与选曲
+
+`results` 装饰“原成绩详情”，`songSelect` 装饰选曲。两处默认保留原界面，有效声明才开放“皮肤界面／原界面”切换。结算的原成绩列表与重试、回放、收藏等操作继续由客户端管理。下例只修改原成绩详情。
 
 ```json
 {
@@ -225,21 +273,25 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 }
 ```
 
-画布宽320～3840、高240～2160，等比适配页面可用区域。元素按声明顺序绘制；`id/type/x/y/width/height`必填，矩形有限、正尺寸且完全位于画布内。sprite引用同页资源；text使用下表来源、`fontSize`1～128、`align`为left/centre/right；两者可用`opacity`0～1及八位RRGGBBAA乘色。native-statistics至多一个，只定位原生真实统计，不复制玩法计分规则。
+画布宽320～3840、高240～2160，等比适配页面可用区域。元素按声明顺序绘制；`id/type/x/y/width/height`必填，矩形有限、正尺寸且完全位于画布内。sprite引用同页资源；text使用下表来源、`fontSize`1～128、`align`为left/centre/right；两者可用`opacity`0～1及八位RRGGBBAA乘色。仅原成绩详情支持 native-statistics，至多一个，只定位原生真实统计，不复制玩法计分规则。
 
 | text source | 实际含义 |
 | --- | --- |
 | `beatmap.title/artist/version` | 本地谱面展示标题、作者和真实难度名 |
 | `score.value/label` | 当前ScoreManager显示分及玩法提供的标签；BMS沿EX-SCORE，不强套到mania |
 | `score.accuracy/max-combo` | 真实准确率及最大连击；各自的 `.label` 为 ACCURACY / MAX COMBO，不用 MISS COUNT 等其它含义的图片作标题 |
-| `score.rank` | 原生ScoreGrade枚举文字，不等于IIDX DJ LEVEL；需要DJ/Clear/Gauge时用native-statistics |
+| `score.rank` | 原生 ScoreGrade 枚举值 |
+| `score.ruleset`、`score.player`、`score.keys` | 玩法短名、成绩玩家名、实际键数（如 7K） |
+| `score.grade` | BMS 用实际与最大 EX-SCORE 计算 DJ LEVEL，缺少最大值时留空。mania 使用原评分，X/XH 显示 SS，SH 显示 S |
+| `score.clear-type` | BMS 只读已保存且可判断的灯色。mania 取 CLEAR 或 FAILED |
+| `score.final-gauge`、`score.gauge-threshold` | 已保存的最终血量与能从固定血条确定的通关线（如 82.0%、80%）。缺失值留空，自动换条或无法区分 BMS/PMS 规则时不猜通关线 |
 | `score.passed` | 原成绩Passed，不保证普通Gauge已Clear |
 | `score.cleared` | 玩法确认的bool? Clear状态，未知为空 |
 | `hit.<name>`及`.label` | 该玩法实际显示的判定计数及名称；name使用序列化HitResult名，不适用时为空，不造零 |
 
-各元素可有`visibleWhen: {"source":"score.cleared","value":true}`；仅允许`score.passed`或`score.cleared`与真实bool比较，未知不匹配true或false。它不是表达式或脚本。Clear/Failed艺术应读取cleared，不能把完曲当作Clear。
+两种结算的元素均可用 `"visibleWhen":{"source":"score.cleared","value":true}`，一次比较一个来源。原成绩详情只允许 `score.passed` 或 `score.cleared` 与布尔值比较，未知不匹配 true 或 false。首屏还支持上述资源条件的字符串比较，以及布尔值 `score.has-health`、`score.has-grade`、`score.has-clear`、`score.has-gauge`、`score.has-combo-break`。通关图应读取 cleared，完曲也可能未过关。
 
-整份定义最多64KiB；Results最多128元素、32文本，文本每项最多256字符并受64Mi glyph像素保守预算约束。两页共同最多32张唯一资源，跨页id和路径也不得重复。资源仅包内规范相对PNG/JPEG/WebP路径，不允许越界、链接或晚读；每张至多8MiB，两页合计32MiB/16Mi像素。定义和资源随同一revision捕获并校验，CLI逐图解码；同图同时用于gameplay时仍计两边用途预算，不放宽原gameplay门。未知字段、非法来源、缺图、损坏图或超限明确拒绝。
+整份定义最多 64 KiB，JSON 深度最多 8。每个结算画布上限 128 个元素、32 个文字或数字元素，文字每项最多 256 字符，保守字形预算为 64 Mi 像素。三个页面合计最多 32 个图片资源，跨资源的 ID 和图片路径不可重复。仅接受包内规范相对 PNG/JPEG/WebP 路径，每张最多 8 MiB。每个资源按最大文件和最大像素面积计入同屏 32 MiB、16 Mi 像素上限。可另有最多 128 个候选文件，所有含变体的资源连同其基础图总计最多 128 MiB。CLI 验证全部候选图，客户端从同一版本中按资源选图解码。兼作玩法资源时还要满足玩法预算。未知字段、越界、缺图或超限会使声明无效。
 
 页面按实际成绩玩法/键数读取所选皮肤，所有文本与统计来自同一真实Score/SelectedScore；不能提交成绩、发送输入、读任意文件或新增联网。切换成绩重新取得对应准备结果；取消/卸载先回收显示再释放原lease，活跃页面继续阻止旧source reload。
 
