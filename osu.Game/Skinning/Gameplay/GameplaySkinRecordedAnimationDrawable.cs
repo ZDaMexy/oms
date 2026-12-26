@@ -26,9 +26,14 @@ namespace osu.Game.Skinning.Gameplay
         private int appliedFrame = int.MinValue;
 
         public GameplaySkinRecordedAnimationDrawable(GameplaySkinRecordedAnimationProgram program, IReadOnlyList<GameplaySkinPreparedSceneResource> resources)
+            : this(program, resources.Where(resource => resource.Texture != null).ToDictionary(resource => resource.Id, resource => resource.Texture!, StringComparer.Ordinal))
+        {
+        }
+
+        internal GameplaySkinRecordedAnimationDrawable(GameplaySkinRecordedAnimationProgram program, IReadOnlyDictionary<string, Texture> textures)
         {
             Program = program;
-            textures = resources.Where(resource => resource.Texture != null).ToDictionary(resource => resource.Id, resource => resource.Texture!, StringComparer.Ordinal);
+            this.textures = textures;
             RelativeSizeAxes = Axes.Both;
             // Native effect pools reuse these exact drawables. Sampling a new frame or applying a judgement
             // only changes retained geometry; it must never construct more drawables during gameplay.
@@ -81,7 +86,7 @@ namespace osu.Game.Skinning.Gameplay
                 frame = preparedFrame;
                 piece = value;
                 Texture = texture ?? whitePixel;
-                Blending = value.Additive ? BlendingParameters.Additive : BlendingParameters.Mixture;
+                Blending = GameplaySkinSceneRuntimeHost.ResolveBlend(value.Blend);
                 Alpha = 1;
                 Invalidate(Invalidation.DrawInfo);
             }

@@ -158,9 +158,8 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
             };
         }
 
-        public string GetInternalLevelDisplay()
-        {
-            string difficultyLabel = HeaderDifficulty switch
+        internal static string GetDifficultyLabel(int? headerDifficulty)
+            => headerDifficulty switch
             {
                 1 => "Beginner",
                 2 => "Normal",
@@ -170,6 +169,9 @@ namespace osu.Game.Rulesets.Bms.DifficultyTable
                 _ => string.Empty,
             };
 
+        public string GetInternalLevelDisplay()
+        {
+            string difficultyLabel = GetDifficultyLabel(HeaderDifficulty);
             if (!string.IsNullOrWhiteSpace(difficultyLabel) && !string.IsNullOrWhiteSpace(PlayLevel))
                 return $"{difficultyLabel} {PlayLevel}";
 

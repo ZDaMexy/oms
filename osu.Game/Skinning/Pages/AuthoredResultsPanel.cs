@@ -6,7 +6,10 @@ using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Game.Database;
+using osu.Game.Online.API;
 using osu.Game.Overlays.SkinEditor;
+using osu.Game.Rulesets;
 using osu.Game.Scoring;
 using osu.Game.Skinning.Gameplay;
 
@@ -40,6 +43,7 @@ namespace osu.Game.Skinning.Pages
     public sealed partial class AuthoredResultsPanel : CompositeDrawable, IResultsSkinComponent
     {
         private Bindable<long>? displayedScore;
+        private Bindable<long>? bestScore;
 
         public bool UsesFixedAnchor { get; set; } = true;
 
@@ -55,7 +59,7 @@ namespace osu.Game.Skinning.Pages
 
         [BackgroundDependencyLoader]
         private void load(IBindable<IScoreInfo> selected, ScoreManager scores, SkinOptionPreferences? preferences,
-                          Skin? source, SkinEditor? editor, SkinManager skins)
+                          Skin? source, SkinEditor? editor, SkinManager skins, RealmAccess? realm, IAPIProvider? api)
         {
             // Toolbox samples have no enclosing layout provider. The editor can recreate them during undo.
             Skin owner = source ?? editor?.DraftSkin?.ResultsPageOwner ?? skins.CurrentSkin.Value;
@@ -64,16 +68,38 @@ namespace osu.Game.Skinning.Pages
                 return;
 
             var overrides = preferences?.GetOverrides(owner.SkinInfo.ID, scope.RulesetId, scope.KeyCount);
-            var (choice, playerTwo) = page.ResolveOptions(owner.GameplayOptions, scope, overrides);
+            var (choice, playerTwo, target) = page.ResolveOptions(owner.GameplayOptions, scope, overrides);
+            // Never expose the local player's best play in a different user's replay.
+            ScoreInfo? best = null;
+            Ruleset.ResultsDisplayValues? records = null;
+            if (page.UsesBest && realm != null && api != null && score.UserID == api.LocalUser.Value.Id
+                && score.BeatmapInfo is { Hash.Length: > 0 } beatmap && beatmap.Hash == score.BeatmapHash)
+            {
+                var ruleset = score.Ruleset.CreateInstance();
+                (best, records) = realm.Run(r =>
+                {
+                    var comparable = GameplaySkinEventRuntimeHost.ComparableScores(r, beatmap, ruleset, score.UserID, score.APIMods, score);
+                    var previous = SkinResultsPageData.SelectRecords(comparable, ruleset);
+                    return (previous.Best?.Detach(), previous.Records);
+                });
+            }
+
             displayedScore = scores.GetBindableTotalScore(score);
-            var display = new SkinResultsPageDisplay(owner, pages, SkinResultsPageData.FromScore(score, displayedScore.Value, choice), playerTwo: playerTwo);
+            if (best != null)
+                bestScore = scores.GetBindableTotalScore(best);
+
+            SkinResultsPageData snapshot() => SkinResultsPageData.FromScore(score, displayedScore.Value, choice, playerTwo, best, bestScore?.Value, target, records);
+
+            var display = new SkinResultsPageDisplay(owner, pages, snapshot(), playerTwo: playerTwo);
             InternalChild = display;
-            displayedScore.BindValueChanged(change => display.SetData(SkinResultsPageData.FromScore(score, change.NewValue, choice)));
+            displayedScore.BindValueChanged(_ => display.SetData(snapshot()));
+            bestScore?.BindValueChanged(_ => display.SetData(snapshot()));
         }
 
         protected override void Dispose(bool isDisposing)
         {
             displayedScore?.UnbindAll();
+            bestScore?.UnbindAll();
             base.Dispose(isDisposing);
         }
     }

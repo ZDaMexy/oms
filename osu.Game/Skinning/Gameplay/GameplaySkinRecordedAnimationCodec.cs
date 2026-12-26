@@ -55,6 +55,12 @@ namespace osu.Game.Skinning.Gameplay
         internal static IReadOnlyDictionary<string, GameplaySkinRecordedAnimationProgram> PrepareAnimations(
             GameplaySkinSceneManifest manifest, Func<string, int, byte[]?> read, CancellationToken cancellationToken)
         {
+            return PrepareAnimations(manifest.Animations, read, cancellationToken);
+        }
+
+        internal static IReadOnlyDictionary<string, GameplaySkinRecordedAnimationProgram> PrepareAnimations(
+            IEnumerable<GameplaySkinRecordedAnimationDefinition> definitions, Func<string, int, byte[]?> read, CancellationToken cancellationToken)
+        {
             var result = new Dictionary<string, GameplaySkinRecordedAnimationProgram>(StringComparer.Ordinal);
             long encoded = 0;
             long states = 0;
@@ -62,7 +68,7 @@ namespace osu.Game.Skinning.Gameplay
             long vertices = 0;
             long applications = 0;
             long triangleApplications = 0;
-            foreach (GameplaySkinRecordedAnimationDefinition definition in manifest.Animations)
+            foreach (GameplaySkinRecordedAnimationDefinition definition in definitions)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 byte[] bytes = read(definition.Path, GameplaySkinRecordedAnimationBudgets.MAX_ENCODED_BYTES) ?? throw fail();
@@ -178,13 +184,18 @@ namespace osu.Game.Skinning.Gameplay
                     int parent = integer(item.GetProperty("parent"), -1, nodes.Count - 1);
                     int geometry = integer(item.GetProperty("geometry"), -1, geometries.Count - 1);
                     string blend = text(item, "blend");
-                    if (blend is not ("normal" or "additive"))
-                        throw fail();
+                    var colourBlend = blend switch
+                    {
+                        "normal" or "additive" => GameplaySkinSceneBlendMode.Alpha,
+                        "screen" => GameplaySkinSceneBlendMode.Screen,
+                        "multiply" => GameplaySkinSceneBlendMode.Multiply,
+                        _ => throw fail(),
+                    };
                     int depth = parent < 0 ? 1 : depths[parent] + 1;
                     if (depth > GameplaySkinRecordedAnimationBudgets.MAX_HIERARCHY_DEPTH)
                         throw fail(GameplaySkinSceneDiagnosticCode.BudgetExceeded);
                     depths.Add(depth);
-                    nodes.Add(new GameplaySkinRecordedNode(parent, geometry, blend == "additive"));
+                    nodes.Add(new GameplaySkinRecordedNode(parent, geometry, blend == "additive") { ColourBlend = colourBlend });
                 }
 
                 var states = new List<GameplaySkinRecordedState>();

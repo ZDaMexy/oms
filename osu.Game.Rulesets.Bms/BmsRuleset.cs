@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,6 +19,7 @@ using osu.Game.Beatmaps;
 using osu.Game.Configuration;
 using osu.Game.Database;
 using osu.Game.Localisation;
+using osu.Game.Online.API;
 using osu.Game.Online.IR;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Settings;
@@ -288,14 +290,53 @@ namespace osu.Game.Rulesets.Bms
                 _ => null,
             };
 
-        public override (string? Grade, string? ClearType, double? FinalGauge, double? GaugeThreshold) GetResultsDisplayValues(ScoreInfo score)
+        public override bool CanCompareGameplayScore(ScoreInfo score)
+            => score.GetRulesetData<BmsScoreInfoData>() is { Version: BmsScoreInfoData.TOTAL_RULES_VERSION, HasResultStatistics: true };
+
+        public override IReadOnlyList<APIMod> GetGameplayComparisonMods(IReadOnlyList<APIMod> mods) => BmsPersonalBestModComparison.Normalize(mods);
+
+        public override (string Label, int? Level) GetResultsDifficulty(IBeatmapInfo beatmap)
+        {
+            // Keep old imports, non-integer levels and custom names intact. Splitting
+            // on a space would turn an unrelated numeric suffix into a chart level.
+            if (beatmap.Metadata.GetChartMetadata() is { } chart && chart.GetInternalLevelDisplay() == beatmap.DifficultyName
+                && BmsChartMetadata.GetDifficultyLabel(chart.HeaderDifficulty) is { Length: > 0 } label
+                && int.TryParse(chart.PlayLevel, NumberStyles.None, CultureInfo.InvariantCulture, out int level)
+                && level is >= 1 and <= 99 && chart.PlayLevel == level.ToString(CultureInfo.InvariantCulture))
+                return (label, level);
+
+            return base.GetResultsDifficulty(beatmap);
+        }
+
+        public override ResultsDisplayValues GetResultsDisplayValues(ScoreInfo score)
         {
             var dj = BmsDjLevelDisplayInfo.FromScore(score);
             string? grade = dj.MaxExScore > 0 ? dj.Level.ToString() : null;
+            long? notes = score.MaximumStatistics.GetValueOrDefault(HitResult.Perfect) is > 0 and var count ? count : null;
+            long poor = (long)score.Statistics.GetValueOrDefault(HitResult.Miss) + BmsScoreProcessor.GetEmptyPoorCount(score);
+            long? missCount = score.Passed && score.Statistics.Count > 0 ? poor + score.Statistics.GetValueOrDefault(HitResult.Meh) : null;
+            var values = new ResultsDisplayValues(grade, null, Notes: notes, Poor: score.Statistics.Count == 0 ? null : poor, MissCount: missCount,
+                DoublePlay: score.BeatmapInfo != null && GetGameplaySkinKeyCount(score.BeatmapInfo, score.Mods) == 14,
+                ComboBreaksAvailable: BmsScoreProcessor.UsesSeparatedEmptyPoorStatistics(score), MaximumScore: dj.MaxExScore,
+                GradeOrder: grade != null ? (int)dj.Level : null);
             if (!BmsClearLampProcessor.TryGetStoredResult(score, out BmsClearLamp lamp, out double gauge) || getClearState(lamp) == null)
-                return (grade, null, null, null);
+                return values;
 
-            return (grade, BmsClearLampProcessor.GetDisplayName(lamp), gauge, BmsGaugeProcessor.GetStoredClearThreshold(score));
+            int played = !score.Passed && lamp == BmsClearLamp.Failed
+                ? score.HitEvents.Count(hit => hit.HitObject?.Judgement.MaxResult == HitResult.Perfect && hit.Result.IsBasic())
+                : 0;
+            return values with
+            {
+                ClearType = BmsClearLampProcessor.GetDisplayName(lamp),
+                LampOrder = (int)lamp,
+                FinalGauge = gauge,
+                GaugeThreshold = BmsGaugeProcessor.GetStoredClearThreshold(score),
+                GaugeType = score.GetRulesetData<BmsScoreInfoData>() is { UsesGaugeAutoShift: false } data
+                    ? BmsGaugeTypeExtensions.GetDisplayName(data.GaugeType)
+                    : null,
+                FullCombo = lamp is BmsClearLamp.FullCombo or BmsClearLamp.Perfect,
+                DeadNote = played > 0 && played < notes ? played : null,
+            };
         }
 
         public override Drawable? CreateBeatmapDetailsComponent(IBindable<WorkingBeatmap> beatmap) => new BmsNoteDistributionGraph(beatmap);

@@ -10,7 +10,7 @@ namespace osu.Game.Skinning.Gameplay
     internal readonly record struct GameplaySkinRecordedProjectedVertex(double X, double Y, double U, double V, double Q);
 
     internal sealed record GameplaySkinRecordedPiece(
-        string? Resource, bool Additive, double[] Multiply, double[] Add, double[] Hsl, double[] ColourMatrix,
+        string? Resource, GameplaySkinSceneBlendMode Blend, double[] Multiply, double[] Add, double[] Hsl, double[] ColourMatrix,
         IReadOnlyList<GameplaySkinRecordedProjectedVertex> Triangles);
 
     /// <summary>
@@ -93,7 +93,7 @@ namespace osu.Game.Skinning.Gameplay
                     }
                 }
                 if (triangles.Count > 0)
-                    pieces.Add(new GameplaySkinRecordedPiece(geometry.Resource, node.Additive,
+                    pieces.Add(new GameplaySkinRecordedPiece(geometry.Resource, node.Blend,
                         combine(multiply, geometry.Colour ?? white, (a, b) => a * b), add, hsl, colourMatrix, triangles));
             }
             return pieces;

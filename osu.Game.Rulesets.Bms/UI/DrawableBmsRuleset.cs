@@ -17,6 +17,7 @@ using osu.Game.Replays;
 using osu.Game.Rulesets.Bms.Audio;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.Configuration;
+using osu.Game.Rulesets.Bms.DifficultyTable;
 using osu.Game.Rulesets.Bms.Input;
 using osu.Game.Rulesets.Bms.Mods;
 using osu.Game.Rulesets.Bms.Objects;
@@ -308,9 +309,7 @@ namespace osu.Game.Rulesets.Bms.UI
                     createGameplaySkinArrivals(publication), usesExScore: true,
                     appliedOffset: GetAppliedVisualOffsetState,
                     scoreBeatmap: working?.Value.BeatmapInfo ?? Beatmap.BeatmapInfo,
-                    validSavedScore: score => score.GetRulesetData<BmsScoreInfoData>() is { Version: BmsScoreInfoData.TOTAL_RULES_VERSION, HasResultStatistics: true },
-                    arrivalVisibility: this,
-                    personalBestModProjection: BmsPersonalBestModComparison.Normalize);
+                    arrivalVisibility: this);
                 dependencies.Cache(GameplaySkinEventRuntime);
                 dependencies.Cache(GameplaySkinEventRuntime.EventStream);
 
@@ -398,15 +397,7 @@ namespace osu.Game.Rulesets.Bms.UI
             double maximumBpm = Beatmap.ControlPointInfo.TimingPoints.Select(point => point.BPM).DefaultIfEmpty(TimingControlPoint.DEFAULT.BPM).Max();
             if (Beatmap is BmsBeatmap bms)
             {
-                difficulty = bms.BmsInfo.HeaderDifficulty switch
-                {
-                    1 => "BEGINNER",
-                    2 => "NORMAL",
-                    3 => "HYPER",
-                    4 => "ANOTHER",
-                    5 => "INSANE",
-                    _ => string.Empty,
-                };
+                difficulty = BmsChartMetadata.GetDifficultyLabel(bms.BmsInfo.HeaderDifficulty).ToUpperInvariant();
                 level = bms.BmsInfo.PlayLevel;
                 if (bms.TimingProfile != null)
                 {

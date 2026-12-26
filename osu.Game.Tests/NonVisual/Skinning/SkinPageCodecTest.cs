@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -264,6 +265,101 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 "revision", Guid.NewGuid(), null, CancellationToken.None));
         }
 
+        private static JObject animatedPage() => JObject.Parse("""
+            {"contract":"oms-skin-pages.v1","resultsV2":{"width":1920,"height":1080,
+             "resources":[{"id":"texture","path":"pages/result.png","filtering":"nearest"}],
+             "entrances":[{"id":"into","fps":50,"frames":[[-120,0,0],[-20,3,0.8],[0,0,1]]}],
+             "elements":[
+              {"id":"panel","type":"animation","path":"pages/panel.json.br","textures":["texture"],
+               "x":0,"y":0,"width":1920,"height":1080,"when":{"skin.p2":true,"score.cleared":false}},
+              {"id":"previous","type":"text","x":20,"y":30,"width":300,"height":40,"fontSize":24,"source":"best.value",
+               "entrance":"into","when":{"best.exists":true}}
+             ]}}
+            """);
+
+        private static byte[] movieBytes(JObject clip)
+        {
+            using var output = new MemoryStream();
+            using (var encoder = new BrotliStream(output, CompressionLevel.Fastest, leaveOpen: true))
+                encoder.Write(DocumentBytes(clip));
+            return output.ToArray();
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TestNativeResultsCaptureIntroAndMotionFromOnePackage(bool retained)
+        {
+            var files = PageFiles(animatedPage());
+            files["pages/panel.json.br"] = movieBytes(GameplaySkinRecordedAnimationTest.CreateTestClip());
+            var capture = SkinPackageRevisionCapsuleFactory.Create(files.Select(file => SkinPackageCapturedEntry.CreateFile(file.Key, file.Value)).ToArray());
+            using var capsule = capture.Capsule!;
+            using var view = capsule.CreateResourceView();
+            var prepared = GameplaySkinPreparedPackage.Prepare((path, _) => view.Get(path), capsule.ContentRevision, Guid.NewGuid(), null,
+                CancellationToken.None, retained ? capsule.CaptureResourceReference : null).Pages!;
+            var page = prepared.Document.ResultsV2!;
+            files.Clear();
+            Assert.That(prepared.Animations["panel"].FrameAt(0), Is.Zero);
+            Assert.That(page.UsesBest, Is.True);
+            Assert.That(page.MotionOnly, Does.Contain("texture"));
+            Assert.That(prepared.Resources, Is.Empty);
+            var score = TestResources.CreateTestScoreInfo(new ManiaRuleset().RulesetInfo);
+            score.Passed = false;
+            var left = SkinResultsPageData.FromScore(score, 0);
+            var right = SkinResultsPageData.FromScore(score, 0, playerTwo: true);
+            Assert.That(page.Elements[0].Matches(left), Is.False);
+            Assert.That(page.Elements[0].Matches(right), Is.True);
+            score.Passed = true;
+            Assert.That(page.Elements[0].Matches(SkinResultsPageData.FromScore(score, 0, playerTwo: true)), Is.False);
+            using Image<Rgba32> image = prepared.Select(page.Resources.Single(), right).CreateImage();
+            Assert.That(image[0, 0], Is.EqualTo(new Rgba32(23, 77, 131, 255)));
+            var intro = page.Elements[1].Entrance!;
+            Assert.That(intro.At(19.99), Is.EqualTo(new SkinPageTransform(-120, 0, 0)));
+            Assert.That(intro.At(20), Is.EqualTo(new SkinPageTransform(-20, 3, .8)));
+            Assert.That(intro.At(3000), Is.EqualTo(new SkinPageTransform(0, 0, 1)));
+        }
+
+        [TestCase("path")]
+        [TestCase("missing")]
+        [TestCase("damaged")]
+        [TestCase("unknown-texture")]
+        [TestCase("trigger")]
+        [TestCase("undeclared")]
+        [TestCase("duplicate")]
+        [TestCase("unsettled")]
+        [TestCase("outside")]
+        [TestCase("bad-alpha")]
+        [TestCase("no-entrance")]
+        [TestCase("condition")]
+        [TestCase("ambiguous")]
+        [TestCase("script")]
+        public void TestMotionAndEveryBranchAreValidatedBeforeDrawing(string error)
+        {
+            var document = animatedPage();
+            var page = (JObject)document["resultsV2"]!;
+            var element = (JObject)page["elements"]![0]!;
+            var positions = (JArray)page["entrances"]![0]!["frames"]!;
+            var clip = GameplaySkinRecordedAnimationTest.CreateTestClip();
+            switch (error)
+            {
+                case "path": element["path"] = "../pages/panel.json.br"; break;
+                case "unknown-texture": element["textures"] = new JArray("unknown"); break;
+                case "trigger": clip["trigger"] = "gameplay.fail"; break;
+                case "undeclared": clip["geometries"]![0]!["resource"] = "elsewhere"; break;
+                case "duplicate": element["textures"] = new JArray("texture", "texture"); break;
+                case "unsettled": positions[2]![1] = 1; break;
+                case "outside": positions[0]![0] = -1921; break;
+                case "bad-alpha": positions[1]![2] = 1.1; break;
+                case "no-entrance": element["entrance"] = "other"; break;
+                case "condition": element["when"]!["skin.p2"] = "true"; break;
+                case "ambiguous": element["visibleWhen"] = JObject.Parse("""{"source":"score.cleared","value":true}"""); break;
+                case "script": element["script"] = "hidden"; break;
+            }
+            var files = PageFiles(document);
+            if (error != "missing")
+                files["pages/panel.json.br"] = error == "damaged" ? [1, 2, 3] : movieBytes(clip);
+            Assert.Throws<InvalidDataException>(() => SkinPageCodec.Prepare((path, _) => files.GetValueOrDefault(path), "fixture", CancellationToken.None));
+        }
+
         private static JObject scorecard() => JObject.Parse("""
             {"contract":"oms-skin-pages.v1","resultsV2":{"width":1920,"height":1080,
              "resources":[{"id":"art","path":"pages/result.png","variants":[
@@ -277,6 +373,79 @@ namespace osu.Game.Tests.NonVisual.Skinning
                {"id":"pie","type":"judgement-chart","x":30,"y":750,"width":160,"height":160}
              ]}}
             """);
+
+        [Test]
+        public void TestTargetAmountCanUseDigitsButItsSignedDeltaNeedsText()
+        {
+            var source = scorecard();
+            var page = source["resultsV2"]!;
+            var digits = new JArray();
+            for (int i = 0; i < 10; i++)
+            {
+                ((JArray)page["resources"]!).Add(new JObject { ["id"] = $"d{i}", ["path"] = $"pages/d{i}.png" });
+                digits.Add($"d{i}");
+            }
+
+            var strip = page["elements"]![4]!;
+            strip["type"] = "digits";
+            strip["digits"] = digits;
+            strip["source"] = "target.value";
+            Assert.That(SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[4].Source, Is.EqualTo("target.value"));
+            strip["source"] = "beatmap.level";
+            Assert.That(SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[4].Source, Is.EqualTo("beatmap.level"));
+            strip["source"] = "target.difference";
+            Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
+        }
+
+        [Test]
+        public void TestFirstMatchingArrangementCanMoveAndHideBindingsWithoutChangingTheBasePage()
+        {
+            var source = scorecard();
+            var page = source["resultsV2"]!;
+            page["choiceOption"] = "frame";
+            page["arrangements"] = JArray.Parse("""
+                [{"when":{"skin.choice":["red","blue"],"score.ruleset":"mania"},"bounds":{"grade":[10,20,300,70,1500],"label":null}},
+                 {"when":{"skin.choice":"red"},"bounds":{"grade":null}}]
+                """);
+            var definition = SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!;
+            var red = new GameplaySkinOptionChoice("red", "Red");
+            var blue = new GameplaySkinOptionChoice("blue", "Blue");
+            var choice = new GameplaySkinOptionDefinition("frame", "Frame", GameplaySkinOptionKind.Choice, "red",
+                [red, blue], 0, 0, 0, [], [], GameplaySkinOptionEffect.None);
+            definition.ValidateChoice([choice]);
+
+            var score = TestResources.CreateTestScoreInfo(new ManiaRuleset().RulesetInfo);
+            foreach (var frame in choice.Choices)
+            {
+                var layout = definition.Arrange(SkinResultsPageData.FromScore(score, 0, frame, true)).ToArray();
+                Assert.That(layout.Select(item => item.Element.Id), Is.EqualTo(new[] { "art", "grade", "graph", "pie" }));
+                Assert.That(layout[1].Bounds, Is.EqualTo(new SkinPageRectangle(10, 20, 300, 70, 1500)));
+            }
+
+            var fallback = definition.Arrange(SkinResultsPageData.FromScore(score, 0)).ToArray();
+            Assert.That(fallback.Length, Is.EqualTo(5));
+            Assert.That(fallback[1].Bounds, Is.EqualTo(new SkinPageRectangle(0, 0, 230, 83, 1690)));
+
+            page["arrangements"]![0]!["when"]!["skin.choice"]![1] = "unknown";
+            Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.ValidateChoice([choice]));
+        }
+
+        [TestCase("""{"when":{"skin.choice":[]},"bounds":{"grade":null}}""")]
+        [TestCase("""{"when":{"skin.choice":["red","red"]},"bounds":{"grade":null}}""")]
+        [TestCase("""{"when":{"skin.choice":["red",false]},"bounds":{"grade":null}}""")]
+        [TestCase("""{"when":{"score.cleared":true},"bounds":{"grade":null}}""")]
+        [TestCase("""{"when":{"score.ruleset":"mania"},"bounds":{}}""")]
+        [TestCase("""{"when":{"score.ruleset":"mania"},"bounds":{"other":null}}""")]
+        [TestCase("""{"when":{"score.ruleset":"mania"},"bounds":{"grade":[0,0,20,20,1901]}}""")]
+        [TestCase("""{"when":{"score.ruleset":"mania"},"bounds":{"grade":[0,0,20,20,-1]}}""")]
+        [TestCase("""{"when":{"score.ruleset":"mania"},"bounds":{"grade":[0,0,20]}}""")]
+        [TestCase("""{"when":{"score.ruleset":"mania"},"bounds":{"grade":[0,0,20,true]}}""")]
+        public void TestInvalidArrangementRejectedEvenWhenItWouldNotMatch(string item)
+        {
+            var source = scorecard();
+            source["resultsV2"]!["arrangements"] = new JArray(JObject.Parse(item));
+            Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
+        }
 
         [TestCase(false)]
         [TestCase(true)]
@@ -344,6 +513,55 @@ namespace osu.Game.Tests.NonVisual.Skinning
             SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.ValidateChoice([choice]);
         }
 
+        [Test]
+        public void TestScorecardUsesExactLabelArtAndFallsBackForUnrecognisedDifficulties()
+        {
+            var source = scorecard();
+            var element = source["resultsV2"]!["elements"]![1]!;
+            element["source"] = "beatmap.version";
+            element["images"] = new JObject { ["HYPER 10"] = "art" };
+            var definition = SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[1];
+            var score = TestResources.CreateTestScoreInfo(new ManiaRuleset().RulesetInfo);
+            score.BeatmapInfo!.DifficultyName = "Hyper 10";
+            Assert.That(definition.LabelImage(SkinResultsPageData.FromScore(score, 0)), Is.EqualTo("art"));
+            element["source"] = "beatmap.difficulty";
+            definition = SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[1];
+            Assert.That(definition.LabelImage(SkinResultsPageData.FromScore(score, 0)), Is.EqualTo("art"));
+            Assert.That(SkinResultsPageData.FromScore(score, 0).GetText("beatmap.level"), Is.Empty);
+            score.BeatmapInfo.DifficultyName = "Hyper 10 EX";
+            Assert.That(definition.LabelImage(SkinResultsPageData.FromScore(score, 0)), Is.Null);
+        }
+
+        [Test]
+        public void TestScoreTargetOnlyUsesValidatedOptionsApplicableToTheCurrentScore()
+        {
+            var source = scorecard();
+            source["resultsV2"]!["scoreTarget"] = JObject.Parse("""
+                {"option":"goal","visibleOption":"show","percentOption":"percentage","policies":{"letter":"aaa","rate":"floor-percent"}}
+                """);
+            var page = SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!;
+            var goal = new GameplaySkinOptionDefinition("goal", "Goal", GameplaySkinOptionKind.Choice, "letter",
+                [new GameplaySkinOptionChoice("letter", "AAA"), new GameplaySkinOptionChoice("rate", "%")],
+                0, 0, 0, ["bms"], [], GameplaySkinOptionEffect.None);
+            var show = new GameplaySkinOptionDefinition("show", "Show", GameplaySkinOptionKind.Toggle, "true", [],
+                0, 0, 0, [], [], GameplaySkinOptionEffect.None);
+            var rate = new GameplaySkinOptionDefinition("percentage", "Percent", GameplaySkinOptionKind.Number, "80", [],
+                0, 100, 1, [], [], GameplaySkinOptionEffect.None);
+            var overrides = new Dictionary<string, string> { ["goal"] = "rate", ["percentage"] = "67" };
+            var scope = new SkinSelectionScope("bms", 7);
+            page.ValidateChoice([goal, show, rate]);
+            Assert.That(page.ResolveOptions([goal, show, rate], scope, overrides).Target, Is.EqualTo(new SkinResultsTarget("floor-percent", null, 67)));
+            Assert.That(page.ResolveOptions([goal, show, rate], new SkinSelectionScope("mania", 8), overrides).Target.Primary, Is.Null);
+            overrides["percentage"] = "101";
+            Assert.That(page.ResolveOptions([goal, show, rate], scope, overrides).Target.Percent, Is.EqualTo(80));
+            overrides["show"] = "false";
+            Assert.That(page.ResolveOptions([goal, show, rate], scope, overrides).Target.Primary, Is.Null);
+            Assert.Throws<InvalidDataException>(() => page.ValidateChoice([goal, show]));
+            source["resultsV2"]!["scoreTarget"]!["policies"]!["missing"] = "none";
+            var unknown = SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!;
+            Assert.Throws<InvalidDataException>(() => unknown.ValidateChoice([goal, show, rate]));
+        }
+
         [TestCase("path")]
         [TestCase("no-condition")]
         [TestCase("bad-outcome")]
@@ -354,6 +572,13 @@ namespace osu.Game.Tests.NonVisual.Skinning
         [TestCase("literal-and-source")]
         [TestCase("digits")]
         [TestCase("legacy-page")]
+        [TestCase("unknown-font")]
+        [TestCase("cover-sprite")]
+        [TestCase("cover-partial")]
+        [TestCase("timing-source")]
+        [TestCase("missing-label")]
+        [TestCase("duplicate-label")]
+        [TestCase("target-policy")]
         public void TestScorecardVariantsAndGeometryAreClosed(string error)
         {
             var source = scorecard();
@@ -362,6 +587,22 @@ namespace osu.Game.Tests.NonVisual.Skinning
             var elements = (JArray)page["elements"]!;
             switch (error)
             {
+                case "unknown-font": elements[1]!["font"] = "system"; break;
+                case "cover-sprite": elements[0]!["cover"] = true; break;
+                case "cover-partial":
+                    elements[4]!["type"] = "animation";
+                    elements[4]!["path"] = "pages/motion.json.br";
+                    elements[4]!["textures"] = new JArray("art");
+                    elements[4]!["cover"] = true;
+                    break;
+                case "timing-source":
+                    elements[4]!["type"] = "timing-bar";
+                    elements[4]!["resource"] = "art";
+                    elements[4]!["source"] = "score.value";
+                    break;
+                case "missing-label": elements[1]!["images"] = new JObject { ["AAA"] = "unknown" }; break;
+                case "duplicate-label": elements[1]!["images"] = new JObject { ["AA"] = "art", ["aa"] = "art" }; break;
+                case "target-policy": page["scoreTarget"] = new JObject { ["option"] = "x", ["policies"] = new JObject { ["a"] = "arbitrary" } }; break;
                 case "path": choice["paths"]![1] = "../escape.png"; break;
                 case "no-condition": choice["when"] = new JObject(); break;
                 case "bad-outcome": choice["when"]!["score.cleared"] = "true"; break;

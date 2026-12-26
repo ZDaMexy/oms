@@ -8,6 +8,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
+using osu.Game.Graphics;
 using osu.Game.Skinning.Gameplay;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
@@ -37,7 +38,7 @@ namespace osu.Game.Skinning.Pages
                     throw invalid("empty-document");
                 var document = new SkinPageDocument(results, songSelect, resultsV2);
                 var paths = document.Resources.SelectMany(r => r.Paths).ToArray();
-                if (document.Resources.Count > SkinPageContracts.MAX_RESOURCES
+                if (document.Resources.Count > (resultsV2 == null ? SkinPageContracts.MAX_RESOURCES : SkinPageContracts.MAX_RESULTS_RESOURCES)
                     || document.Resources.Select(resource => resource.Id).Distinct(StringComparer.Ordinal).Count() != document.Resources.Count
                     || paths.Distinct(StringComparer.OrdinalIgnoreCase).Count() != paths.Length
                     || paths.Length - document.Resources.Count > SkinPageContracts.MAX_VARIANT_FILES)
@@ -54,12 +55,13 @@ namespace osu.Game.Skinning.Pages
             }
         }
 
-        private static string imagePath(string path)
+        private static string resourcePath(string path, bool animation = false)
         {
             if (!SkinPackageResourceNameValidator.TryNormalise(path, out string normalised, out _)
                 || !string.Equals(path, normalised, StringComparison.Ordinal)
                 || path.Length > 240
-                || Path.GetExtension(path).ToLowerInvariant() is not (".png" or ".jpg" or ".jpeg" or ".webp"))
+                || (animation ? !path.EndsWith(".json.br", StringComparison.Ordinal)
+                              : Path.GetExtension(path).ToLowerInvariant() is not (".png" or ".jpg" or ".jpeg" or ".webp")))
                 throw invalid("resource");
             return path;
         }
@@ -67,14 +69,29 @@ namespace osu.Game.Skinning.Pages
         private static SkinPageVisibilityCondition condition(string source, JsonElement value, bool extended)
         {
             if (source is "score.passed" or "score.cleared"
-                || (extended && source is "score.has-health" or "score.has-grade" or "score.has-clear" or "score.has-gauge" or "score.has-combo-break"))
+                || (extended && source is "score.has-health" or "score.has-grade" or "score.has-clear" or "score.has-gauge" or "score.has-combo-break"
+                                or "score.full-combo" or "score.has-timing" or "score.has-death" or "score.has-miss-count" or "score.double"
+                                or "best.exists" or "best.has-lamp" or "best.has-miss-count" or "best.improved" or "best.improved-grade" or "best.improved-lamp"
+                                or "best.improved-miss-count" or "skin.p2" or "target.enabled" or "target.available"))
             {
                 if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                     throw invalid("visibility");
                 return new SkinPageVisibilityCondition(source, value.GetBoolean());
             }
 
-            if (extended && source is "skin.choice" or "score.grade" or "score.clear-type" or "score.ruleset" or "score.gauge-threshold")
+            if (extended && source == "skin.choice" && value.ValueKind == JsonValueKind.Array)
+            {
+                if (value.GetArrayLength() is 0 or > 32)
+                    throw invalid("visibility");
+                var choices = value.EnumerateArray().Select(stringValue).ToArray();
+                if (choices.Any(name => name.Length > GameplaySkinOptionBudgets.MAX_LABEL_LENGTH)
+                    || choices.Length != choices.Distinct(StringComparer.Ordinal).Count())
+                    throw invalid("visibility");
+                return new SkinPageVisibilityCondition(source, false) { Choices = Array.AsReadOnly(choices) };
+            }
+
+            if (extended && source is "skin.choice" or "score.grade" or "score.clear-type" or "score.ruleset" or "score.gauge-threshold" or "score.gauge-type"
+                                or "best.grade" or "best.clear-type" or "target.kind")
             {
                 string literal = stringValue(value);
                 if (literal.Length > GameplaySkinOptionBudgets.MAX_LABEL_LENGTH || (source == "score.ruleset" && literal is not ("bms" or "mania")))
@@ -84,19 +101,34 @@ namespace osu.Game.Skinning.Pages
             throw invalid("visibility");
         }
 
+        private static IReadOnlyList<SkinPageVisibilityCondition> decodeConditions(JsonElement when)
+        {
+            if (when.ValueKind != JsonValueKind.Object)
+                throw invalid("visibility");
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            var conditions = new List<SkinPageVisibilityCondition>();
+            foreach (var item in when.EnumerateObject())
+            {
+                if (!names.Add(item.Name))
+                    throw invalid("visibility");
+                conditions.Add(condition(item.Name, item.Value, true));
+            }
+            if (conditions.Count == 0)
+                throw invalid("variant");
+            return conditions.AsReadOnly();
+        }
+
         private static IReadOnlyList<SkinPageVariant> decodeVariants(JsonElement resource)
         {
             var variants = new List<SkinPageVariant>();
             foreach (var variant in array(resource, "variants", SkinPageContracts.MAX_VARIANT_FILES).EnumerateArray())
             {
                 properties(variant, "when", "paths");
-                var when = variant.GetProperty("when");
-                properties(when, "skin.choice", "score.grade", "score.cleared", "score.clear-type", "score.ruleset", "score.gauge-threshold");
-                var conditions = when.EnumerateObject().Select(p => condition(p.Name, p.Value, true)).ToArray();
-                var paths = array(variant, "paths", SkinPageContracts.MAX_VARIANT_FILES).EnumerateArray().Select(p => imagePath(stringValue(p))).ToArray();
-                if (conditions.Length == 0 || paths.Length == 0 || paths.Distinct(StringComparer.OrdinalIgnoreCase).Count() != paths.Length)
+                var conditions = decodeConditions(variant.GetProperty("when"));
+                var paths = array(variant, "paths", SkinPageContracts.MAX_VARIANT_FILES).EnumerateArray().Select(p => resourcePath(stringValue(p))).ToArray();
+                if (paths.Length == 0 || paths.Distinct(StringComparer.OrdinalIgnoreCase).Count() != paths.Length)
                     throw invalid("variant");
-                variants.Add(new SkinPageVariant(Array.AsReadOnly(conditions), Array.AsReadOnly(paths)));
+                variants.Add(new SkinPageVariant(conditions, Array.AsReadOnly(paths)));
             }
             if (variants.Count == 0)
                 throw invalid("variant");
@@ -105,7 +137,7 @@ namespace osu.Game.Skinning.Pages
 
         private static IReadOnlyList<SkinPageResource> decodeResources(JsonElement page, bool extended = false)
         {
-            JsonElement resources = array(page, "resources", SkinPageContracts.MAX_RESOURCES);
+            JsonElement resources = array(page, "resources", extended ? SkinPageContracts.MAX_RESULTS_RESOURCES : SkinPageContracts.MAX_RESOURCES);
             var definitions = new List<SkinPageResource>();
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -116,7 +148,7 @@ namespace osu.Game.Skinning.Pages
                 else
                     properties(resource, "id", "path", "filtering");
                 string id = identifier(resource);
-                string path = imagePath(text(resource, "path"));
+                string path = resourcePath(text(resource, "path"));
                 if (!ids.Add(id) || !paths.Add(path))
                     throw invalid("resource");
                 string filtering = resource.TryGetProperty("filtering", out JsonElement filter) ? stringValue(filter) : "linear";
@@ -150,26 +182,126 @@ namespace osu.Game.Skinning.Pages
             return new SkinSongSelectPageDefinition(resources, background, edge, row, selected, brand);
         }
 
+        private static Dictionary<string, SkinPageEntrance> decodeEntrances(JsonElement page, double width, double height)
+        {
+            var result = new Dictionary<string, SkinPageEntrance>(StringComparer.Ordinal);
+            if (!page.TryGetProperty("entrances", out _))
+                return result;
+            foreach (JsonElement entry in array(page, "entrances", 16).EnumerateArray())
+            {
+                properties(entry, "id", "fps", "frames");
+                var frames = new List<SkinPageTransform>();
+                foreach (var frame in array(entry, "frames", 240).EnumerateArray())
+                {
+                    if (frame.ValueKind != JsonValueKind.Array || frame.GetArrayLength() != 3)
+                        throw invalid("entrance");
+                    frames.Add(new SkinPageTransform(numberValue(frame[0], -width, width), numberValue(frame[1], -height, height),
+                        numberValue(frame[2], 0, 1)));
+                }
+
+                // Numeric and text overlays finish at the declared layout position.
+                if (frames.Count == 0 || frames[^1] != new SkinPageTransform(0, 0, 1)
+                    || !result.TryAdd(identifier(entry), new SkinPageEntrance(number(entry, "fps", 1, 240), frames.AsReadOnly())))
+                    throw invalid("entrance");
+            }
+
+            return result;
+        }
+
+        private static SkinResultsTargetDefinition decodeTarget(JsonElement element)
+        {
+            properties(element, "option", "visibleOption", "percentOption", "fallbackOption", "policies");
+            string? optional(string key) => element.TryGetProperty(key, out var item) ? stringValue(item) : null;
+
+            var policies = new Dictionary<string, string>(StringComparer.Ordinal);
+            var entries = element.GetProperty("policies");
+            if (entries.ValueKind != JsonValueKind.Object)
+                throw invalid("target-policy");
+
+            foreach (var entry in entries.EnumerateObject())
+            {
+                string policy = stringValue(entry.Value);
+                if (policy is not ("none" or "maximum" or "personal-best" or "a" or "aa" or "aaa" or "percentage" or "floor-percent"
+                    or "next" or "next-midpoint" or "next-increment") || !policies.TryAdd(entry.Name, policy))
+                    throw invalid("target-policy");
+            }
+
+            string? percent = optional("percentOption");
+            if (policies.Count == 0 || policies.Values.Any(p => p is "percentage" or "floor-percent") != (percent != null))
+                throw invalid("target-policy");
+            return new SkinResultsTargetDefinition(text(element, "option"), optional("visibleOption"), percent, optional("fallbackOption"), policies);
+        }
+
+        private static IReadOnlyList<SkinPageArrangement> decodeArrangements(JsonElement page, double width, double height,
+                                                                              IReadOnlyList<SkinPageElement> elements)
+        {
+            if (!page.TryGetProperty("arrangements", out _))
+                return [];
+
+            var output = new List<SkinPageArrangement>();
+            var byId = elements.ToDictionary(e => e.Id, StringComparer.Ordinal);
+            foreach (var item in array(page, "arrangements", 16).EnumerateArray())
+            {
+                properties(item, "when", "bounds");
+                var conditions = decodeConditions(item.GetProperty("when"));
+                var positions = item.GetProperty("bounds");
+                if (conditions.Any(c => c.Source is not ("skin.choice" or "score.ruleset")) || positions.ValueKind != JsonValueKind.Object)
+                    throw invalid("arrangement");
+
+                var bounds = new Dictionary<string, SkinPageRectangle?>(StringComparer.Ordinal);
+                foreach (var entry in positions.EnumerateObject())
+                {
+                    if (!byId.TryGetValue(entry.Name, out var element) || !bounds.TryAdd(entry.Name, null))
+                        throw invalid("arrangement");
+                    var rect = entry.Value;
+                    if (rect.ValueKind == JsonValueKind.Null)
+                        continue;
+
+                    if (element.Cover || rect.ValueKind != JsonValueKind.Array || rect.GetArrayLength() is not (4 or 5))
+                        throw invalid("arrangement");
+                    bounds[entry.Name] = checkedRectangle(new SkinPageRectangle(
+                        numberValue(rect[0], 0, width), numberValue(rect[1], 0, height),
+                        numberValue(rect[2], 1, width), numberValue(rect[3], 1, height),
+                        rect.GetArrayLength() == 5 ? numberValue(rect[4], 0, width) : null), width, height);
+                }
+
+                if (bounds.Count == 0)
+                    throw invalid("arrangement");
+                output.Add(new SkinPageArrangement(conditions, bounds));
+            }
+            return output;
+        }
+
+        private static SkinPageRectangle checkedRectangle(SkinPageRectangle rectangle, double width, double height)
+        {
+            if (Math.Max(rectangle.X, rectangle.PlayerTwoX ?? 0) + rectangle.Width > width || rectangle.Y + rectangle.Height > height)
+                throw invalid("rectangle");
+            return rectangle;
+        }
+
         private static SkinResultsPageDefinition decodeResults(JsonElement page, bool extended = false)
         {
             if (extended)
-                properties(page, "width", "height", "resources", "elements", "choiceOption");
+                properties(page, "width", "height", "resources", "elements", "choiceOption", "entrances", "scoreTarget", "arrangements");
             else
                 properties(page, "width", "height", "resources", "elements");
             string? choiceOption = page.TryGetProperty("choiceOption", out _) ? text(page, "choiceOption") : null;
             double width = number(page, "width", 320, 3840);
             double height = number(page, "height", 240, 2160);
-            JsonElement elements = array(page, "elements", SkinPageContracts.MAX_ELEMENTS);
+            JsonElement elements = array(page, "elements", extended ? SkinPageContracts.MAX_RESULTS_ELEMENTS : SkinPageContracts.MAX_ELEMENTS);
             if (elements.GetArrayLength() == 0)
                 throw invalid("empty-page");
 
             var resourceDefinitions = decodeResources(page, extended);
             var resourceIds = resourceDefinitions.Select(resource => resource.Id).ToHashSet(StringComparer.Ordinal);
 
+            var entrances = decodeEntrances(page, width, height);
+            var moviePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var elementDefinitions = new List<SkinPageElement>();
             var elementIds = new HashSet<string>(StringComparer.Ordinal);
             var usedResources = new HashSet<string>(StringComparer.Ordinal);
             int textElements = 0;
+            int digitStrips = 0;
             int nativeStatistics = 0;
             long glyphPixels = 0;
             foreach (JsonElement element in elements.EnumerateArray())
@@ -182,8 +314,10 @@ namespace osu.Game.Skinning.Pages
                     "text" => SkinPageElementType.Text,
                     "native-statistics" when !extended => SkinPageElementType.NativeStatistics,
                     "digits" when extended => SkinPageElementType.Digits,
+                    "animation" when extended => SkinPageElementType.Animation,
                     "box" when extended => SkinPageElementType.Box,
                     "health-graph" when extended => SkinPageElementType.HealthGraph,
+                    "timing-bar" when extended => SkinPageElementType.TimingBar,
                     "judgement-chart" when extended => SkinPageElementType.JudgementChart,
                     _ => throw invalid("element-type"),
                 };
@@ -191,9 +325,11 @@ namespace osu.Game.Skinning.Pages
                 {
                     SkinPageElementType.Sprite when extended => ["resource", "keepAspect"],
                     SkinPageElementType.Sprite => ["resource"],
-                    SkinPageElementType.Text when extended => ["source", "literal", "fontSize", "align"],
+                    SkinPageElementType.TimingBar => ["resource", "source"],
+                    SkinPageElementType.Text when extended => ["source", "literal", "fontSize", "align", "font", "images"],
                     SkinPageElementType.Text => ["source", "fontSize", "align"],
-                    SkinPageElementType.Digits => ["source", "digits"],
+                    SkinPageElementType.Digits => ["source", "digits", "minimumDigits"],
+                    SkinPageElementType.Animation => ["path", "textures", "cover"],
                     _ => [],
                 };
                 if (type == SkinPageElementType.NativeStatistics)
@@ -205,18 +341,16 @@ namespace osu.Game.Skinning.Pages
                 else
                 {
                     if (extended)
-                        extra = [.. extra, "p2X"];
+                        extra = [.. extra, "p2X", "when", "entrance"];
                     properties(element, ["id", "type", "x", "y", "width", "height", "opacity", "colour", "visibleWhen", .. extra]);
                 }
 
                 string id = identifier(element);
                 if (!elementIds.Add(id))
                     throw invalid("element-id");
-                var rectangle = new SkinPageRectangle(number(element, "x", 0, width), number(element, "y", 0, height),
+                var rectangle = checkedRectangle(new SkinPageRectangle(number(element, "x", 0, width), number(element, "y", 0, height),
                     number(element, "width", 1, width), number(element, "height", 1, height),
-                    element.TryGetProperty("p2X", out _) ? number(element, "p2X", 0, width) : null);
-                if (Math.Max(rectangle.X, rectangle.PlayerTwoX ?? 0) + rectangle.Width > width || rectangle.Y + rectangle.Height > height)
-                    throw invalid("rectangle");
+                    element.TryGetProperty("p2X", out _) ? number(element, "p2X", 0, width) : null), width, height);
                 double opacity = element.TryGetProperty("opacity", out _) ? number(element, "opacity", 0, 1) : 1;
                 uint colour = 0xffffffff;
                 if (element.TryGetProperty("colour", out JsonElement colourElement))
@@ -230,19 +364,55 @@ namespace osu.Game.Skinning.Pages
                 string? source = null;
                 string? literal = null;
                 IReadOnlyList<string>? digits = null;
+                Dictionary<string, string>? images = null;
                 bool keepAspect = false;
+                bool cover = false;
                 double fontSize = 16;
+                Typeface font = Typeface.Torus;
                 SkinPageTextAlignment alignment = SkinPageTextAlignment.Left;
-                SkinPageVisibilityCondition? visibilityCondition = null;
+                int minimumDigits = 1;
+                SkinPageEntrance? entrance = null;
+                if (element.TryGetProperty("entrance", out _) && !entrances.TryGetValue(text(element, "entrance"), out entrance))
+                    throw invalid("entrance");
+                IReadOnlyList<SkinPageVisibilityCondition> conditions = Array.Empty<SkinPageVisibilityCondition>();
+                GameplaySkinRecordedAnimationDefinition? animation = null;
                 if (element.TryGetProperty("visibleWhen", out JsonElement visibleWhen))
                 {
                     properties(visibleWhen, "source", "value");
                     if (!visibleWhen.TryGetProperty("value", out JsonElement expected))
                         throw invalid("visibility");
-                    visibilityCondition = condition(text(visibleWhen, "source"), expected, extended);
+                    if (element.TryGetProperty("when", out _))
+                        throw invalid("visibility");
+                    conditions = [condition(text(visibleWhen, "source"), expected, extended)];
                 }
-                if (type == SkinPageElementType.Sprite)
+                else if (element.TryGetProperty("when", out var when))
+                    conditions = decodeConditions(when);
+
+                if (type == SkinPageElementType.Animation)
                 {
+                    if (element.TryGetProperty("cover", out var coverValue))
+                    {
+                        if (coverValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
+                            || rectangle != new SkinPageRectangle(0, 0, width, height))
+                            throw invalid("animation-cover");
+                        cover = coverValue.GetBoolean();
+                    }
+                    var path = resourcePath(text(element, "path"), true);
+                    var textures = array(element, "textures", SkinPageContracts.MAX_RESULTS_RESOURCES).EnumerateArray().Select(stringValue).ToArray();
+                    if (!moviePaths.Add(path) || moviePaths.Count > GameplaySkinRecordedAnimationBudgets.MAX_PROGRAMS
+                        || textures.Length != textures.Distinct(StringComparer.Ordinal).Count() || !textures.All(resourceIds.Contains))
+                        throw invalid("animation");
+                    animation = new GameplaySkinRecordedAnimationDefinition(id, path, textures);
+                    usedResources.UnionWith(textures);
+                }
+                else if (type is SkinPageElementType.Sprite or SkinPageElementType.TimingBar)
+                {
+                    if (type == SkinPageElementType.TimingBar)
+                    {
+                        source = text(element, "source");
+                        if (source is not ("score.fast" or "score.slow"))
+                            throw invalid("timing-source");
+                    }
                     resource = text(element, "resource");
                     if (!resourceIds.Contains(resource))
                         throw invalid("resource-reference");
@@ -257,7 +427,8 @@ namespace osu.Game.Skinning.Pages
                 else if (type == SkinPageElementType.Digits)
                 {
                     source = text(element, "source");
-                    if (source is not ("score.value" or "score.max-combo")
+                    if (source is not ("beatmap.level" or "score.value" or "score.max-combo" or "score.miss-count" or "score.fast" or "score.slow" or "score.notes"
+                                       or "score.dead-note" or "best.value" or "best.miss-count" or "score.poor" or "target.value")
                         && !(source.StartsWith("hit.", StringComparison.Ordinal) && !source.EndsWith(".label", StringComparison.Ordinal)
                              && SkinResultsPageData.IsAllowedSource(source)))
                         throw invalid("text-source");
@@ -265,10 +436,13 @@ namespace osu.Game.Skinning.Pages
                     var ids = array(element, "digits", 10).EnumerateArray().Select(stringValue).ToArray();
                     if (ids.Length != 10 || ids.Distinct(StringComparer.Ordinal).Count() != 10 || !ids.All(resourceIds.Contains))
                         throw invalid("resource-reference");
+                    if (element.TryGetProperty("minimumDigits", out var padded)
+                        && (padded.ValueKind != JsonValueKind.Number || !padded.TryGetInt32(out minimumDigits) || minimumDigits is < 1 or > 8))
+                        throw invalid("digits");
                     digits = Array.AsReadOnly(ids);
                     usedResources.UnionWith(ids);
-                    if (++textElements > SkinPageContracts.MAX_TEXT_ELEMENTS)
-                        throw invalid("text-budget");
+                    if (++digitStrips > SkinPageContracts.MAX_DIGIT_STRIPS)
+                        throw invalid("digits-budget");
                 }
                 else if (type == SkinPageElementType.Text)
                 {
@@ -284,7 +458,32 @@ namespace osu.Game.Skinning.Pages
                         if (!SkinResultsPageData.IsAllowedSource(source))
                             throw invalid("text-source");
                     }
+                    if (element.TryGetProperty("images", out var labels))
+                    {
+                        if (source is not ("beatmap.version" or "beatmap.difficulty" or "score.grade" or "best.grade") || labels.ValueKind != JsonValueKind.Object)
+                            throw invalid("label-images");
+                        images = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var item in labels.EnumerateObject())
+                        {
+                            string image = stringValue(item.Value);
+                            if (item.Name.Length is 0 or > SkinPageContracts.MAX_TEXT_CHARACTERS || item.Name.Any(char.IsControl)
+                                || !resourceIds.Contains(image) || !images.TryAdd(item.Name, image))
+                                throw invalid("label-images");
+                            usedResources.Add(image);
+                        }
+
+                        if (images.Count is 0 or > SkinPageContracts.MAX_RESULTS_RESOURCES)
+                            throw invalid("label-images");
+                    }
                     fontSize = number(element, "fontSize", 1, 128);
+                    if (element.TryGetProperty("font", out JsonElement family))
+                        font = stringValue(family) switch
+                        {
+                            "torus" => Typeface.Torus,
+                            "inter" => Typeface.Inter,
+                            "venera" => Typeface.Venera,
+                            _ => throw invalid("font"),
+                        };
                     string align = element.TryGetProperty("align", out JsonElement alignElement) ? stringValue(alignElement) : "left";
                     alignment = align switch
                     {
@@ -294,17 +493,21 @@ namespace osu.Game.Skinning.Pages
                         _ => throw invalid("alignment"),
                     };
                     glyphPixels += SkinPageContracts.MAX_TEXT_CHARACTERS * (long)Math.Pow(Math.Ceiling(fontSize) + 16, 2);
-                    if (++textElements > SkinPageContracts.MAX_TEXT_ELEMENTS || glyphPixels > SkinPageContracts.MAX_TEXT_GLYPH_PIXELS)
+                    if (++textElements > (extended ? SkinPageContracts.MAX_RESULTS_LABELS : SkinPageContracts.MAX_TEXT_ELEMENTS)
+                        || glyphPixels > SkinPageContracts.MAX_TEXT_GLYPH_PIXELS)
                         throw invalid("text-budget");
                 }
-                elementDefinitions.Add(new SkinPageElement(id, type, rectangle, resource, source, fontSize, colour, opacity, alignment, visibilityCondition, literal, digits, keepAspect));
+                elementDefinitions.Add(new SkinPageElement(id, type, rectangle, resource, source, font, fontSize, colour, opacity, alignment, conditions,
+                    literal, digits, keepAspect, cover, minimumDigits, entrance, animation, images));
             }
             if (usedResources.Count != resourceIds.Count)
                 throw invalid("unused-resource");
             if (elementDefinitions.Count(e => e.Type == SkinPageElementType.HealthGraph) > 1
                 || elementDefinitions.Count(e => e.Type == SkinPageElementType.JudgementChart) > 1)
                 throw invalid("statistics-count");
-            return new SkinResultsPageDefinition(width, height, resourceDefinitions, elementDefinitions, choiceOption);
+            var target = page.TryGetProperty("scoreTarget", out var definition) ? decodeTarget(definition) : null;
+            return new SkinResultsPageDefinition(width, height, resourceDefinitions, elementDefinitions, choiceOption, target,
+                decodeArrangements(page, width, height, elementDefinitions));
         }
 
         internal static SkinPagePreparedPackage? Prepare(Func<string, int, byte[]?> read, string revision, CancellationToken cancellationToken,
@@ -319,9 +522,11 @@ namespace osu.Game.Skinning.Pages
             var variants = new Dictionary<string, Func<byte[]>>(StringComparer.OrdinalIgnoreCase);
             long encoded = 0;
             long pixels = 0;
+            long motionPixels = 0;
             long alternativeBytes = 0;
             foreach (SkinPageResource resource in document.Resources)
             {
+                bool motionOnly = document.ResultsV2?.MotionOnly.Contains(resource.Id) == true;
                 long largestFile = 0;
                 long largestArea = 0;
                 foreach (string path in resource.Paths)
@@ -335,14 +540,16 @@ namespace osu.Game.Skinning.Pages
                     largestFile = Math.Max(largestFile, imageBytes.Length);
                     largestArea = Math.Max(largestArea, (long)info.Width * info.Height);
                     if (encoded + largestFile > SkinPageContracts.MAX_TOTAL_RESOURCE_BYTES
-                        || pixels + largestArea > SkinPageContracts.MAX_TOTAL_TEXTURE_PIXELS)
+                        || (motionOnly ? motionPixels + largestArea > SkinPageContracts.MAX_MOTION_PIXELS
+                                       : pixels + largestArea > SkinPageContracts.MAX_TOTAL_TEXTURE_PIXELS))
                         throw invalid("texture-budget");
 
-                    if (resource.Variants.Count == 0)
+                    if (!motionOnly && resource.Variants.Count == 0)
                         identified.Add((resource, imageBytes, info));
                     else
                     {
-                        alternativeBytes += imageBytes.Length;
+                        if (resource.Variants.Count > 0)
+                            alternativeBytes += imageBytes.Length;
                         if (alternativeBytes > SkinPageContracts.MAX_VARIANT_BYTES)
                             throw invalid("variant-budget");
 
@@ -363,7 +570,10 @@ namespace osu.Game.Skinning.Pages
                 }
 
                 encoded += largestFile;
-                pixels += largestArea;
+                if (motionOnly)
+                    motionPixels += largestArea;
+                else
+                    pixels += largestArea;
             }
 
             var captured = new List<GameplaySkinCapturedSceneResource>();
@@ -374,7 +584,30 @@ namespace osu.Game.Skinning.Pages
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            return new SkinPagePreparedPackage(document, revision, captured, variants);
+            var movies = document.ResultsV2?.Animations;
+            if (movies == null || movies.Count == 0)
+                return new SkinPagePreparedPackage(document, revision, captured, variants);
+
+            try
+            {
+                // Share the gameplay decoder, including mesh, frame and aggregate limits. No game scripts
+                // are evaluated on a results page. Each animation starts on entry with its own frame rate.
+                var programs = GameplaySkinRecordedAnimationCodec.PrepareAnimations(movies, read, cancellationToken);
+                if (programs.Values.Sum(m => m.MaximumFramePieces) > SkinPageContracts.MAX_MOTION_PIECES)
+                    throw invalid("animation-budget");
+                foreach (var movie in movies)
+                {
+                    var program = programs[movie.Id];
+                    if (program.Trigger != "gameplay.attach"
+                        || !movie.Resources.ToHashSet(StringComparer.Ordinal).SetEquals(program.Geometries.Select(g => g.Resource).OfType<string>()))
+                        throw invalid("animation");
+                }
+                return new SkinPagePreparedPackage(document, revision, captured, variants, programs);
+            }
+            catch (GameplaySkinScenePreparationException ex)
+            {
+                throw new InvalidDataException("OMS-SKIN-PAGE-animation", ex);
+            }
         }
 
         private static ImageInfo identify(byte[] bytes)
@@ -453,7 +686,11 @@ namespace osu.Game.Skinning.Pages
 
         private static double number(JsonElement element, string property, double minimum, double maximum)
         {
-            JsonElement value = element.GetProperty(property);
+            return numberValue(element.GetProperty(property), minimum, maximum);
+        }
+
+        private static double numberValue(JsonElement value, double minimum, double maximum)
+        {
             if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out double number)
                 || !double.IsFinite(number) || number < minimum || number > maximum)
                 throw invalid("number");

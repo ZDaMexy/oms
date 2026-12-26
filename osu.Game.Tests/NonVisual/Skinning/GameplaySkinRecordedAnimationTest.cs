@@ -481,6 +481,21 @@ namespace osu.Game.Tests.NonVisual.Skinning
             Assert.Throws<NotSupportedException>(() => ((IDictionary<string, GameplaySkinRecordedAnimationProgram>)prepared).Clear());
         }
 
+        [TestCase("normal", GameplaySkinSceneBlendMode.Alpha, 0)]
+        [TestCase("additive", GameplaySkinSceneBlendMode.Additive, 0)]
+        [TestCase("screen", GameplaySkinSceneBlendMode.Screen, 1)]
+        [TestCase("multiply", GameplaySkinSceneBlendMode.Multiply, -1)]
+        public void TestRecordedBlendsRetainTheCorrectOpacityTreatment(string blend, GameplaySkinSceneBlendMode expected, int opacityMode)
+        {
+            JObject json = clip();
+            json["nodes"]![0]!["blend"] = blend;
+            json["states"]![0]!["multiply"] = new JArray(1, 1, 1, 0.25);
+            var piece = decode(json).GetPreparedFrame(0).GetPiece(0);
+            Assert.That(piece.Blend, Is.EqualTo(expected));
+            Assert.That(piece.Multiply.W, Is.EqualTo(0.25f));
+            Assert.That(piece.Hsl.W, Is.EqualTo(opacityMode));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void TestPreparedFramesRetainExactlyThePreviouslyRenderedFloatGeometryAndColour(bool perspective)
@@ -515,7 +530,7 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 Assert.Multiple(() =>
                 {
                     Assert.That(actual.Resource, Is.EqualTo(source.Resource));
-                    Assert.That(actual.Additive, Is.EqualTo(source.Additive));
+                    Assert.That(actual.Blend, Is.EqualTo(source.Blend));
                     Assert.That(actual.VertexOffset, Is.EqualTo(offset));
                     Assert.That(actual.VertexCount, Is.EqualTo(source.Triangles.Count));
                     Assert.That(actual.Multiply, Is.EqualTo(vector(source.Multiply, 0)));
@@ -690,6 +705,8 @@ namespace osu.Game.Tests.NonVisual.Skinning
             => GameplaySkinRecordedAnimationCodec.Decode(Encoding.UTF8.GetBytes(json.ToString(Formatting.None)), metadata ?? definition());
 
         private static GameplaySkinRecordedAnimationDefinition definition() => new GameplaySkinRecordedAnimationDefinition("clip", "clip.json", new[] { "texture" });
+
+        internal static JObject CreateTestClip() => clip();
 
         private static JObject clip(double width = 100, double height = 100) => new JObject
         {

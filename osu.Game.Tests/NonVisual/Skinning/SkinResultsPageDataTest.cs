@@ -6,9 +6,11 @@ using System.Linq;
 using NUnit.Framework;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms;
+using osu.Game.Rulesets.Bms.DifficultyTable;
 using osu.Game.Rulesets.Bms.Scoring;
 using osu.Game.Rulesets.Mania;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Rulesets.Objects;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Skinning.Gameplay;
@@ -86,6 +88,24 @@ namespace osu.Game.Tests.NonVisual.Skinning
             Assert.That(data.GetText("score.cleared"), Is.Empty);
         }
 
+        [TestCase(3, "10", "Hyper 10", "Hyper", "10")]
+        [TestCase(4, "12", "Another 12", "Another", "12")]
+        [TestCase(3, "10", "Special 10", "Special 10", "")]
+        [TestCase(3, "10.5", "Hyper 10.5", "Hyper 10.5", "")]
+        [TestCase(2, "03", "Normal 03", "Normal 03", "")]
+        [TestCase(5, "100", "Insane 100", "Insane 100", "")]
+        [TestCase(null, "7", "7", "7", "")]
+        public void TestLevelNeedsAnExactChartHeader(int? header, string playLevel, string version, string label, string digits)
+        {
+            var score = TestResources.CreateTestScoreInfo(new BmsRuleset().RulesetInfo);
+            score.BeatmapInfo!.DifficultyName = version;
+            score.BeatmapInfo.Metadata.SetChartMetadata(new BmsChartMetadata { HeaderDifficulty = header, PlayLevel = playLevel });
+            var data = SkinResultsPageData.FromScore(score, 0);
+            Assert.That(data.GetText("beatmap.version"), Is.EqualTo(version));
+            Assert.That(data.GetText("beatmap.difficulty"), Is.EqualTo(label));
+            Assert.That(data.GetText("beatmap.level"), Is.EqualTo(digits));
+        }
+
         [Test]
         public void TestBmsGradeUsesMaximumExScoreAndStoredLampWinsOverPassed()
         {
@@ -107,12 +127,138 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 Assert.That(data.GetText("score.clear-type"), Is.EqualTo("FAILED"));
                 Assert.That(data.GetText("score.final-gauge"), Is.EqualTo("62.5%"));
                 Assert.That(data.GetText("score.keys"), Is.EqualTo("14K"));
+                Assert.That(data.GetBoolean("score.double"), Is.True);
                 Assert.That(data.GetText("skin.choice"), Is.EqualTo("blue"));
                 Assert.That(data.GetText("skin.choice.label"), Is.EqualTo("Blue"));
                 Assert.That(data.Judgements, Is.EquivalentTo(new[] { (HitResult.Perfect, 8) }));
             });
             score.MaximumStatistics.Clear();
             Assert.That(SkinResultsPageData.FromScore(score, 16).GetText("score.grade"), Is.Empty);
+        }
+
+        [Test]
+        public void TestTimingAndFailPointRequireActualPlayerJudgements()
+        {
+            var score = TestResources.CreateTestScoreInfo(new BmsRuleset().RulesetInfo);
+            score.Mods = [];
+            score.Passed = false;
+            score.HitEvents.Clear();
+            score.MaximumStatistics[HitResult.Perfect] = 32;
+            score.SetRulesetData(new BmsScoreInfoData { Version = 7, ClearLamp = BmsClearLamp.Failed, FinalGauge = 0 });
+            var absent = SkinResultsPageData.FromScore(score, 0);
+            Assert.That(absent.GetBoolean("score.has-timing"), Is.False);
+            Assert.That(absent.GetText("score.fast"), Is.Empty);
+            Assert.That(absent.TimingFraction("score.slow"), Is.Zero);
+            Assert.That(absent.GetBoolean("score.has-death"), Is.False);
+            foreach ((double offset, HitResult result) in new[] { (-4d, HitResult.Perfect), (0, HitResult.Perfect), (-6, HitResult.Great), (15, HitResult.Great), (45, HitResult.Miss) })
+                score.HitEvents.Add(new HitEvent(offset, 1, result, new HitObject(), null, null));
+            var data = SkinResultsPageData.FromScore(score, 6);
+            Assert.Multiple(() =>
+            {
+                Assert.That(data.GetText("score.fast"), Is.EqualTo("2"));
+                Assert.That(data.GetText("score.slow"), Is.EqualTo("1"));
+                Assert.That(data.TimingFraction("score.fast"), Is.EqualTo(2f / 3));
+                Assert.That(data.TimingFraction("score.slow"), Is.EqualTo(1f / 3));
+                Assert.That(data.GetText("score.notes"), Is.EqualTo("32"));
+                Assert.That(data.GetBoolean("score.has-death"), Is.True);
+                Assert.That(data.GetText("score.dead-note"), Is.EqualTo("5"));
+                Assert.That(data.GetText("score.miss-count"), Is.Empty);
+            });
+            score.Passed = true;
+            Assert.That(SkinResultsPageData.FromScore(score, 6).GetBoolean("score.has-death"), Is.False,
+                "A completed failed lamp is not an early death.");
+        }
+
+        [TestCase(5, "5", false)]
+        [TestCase(7, "4", true)]
+        public void TestBestIsASeparateSnapshotWithItsOwnPoorCompatibility(int version, string misses, bool hasBreaks)
+        {
+            var ruleset = new BmsRuleset().RulesetInfo;
+            var best = TestResources.CreateTestScoreInfo(ruleset);
+            best.Mods = [];
+            best.Passed = true;
+            best.TotalScore = 208;
+            best.Statistics.Clear();
+            best.Statistics[HitResult.Meh] = 1;
+            best.Statistics[HitResult.Miss] = 2;
+            best.Statistics[HitResult.Ok] = 1;
+            best.Statistics[HitResult.ComboBreak] = 2;
+            best.SetRulesetData(new BmsScoreInfoData { Version = version, ClearLamp = BmsClearLamp.NormalClear, FinalGauge = 1 });
+            var score = best.DeepClone();
+            score.SetRulesetData(new BmsScoreInfoData { Version = version, ClearLamp = BmsClearLamp.Perfect, FinalGauge = 1 });
+            score.TotalScore = 224;
+            var data = SkinResultsPageData.FromScore(score, 224, previousBest: best);
+            Assert.Multiple(() =>
+            {
+                Assert.That(data.GetText("best.value"), Is.EqualTo("208"));
+                Assert.That(data.GetText("best.clear-type"), Is.EqualTo("NORMAL CLEAR"));
+                Assert.That(data.GetText("best.miss-count"), Is.EqualTo(misses));
+                Assert.That(data.GetBoolean("best.improved"), Is.True);
+                Assert.That(data.GetBoolean("score.full-combo"), Is.True);
+                Assert.That(data.GetBoolean("score.has-combo-break"), Is.EqualTo(hasBreaks));
+            });
+            best.TotalScore = 224;
+            Assert.That(data.GetText("best.value"), Is.EqualTo("208"));
+            Assert.That(SkinResultsPageData.FromScore(score, 224, previousBest: best).GetBoolean("best.improved"), Is.False);
+            Assert.That(SkinResultsPageData.FromScore(score, 224).GetText("best.value"), Is.Empty);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TestRecordRowsRetainIndependentBestsAndOnlyMarkStrictImprovements(bool reverse)
+        {
+            var ruleset = new BmsRuleset();
+
+            ScoreInfo play(int perfect, int misses, BmsClearLamp lamp)
+            {
+                var score = TestResources.CreateTestScoreInfo(ruleset.RulesetInfo);
+                score.Mods = [];
+                score.Passed = true;
+                score.MaximumStatistics.Clear();
+                score.MaximumStatistics[HitResult.Perfect] = 100;
+                score.Statistics.Clear();
+                score.Statistics[HitResult.Perfect] = perfect;
+                score.Statistics[HitResult.Good] = 100 - perfect - misses;
+                score.Statistics[HitResult.Miss] = misses;
+                score.TotalScore = perfect * 2;
+                score.SetRulesetData(new BmsScoreInfoData { ClearLamp = lamp, FinalGauge = 1 });
+                return score;
+            }
+
+            ScoreInfo high = play(86, 8, BmsClearLamp.NormalClear);
+            ScoreInfo lamp = play(79, 4, BmsClearLamp.HardClear);
+            ScoreInfo misses = play(76, 1, BmsClearLamp.EasyClear);
+            ScoreInfo[] candidates = [high, lamp, misses];
+            var previous = SkinResultsPageData.SelectRecords(reverse ? candidates.Reverse() : candidates, ruleset);
+            SkinResultsPageData compare(ScoreInfo score)
+                => SkinResultsPageData.FromScore(score, score.TotalScore, null, false, previous.Best, null, default, previous.Records);
+
+            var tie = compare(play(86, 1, BmsClearLamp.HardClear));
+            var morePoints = compare(play(87, 3, BmsClearLamp.NormalClear));
+            var fewerMisses = compare(play(70, 0, BmsClearLamp.FullCombo));
+            var grade = compare(play(90, 6, BmsClearLamp.NormalClear));
+            var first = SkinResultsPageData.FromScore(high, high.TotalScore);
+            Assert.Multiple(() =>
+            {
+                Assert.That(previous.Best, Is.SameAs(high));
+                Assert.That(tie.GetText("best.value"), Is.EqualTo("172"));
+                Assert.That(tie.GetText("best.grade"), Is.EqualTo("AA"));
+                Assert.That(tie.GetText("best.clear-type"), Is.EqualTo("HARD CLEAR"));
+                Assert.That(tie.GetText("best.miss-count"), Is.EqualTo("1"));
+                foreach (string name in new[] { "best.improved", "best.improved-grade", "best.improved-lamp", "best.improved-miss-count" })
+                {
+                    Assert.That(tie.GetBoolean(name), Is.False, name);
+                    Assert.That(first.GetBoolean(name), Is.False, name);
+                }
+                Assert.That(morePoints.GetBoolean("best.improved"), Is.True);
+                Assert.That(morePoints.GetBoolean("best.improved-grade"), Is.False);
+                Assert.That(morePoints.GetBoolean("best.improved-lamp"), Is.False);
+                Assert.That(morePoints.GetBoolean("best.improved-miss-count"), Is.False);
+                Assert.That(fewerMisses.GetBoolean("best.improved"), Is.False);
+                Assert.That(fewerMisses.GetBoolean("best.improved-lamp"), Is.True);
+                Assert.That(fewerMisses.GetBoolean("best.improved-miss-count"), Is.True);
+                Assert.That(grade.GetBoolean("best.improved-grade"), Is.True);
+            });
         }
 
         [TestCase(5, BmsGaugeType.Normal, false, "75%")]
@@ -151,6 +297,75 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 Assert.That(data.GetText("hit.combo_break"), Is.Empty);
                 Assert.That(data.GetBoolean("score.has-health"), Is.False);
             });
+        }
+
+        [TestCase("aaa", "185", "-35")]
+        [TestCase("aa", "162", "-12")]
+        [TestCase("a", "139", "+11")]
+        [TestCase("next-midpoint", "150", "0")]
+        [TestCase("next", "151", "-1")]
+        [TestCase("next-increment", "140", "+10")]
+        [TestCase("personal-best", "139", "+11")]
+        [TestCase("floor-percent", "166", "-16")]
+        [TestCase("percentage", "", "-7.88%")]
+        [TestCase("maximum", "208", "-58")]
+        public void TestTargetsUseTheSelectedPolicyAndMatchTheScoreBeforeThisPlay(string policy, string total, string difference)
+        {
+            var score = TestResources.CreateTestScoreInfo(new BmsRuleset().RulesetInfo);
+            score.Mods = [];
+            score.MaximumStatistics.Clear();
+            score.MaximumStatistics[HitResult.Perfect] = 104;
+            score.TotalScore = 150;
+            var best = score.DeepClone();
+            best.TotalScore = 139;
+            var data = SkinResultsPageData.FromScore(score, 150, null, false, best, null, new SkinResultsTarget(policy, null, 80));
+            Assert.Multiple(() =>
+            {
+                Assert.That(data.GetBoolean("target.enabled"), Is.True);
+                Assert.That(data.GetBoolean("target.available"), Is.True);
+                Assert.That(data.GetText("target.kind"), Is.EqualTo(policy));
+                Assert.That(data.GetText("target.value"), Is.EqualTo(total));
+                Assert.That(data.GetText("target.difference"), Is.EqualTo(difference));
+                Assert.That(data.GetText("best.value"), Is.EqualTo("139"));
+            });
+        }
+
+        [Test]
+        public void TestAbsentBestDoesNotCreateARecordAndSubTargetIsOnlyUsedWhenNecessary()
+        {
+            var score = TestResources.CreateTestScoreInfo(new BmsRuleset().RulesetInfo);
+            score.Mods = [];
+            score.MaximumStatistics.Clear();
+            score.MaximumStatistics[HitResult.Perfect] = 112;
+
+            SkinResultsPageData data(string? policy, string? fallback = null)
+                => SkinResultsPageData.FromScore(score, 192, null, false, null, null, new SkinResultsTarget(policy, fallback, null));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(data(null).GetBoolean("target.enabled"), Is.False);
+                Assert.That(data("next").GetText("target.kind"), Is.EqualTo("unavailable"));
+                Assert.That(data("next").GetBoolean("target.available"), Is.False);
+                Assert.That(data("next", "maximum").GetText("target.difference"), Is.EqualTo("-32"));
+                Assert.That(data("personal-best", "aaa").GetText("target.difference"), Is.EqualTo("-8"));
+                Assert.That(data("aaa", "maximum").GetText("target.difference"), Is.EqualTo("-8"));
+                Assert.That(data("next-midpoint").GetText("target.value"), Is.EqualTo("150"));
+                Assert.That(data("next-increment").GetBoolean("best.exists"), Is.False);
+            });
+        }
+
+        [Test]
+        public void TestManiaMaximumIncludesTheModMultiplierAndCannotBeUsedAsAnExScore()
+        {
+            var score = TestResources.CreateTestScoreInfo(new ManiaRuleset().RulesetInfo);
+            score.Mods = [new osu.Game.Rulesets.Mania.Mods.ManiaModNoFail()];
+            score.TotalScoreVersion = osu.Game.Scoring.Legacy.LegacyScoreEncoder.LATEST_VERSION;
+            score.MaximumStatistics.Clear();
+            score.MaximumStatistics[HitResult.Perfect] = 96;
+            var data = SkinResultsPageData.FromScore(score, 480000, null, true, null, null, new SkinResultsTarget("aaa", "maximum", null));
+            Assert.That(data.GetText("target.kind"), Is.EqualTo("maximum"));
+            Assert.That(data.GetText("target.value"), Is.EqualTo("500000"));
+            Assert.That(data.GetText("target.difference"), Is.EqualTo("-20000"));
         }
 
         [Test]

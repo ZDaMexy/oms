@@ -10,6 +10,8 @@ using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text;
 using osu.Game.Beatmaps;
+using osu.Game.Rulesets;
+using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Skinning.Gameplay;
@@ -29,9 +31,12 @@ namespace osu.Game.Skinning.Pages
 
         private static readonly FrozenSet<string> allowed_sources = new[]
             {
-                "beatmap.title", "beatmap.artist", "beatmap.version", "score.value", "score.label",
+                "beatmap.title", "beatmap.artist", "beatmap.version", "beatmap.difficulty", "beatmap.level", "score.value", "score.label",
                 "score.accuracy", "score.accuracy.label", "score.max-combo", "score.max-combo.label", "score.rank", "score.passed", "score.cleared",
-                "score.grade", "score.clear-type", "score.final-gauge", "score.gauge-threshold", "score.keys", "score.ruleset", "score.player", "skin.choice", "skin.choice.label",
+                "score.grade", "score.clear-type", "score.final-gauge", "score.gauge-threshold", "score.gauge-type", "score.keys", "score.ruleset", "score.player", "skin.choice", "skin.choice.label",
+                "score.miss-count", "score.poor", "score.fast", "score.slow", "score.notes", "score.dead-note",
+                "best.grade", "best.clear-type", "best.value", "best.miss-count",
+                "target.kind", "target.label", "target.value", "target.difference",
             }.Concat(result_sources.Values.SelectMany(source => new[] { source, source + ".label" }))
             .ToFrozenSet(StringComparer.Ordinal);
 
@@ -41,6 +46,16 @@ namespace osu.Game.Skinning.Pages
         internal IReadOnlyList<HealthValue> Health { get; }
         internal IReadOnlyList<(HitResult Result, int Count)> Judgements { get; }
         internal uint ArtworkIndex { get; }
+        private bool playerTwo { get; init; }
+        private bool improved { get; init; }
+        private bool improvedGrade { get; init; }
+        private bool improvedLamp { get; init; }
+        private bool improvedMissCount { get; init; }
+        private bool fullCombo { get; init; }
+        private bool doublePlay { get; init; }
+        private bool comboBreaksAvailable { get; init; }
+        private int fastCount { get; init; }
+        private int slowCount { get; init; }
 
         private SkinResultsPageData(Dictionary<string, string> values, ScoreInfo score, bool? cleared, List<(HitResult Result, int Count)> judgements)
         {
@@ -62,28 +77,70 @@ namespace osu.Game.Skinning.Pages
             return new SkinSelectionScope(score.Ruleset.ShortName, keys);
         }
 
-        public static SkinResultsPageData FromScore(ScoreInfo score, long displayedScore, GameplaySkinOptionChoice? choice = null)
+        // A player's highest score, highest grade, strongest lamp and fewest misses may
+        // belong to four different attempts. Consume the live query once, inside Realm.
+        internal static (ScoreInfo? Best, Ruleset.ResultsDisplayValues Records) SelectRecords(IEnumerable<ScoreInfo> scores, Ruleset ruleset)
+        {
+            ScoreInfo? highScore = null;
+            Ruleset.ResultsDisplayValues records = default;
+            foreach (ScoreInfo candidate in scores)
+            {
+                if (highScore == null || (candidate.TotalScore, candidate.Date).CompareTo((highScore.TotalScore, highScore.Date)) > 0)
+                    highScore = candidate;
+
+                var row = ruleset.GetResultsDisplayValues(candidate);
+                if (records.Grade == null || row.GradeOrder > records.GradeOrder)
+                    records = records with { Grade = row.Grade, GradeOrder = row.GradeOrder };
+                if (records.ClearType == null || row.LampOrder > records.LampOrder)
+                    records = records with { ClearType = row.ClearType, LampOrder = row.LampOrder };
+                if (records.MissCount == null || row.MissCount < records.MissCount)
+                    records = records with { MissCount = row.MissCount };
+            }
+
+            return (highScore, records);
+        }
+
+        public static SkinResultsPageData FromScore(ScoreInfo score, long displayedScore, GameplaySkinOptionChoice? choice = null,
+                                                    bool playerTwo = false, ScoreInfo? previousBest = null, long? bestDisplayedScore = null)
+            => FromScore(score, displayedScore, choice, playerTwo, previousBest, bestDisplayedScore, default);
+
+        internal static SkinResultsPageData FromScore(ScoreInfo score, long displayedScore, GameplaySkinOptionChoice? choice,
+                                                      bool playerTwo, ScoreInfo? previousBest, long? bestDisplayedScore, SkinResultsTarget target,
+                                                      Ruleset.ResultsDisplayValues? records = null)
         {
             ArgumentNullException.ThrowIfNull(score);
             var ruleset = score.Ruleset.CreateInstance();
             bool? cleared = ruleset.GetResultsClearState(score);
             var beatmap = score.BeatmapInfo;
+            var difficulty = beatmap == null ? (Label: string.Empty, Level: (int?)null) : ruleset.GetResultsDifficulty(beatmap);
             var details = ruleset.GetResultsDisplayValues(score);
             int? keys = beatmap == null ? null : ruleset.GetGameplaySkinKeyCount(beatmap, score.Mods);
+            var best = previousBest == null ? default : records ?? ruleset.GetResultsDisplayValues(previousBest);
             var values = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["score.ruleset"] = score.Ruleset.ShortName,
                 ["score.player"] = bounded(score.RealmUser?.Username ?? string.Empty),
                 ["score.keys"] = keys is int count ? count.ToString(CultureInfo.InvariantCulture) + "K" : string.Empty,
                 ["score.grade"] = bounded(details.Grade ?? string.Empty),
+                ["score.notes"] = details.Notes?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                ["score.poor"] = details.Poor?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                ["score.miss-count"] = details.MissCount?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                ["score.dead-note"] = details.DeadNote?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                ["best.value"] = previousBest == null ? string.Empty : (bestDisplayedScore ?? previousBest.TotalScore).ToString("N0", CultureInfo.InvariantCulture),
+                ["best.grade"] = bounded(best.Grade ?? string.Empty),
+                ["best.clear-type"] = bounded(best.ClearType ?? string.Empty),
+                ["best.miss-count"] = best.MissCount?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                 ["score.clear-type"] = bounded(details.ClearType ?? string.Empty),
+                ["score.gauge-type"] = details.GaugeType ?? string.Empty,
                 ["score.gauge-threshold"] = details.GaugeThreshold?.ToString("0%", CultureInfo.InvariantCulture) ?? string.Empty,
                 ["score.final-gauge"] = details.FinalGauge is double gauge && double.IsFinite(gauge) ? gauge.ToString("0.0%", CultureInfo.InvariantCulture) : string.Empty,
                 ["skin.choice"] = choice?.Value ?? string.Empty,
                 ["skin.choice.label"] = bounded(choice?.Label ?? string.Empty),
                 ["beatmap.title"] = bounded(beatmap == null ? string.Empty : BeatmapLocalMetadataDisplayResolver.GetDisplayTitle(beatmap)),
                 ["beatmap.artist"] = bounded(beatmap == null ? string.Empty : BeatmapLocalMetadataDisplayResolver.GetDisplayArtist(beatmap)),
-                ["beatmap.version"] = bounded(score.BeatmapInfo?.DifficultyName ?? string.Empty),
+                ["beatmap.version"] = bounded(beatmap?.DifficultyName ?? string.Empty),
+                ["beatmap.difficulty"] = bounded(difficulty.Label),
+                ["beatmap.level"] = difficulty.Level?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                 ["score.value"] = displayedScore.ToString("N0", CultureInfo.InvariantCulture),
                 ["score.label"] = bounded(ruleset.GetResultsScoreLabel(score)?.ToString() ?? string.Empty),
                 ["score.accuracy"] = (score.Accuracy * 100).ToString("0.00", CultureInfo.InvariantCulture) + "%",
@@ -94,6 +151,22 @@ namespace osu.Game.Skinning.Pages
                 ["score.passed"] = score.Passed ? "true" : "false",
                 ["score.cleared"] = cleared is bool outcome ? outcome ? "true" : "false" : string.Empty,
             };
+            target.Populate(values, score.Ruleset.ShortName == "bms", details.MaximumScore, displayedScore, bestDisplayedScore ?? previousBest?.TotalScore);
+            int fast = 0, slow = 0;
+            if (score.HitEvents.Count > 0)
+            {
+                bool automated = score.Mods.Any(mod => mod is ModAutoplay);
+                foreach (var hit in score.HitEvents)
+                {
+                    int direction = GameplaySkinEventRuntimeHost.TimingDirection(hit, automated);
+                    if (direction < 0)
+                        fast++;
+                    if (direction > 0)
+                        slow++;
+                }
+                values["score.fast"] = fast.ToString(CultureInfo.InvariantCulture);
+                values["score.slow"] = slow.ToString(CultureInfo.InvariantCulture);
+            }
             var judgements = new List<(HitResult Result, int Count)>();
             foreach (var (result, displayName) in ruleset.GetHitResultsForDisplay())
             {
@@ -104,7 +177,19 @@ namespace osu.Game.Skinning.Pages
                 if (result != HitResult.ComboBreak && hits > 0)
                     judgements.Add((result, hits));
             }
-            return new SkinResultsPageData(values, score, cleared, judgements);
+            return new SkinResultsPageData(values, score, cleared, judgements)
+            {
+                playerTwo = playerTwo,
+                improved = previousBest != null && score.Passed && score.TotalScore > previousBest.TotalScore,
+                improvedGrade = score.Passed && details.GradeOrder > best.GradeOrder,
+                improvedLamp = score.Passed && details.LampOrder > best.LampOrder,
+                improvedMissCount = score.Passed && details.MissCount < best.MissCount,
+                fullCombo = details.FullCombo,
+                doublePlay = details.DoublePlay,
+                comboBreaksAvailable = details.ComboBreaksAvailable,
+                fastCount = fast,
+                slowCount = slow,
+            };
         }
 
         // Long-note judgements can arrive behind a newer timestamp. Preserve the actual gauge changes
@@ -150,6 +235,17 @@ namespace osu.Game.Skinning.Pages
             return span > 0 && double.IsFinite(span) ? result.AsReadOnly() : Array.Empty<HealthValue>();
         }
 
+        internal float TimingFraction(string source)
+        {
+            int count = source switch
+            {
+                "score.fast" => fastCount,
+                "score.slow" => slowCount,
+                _ => throw new ArgumentException("Unknown timing source.", nameof(source)),
+            };
+            return count == 0 ? 0 : count / (float)(fastCount + slowCount);
+        }
+
         public bool? GetBoolean(string source) => source switch
         {
             "score.passed" => Passed,
@@ -158,7 +254,22 @@ namespace osu.Game.Skinning.Pages
             "score.has-grade" => !string.IsNullOrEmpty(Values["score.grade"]),
             "score.has-clear" => Cleared != null,
             "score.has-gauge" => !string.IsNullOrEmpty(Values["score.final-gauge"]),
-            "score.has-combo-break" => Values.ContainsKey("hit.combo_break"),
+            "score.has-combo-break" => comboBreaksAvailable && Values.ContainsKey("hit.combo_break"),
+            "score.full-combo" => fullCombo,
+            "score.has-timing" => Values.ContainsKey("score.fast"),
+            "score.has-miss-count" => Values["score.miss-count"].Length != 0,
+            "score.has-death" => Values["score.dead-note"].Length != 0,
+            "score.double" => doublePlay,
+            "best.exists" => Values["best.value"].Length != 0,
+            "best.has-lamp" => Values["best.clear-type"].Length != 0,
+            "best.has-miss-count" => Values["best.miss-count"].Length != 0,
+            "best.improved" => improved,
+            "best.improved-grade" => improvedGrade,
+            "best.improved-lamp" => improvedLamp,
+            "best.improved-miss-count" => improvedMissCount,
+            "skin.p2" => playerTwo,
+            "target.enabled" => Values.ContainsKey("target.kind"),
+            "target.available" => Values.ContainsKey("target.difference"),
             _ => throw new ArgumentException("Unknown skin results boolean source.", nameof(source)),
         };
 

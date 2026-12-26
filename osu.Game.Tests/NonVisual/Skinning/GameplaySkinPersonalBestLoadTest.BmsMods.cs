@@ -24,6 +24,7 @@ using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Skinning.Gameplay;
+using osu.Game.Skinning.Pages;
 
 namespace osu.Game.Tests.NonVisual.Skinning
 {
@@ -82,6 +83,38 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 bmsLoaded.Events.RequestReset(GameplaySkinEventResetReason.ConsumerRebuilt);
                 bmsLoaded.ClockHost.Sample(1500);
                 Assert.That(readBmsState().ChartPresentation!.PersonalBestScore, Is.EqualTo(expected));
+            });
+        }
+
+        [Test]
+        public void TestReopeningHistoryDoesNotLeakThisOrANewerPersonalBest()
+        {
+            useBmsBeatmap();
+            AddStep("compare the same chart before and after the selected score", () =>
+            {
+                var now = DateTimeOffset.UtcNow;
+                var earlier = createBmsScoredModel([], HitResult.Great);
+                earlier.Date = now.AddMinutes(-1);
+                var selected = createBmsScoredModel([], HitResult.Perfect);
+                selected.Date = now;
+                var later = createBmsScoredModel([], HitResult.Perfect);
+                later.Date = now.AddMinutes(1);
+                var firstId = save(earlier);
+                var selectedId = save(selected);
+                save(later);
+
+                Guid? best(Guid id) => database!.Run(r =>
+                {
+                    var current = r.Find<ScoreInfo>(id)!;
+                    var ruleset = new BmsRuleset();
+                    var candidates = GameplaySkinEventRuntimeHost.ComparableScores(r, scoreBeatmap, ruleset, API.LocalUser.Value.Id, current.APIMods, current);
+                    return SkinResultsPageData.SelectRecords(candidates, ruleset).Best?.ID;
+                });
+
+                Assert.That(best(firstId), Is.Null);
+                Assert.That(best(selectedId), Is.EqualTo(firstId));
+                reject(firstId, RejectedCandidate.User);
+                Assert.That(best(selectedId), Is.Null);
             });
         }
 
@@ -294,9 +327,7 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 score.Mods.Value = mods;
                 score.ApplyBeatmap(beatmap);
                 publication = GameplaySkinSceneRuntimeHostTest.CreateEssentialInformationPublication(renderer.WhitePixel, true, bindingSource: consumer, rulesetId: "bms");
-                Events = new GameplaySkinEventRuntimeHost(publication, beatmap, null, null, usesExScore: true, scoreBeatmap: info,
-                    validSavedScore: saved => saved.GetRulesetData<BmsScoreInfoData>() is { Version: BmsScoreInfoData.TOTAL_RULES_VERSION, HasResultStatistics: true },
-                    personalBestModProjection: BmsPersonalBestModComparison.Normalize);
+                Events = new GameplaySkinEventRuntimeHost(publication, beatmap, null, null, usesExScore: true, scoreBeatmap: info);
                 ClockHost.Child = Events;
                 Child = ClockHost;
             }

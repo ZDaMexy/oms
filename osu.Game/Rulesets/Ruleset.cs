@@ -1,4 +1,4 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
@@ -23,6 +23,7 @@ using osu.Game.Configuration;
 using osu.Game.Database;
 using osu.Game.Extensions;
 using osu.Game.Localisation;
+using osu.Game.Online.API;
 using osu.Game.Online.IR;
 using osu.Game.Online.Leaderboards;
 using osu.Game.Overlays;
@@ -434,14 +435,32 @@ namespace osu.Game.Rulesets
         /// </summary>
         public virtual bool? GetResultsClearState(ScoreInfo score) => score.Passed;
 
-        /// <summary>Grade, lamp and final gauge for an authored results layout. A missing measurement stays absent.</summary>
-        public virtual (string? Grade, string? ClearType, double? FinalGauge, double? GaugeThreshold) GetResultsDisplayValues(ScoreInfo score)
-            => (score.Rank switch
+        /// <summary>Separate a known chart level from its label. Preserve arbitrary difficulty names verbatim.</summary>
+        public virtual (string Label, int? Level) GetResultsDifficulty(IBeatmapInfo beatmap) => (beatmap.DifficultyName, null);
+
+        /// <summary>Local comparison rules shared by the gameplay graph and the previous score column.</summary>
+        public virtual bool CanCompareGameplayScore(ScoreInfo score) => true;
+
+        public virtual IReadOnlyList<APIMod> GetGameplayComparisonMods(IReadOnlyList<APIMod> mods) => mods;
+
+        /// <summary>A missing measurement stays absent. A lamp is independent of finishing the chart.</summary>
+        public readonly record struct ResultsDisplayValues(string? Grade, string? ClearType, double? FinalGauge = null, double? GaugeThreshold = null,
+                                                           long? Notes = null, long? Poor = null, long? MissCount = null, bool FullCombo = false,
+                                                           int? DeadNote = null, string? GaugeType = null, bool DoublePlay = false, bool ComboBreaksAvailable = true,
+                                                           long? MaximumScore = null, int? GradeOrder = null, int? LampOrder = null);
+
+        public virtual ResultsDisplayValues GetResultsDisplayValues(ScoreInfo score)
+            => new ResultsDisplayValues(score.Rank switch
             {
                 ScoreRank.X or ScoreRank.XH => "SS",
                 ScoreRank.SH => "S",
                 _ => score.Rank.ToString(),
-            }, score.Passed ? "CLEAR" : "FAILED", null, null);
+            }, score.Passed ? "CLEAR" : "FAILED", GradeOrder: (int)(score.Rank switch
+            {
+                ScoreRank.XH => ScoreRank.X,
+                ScoreRank.SH => ScoreRank.S,
+                _ => score.Rank,
+            }));
 
         /// <summary>
         /// Returns optional label text to display above the main score counter in the expanded results panel.

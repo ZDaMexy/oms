@@ -338,7 +338,7 @@ namespace SkinAuthoring
                 {
                     var info = Image.Identify(bytes);
                     long area = (long)info.Width * info.Height;
-                    // Pages have their own 16M-pixel aggregate in SkinPageCodec.Prepare. A resource shared with
+                    // Pages have independent still and motion budgets in SkinPageCodec.Prepare. A resource shared with
                     // gameplay, INI or a runtime legacy layout remains charged to both independent scopes.
                     if (!pageOnlyImages.Contains(path))
                         pixels += area;
@@ -393,6 +393,8 @@ namespace SkinAuthoring
             };
             var declaredInis = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var clips = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (package.Pages?.Document.ResultsV2 is { } scorecard)
+                clips.UnionWith(scorecard.Animations.Select(movie => movie.Path));
             foreach (GameplaySkinContentChoice contribution in catalog.Modules.SelectMany(module => module.Choices)
                          .SelectMany(choice => new[] { choice }.Concat(choice.Variants.Select(variant => variant.Contribution))))
             {

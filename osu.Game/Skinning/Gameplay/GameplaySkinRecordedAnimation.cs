@@ -46,7 +46,11 @@ namespace osu.Game.Skinning.Gameplay
     }
 
     public readonly record struct GameplaySkinRecordedVertex(double X, double Y, double Z, double U, double V);
-    public readonly record struct GameplaySkinRecordedNode(int Parent, int Geometry, bool Additive);
+    public readonly record struct GameplaySkinRecordedNode(int Parent, int Geometry, bool Additive)
+    {
+        internal GameplaySkinSceneBlendMode ColourBlend { get; init; } = GameplaySkinSceneBlendMode.Alpha;
+        internal GameplaySkinSceneBlendMode Blend => Additive ? GameplaySkinSceneBlendMode.Additive : ColourBlend;
+    }
     public readonly record struct GameplaySkinRecordedNodeState(int Node, int State);
     public readonly record struct GameplaySkinRecordedCamera(double X, double Y, double Z, double FocalLength);
 
@@ -235,7 +239,7 @@ namespace osu.Game.Skinning.Gameplay
     internal readonly record struct GameplaySkinRecordedRenderVertex(float X, float Y, float U, float V, float Q);
 
     internal readonly record struct GameplaySkinRecordedRenderPiece(
-        string? Resource, bool Additive, int VertexOffset, int VertexCount,
+        string? Resource, GameplaySkinSceneBlendMode Blend, int VertexOffset, int VertexCount,
         Vector4 Multiply, Vector4 Add, Vector4 Hsl,
         Vector4 Row0, Vector4 Row1, Vector4 Row2, Vector4 Row3, Vector4 Offset);
 
@@ -282,8 +286,13 @@ namespace osu.Game.Skinning.Gameplay
                 cancellationToken.ThrowIfCancellationRequested();
                 GameplaySkinRecordedPiece piece = source[index];
                 double[] colour = piece.ColourMatrix;
-                pieces[index] = new GameplaySkinRecordedRenderPiece(piece.Resource, piece.Additive, offset, piece.Triangles.Count,
-                    vector(piece.Multiply), vector(piece.Add), new Vector4((float)piece.Hsl[0], (float)piece.Hsl[1], (float)piece.Hsl[2], 0),
+                pieces[index] = new GameplaySkinRecordedRenderPiece(piece.Resource, piece.Blend, offset, piece.Triangles.Count,
+                    vector(piece.Multiply), vector(piece.Add), new Vector4((float)piece.Hsl[0], (float)piece.Hsl[1], (float)piece.Hsl[2], piece.Blend switch
+                    {
+                        GameplaySkinSceneBlendMode.Screen => 1,
+                        GameplaySkinSceneBlendMode.Multiply => -1,
+                        _ => 0,
+                    }),
                     new Vector4((float)colour[0], (float)colour[1], (float)colour[2], (float)colour[3]),
                     new Vector4((float)colour[5], (float)colour[6], (float)colour[7], (float)colour[8]),
                     new Vector4((float)colour[10], (float)colour[11], (float)colour[12], (float)colour[13]),

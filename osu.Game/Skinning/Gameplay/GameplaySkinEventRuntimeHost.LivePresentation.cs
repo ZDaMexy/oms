@@ -7,6 +7,7 @@ using Newtonsoft.Json.Linq;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
 using osu.Game.Online.API;
+using osu.Game.Rulesets;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
@@ -19,8 +20,6 @@ namespace osu.Game.Skinning.Gameplay
         private GameplaySkinChartPresentation? chartPresentation;
         private Func<GameplaySkinOffsetStateSnapshot>? appliedOffset;
         private BeatmapInfo? scoreBeatmap;
-        private Func<ScoreInfo, bool>? validSavedScore;
-        private readonly Func<IReadOnlyList<APIMod>, IReadOnlyList<APIMod>>? personalBestModProjection;
         private int countedHitEvents;
         private int fastCount;
         private int slowCount;
@@ -70,28 +69,37 @@ namespace osu.Game.Skinning.Gameplay
                 || string.IsNullOrEmpty(scoreBeatmap.Hash))
                 return;
 
-            Guid beatmapId = scoreBeatmap.ID;
-            string beatmapHash = scoreBeatmap.Hash;
-            string rulesetName = scoreProcessor.Ruleset.ShortName;
+            var mods = scoreProcessor.Mods.Value.Select(mod => new APIMod(mod)).ToArray();
             int userId = api.LocalUser.Value.Id;
-            JArray mods = personalBestMods(scoreProcessor.Mods.Value.Select(mod => new APIMod(mod)).ToArray());
-
-            // This is a once-per-gameplay background load. Only detached numeric information crosses into the
-            // event stream; neither a Realm model nor a query is retained by the renderer.
-            long? best = realm.Run(r => r.All<ScoreInfo>().Where(score => !score.DeletePending && score.BeatmapHash == beatmapHash)
-                                          .AsEnumerable()
-                                          .Where(score => score.BeatmapInfo?.ID == beatmapId && score.Ruleset.ShortName == rulesetName
-                                                          && score.UserID == userId && !score.BackgroundReprocessingFailed
-                                                          && score.TotalScoreVersion == LegacyScoreEncoder.LATEST_VERSION
-                                                          && score.TotalScore >= 0 && score.Rank != ScoreRank.F && score.MaximumStatistics.Count > 0
-                                                          && (validSavedScore?.Invoke(score) ?? true)
-                                                          && JToken.DeepEquals(mods, personalBestMods(score.APIMods)))
-                                          .Select(score => (long?)score.TotalScore).Max());
+            long? best = realm.Run(r => ComparableScores(r, scoreBeatmap, scoreProcessor.Ruleset, userId, mods)
+                .Max(score => (long?)score.TotalScore));
             chartPresentation = new GameplaySkinChartPresentation(chartPresentation.Arrivals, chartPresentation.UsesExScore, best, chartPresentation.ArrivalCueAvailable);
         }
 
-        private JArray personalBestMods(IReadOnlyList<APIMod> mods)
-            => new JArray((personalBestModProjection is null ? mods : personalBestModProjection(mods)).OrderBy(mod => mod.Acronym).Select(mod => JObject.FromObject(mod)));
+        // Enumerate only inside the caller's read transaction. History must not
+        // compare an earlier play against its own saved result or against a score set afterwards.
+        internal static IEnumerable<ScoreInfo> ComparableScores(Realms.Realm realm, BeatmapInfo beatmap, Ruleset ruleset, int userId,
+                                                                 IReadOnlyList<APIMod> mods, ScoreInfo? before = null)
+        {
+            JArray normalise(IReadOnlyList<APIMod> items)
+                => new JArray(ruleset.GetGameplayComparisonMods(items).OrderBy(mod => mod.Acronym).Select(mod => JObject.FromObject(mod)));
+
+            string hash = beatmap.Hash;
+            if (before != null && !ruleset.CanCompareGameplayScore(before))
+                return [];
+
+            string? bucket = before == null ? null : ruleset.GetScoreDisplayBucket(before);
+            var expected = normalise(mods);
+            return realm.All<ScoreInfo>().Where(score => !score.DeletePending && score.BeatmapHash == hash)
+                        .AsEnumerable()
+                        .Where(score => score.BeatmapInfo?.ID == beatmap.ID && score.Ruleset.ShortName == ruleset.ShortName
+                                        && score.UserID == userId && !score.BackgroundReprocessingFailed
+                                        && score.TotalScoreVersion == LegacyScoreEncoder.LATEST_VERSION
+                                        && score.TotalScore >= 0 && score.Rank != ScoreRank.F && score.MaximumStatistics.Count > 0
+                                        && (before == null || (score.ID != before.ID && score.Date < before.Date
+                                            && ruleset.GetScoreDisplayBucket(score) == bucket))
+                                        && ruleset.CanCompareGameplayScore(score) && JToken.DeepEquals(expected, normalise(score.APIMods)));
+        }
 
         internal static bool RequiresPersonalBest(GameplaySkinPreparedSceneProgram program)
             => program.UsesBindingSource(GameplaySkinSceneBindingSource.ScorePersonalBest)

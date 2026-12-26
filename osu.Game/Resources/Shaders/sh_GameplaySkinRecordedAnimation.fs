@@ -50,4 +50,10 @@ void main(void)
         colour.rgb = hslToRgb(hsl);
     }
     o_Colour = getRoundedColor(colour, wrapped);
+    // Screen uses One / OneMinusSrcColor. Include the interpolated opacity in both terms.
+    if (m_Hsl.w > 0.5)
+        o_Colour.rgb *= o_Colour.a;
+    // Multiply uses DstColor / Zero. Transparent texels must leave the background intact.
+    else if (m_Hsl.w < -0.5)
+        o_Colour.rgb = mix(vec3(1.0), o_Colour.rgb, o_Colour.a);
 }

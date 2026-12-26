@@ -1,4 +1,4 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
 using osu.Game.Localisation.Mania;
@@ -534,6 +534,21 @@ namespace osu.Game.Rulesets.Mania
 
         private static readonly string currentScoreBucket = LegacyScoreEncoder.LATEST_VERSION.ToString(CultureInfo.InvariantCulture);
         private static readonly string originalScoreBucket = LegacyScoreEncoder.FIRST_OMS_SCORE_VERSION.ToString(CultureInfo.InvariantCulture);
+
+        public override ResultsDisplayValues GetResultsDisplayValues(ScoreInfo score)
+        {
+            int notes = score.MaximumStatistics.GetValueOrDefault(HitResult.Perfect);
+            return base.GetResultsDisplayValues(score) with
+            {
+                Notes = notes > 0 ? notes : null,
+                MissCount = score.Passed && score.Statistics.Count > 0 ? score.Statistics.GetValueOrDefault(HitResult.Miss) : null,
+                FullCombo = score.Passed && score.IsPerfect(),
+                MaximumScore = score.BeatmapInfo != null && notes > 0 && score.TotalScoreVersion == LegacyScoreEncoder.LATEST_VERSION
+                               && !score.MaximumStatistics.Any(pair => pair.Key.IsBonus() && pair.Value != 0)
+                    ? (long)Math.Round(ScoreProcessor.MAX_SCORE * CreateScoreMultiplierCalculator(new ScoreMultiplierContext(score.BeatmapInfo.Difficulty, score)).CalculateFor(score.Mods))
+                    : null,
+            };
+        }
 
         public override string GetScoreDisplayBucket(ScoreInfo score)
             => GetScoreDisplayBucket(null, score.TotalScoreVersion);
