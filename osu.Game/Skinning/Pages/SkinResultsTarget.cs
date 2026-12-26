@@ -66,7 +66,11 @@ namespace osu.Game.Skinning.Pages
             if (target.Total is long total)
             {
                 values["target.value"] = total.ToString(CultureInfo.InvariantCulture);
-                values["target.difference"] = (score - total).ToString("+0;-0;0", CultureInfo.InvariantCulture);
+                long difference = score - total;
+                values["target.difference"] = difference.ToString("+0;-0;0", CultureInfo.InvariantCulture);
+                // Ten-glyph strips can only draw the magnitude. A tie gets an explicit plus on a signed counter.
+                values["target.sign"] = difference < 0 ? "-" : "+";
+                values["target.distance"] = Math.Abs(difference).ToString(CultureInfo.InvariantCulture);
             }
             else
             {

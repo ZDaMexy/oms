@@ -395,6 +395,10 @@ namespace osu.Game.Tests.NonVisual.Skinning
             Assert.That(SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[4].Source, Is.EqualTo("score.combo-break-notes"));
             strip["source"] = "beatmap.level";
             Assert.That(SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[4].Source, Is.EqualTo("beatmap.level"));
+            strip["source"] = "target.distance";
+            Assert.That(SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[4].Source, Is.EqualTo("target.distance"));
+            strip["source"] = "target.sign";
+            Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
             strip["source"] = "target.difference";
             Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
         }

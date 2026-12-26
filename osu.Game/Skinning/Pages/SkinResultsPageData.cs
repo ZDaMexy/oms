@@ -36,7 +36,7 @@ namespace osu.Game.Skinning.Pages
                 "score.grade", "score.clear-type", "score.final-gauge", "score.gauge-threshold", "score.gauge-type", "score.keys", "score.ruleset", "score.player", "skin.choice", "skin.choice.label",
                 "score.miss-count", "score.poor", "score.combo-break-notes", "score.fast", "score.slow", "score.notes", "score.dead-note",
                 "best.grade", "best.clear-type", "best.value", "best.miss-count",
-                "target.kind", "target.label", "target.value", "target.difference",
+                "target.kind", "target.label", "target.value", "target.difference", "target.sign", "target.distance",
             }.Concat(result_sources.Values.SelectMany(source => new[] { source, source + ".label" }))
             .ToFrozenSet(StringComparer.Ordinal);
 

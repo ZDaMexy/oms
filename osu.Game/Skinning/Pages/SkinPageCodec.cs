@@ -428,7 +428,7 @@ namespace osu.Game.Skinning.Pages
                 {
                     source = text(element, "source");
                     if (source is not ("beatmap.level" or "score.value" or "score.max-combo" or "score.miss-count" or "score.fast" or "score.slow" or "score.notes"
-                                       or "score.dead-note" or "score.combo-break-notes" or "best.value" or "best.miss-count" or "score.poor" or "target.value")
+                                       or "score.dead-note" or "score.combo-break-notes" or "best.value" or "best.miss-count" or "score.poor" or "target.value" or "target.distance")
                         && !(source.StartsWith("hit.", StringComparison.Ordinal) && !source.EndsWith(".label", StringComparison.Ordinal)
                              && SkinResultsPageData.IsAllowedSource(source)))
                         throw invalid("text-source");

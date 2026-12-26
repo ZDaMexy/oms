@@ -250,7 +250,7 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 - `resultsV2` 可指定 `"choiceOption":"frame"`。引用的选项须已在同包玩法配置中声明为 choice。按该成绩的玩法和键数解析设置，`skin.choice` 取规范值，`skin.choice.label` 取显示名。展示侧的选项值为 `p2` 或 `center-p2` 时，元素可用 `p2X` 替代 `x`。两侧都须位于画布内。
 - 资源的 `variants` 按声明顺序匹配。同一 `when` 中的条件要同时成立。首条命中的 `paths` 按成绩 ID 稳定选一张，没有匹配就用 `path`。不明灯色不匹配任一通关条件，基础图宜保持中性。首屏元素也可用 `when`，与 `visibleWhen` 二选一。
 - `sprite` 支持 `keepAspect: true`。起始连续的全画布底色和图片铺满区域，边缘可能裁切。单色 `box` 和其它内容按声明位置显示。`text` 选 `literal` 或 `source` 之一，可选 `font` 为 `torus`、`inter` 或 `venera`。绑定 `beatmap.version`、`beatmap.difficulty`、`score.grade` 或 `best.grade` 的文字可用 `"images":{"HYPER 10":"hyper10"}`。键按整个值匹配，不区分大小写。匹配时等比放入同页图片，找不到图名时显示源文字。
-- `digits` 按 0～9 引用十个不同资源 ID。数字去掉分组逗号后右对齐，`minimumDigits` 为 1～8，默认 1，不截掉高位。可绑定 `beatmap.level`、`score.value`、`score.max-combo`、`score.miss-count`、`score.poor`、`score.combo-break-notes`、`score.fast`、`score.slow`、`score.notes`、`score.dead-note`、`best.value`、`best.miss-count`、`target.value` 或 `hit.<name>`。没有对应数值时留空。
+- `digits` 按 0～9 引用十个不同资源 ID。数字去掉分组逗号后右对齐，`minimumDigits` 为 1～8，默认 1，不截掉高位。可绑定 `beatmap.level`、`score.value`、`score.max-combo`、`score.miss-count`、`score.poor`、`score.combo-break-notes`、`score.fast`、`score.slow`、`score.notes`、`score.dead-note`、`best.value`、`best.miss-count`、`target.value`、`target.distance` 或 `hit.<name>`。没有对应数值时留空。
 - `health-graph` 按本局保存的血量和时间绘制，长记录保留分段峰谷，无有效跨度时不画线。`judgement-chart` 按玩法显示的各判定次数分配扇区，不重复计入断连。两种图各至多一个。`timing-bar` 必须指定 `resource` 和 `source`，显示 `score.fast` 或 `score.slow` 在两者合计中的占比，无样本时留空。首屏保留“更多统计”和“原成绩详情”入口。
 
 #### 动画、入场与分代排布
@@ -319,6 +319,7 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 | `score.fast`、`score.slow`、`score.gauge-type` | 按游玩判定规则计算的早晚次数及已保存的固定血条类型。没有逐次记录时不补早晚次数 |
 | `best.value`、`best.grade`、`best.clear-type`、`best.miss-count` | 本地同一玩家、同谱且玩法允许比较的更早成绩。最高分、最高等级、最强灯、最低失误各自比较，可以来自不同局。历史成绩不引用之后的纪录 |
 | `target.kind`、`target.label`、`target.value`、`target.difference` | 实际采用的目标策略、名称、整数目标和本局相对目标的有符号差。只比较百分比时不产生整数目标 |
+| `target.sign`、`target.distance` | 整数目标的分差也可拆成符号和绝对值。前者供 `text` 显示正负号，后者供 `digits` 补位。持平时两项分别是 `+` 和 `0`，原 `target.difference` 仍是 `0`。关图、无目标或只比较百分比时两项均为空 |
 | `score.value/label` | 当前ScoreManager显示分及玩法提供的标签；BMS沿EX-SCORE，不强套到mania |
 | `score.accuracy/max-combo` | 真实准确率及最大连击；各自的 `.label` 为 ACCURACY / MAX COMBO，不用 MISS COUNT 等其它含义的图片作标题 |
 | `score.rank` | 原生 ScoreGrade 枚举值 |

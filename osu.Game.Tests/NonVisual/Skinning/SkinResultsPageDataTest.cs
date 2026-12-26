@@ -334,17 +334,17 @@ namespace osu.Game.Tests.NonVisual.Skinning
             });
         }
 
-        [TestCase("aaa", "185", "-35")]
-        [TestCase("aa", "162", "-12")]
-        [TestCase("a", "139", "+11")]
-        [TestCase("next-midpoint", "150", "0")]
-        [TestCase("next", "151", "-1")]
-        [TestCase("next-increment", "140", "+10")]
-        [TestCase("personal-best", "139", "+11")]
-        [TestCase("floor-percent", "166", "-16")]
-        [TestCase("percentage", "", "-7.88%")]
-        [TestCase("maximum", "208", "-58")]
-        public void TestTargetsUseTheSelectedPolicyAndMatchTheScoreBeforeThisPlay(string policy, string total, string difference)
+        [TestCase("aaa", "185", "-35", "-", "35")]
+        [TestCase("aa", "162", "-12", "-", "12")]
+        [TestCase("a", "139", "+11", "+", "11")]
+        [TestCase("next-midpoint", "150", "0", "+", "0")]
+        [TestCase("next", "151", "-1", "-", "1")]
+        [TestCase("next-increment", "140", "+10", "+", "10")]
+        [TestCase("personal-best", "139", "+11", "+", "11")]
+        [TestCase("floor-percent", "166", "-16", "-", "16")]
+        [TestCase("percentage", "", "-7.88%", "", "")]
+        [TestCase("maximum", "208", "-58", "-", "58")]
+        public void TestTargetsUseTheSelectedPolicyAndMatchTheScoreBeforeThisPlay(string policy, string total, string difference, string sign, string distance)
         {
             var score = TestResources.CreateTestScoreInfo(new BmsRuleset().RulesetInfo);
             score.Mods = [];
@@ -361,6 +361,8 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 Assert.That(data.GetText("target.kind"), Is.EqualTo(policy));
                 Assert.That(data.GetText("target.value"), Is.EqualTo(total));
                 Assert.That(data.GetText("target.difference"), Is.EqualTo(difference));
+                Assert.That(data.GetText("target.sign"), Is.EqualTo(sign));
+                Assert.That(data.GetText("target.distance"), Is.EqualTo(distance));
                 Assert.That(data.GetText("best.value"), Is.EqualTo("139"));
             });
         }
@@ -379,8 +381,12 @@ namespace osu.Game.Tests.NonVisual.Skinning
             Assert.Multiple(() =>
             {
                 Assert.That(data(null).GetBoolean("target.enabled"), Is.False);
+                Assert.That(data(null).GetText("target.sign"), Is.Empty);
+                Assert.That(data(null).GetText("target.distance"), Is.Empty);
                 Assert.That(data("next").GetText("target.kind"), Is.EqualTo("unavailable"));
                 Assert.That(data("next").GetBoolean("target.available"), Is.False);
+                Assert.That(data("next").GetText("target.sign"), Is.Empty);
+                Assert.That(data("next").GetText("target.distance"), Is.Empty);
                 Assert.That(data("next", "maximum").GetText("target.difference"), Is.EqualTo("-32"));
                 Assert.That(data("personal-best", "aaa").GetText("target.difference"), Is.EqualTo("-8"));
                 Assert.That(data("aaa", "maximum").GetText("target.difference"), Is.EqualTo("-8"));
