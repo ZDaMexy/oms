@@ -12,6 +12,7 @@ using osu.Framework.Testing;
 using osu.Game.Beatmaps;
 using osu.Game.Replays;
 using osu.Game.Rulesets.Bms;
+using osu.Game.Rulesets.Bms.Input;
 using osu.Game.Rulesets.Bms.Mods;
 using osu.Game.Rulesets.Bms.Replays;
 using osu.Game.Rulesets.Bms.UI;
@@ -29,7 +30,7 @@ public partial class TestSceneStandardSkinCapture
 {
     private static bool IsNoClearCase => CaptureSettings.Current.ChartVariant == "no-clear";
 
-    private static bool IsMissReplay => IsNoClearCase || CaptureSettings.Current.MissChords > 0;
+    private static bool IsMissReplay => IsNoClearCase || CaptureSettings.Current.MissChords > 0 || CaptureSettings.Current.LampGauge != null;
 
     // Remove only replay input. Never set a judgement, lamp, gauge, grade or results transition.
     private Score CreateMissReplay(IBeatmap beatmap, IReadOnlyList<Mod> mods)
@@ -43,6 +44,18 @@ public partial class TestSceneStandardSkinCapture
             frames.Add(new BmsReplayFrame(lastChord));
             frames.Add(new BmsReplayFrame(lastChord + 4000));
             plan.Replay = new Replay { Frames = frames };
+        }
+        else if (settings.LampGauge != null)
+        {
+            // An entire 7K chord would empty EX-HARD. Preserve the other presses, releases,
+            // and scratch direction. Rebuild each affected frame so its cached input mask agrees.
+            double second = beatmap.HitObjects.Select(hit => hit.StartTime).Distinct().Order().ElementAt(1);
+            var frames = plan.Replay.Frames;
+            for (int i = 0; i < frames.Count && frames[i].Time < second; i++)
+            {
+                if (frames[i] is BmsReplayFrame frame && frame.Actions.Contains(BmsAction.Key1))
+                    frames[i] = new BmsReplayFrame(frame.Time, frame.Actions.Where(action => action != BmsAction.Key1).ToArray());
+            }
         }
         else
         {

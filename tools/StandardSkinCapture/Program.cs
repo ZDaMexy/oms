@@ -13,6 +13,7 @@ using System.Text.RegularExpressions;
 using osu.Framework;
 using osu.Framework.Logging;
 using osu.Game;
+using osu.Game.Rulesets.Bms.Scoring;
 using osu.Game.Tests;
 
 namespace osu.Tools.StandardSkinCapture;
@@ -58,6 +59,8 @@ internal static class Program
                     ? "Two ordinary BmsSoloPlayer plays in one isolated store; the warmup omits the first two complete short-note chords, native Player/ScoreManager saves its completed result, and the second play reads the matching PB through the production query"
                     : settings.ChartVariant == "no-clear"
                     ? "Ordinary replay input stops before the last chord. The normal gauge finishes below its clear border."
+                    : settings.LampGauge is { } gauge
+                    ? $"Native IIDX {gauge.GetDisplayName()} gauge, with one replay key omitted at the first short chord to avoid a full-combo lamp."
                     : settings.MissChords > 0
                     ? $"Ordinary replay starts after {settings.MissChords} missed short-note chords. Score, grade and lamp are determined by the player."
                     : settings.ChartVariant == "failure-skip"
@@ -165,7 +168,7 @@ internal static class Program
 
 internal sealed record CaptureSettings(string Package, string PackageSha256, string Output, string TemporaryRoot,
                                        string Ruleset, int Keys, string Presentation, string LongNoteMode, string ChartVariant,
-                                       string Assist, string ReadingMode, int MissChords,
+                                       string Assist, string ReadingMode, int MissChords, BmsGaugeType? LampGauge,
                                        IReadOnlyDictionary<string, string> Options, IReadOnlyList<string> ResultsFrames, IReadOnlyList<int> ResultsTimes)
 {
     public static CaptureSettings Current { get; set; } = null!;
@@ -175,7 +178,7 @@ internal sealed record CaptureSettings(string Package, string PackageSha256, str
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         string[] known = ["package", "sha256", "output", "temp-root", "ruleset", "keys", "presentation", "long-note-mode", "chart", "assist", "reading-mode", "options", "results-frames", "results-ms", "miss-chords"];
         if (args.Length == 0 || args.Length % 2 != 0)
-            throw new ArgumentException("Usage: --package <osk> --sha256 <hash> --output <fresh directory> --ruleset bms|mania --keys <count> --presentation p1|p2|dp [--options <JSON object>] [--results-frames <comma-separated frame ids>] [--results-ms <ascending elapsed times>] [--long-note-mode ln|cn|hcn] [--chart standard|combo-stress|long-note-transitions|reading|failure|failure-skip|no-clear|late-start|graph-pb|results-pb] [--miss-chords <1..16>] [--assist none|scratch] [--reading-mode normal|floating|classic] [--temp-root <directory>]");
+            throw new ArgumentException("Usage: --package <osk> --sha256 <hash> --output <fresh directory> --ruleset bms|mania --keys <count> --presentation p1|p2|dp [--options <JSON object>] [--results-frames <comma-separated frame ids>] [--results-ms <ascending elapsed times>] [--long-note-mode ln|cn|hcn] [--chart standard|combo-stress|long-note-transitions|reading|failure|failure-skip|no-clear|late-start|gauge-assist-easy|gauge-easy|gauge-normal|gauge-hard|gauge-ex-hard|graph-pb|results-pb] [--miss-chords <1..16>] [--assist none|scratch] [--reading-mode normal|floating|classic] [--temp-root <directory>]");
         for (int index = 0; index < args.Length; index += 2)
         {
             string key = args[index];
@@ -205,8 +208,19 @@ internal sealed record CaptureSettings(string Package, string PackageSha256, str
         if (longNoteMode is not ("ln" or "cn" or "hcn"))
             throw new ArgumentException("The BMS long-note mode must be ln, cn or hcn.");
         string chartVariant = values.GetValueOrDefault("chart", "standard");
-        if (chartVariant is not ("standard" or "combo-stress" or "long-note-transitions" or "reading" or "failure" or "failure-skip" or "no-clear" or "late-start" or "graph-pb" or "results-pb"))
-            throw new ArgumentException("The chart must be standard, combo-stress, long-note-transitions, reading, failure, failure-skip, no-clear, late-start, graph-pb or results-pb.");
+        BmsGaugeType? lampGauge = chartVariant switch
+        {
+            "gauge-assist-easy" => BmsGaugeType.AssistEasy,
+            "gauge-easy" => BmsGaugeType.Easy,
+            "gauge-normal" => BmsGaugeType.Normal,
+            "gauge-hard" => BmsGaugeType.Hard,
+            "gauge-ex-hard" => BmsGaugeType.ExHard,
+            _ => null,
+        };
+        if (lampGauge != null && (ruleset != "bms" || keys != 7))
+            throw new ArgumentException("Use the single-key gauge fixtures with BMS 7K.");
+        if (lampGauge == null && chartVariant is not ("standard" or "combo-stress" or "long-note-transitions" or "reading" or "failure" or "failure-skip" or "no-clear" or "late-start" or "graph-pb" or "results-pb"))
+            throw new ArgumentException("The chart must be standard, combo-stress, long-note-transitions, reading, failure, failure-skip, no-clear, late-start, a supported gauge fixture, graph-pb or results-pb.");
         if (chartVariant == "combo-stress" && (ruleset != "mania" || keys != 16 || presentation != "dp"))
             throw new ArgumentException("The combo-stress chart requires mania 16K dp.");
         int missChords = 0;
@@ -259,7 +273,7 @@ internal sealed record CaptureSettings(string Package, string PackageSha256, str
                 moments.Add(ms);
             }
         }
-        return new CaptureSettings(package, hash, output, temporary, ruleset, keys, presentation, longNoteMode, chartVariant, assist, readingMode, missChords, options, frames, moments);
+        return new CaptureSettings(package, hash, output, temporary, ruleset, keys, presentation, longNoteMode, chartVariant, assist, readingMode, missChords, lampGauge, options, frames, moments);
     }
 
     internal static void AssertNonSystemPlainDirectory(string path)

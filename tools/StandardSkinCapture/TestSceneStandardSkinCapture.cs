@@ -130,6 +130,15 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
                 "hcn" => new Mod[] { new BmsModHellChargeNote() },
                 _ => throw new InvalidOperationException("Unvalidated long-note mode."),
             } : Array.Empty<Mod>();
+            if (settings.LampGauge is { } gauge)
+            {
+                // A Legacy EX-HARD miss can drain this short fixture completely, even if the
+                // replay continues. Exercise the five native IIDX gauge lamps under one rules family.
+                nativeMods = nativeMods.Append(new BmsModGaugeRulesIidx()).ToArray();
+                if (gauge != BmsGaugeType.Normal)
+                    nativeMods = nativeMods.Append(ruleset.CreateAllMods().OfType<BmsModGauge>().Single(mod => mod.GaugeType == gauge)).ToArray();
+            }
+
             Game.SelectedMods.Value = IsFailureCase
                 ? nativeMods.Append(new BmsModGaugeHazard()).ToArray()
                 : IsAutoScratchCase
@@ -491,12 +500,22 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
                 Assert.That(actualPage?.GetBoolean("best.improved"), Is.True);
                 Assert.That(actualPage?.GetText("best.grade"), Is.EqualTo(ruleset.GetResultsDisplayValues(personalBestSaved).Grade));
             }
-            if (settings.MissChords > 0)
+            if (settings.MissChords > 0 || settings.LampGauge != null)
             {
                 int lanes = settings.Keys == 14 ? 16 : settings.Keys + 1;
-                Assert.That(ResultScore.Statistics.GetValueOrDefault(HitResult.Miss), Is.EqualTo(lanes * settings.MissChords));
+                int missed = settings.LampGauge != null ? 1 : lanes * settings.MissChords;
+                Assert.That(ResultScore.Statistics.GetValueOrDefault(HitResult.Miss), Is.EqualTo(missed));
                 Assert.That(actualPage?.GetText("score.grade"), Is.EqualTo(ruleset.GetResultsDisplayValues(ResultScore).Grade));
                 Assert.That(actualPage?.GetText("score.clear-type"), Is.EqualTo(ruleset.GetResultsDisplayValues(ResultScore).ClearType));
+            }
+            if (settings.LampGauge is { } selectedGauge)
+            {
+                Assert.That(BmsGaugeProcessor.GetGaugeRulesFamily(ResultScore), Is.EqualTo(BmsGaugeRulesFamily.IIDX));
+                Assert.That(BmsClearLampProcessor.TryGetStoredResult(ResultScore, out var lamp, out double finalGauge), Is.True);
+                Assert.That(BmsClearLampProcessor.GetDisplayName(lamp), Is.EqualTo(selectedGauge.GetDisplayName() + " CLEAR"));
+                Assert.That(actualPage?.GetText("score.gauge-type"), Is.EqualTo(selectedGauge.GetDisplayName()));
+                Assert.That(actualPage?.GetText("score.final-gauge"), Is.EqualTo(finalGauge.ToString("0.0%", CultureInfo.InvariantCulture)));
+                Assert.That(actualPage?.GetBoolean("score.cleared"), Is.True);
             }
             if (IsNoClearCase)
             {
