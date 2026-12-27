@@ -66,7 +66,8 @@ namespace osu.Game.Skinning.Pages
         internal bool Matches(SkinResultsPageData data)
             => Choices != null ? Choices.Contains(data.GetText(Source), StringComparer.Ordinal)
                 : Literal == null ? data.GetBoolean(Source) == Value
-                : string.Equals(data.GetText(Source), Literal, Source == "beatmap.version" ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+                : string.Equals(data.GetText(Source), Literal, Source is "beatmap.version" or "beatmap.difficulty"
+                    ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 
     internal sealed record SkinPageArrangement(IReadOnlyList<SkinPageVisibilityCondition> Conditions, IReadOnlyDictionary<string, SkinPageRectangle?> Bounds);

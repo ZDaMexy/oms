@@ -321,7 +321,9 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 | `score.combo-break-notes` | BMS 中会断连的音符数，BAD 与漏掉的音符逐个累计，排除空 POOR。连击为零时漏掉的音符也计入。未分离空 POOR 的旧成绩、无统计和 mania 留空。`hit.combo_break` 仍表示打断已有连击的次数 |
 | `score.fast`、`score.slow`、`score.gauge-type` | 按游玩判定规则计算的早晚次数及已保存的固定血条类型。没有逐次记录时不补早晚次数 |
 | `best.value`、`best.grade`、`best.clear-type`、`best.miss-count` | 本地同一玩家、同谱且玩法允许比较的更早成绩。最高分、最高等级、最强灯、最低失误各自比较，可以来自不同局。历史成绩不引用之后的纪录 |
+| `score.auto-scratch`（条件） | BMS 本局明确启用自动打碟时为真。可独立控制栏位显示，失误与断连数继续取本局统计 |
 | `target.kind`、`target.label`、`target.value`、`target.difference` | 实际采用的目标策略、名称、整数目标和本局相对目标的有符号差。只比较百分比时不产生整数目标 |
+| `target.percent` | 最终采用 `percentage` 或 `floor-percent` 时可单独显示目标百分比，如 `50%`。关图或实际采用其他策略时留空 |
 | `target.sign`、`target.distance` | 整数目标的分差也可拆成符号和绝对值。前者供 `text` 显示正负号，后者供 `digits` 补位。持平时两项分别是 `+` 和 `0`，原 `target.difference` 仍是 `0`。关图、无目标或只比较百分比时两项均为空 |
 | `score.value/label` | 当前ScoreManager显示分及玩法提供的标签；BMS沿EX-SCORE，不强套到mania |
 | `score.accuracy/max-combo` | 真实准确率及最大连击；各自的 `.label` 为 ACCURACY / MAX COMBO，不用 MISS COUNT 等其它含义的图片作标题 |
@@ -336,8 +338,8 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 
 原成绩详情可用 `"visibleWhen":{"source":"score.cleared","value":true}`。只允许 `score.passed` 或 `score.cleared` 与布尔值比较，未知不匹配 true 或 false。首屏可用相同写法，也可写多条件 `"when":{"score.cleared":true,"score.ruleset":"bms"}`。以下条件同样用于首屏资源的 `variants`。
 
-- 字符串可查 `skin.choice`、`score.ruleset`、`score.grade`、`score.clear-type`、`score.gauge-type`、`score.gauge-threshold`、`best.grade`、`best.clear-type`、`target.kind`、`target.sign` 和 `beatmap.version`。`beatmap.version` 与难度图片键一样按整个值匹配，不区分大小写。`skin.choice`、`score.grade` 和 `score.clear-type` 也接受 1～32 个不同字符串组成的数组，任意一项命中即可。`skin.choice` 各项仍须来自声明的选项。
-- 首屏布尔条件包括 `score.passed`、`score.cleared`、`score.full-combo`、`score.double`、`skin.p2` 以及 `score.has-health`、`score.has-grade`、`score.has-clear`、`score.has-gauge`、`score.has-combo-break`、`score.has-timing`、`score.has-miss-count`、`score.has-death`、`score.has-dead-measure`。双盘用 `score.double`，右侧展示用 `skin.p2`。
+- 字符串可查 `skin.choice`、`score.ruleset`、`score.grade`、`score.clear-type`、`score.gauge-type`、`score.gauge-threshold`、`best.grade`、`best.clear-type`、`target.kind`、`target.sign`、`beatmap.version` 和 `beatmap.difficulty`。后两项沿用难度图片键的匹配方式，按整个值匹配，不区分大小写。需要随难度名更换装饰时可用 `beatmap.difficulty`，等级数字仍取 `beatmap.level`。`skin.choice`、`score.grade` 和 `score.clear-type` 也接受 1～32 个不同字符串组成的数组，任意一项命中即可。`skin.choice` 各项仍须来自声明的选项。
+- 首屏布尔条件包括 `score.passed`、`score.cleared`、`score.full-combo`、`score.double`、`score.auto-scratch`、`skin.p2` 以及 `score.has-health`、`score.has-grade`、`score.has-clear`、`score.has-gauge`、`score.has-combo-break`、`score.has-timing`、`score.has-miss-count`、`score.has-death`、`score.has-dead-measure`。双盘用 `score.double`，右侧展示用 `skin.p2`。
 - 历史与目标条件为 `best.exists`、`best.has-lamp`、`best.has-miss-count`、`best.improved`、`best.improved-grade`、`best.improved-lamp`、`best.improved-miss-count`、`target.enabled` 和 `target.available`。没有旧纪录时不显示刷新标志。
 
 整份定义最多 64 KiB，JSON 深度最多 8。原成绩详情最多 128 个元素、32 个文字。首屏最多 192 个元素，其中最多 56 个文字、32 条数字和 32 个动画程序。文字每项最多 256 字符，每页保守字形预算 64 Mi 像素。所有程序各自的单帧最大片段数之和不超过 512，仍须满足记录动画的解码和几何预算。

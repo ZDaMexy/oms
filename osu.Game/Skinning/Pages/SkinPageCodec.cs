@@ -70,7 +70,7 @@ namespace osu.Game.Skinning.Pages
         {
             if (source is "score.passed" or "score.cleared"
                 || (extended && source is "score.has-health" or "score.has-grade" or "score.has-clear" or "score.has-gauge" or "score.has-combo-break"
-                                or "score.full-combo" or "score.has-timing" or "score.has-death" or "score.has-dead-measure" or "score.has-miss-count" or "score.double"
+                                or "score.full-combo" or "score.has-timing" or "score.has-death" or "score.has-dead-measure" or "score.has-miss-count" or "score.double" or "score.auto-scratch"
                                 or "best.exists" or "best.has-lamp" or "best.has-miss-count" or "best.improved" or "best.improved-grade" or "best.improved-lamp"
                                 or "best.improved-miss-count" or "skin.p2" or "target.enabled" or "target.available"))
             {
@@ -91,7 +91,7 @@ namespace osu.Game.Skinning.Pages
             }
 
             if (extended && source is "skin.choice" or "score.grade" or "score.clear-type" or "score.ruleset" or "score.gauge-threshold" or "score.gauge-type"
-                                or "best.grade" or "best.clear-type" or "target.kind" or "beatmap.version" or "target.sign")
+                                or "best.grade" or "best.clear-type" or "target.kind" or "beatmap.version" or "beatmap.difficulty" or "target.sign")
             {
                 string literal = stringValue(value);
                 if (literal.Length > GameplaySkinOptionBudgets.MAX_LABEL_LENGTH || (source == "score.ruleset" && literal is not ("bms" or "mania")))

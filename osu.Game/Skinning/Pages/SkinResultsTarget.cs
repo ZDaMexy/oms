@@ -63,6 +63,8 @@ namespace osu.Game.Skinning.Pages
 
             values["target.kind"] = target.Kind;
             values["target.label"] = target.Label;
+            if (target.Kind is "percentage" or "floor-percent")
+                values["target.percent"] = FormattableString.Invariant($"{Percent}%");
             if (target.Total is long total)
             {
                 values["target.value"] = total.ToString(CultureInfo.InvariantCulture);

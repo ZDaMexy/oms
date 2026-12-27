@@ -9,6 +9,7 @@ using osu.Game.Rulesets.Bms;
 using osu.Game.Rulesets.Bms.Beatmaps;
 using osu.Game.Rulesets.Bms.Difficulty;
 using osu.Game.Rulesets.Bms.DifficultyTable;
+using osu.Game.Rulesets.Bms.Mods;
 using osu.Game.Rulesets.Bms.Objects;
 using osu.Game.Rulesets.Bms.Scoring;
 using osu.Game.Rulesets.Mania;
@@ -217,6 +218,25 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 "A completed failed lamp is not an early death.");
             score.MaximumStatistics.Clear();
             Assert.That(SkinResultsPageData.FromScore(score, 6).TimingFraction("score.fast", 0.5), Is.EqualTo(2f / 3));
+        }
+
+        [Test]
+        public void TestAutoScratchIsIndependentOfTheAssistEasyGaugeAndMissCount()
+        {
+            var score = TestResources.CreateTestScoreInfo(new BmsRuleset().RulesetInfo);
+            score.Passed = true;
+            score.Statistics.Clear();
+            score.Statistics[HitResult.Meh] = 1;
+            score.Statistics[HitResult.Miss] = 1;
+            score.SetRulesetData(new BmsScoreInfoData { Version = 7, ClearLamp = BmsClearLamp.AssistEasyClear, FinalGauge = 1 });
+            score.Mods = [new BmsModGaugeAssistEasy()];
+            var assisted = SkinResultsPageData.FromScore(score, 0);
+            score.Mods = [new BmsModGaugeAssistEasy(), new BmsModAutoScratch()];
+            var automatic = SkinResultsPageData.FromScore(score, 0);
+            Assert.That(assisted.GetBoolean("score.auto-scratch"), Is.False);
+            Assert.That(automatic.GetBoolean("score.auto-scratch"), Is.True);
+            Assert.That(assisted.GetText("score.miss-count"), Is.EqualTo("2"));
+            Assert.That(automatic.GetText("score.miss-count"), Is.EqualTo("2"));
         }
 
         [Test]
@@ -441,6 +461,7 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 Assert.That(data.GetText("target.difference"), Is.EqualTo(difference));
                 Assert.That(data.GetText("target.sign"), Is.EqualTo(sign));
                 Assert.That(data.GetText("target.distance"), Is.EqualTo(distance));
+                Assert.That(data.GetText("target.percent"), Is.EqualTo(policy is "percentage" or "floor-percent" ? "80%" : ""));
                 Assert.That(data.GetText("best.value"), Is.EqualTo("139"));
             });
         }

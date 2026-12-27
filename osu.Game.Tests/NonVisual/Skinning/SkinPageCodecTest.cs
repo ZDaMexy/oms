@@ -452,14 +452,15 @@ namespace osu.Game.Tests.NonVisual.Skinning
             Assert.That(step / width, Is.EqualTo(36f / 34).Within(0.001));
         }
 
-        [Test]
-        public void TestVersionConditionMatchesTheSameChartLabelAsImageLookup()
+        [TestCase("beatmap.version")]
+        [TestCase("beatmap.difficulty")]
+        public void TestChartConditionMatchesTheSameLabelAsImageLookup(string field)
         {
             var source = scorecard();
             var label = source["resultsV2"]!["elements"]![1]!;
-            label["source"] = "beatmap.version";
+            label["source"] = field;
             label["images"] = new JObject { ["NORMAL 4"] = "art" };
-            label["when"] = new JObject { ["beatmap.version"] = "NORMAL 4" };
+            label["when"] = new JObject { [field] = "NORMAL 4" };
             var element = SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[1];
             var score = TestResources.CreateTestScoreInfo(new ManiaRuleset().RulesetInfo);
             score.BeatmapInfo!.DifficultyName = "Normal 4";
@@ -483,6 +484,7 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 ["score.grade"] = new JArray("B", "C"),
                 ["score.clear-type"] = new JArray("CLEAR", "HARD"),
                 ["target.sign"] = "+",
+                ["score.auto-scratch"] = true,
                 ["beatmap.version"] = "NORMAL 4",
             };
             var elements = SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements;

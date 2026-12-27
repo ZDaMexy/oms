@@ -36,7 +36,7 @@ namespace osu.Game.Skinning.Pages
                 "score.grade", "score.clear-type", "score.final-gauge", "score.gauge-threshold", "score.gauge-type", "score.keys", "score.ruleset", "score.player", "skin.choice", "skin.choice.label",
                 "score.miss-count", "score.poor", "score.combo-break-notes", "score.fast", "score.slow", "score.notes", "score.dead-note", "score.dead-measure",
                 "best.grade", "best.clear-type", "best.value", "best.miss-count",
-                "target.kind", "target.label", "target.value", "target.difference", "target.sign", "target.distance",
+                "target.kind", "target.label", "target.percent", "target.value", "target.difference", "target.sign", "target.distance",
             }.Concat(result_sources.Values.SelectMany(source => new[] { source, source + ".label" }))
             .ToFrozenSet(StringComparer.Ordinal);
 
@@ -53,6 +53,7 @@ namespace osu.Game.Skinning.Pages
         private bool improvedMissCount { get; init; }
         private bool fullCombo { get; init; }
         private bool doublePlay { get; init; }
+        private bool autoScratch { get; init; }
         private bool comboBreaksAvailable { get; init; }
         internal double? GaugeThreshold { get; private init; }
         private long? noteCount { get; init; }
@@ -195,6 +196,7 @@ namespace osu.Game.Skinning.Pages
                 improvedMissCount = score.Passed && details.MissCount < best.MissCount,
                 fullCombo = details.FullCombo,
                 doublePlay = details.DoublePlay,
+                autoScratch = details.AutoScratch,
                 comboBreaksAvailable = details.ComboBreaksAvailable,
                 GaugeThreshold = details.GaugeThreshold,
                 noteCount = details.Notes,
@@ -275,6 +277,7 @@ namespace osu.Game.Skinning.Pages
             "score.has-death" => Values["score.dead-note"].Length != 0,
             "score.has-dead-measure" => Values["score.dead-measure"].Length != 0,
             "score.double" => doublePlay,
+            "score.auto-scratch" => autoScratch,
             "best.exists" => Values["best.value"].Length != 0,
             "best.has-lamp" => Values["best.clear-type"].Length != 0,
             "best.has-miss-count" => Values["best.miss-count"].Length != 0,

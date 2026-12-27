@@ -325,6 +325,7 @@ namespace osu.Game.Rulesets.Bms
             {
                 // Empty POOR has no note. HitResult.ComboBreak only counts interruptions of a positive combo.
                 ComboBreakNotes = separated && score.Statistics.Count > 0 ? missed + bad : null,
+                AutoScratch = score.Mods.Any(mod => mod is BmsModAutoScratch),
             };
             if (!BmsClearLampProcessor.TryGetStoredResult(score, out BmsClearLamp lamp, out double gauge) || getClearState(lamp) == null)
                 return values;

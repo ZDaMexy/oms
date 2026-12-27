@@ -454,6 +454,9 @@ namespace osu.Game.Rulesets
 
             /// <summary>The chart measure of the last counted note at an early failure, when known.</summary>
             public int? DeadMeasure { get; init; }
+
+            /// <summary>Whether this play explicitly used automatic scratching.</summary>
+            public bool AutoScratch { get; init; }
         }
 
         public virtual ResultsDisplayValues GetResultsDisplayValues(ScoreInfo score)
