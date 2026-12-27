@@ -340,6 +340,7 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 
 - 字符串可查 `skin.choice`、`score.ruleset`、`score.grade`、`score.clear-type`、`score.gauge-type`、`score.gauge-threshold`、`best.grade`、`best.clear-type`、`target.kind`、`target.sign`、`beatmap.version` 和 `beatmap.difficulty`。后两项沿用难度图片键的匹配方式，按整个值匹配，不区分大小写。需要随难度名更换装饰时可用 `beatmap.difficulty`，等级数字仍取 `beatmap.level`。`skin.choice`、`score.grade`、`score.clear-type`、`best.clear-type` 和 `beatmap.difficulty` 也接受 1～32 个不同字符串组成的数组，任意一项命中即可。`beatmap.difficulty` 的数组按同样的方式忽略大小写，`Normal` 和 `NORMAL` 视为重复。`skin.choice` 各项仍须来自声明的选项。
 - 首屏布尔条件包括 `score.passed`、`score.cleared`、`score.full-combo`、`score.double`、`score.auto-scratch`、`skin.p2` 以及 `score.has-health`、`score.has-grade`、`score.has-clear`、`score.has-gauge`、`score.has-combo-break`、`score.has-timing`、`score.has-miss-count`、`score.has-death`、`score.has-dead-measure`。双盘用 `score.double`，右侧展示用 `skin.p2`。
+- `score.full-combo` 控制本局的全连演出。BMS 有 FULL COMBO 或 PERFECT 灯时为真。手动打碟通关时，若全谱音符数、最大连击和 PERFECT、GREAT、GOOD 总数相等且没有失误（含空 POOR）或断连，出现 GOOD 也可播放。展示和比较实际通关灯仍用 `score.clear-type` 与 `best.clear-type`。
 - 历史与目标条件为 `best.exists`、`best.has-lamp`、`best.has-miss-count`、`best.improved`、`best.improved-grade`、`best.improved-lamp`、`best.improved-miss-count`、`target.enabled` 和 `target.available`。没有旧纪录时不显示刷新标志。
 
 整份定义最多 64 KiB，JSON 深度最多 8。原成绩详情最多 128 个元素、32 个文字。首屏最多 192 个元素，其中最多 56 个文字、32 条数字和 32 个动画程序。文字每项最多 256 字符，每页保守字形预算 64 Mi 像素。所有程序各自的单帧最大片段数之和不超过 512，仍须满足记录动画的解码和几何预算。

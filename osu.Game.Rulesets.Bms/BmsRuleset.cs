@@ -327,7 +327,7 @@ namespace osu.Game.Rulesets.Bms
                 ComboBreakNotes = separated && score.Statistics.Count > 0 ? missed + bad : null,
                 AutoScratch = score.Mods.Any(mod => mod is BmsModAutoScratch),
             };
-            if (!BmsClearLampProcessor.TryGetStoredResult(score, out BmsClearLamp lamp, out double gauge) || getClearState(lamp) == null)
+            if (!BmsClearLampProcessor.TryGetStoredResult(score, out BmsClearLamp lamp, out double gauge) || getClearState(lamp) is not bool cleared)
                 return values;
 
             int played = 0;
@@ -345,6 +345,9 @@ namespace osu.Game.Rulesets.Bms
             }
 
             bool earlyFailure = played > 0 && played < notes;
+            long comboHits = (long)score.Statistics.GetValueOrDefault(HitResult.Perfect)
+                             + score.Statistics.GetValueOrDefault(HitResult.Great)
+                             + score.Statistics.GetValueOrDefault(HitResult.Good);
             return values with
             {
                 ClearType = BmsClearLampProcessor.GetDisplayName(lamp),
@@ -354,7 +357,11 @@ namespace osu.Game.Rulesets.Bms
                 GaugeType = score.GetRulesetData<BmsScoreInfoData>() is { UsesGaugeAutoShift: false } data
                     ? BmsGaugeTypeExtensions.GetDisplayName(data.GaugeType)
                     : null,
-                FullCombo = lamp is BmsClearLamp.FullCombo or BmsClearLamp.Perfect,
+                // GOOD keeps the gameplay combo but disqualifies the stored BMS full-combo lamp.
+                // The animation may follow an unbroken run without changing either lamp.
+                FullCombo = lamp is BmsClearLamp.FullCombo or BmsClearLamp.Perfect
+                            || (cleared && !values.AutoScratch && missCount == 0 && notes == score.MaxCombo && notes == comboHits
+                                && score.Statistics.GetValueOrDefault(HitResult.ComboBreak) == 0),
                 DeadNote = earlyFailure ? played : null,
                 DeadMeasure = earlyFailure ? lastMeasure : null,
             };

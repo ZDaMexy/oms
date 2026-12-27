@@ -239,6 +239,49 @@ namespace osu.Game.Tests.NonVisual.Skinning
             Assert.That(automatic.GetText("score.miss-count"), Is.EqualTo("2"));
         }
 
+        [TestCase(BmsClearLamp.NormalClear, "NORMAL CLEAR")]
+        [TestCase(BmsClearLamp.AssistEasyClear, "ASSIST EASY CLEAR")]
+        public void TestGoodKeepsTheCurrentComboAnimationWithoutUpgradingTheLamp(BmsClearLamp lamp, string display)
+        {
+            var score = TestResources.CreateTestScoreInfo(new BmsRuleset().RulesetInfo);
+            score.Passed = true;
+            score.Mods = lamp == BmsClearLamp.AssistEasyClear ? [new BmsModGaugeAssistEasy()] : [];
+            score.Statistics.Clear();
+            score.MaximumStatistics.Clear();
+            score.MaximumStatistics[HitResult.Perfect] = score.MaxCombo = 488;
+            score.Statistics[HitResult.Perfect] = 362;
+            score.Statistics[HitResult.Great] = 119;
+            score.Statistics[HitResult.Good] = 7;
+            score.SetRulesetData(new BmsScoreInfoData { Version = 7, ClearLamp = lamp, FinalGauge = 1 });
+
+            var data = SkinResultsPageData.FromScore(score, 843, previousBest: score.DeepClone());
+            Assert.Multiple(() =>
+            {
+                Assert.That(data.GetBoolean("score.full-combo"), Is.True);
+                Assert.That(data.GetText("score.miss-count"), Is.EqualTo("0"));
+                Assert.That(data.GetText("score.clear-type"), Is.EqualTo(display));
+                Assert.That(data.GetText("best.clear-type"), Is.EqualTo(display));
+                Assert.That(data.GetBoolean("best.improved-lamp"), Is.False);
+                Assert.That(score.GetRulesetData<BmsScoreInfoData>()!.ClearLamp, Is.EqualTo(lamp));
+            });
+
+            void incomplete(Action<ScoreInfo> change)
+            {
+                var other = score.DeepClone();
+                change(other);
+                Assert.That(SkinResultsPageData.FromScore(other, 843).GetBoolean("score.full-combo"), Is.False);
+            }
+
+            incomplete(s => s.Passed = false);
+            incomplete(s => s.SetRulesetData(new BmsScoreInfoData { Version = 7, ClearLamp = BmsClearLamp.Failed, FinalGauge = 0 }));
+            incomplete(s => s.MaximumStatistics.Clear());
+            incomplete(s => s.MaxCombo--);
+            incomplete(s => s.Statistics[HitResult.Good]--);
+            incomplete(s => s.Statistics[HitResult.Ok] = 1);
+            incomplete(s => s.Statistics[HitResult.ComboBreak] = 1);
+            incomplete(s => s.Mods = [new BmsModAutoScratch()]);
+        }
+
         [Test]
         public void TestEmptyPoorAddsToMissCountWithoutBreakingAnotherNote()
         {
