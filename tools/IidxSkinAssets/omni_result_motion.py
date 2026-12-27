@@ -18,8 +18,12 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
 
 
-# These six plates share a single replaceable score slot. The source meshes
-# (including the hard-lamp UVs) and timings stay separate.
+# Verify both sides of the grade sequence before reusing its coordinates.
+LEVEL_SECTIONS = ("f", "e", "d", "c", "b", "a", "a2", "a3")
+LEVEL_SHIFT = 1326
+
+# These six plates share a single replaceable score slot. Verify each source
+# recording even when the final programs can be shared.
 LAMP_ART = {"clear_assist": "l_asclear", "clear_easy": "l_eclear", "clear_clear": "l_clear",
             "clear_hard": "l_hclear", "clear_ex": "l_exclear", "clear_failed": "l_failed"}
 
@@ -32,12 +36,14 @@ def record_sources(library, custom, output, bemani, image_tools):
         if bank == 1:
             names.extend(LAMP_ART)
             names += ["header_failed", "header_clear", "header_fullcombo", "musicinfo_sp", "diff_sp", "clear_fullcombo", "newrecord"]
+            names += ["level_p01", "level_p02"]
             names += [f"{name}_{p}p" for name in ("score_info", "graph_pos", "fast_slow", "deadpoint") for p in (1, 2)]
         for movie in names:
             key = f"m{bank}_{movie}"
             archive = f"contents/data/graphic/{bank}/result"
             export_clip(library, archive + ".ifs", movie, output, bemani_root=bemani, image_tools=image_tools, prefix=key,
-                        loop=False, trigger="gameplay.attach", playback_loop=not movie.startswith("score_info"),
+                        loop=False, trigger="gameplay.attach", playback_loop=not movie.startswith(("score_info", "level_")),
+                        sections=LEVEL_SECTIONS if movie.startswith("level_") else (),
                         texture_dependencies=(archive + "_j.ifs",))
             print("Evaluated", key, flush=True)
 
@@ -102,7 +108,8 @@ def compact(clip, keep):
     node_ids, geometry_ids = remap(nodes), remap(visible)
     state_ids = remap({s for frame in clip["frames"] for n, s in frame["nodes"] if n in nodes})
     projected = {**clip,
-                 "geometries": [clip["geometries"][i] for i in geometry_ids],
+                 # Registering the A sequence must not rename shared artwork in AA or AAA.
+                 "geometries": [clip["geometries"][i].copy() for i in geometry_ids],
                  "states": [clip["states"][i] for i in state_ids],
                  "nodes": [], "frames": []}
     for i in node_ids:
@@ -177,6 +184,56 @@ def pair_backgrounds(clips, textures, by_name):
                 g["resource"] = paired.get(g["resource"], g["resource"])
 
 
+def level_sections(left, right):
+    """The 2P grade differs only by a horizontal translation. Check every branch, then split."""
+    clip, sections = left
+    other, other_sections = right
+    if (clip["width"], clip["height"], clip["fps"]) != (1920, 1080, 60) or (
+            any(clip[key] != other[key] for key in clip if key != "states") or len(clip["states"]) != len(other["states"])):
+        raise ValueError("DJ LEVEL layout changed")
+    shifted = set()
+    for i, (a, b) in enumerate(zip(clip["states"], other["states"])):
+        if a == b:
+            continue
+        matrix = a["matrix"].copy()
+        matrix[9] += LEVEL_SHIFT
+        if {**a, "matrix": matrix} != b:
+            raise ValueError("DJ LEVEL sides differ in more than placement")
+        shifted.add(i)
+
+    def ranges(rows):
+        return [(r["section"], r["startFrame"], r["loopStartFrame"], r["sourceFrame"] + 1) for r in rows]
+
+    if ranges(sections) != ranges(other_sections) or tuple(s["section"] for s in sections) != LEVEL_SECTIONS:
+        raise ValueError("DJ LEVEL sections disagree")
+    for name, start, loop, end in ranges(sections):
+        frames = clip["frames"][start:end]
+        if not 0 <= start <= loop < end < len(clip["frames"]) or not frames:
+            raise ValueError("Bad DJ LEVEL section")
+        nodes = set()
+        art = set()
+        for frame in frames:
+            depth = {-1: 0}
+            for n, s in frame["nodes"]:
+                node = clip["nodes"][n]
+                depth[n] = depth[node["parent"]] + (s in shifted)
+                nodes.add(n)
+                if node["geometry"] < 0:
+                    continue
+                texture = clip["geometries"][node["geometry"]]["resource"]
+                if texture is None:
+                    continue
+                if depth[n] != 1 or not texture.startswith("level_b_" + name[0]):
+                    raise ValueError("Unverified DJ LEVEL draw")
+                art.add(texture)
+        # A letter, its outline and any glow keep their own transforms. Exclude
+        # the invisible placeholder and the other sections of the root timeline.
+        selected = [node if i in nodes else {**node, "geometry": -1} for i, node in enumerate(clip["nodes"])]
+        final = compact({**clip, "frames": frames + [{"nodes": [], "camera": None}], "nodes": selected,
+                         "width": clip["width"] - LEVEL_SHIFT, "loop": True, "loopStartFrame": loop - start}, art.__contains__)
+        yield name, final
+
+
 def project(library, custom, root):
     import brotli
     textures = {}
@@ -198,7 +255,7 @@ def project(library, custom, root):
                 if folder == library or r["package"].endswith(("/lane306_anim.ifs", "/lane308_anim.ifs")):
                     indexed[inside(folder, r["sprite"])] = texture(r)
 
-    aliases, clips = {}, {}
+    aliases, clips, levels = {}, {}, {}
 
     def register(key, final, source_names):
         lamp = LAMP_ART.get(key.removeprefix("m1_"))
@@ -245,6 +302,10 @@ def project(library, custom, root):
         for key, original in SLOTS.get(movie, {}).items():
             results["entrances"][key] = entrance(clip, original)
 
+        if movie.startswith("level_p0"):
+            levels[movie] = (clip, info["source"]["translatedRootControl"], source_names)
+            continue
+
         final = compact(clip, lambda name: keep_art(movie, name))
         if movie.startswith("score_info_"):
             # The source has no branch here. Hold its final populated frame.
@@ -259,6 +320,12 @@ def project(library, custom, root):
             # Main decorative output may cover the wide host. Keep the shared
             # caption on the fitted canvas so it cannot be cropped by the toolbar.
             register("m1_stage", compact(clip, lambda name: name in STAGE), source_names)
+
+    left, right = levels["level_p01"], levels["level_p02"]
+    if sorted(left[2].values()) != sorted(right[2].values()):
+        raise ValueError("DJ LEVEL textures disagree")
+    for name, section in level_sections(left[:2], right[:2]):
+        register("m1_level_" + name, section, left[2])
 
     pair_backgrounds(clips, textures, by_name)
     for key, final in clips.items():

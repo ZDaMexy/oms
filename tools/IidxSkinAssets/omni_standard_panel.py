@@ -34,7 +34,7 @@ class Surface:
         publish(page, name, self.width, self.height, self.meshes(), [], x, y, **kwargs)
 
 
-def publish(page, name, width, height, geometries, textures, x=0, y=0, *, opacity_frames=(), **kwargs):
+def publish(page, name, width, height, geometries, textures, x=0, y=0, *, opacity_frames=(), animate=None, **kwargs):
     import brotli
     clip = {"contract": "oms-gameplay-recorded-animation.v1", "width": width, "height": height,
             "fps": 60, "trigger": "gameplay.attach", "loop": True,
@@ -52,6 +52,8 @@ def publish(page, name, width, height, geometries, textures, x=0, y=0, *, opacit
         static = clip["frames"][0]["nodes"][:-1]
         clip["frames"][:-1] = [dict(nodes=static + [[len(static), n + 1]], camera=None)
                                for n in range(len(opacity_frames))] + [dict(nodes=static, camera=None)]
+    if animate:
+        animate(clip)
     path = f"results/{name}.json.br"
     page.files[path] = brotli.compress(json.dumps(clip, separators=(",", ":")).encode(), quality=5)
     page.add("animation", name, x, y, width, height, path=path, textures=textures, **kwargs)
@@ -75,16 +77,12 @@ def notes(page):
     # Select only the SP/DP part of the play-style badge, above PLAYSTYLE.
     token = page.resource("style", "24/basic_frame/txt_playstyle_sp",
                           [({"score.double": True}, ["24/basic_frame/txt_playstyle_dp"])])
-    geometry = dict(resource=token, vertices=[[0, 0, 0, 46 / 200, 1 / 64], [31, 0, 0, 156 / 200, 1 / 64],
-                                              [0, 13, 0, 46 / 200, 44 / 64], [31, 13, 0, 156 / 200, 44 / 64]],
-                    triangles=[0, 1, 2, 2, 1, 3])
-    publish(page, "style", 31, 13, [geometry], [token], 46, 199, other=980, when={"score.ruleset": "bms"}, entrance="plate")
+    page.image("style", token, 46, 199, 31, 13, other=980, when={"score.ruleset": "bms"}, entrance="plate",
+               crop=[46 / 200, 1 / 64, 110 / 200, 43 / 64])
 
     # NOTES and TIME are stacked. Only the upper word belongs on this badge.
-    token = page.resource("notes-label", "24/0/gameparts/txt_notes_time")
-    geometry = dict(resource=token, vertices=[[0, 0, 0, 0, 0], [66, 0, 0, 1, 0], [0, 11, 0, 0, 11 / 21],
-                                              [66, 11, 0, 1, 11 / 21]], triangles=[0, 1, 2, 2, 1, 3])
-    publish(page, "notes-label", 66, 11, [geometry], [token], 237, 201, other=1171, entrance="plate")
+    page.image("notes-label", "24/0/gameparts/txt_notes_time", 237, 201, 66, 11, other=1171,
+               entrance="plate", crop=[0, 0, 1, 11 / 21])
 
 
 # Each pair is listed by the part which is *empty*. tricoro only has two
@@ -126,10 +124,11 @@ def guest_textures(page, manifest, choices):
             path = f"results/{key}-{bank}.jpg"
             page.files[path] = data
             page.origins[path] = f"reference{bank}/" + source.name
-            layers.append(dict(when={"skin.choice": choices[bank]}, paths=[path]))
-        # Only the matching programs name these textures. Both slots are
-        # budgeted at their largest possible size, regardless of selection.
-        page.resources.append(dict(id=key, path=layers[0]["paths"][0], variants=layers[1:]))
+            # The English tabs have identical bounds on 22 and 24.
+            # The shared plate uses 24's tabs where no tray is preserved.
+            if bank != 24:
+                layers.append(dict(when={"skin.choice": choices[bank]}, paths=[path]))
+        page.resources.append(dict(id=key, path=f"results/{key}-24.jpg", variants=layers))
         textures.append(key)
     return textures
 
@@ -169,12 +168,10 @@ def guest_panels(page, manifest, choices):
                           (390, 396, 740, 439), (390, 439, 890, 674)],
                   [(707, 80, 890, 234), (740, 396, 890, 439)])
     publish(page, "guest-ornament", 1280, 720, emblem, [left, right], when=failed)
+    # The selected reference pair supplies the Japanese or English tab
+    # positions. Both inactive trays are safe on pass and fail.
     publish(page, "guest-trays", 1280, 720, pair(trays), [left, right],
-            when={"skin.choice": choices[22] + choices[24], "score.cleared": False, "score.ruleset": "bms"})
-    # SPADA's Japanese tabs, target shelf and graph aperture are 33 px
-    # above the later positions. Keep them on clears as well.
-    publish(page, "spada-trays", 1280, 720, pair(trays), [left, right],
-            when={"skin.choice": choices[21], "score.ruleset": "bms"})
+            when={"skin.choice": recent, "score.ruleset": "bms"})
 
     # Preserve the original Japanese tabs and TARGET shelf. Strip the
     # BMS-only labels with the unprinted part of the same horizontal bar.
@@ -242,6 +239,40 @@ def guest_panels(page, manifest, choices):
     falloff.publish(page, "guest-edges", when={"skin.choice": early + recent + choices[26], "score.cleared": False})
 
 
+def death_labels(page, spada, pendual, generic):
+    # 21 and 22 have independent left and right plates. Reference names
+    # identify the empty side, so 1P lettering comes from the right asset.
+    for bank, choices, top, row, edge in [(21, spada, 89, 134, 553), (22, pendual, 121, 164, 540)]:
+        for p2 in (False, True):
+            token = "reference-left" if p2 else "reference-right"
+            # The 1px strip next to each legend fills the number apertures.
+            # Never draw a single digit of the original guest's score.
+            areas = [(393, top, edge, row), (393, row, 466, row + 59),
+                     (466, row, edge - 4, row + 59, 465, row, 466, row + 59),
+                     (edge - 4, row, edge, row + 59)]
+            if p2:
+                areas = [tuple(value for i in range(0, len(area), 4)
+                               for value in (1280 - area[i + 2], area[i + 1], 1280 - area[i], area[i + 3])) for area in areas]
+            publish(page, f"point-{bank}-{int(p2)}", 1280, 720, [windows(token, areas)], [token], entrance="figures",
+                    when={"skin.choice": choices, "score.has-death": True, "skin.p2": p2})
+
+    page.box("dead-bg", "2A0708EA", 396, 158, 142, 71, other=742, entrance="figures",
+             when={"skin.choice": [*generic, "iidx24"], "score.has-death": True})
+    for p2 in (False, True):
+        token = "reference-left" if p2 else "reference-right"
+        for i, (x, y, w, h) in enumerate([(393, 156, 147, 28), (393, 184, 77, 46)]):
+            if p2:
+                x = 1280 - x - w
+            page.image(f"point-24-{int(p2)}-{i}", token, x, y, w, h, entrance="figures",
+                       crop=[round(v, 8) for v in (x / 1280, y / 720, w / 1280, h / 720)],
+                       when={"skin.choice": "iidx24", "score.has-death": True, "skin.p2": p2})
+
+    label = dict(when={"skin.choice": generic, "score.has-death": True}, entrance="figures")
+    page.text("dead", "DEAD", 401, 158, 75, 26, size=22, font="venera", other=805, colour="FF655AFF", **label)
+    page.text("note", "NOTE", 401, 183, 65, 20, size=17, font="inter", other=816, **label)
+    page.text("measure", "MEASURE", 401, 202, 66, 20, size=14, font="inter", other=816, **label)
+
+
 def brace():
     """Complete the hidden intersection behind FAILED using OMS geometry."""
     face = Surface(1280, 720)
@@ -262,6 +293,67 @@ def brace():
         layers.append(dict(resource=None, vertices=vertices, triangles=triangles,
                            colour=[v / 255 for v in bytes.fromhex(colour)]))
     return layers
+
+
+def spada_fail(page, choice):
+    # A guest sequence shows a vertical stretch, then just L/E/D 524 ms
+    # later and the settled grade after another 525 ms. Interpolate in OMS.
+    # Coordinates follow the visible F and L/E/D outlines. A and I are
+    # still stretched in the sample, so their resting shapes are estimates.
+    letters = [
+        [[(77, 287), (94, 287), (94, 270), (271, 270), (271, 330), (135, 330),
+          (135, 338), (257, 338), (257, 392), (135, 392), (135, 450), (77, 450)]],
+        [[(287, 287), (303, 287), (303, 270), (465, 270), (465, 287), (481, 287),
+          (481, 450), (427, 450), (427, 399), (341, 399), (341, 450), (287, 450)],
+         [(341, 324), (341, 345), (427, 345), (427, 324)]],
+        [[(500, 270), (556, 270), (556, 450), (500, 450)]],
+        [[(575, 270), (632, 270), (632, 390), (769, 390), (769, 450), (591, 450), (591, 433), (575, 433)]],
+        [[(789, 287), (805, 287), (805, 270), (983, 270), (983, 330), (845, 330),
+          (845, 338), (969, 338), (969, 391), (845, 391), (845, 398), (983, 398),
+          (983, 450), (805, 450), (805, 433), (789, 433)]],
+        [[(1003, 270), (1183, 270), (1183, 287), (1198, 287), (1198, 433), (1183, 433),
+          (1183, 450), (1003, 450)], [(1059, 330), (1059, 393), (1142, 393), (1142, 330)]],
+    ]
+    wash = Surface(1280, 720)
+    wash.rect("FF4239FF", 0, 0, 1280, 720)
+    meshes = wash.meshes()
+    for paths in letters:
+        wire = Surface(1280, 720)
+        for path in paths:
+            for colour, inset, radius in (("ED2014DE", 4, 11), ("FFFCF5FF", 0, 3), ("FFAE1AF5", 12, 4)):
+                # Opposite winding on a counter moves the gold line outwards.
+                corners = []
+                for i, (x, y) in enumerate(path):
+                    ax, ay = path[i - 1]
+                    bx, by = path[(i + 1) % len(path)]
+                    corners.append((x + (inset if ay > by else -inset), y + (inset if bx > ax else -inset)))
+                for i, (x, y) in enumerate(corners):
+                    a, b = corners[i - 1]
+                    wire.rect(colour, min(x, a) - radius, min(y, b) - radius, abs(a - x) + 2 * radius, abs(b - y) + 2 * radius)
+        meshes.extend(wire.meshes())
+
+    def sweep(clip):
+        base = clip["states"][0]
+        frames = []
+        for n in range(64):
+            nodes = []
+
+            def show(first, count, alpha, scale=1):
+                if alpha <= 0:
+                    return
+                matrix = [1, 0, 0, 0, scale, 0, 0, 0, 1, 0, 360 * (1 - scale), 0]
+                nodes.extend([index, len(clip["states"])] for index in range(first, first + count))
+                clip["states"].append(dict(base, matrix=matrix, multiply=[1, 1, 1, round(alpha, 4)]))
+
+            show(0, 1, 0.46 * min(1, n / 10, (40 - n) / 14))
+            for i in range(len(letters)):
+                t = n - 4 * i
+                show(1 + 3 * i, 3, min(1, (t + 4) / 12, (43 - t) / 7), 1 + 1.3 * min(5, max(0, 22 - t)))
+            frames.append(dict(nodes=nodes, camera=None))
+        clip["frames"][:-1] = frames
+        clip["loopStartFrame"] = len(frames) - 1
+
+    publish(page, "spada-fail", 1280, 720, meshes, [], animate=sweep, when={"skin.choice": choice, "score.cleared": False})
 
 
 def rootage_fail(page):
@@ -316,7 +408,7 @@ def rootage_fail(page):
             when={"skin.choice": "iidx26", "score.cleared": False})
 
 
-def frame(page):
+def frame(page, *, use_tabs=False):
     plate = Surface(1280, 720)
     # The aperture and plate widths are different. The inactive side retains
     # labels and dividers but never receives the active player's data.
@@ -344,7 +436,12 @@ def frame(page):
             plate.rect("030305B0", x, y + height - 1, width, 1)
         for j in range(4):
             plate.rect("F9F6F5FF", 998 if right else 278, 263 + j * 35, 3, 21)
-    plate.publish(page, "plates", entrance="plate")
+    if use_tabs:
+        # Identical direction on both sides. Never include the row below the tabs.
+        tabs = windows("reference-right", [(x, 235, x + 199, 254, 902, 235, 1101, 254) for x in (179, 902)])
+        publish(page, "plates", 1280, 720, [*plate.meshes(), tabs], ["reference-right"], entrance="plate")
+    else:
+        plate.publish(page, "plates", entrance="plate")
 
 
 # 7 x 8 display cells. One mesh per colour, independent of grade length.

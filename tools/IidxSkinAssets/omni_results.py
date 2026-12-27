@@ -18,6 +18,51 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
 
 
+def overlay_clips(back, front):
+    # Preserve the two scene trees, their drawing order and the original
+    # sample at every tick, including when just one layer has an intro.
+    import brotli
+    base, top = (json.loads(brotli.decompress(data)) for data in (back, front))
+    fields = ("contract", "trigger", "width", "height", "fps", "loop")
+    if any(base.get(k) != top.get(k) for k in fields) or not base["loop"]:
+        raise ValueError("Mismatched background and overlay timing")
+    starts = [layer.get("loopStartFrame", 0) for layer in (base, top)]
+    lengths = [len(layer["frames"]) - 1 for layer in (base, top)]
+    cycles = [length - start for start, length in zip(starts, lengths)]
+    if min(starts) < 0 or min(cycles) <= 0 or max(cycles) % min(cycles):
+        raise ValueError("Incompatible source loops")
+    # These pairs have nested periods (60 into 240, 120 into 480). Do
+    # not extend either past the longest recording, or restart its intro.
+    end = max(starts) + max(cycles)
+    if end != max(lengths):
+        raise ValueError("Merged timeline would need new source frames")
+    for layer, start, length, cycle in zip((base, top), starts, lengths, cycles):
+        frames = layer["frames"]
+        if frames[-1]["nodes"] or frames[-1].get("camera"):
+            raise ValueError("Missing terminal frame")
+        if length < end:
+            layer["frames"] = frames[:-1] + [dict(f, nodes=f["nodes"].copy()) for f in
+                                             (frames[start + i % cycle] for i in range(end - length))] + frames[-1:]
+    if max(starts):
+        base["loopStartFrame"] = max(starts)
+    # Masks are rectangles within the states. Only tree and draw indices move.
+
+    nodes, meshes, states = len(base["nodes"]), len(base["geometries"]), len(base["states"])
+    for node in top["nodes"]:
+        if node["parent"] >= 0:
+            node["parent"] += nodes
+        if node["geometry"] >= 0:
+            node["geometry"] += meshes
+    base["nodes"].extend(top["nodes"])
+    base["geometries"].extend(top["geometries"])
+    base["states"].extend(top["states"])
+    for behind, above in zip(base["frames"], top["frames"]):
+        if behind.get("camera") != above.get("camera"):
+            raise ValueError("Mismatched background and overlay camera")
+        behind["nodes"].extend([i + nodes, j + states] for i, j in above["nodes"])
+    return brotli.compress(encode(base), quality=5)
+
+
 class Sources:
     def __init__(self, paths):
         self.index = {}
@@ -95,7 +140,14 @@ class Scorecard:
     def themed(self, key, choices):
         if set(choices) != set(self.frames):
             raise ValueError(f"{key} incomplete: {sorted(set(choices) ^ set(self.frames))}")
-        return self.resource(key, next(iter(choices.values())), [(frame(k), [v]) for k, v in choices.items()])
+        # Every frame is known. A shared stage heading needs only one
+        # declaration for all frames supplied by the same bank.
+        groups = {}
+        for name, source in choices.items():
+            groups.setdefault(source, []).append(name)
+        base = next(iter(groups))
+        return self.resource(key, base, [(frame(keys if len(keys) > 1 else keys[0]), [source])
+                                         for source, keys in groups.items() if source != base])
 
     def add(self, kind, name, x, y, w, h, *, colour=None, opacity=1, when=None, side=False, other=None, **fields):
         item = dict(id=name, type=kind, x=x, y=y, width=w, height=h, **fields)
@@ -155,26 +207,38 @@ class Scorecard:
     def original(self, name):
         return self.recorded_texture(next(key for key, item in self.timeline["textures"].items() if item["source"] == name))
 
-    def movie(self, name, *, bank=1, x=0, y=0, instance=None, **kw):
-        key = f"m{bank}_{name}"
+    def read_clip(self, key):
         clip = self.timeline["clips"][key]
-        identity = f"m{bank}_{instance}" if instance else key
-        path = f"results/{identity}.json.br"
         data = (self.motion / (key + ".json.br")).read_bytes()
         if sha256(data).hexdigest() != clip["sha256"]:
             raise ValueError(f"Recorded projection changed: {key}")
-        for token in clip["textures"]:
+        return clip, data
+
+    def movie(self, name, *, bank=1, x=0, y=0, instance=None, overlay=None, **kw):
+        key = f"m{bank}_{name}"
+        clip, data = self.read_clip(key)
+        identity = f"m{bank}_{instance}" if instance else key
+        path = f"results/{identity}.json.br"
+        textures = clip["textures"]
+        if overlay:
+            layer, front = self.read_clip(f"m{bank}_{overlay}")
+            data = overlay_clips(data, front)
+            textures = list(dict.fromkeys(textures + layer["textures"]))
+        for token in textures:
             if token == "score-lamp":
-                item = self.timeline["lampVariants"][key]
                 binding, = (r for r in self.resources if r["id"] == token)
-                paths, = (v["paths"] for v in binding["variants"]
-                          if v["when"]["score.clear-type"] == kw["when"]["score.clear-type"])
-                if len(paths) != 1 or self.origins[paths[0]] != item["source"] or sha256(self.files[paths[0]]).hexdigest() != item["sha256"]:
-                    raise ValueError(f"Wrong clear lamp bound to {key}")
+                lamps = kw["when"]["score.clear-type"]
+                for lamp in lamps if isinstance(lamps, list) else [lamps]:
+                    original = "m1_clear_" + LAMP_MOVIES[lamp]
+                    item = self.timeline["lampVariants"][original]
+                    paths, = (v["paths"] for v in binding["variants"] if v["when"]["score.clear-type"] == lamp)
+                    if (self.read_clip(original)[1] != data or len(paths) != 1 or self.origins[paths[0]] != item["source"]
+                            or sha256(self.files[paths[0]]).hexdigest() != item["sha256"]):
+                        raise ValueError(f"Wrong clear lamp or timeline bound to {original}")
             else:
                 self.recorded_texture(token)
         self.files[path] = data
-        self.add("animation", identity, x, y, *clip["size"], path=path, textures=clip["textures"], **kw)
+        self.add("animation", identity, x, y, *clip["size"], path=path, textures=textures, **kw)
 
     def finish(self):
         for element in self.elements:
@@ -291,6 +355,10 @@ LAMPS = {"ASSIST EASY CLEAR": "asclear", "EASY CLEAR": "eclear", "NORMAL CLEAR":
          "EX-HARD CLEAR": "exclear", "FULL COMBO": "full", "PERFECT": "full", "CLEAR": "clear", "FAILED": "failed"}
 
 
+LAMP_MOVIES = {"ASSIST EASY CLEAR": "assist", "EASY CLEAR": "easy", "NORMAL CLEAR": "clear", "HARD CLEAR": "hard",
+               "EX-HARD CLEAR": "ex", "CLEAR": "clear", "FAILED": "failed"}
+
+
 def lightning_score(page):
     # Both data columns intentionally retain the source's left-to-right reading
     # order on 2P. Only the graph itself is mirrored into its other aperture.
@@ -312,7 +380,13 @@ def lightning_score(page):
     # A 5-key 75% border has no matching source picture.
     page.box("top", "550900FF", 48, 71, 500, 64, when=("score.gauge-threshold", "75%"), **graph)
     page.box("bottom", "042C05FF", 48, 135, 500, 192, when=("score.gauge-threshold", "75%"), **graph)
-    page.add("health-graph", "gauge", 48, 71, 500, 256, colour="16EC0DFF", **graph)
+    page.add("health-graph", "gauge", 48, 71, 500, 256, colour="16EC0DFF", aboveThresholdColour="FF100FFF", **graph)
+    # The current 33 captures show B and C on clear, no large D and no large F.
+    # Extend the same grade family to the three A branches, preserving each loop.
+    from omni_result_motion import LEVEL_SHIFT
+    for grade, name in [("C", "c"), ("B", "b"), ("A", "a"), ("AA", "a2"), ("AAA", "a3")]:
+        page.movie("level_" + name, other=LEVEL_SHIFT, when={"skin.choice": "iidx33", "score.ruleset": "bms",
+                                                            "score.cleared": True, "score.grade": grade})
 
     white = page.numbers_from("w", RESULT + "score{}")
     blue = page.numbers_from("b", RESULT + "score{}_color")
@@ -324,28 +398,29 @@ def lightning_score(page):
         if prior:
             page.image("best-lamp", "best-lamp", left - 3, 416, 150, 22, when=("best.has-lamp", True), **slide)
         else:
-            # The common score resource selects the lamp. Its own recording
-            # reveals the image between frames 45 and 59; the PB is already lit.
-            for rule, movie in (("ASSIST EASY CLEAR", "assist"), ("EASY CLEAR", "easy"), ("NORMAL CLEAR", "clear"),
-                                ("HARD CLEAR", "hard"), ("EX-HARD CLEAR", "ex"), ("FAILED", "failed"), ("CLEAR", "clear")):
-                page.movie("clear_" + movie, instance="mania_lamp" if rule == "CLEAR" else None, x=left - 3, y=416,
+            # Five recordings have exactly the same motion after binding the
+            # lamp texture. Keep the HARD geometry separate and check all six.
+            shared = [key for key, movie in LAMP_MOVIES.items() if movie != "hard"]
+            for rule, movie in ((shared, "clear"), ("HARD CLEAR", "hard")):
+                page.movie("clear_" + movie, x=left - 3, y=416,
                            when={"score.clear-type": rule, "score.full-combo": False}, **slide)
         page.image(field + "-absent", field + "-lamp", left + 17, 418, 109, 17,
                    when=("best.has-lamp" if prior else "score.has-clear", False), **slide)
         page.box(field + "-hazard-bg", "101318FF", left, 415, 142, 24, when=(field + ".clear-type", "HAZARD CLEAR"), **slide)
         page.text(field + "-hazard", "HAZARD", left - 3, 411, 150, 32, size=26, align="centre", colour="FF7357FF",
                   when=(field + ".clear-type", "HAZARD CLEAR"), **slide)
+        # Both sides of the 33 guest results use the white B, C, D and F
+        # matrices. The score and miss count still use blue counter glyphs.
         page.resource(field + "-rank", RESULT + "score_no_djlevel",
-                      [({field + ".grade": grade}, [RESULT + "level_s_" + grade.lower() + ("" if prior else "_color")])
-                       for grade in GRADES], nearest=True)
+                      [({field + ".grade": grade}, [RESULT + "level_s_" + grade.lower()]) for grade in GRADES], nearest=True)
         page.image(field + "-level", field + "-rank", left, 475, 142, 40, fit=True,
                    when={"score.ruleset": "bms", ("best.exists" if prior else "score.has-grade"): True}, **slide)
         page.text(field + "-mania", "$" + field + ".grade", left, 475, 142, 40, size=40, align="centre",
                   when=MANIA, colour=WHITE if prior else CYAN, **slide)
         page.image(field + "-blank", field + "-rank", left + 29, 486, 80, 18,
                    when=("best.exists" if prior else "score.has-grade", False), **slide)
-        page.digits(field + "-value", field + ".value", left, 551, 142, 24, numbers=figures, **slide)
-        page.digits(field + "-miss", field + ".miss-count", left, 619, 142, 24, numbers=figures, **slide)
+        page.digits(field + "-value", field + ".value", left, 551, 142, 24, numbers=figures, advance=36, **slide)
+        page.digits(field + "-miss", field + ".miss-count", left, 619, 142, 24, numbers=figures, advance=36, **slide)
         page.image(field + "-miss-none", "no", left + 29, 623, 80, 17,
                    when=("best.has-miss-count" if prior else "score.has-miss-count", False), **slide)
     page.movie("clear_fullcombo", x=365, y=416, when=("score.full-combo", True), **slide)
@@ -360,17 +435,27 @@ def lightning_score(page):
     page.image("no-delta", "no", 397, 691, 80, 17, when=("target.available", False), **slide)
     for key, width in names.items():
         page.image("pm-" + key, "pacemaker", 39, 685, width, 27, when=("target.kind", key), **legends)
-    for key in ("maximum", "personal-best", "percentage", "unavailable"):
+    for key in ("maximum", "personal-best", "floor-percent", "unavailable"):
         page.text("target-" + key, "$target.label", 39, 680, 288, 38, size=24, font="venera",
                   when=("target.kind", key), colour="FFB049FF", **legends)
-    page.text("difference", "$target.difference", 341, 681, 179, 36, size=26, align="right", font="venera",
-              colour="FFB04BFF", **slide)
+    target = page.numbers_from("pm", RESULT + "score{}_target")
+    # The 33 panel keeps the target in orange and the signed gap on a second
+    # line. Each glyph's advance is independent of its transparent margin.
+    positive = {"target.sign": "+"}
+    gap = [page.resource(f"gap-{i}", RESULT + f"ranking_sabun{i}",
+                         [(positive, [RESULT + f"ranking_sabun_w{i}"])], nearest=True) for i in range(10)]
+    sign = page.resource("gap-sign", RESULT + "ranking_sabun_minus", [(positive, [RESULT + "ranking_sabun_plus_w"])], nearest=True)
+    page.digits("target-value", "target.value", 368, 687, 142, 24, numbers=target, advance=36, **slide)
+    page.image("sign", sign, 430, 716, 18, 16, when=("target.available", True), **slide)
+    page.digits("difference", "target.distance", 446, 716, 66, 16, numbers=gap, minimumDigits=4, advance=16, **slide)
 
 
 def lightning_counts(page):
     figures = page.numbers_from("j", RESULT + "result_judge_num{}")
     page.image("pie-rim", RESULT + "usr_circle_graph", 52, 744, 202, 202, other=1395, entrance="circle")
-    page.add("judgement-chart", "pie", 59, 751, 188, 188, other=1402, entrance="circle")
+    page.add("judgement-chart", "pie", 59, 751, 188, 188, other=1402, entrance="circle",
+             colours={"hit.perfect": "00B4FFFF", "hit.great": "FFFF00FF", "hit.good": "FFCA00FF",
+                      "hit.meh": "FF822FFF", "hit.miss": "FF0505FF"})
     for index in (1, 2):
         page.movie(f"graph_pos_{index}p", when={"skin.p2": index == 2, "score.ruleset": "bms"})
     # mania has a sixth row and a different middle judgement order.
@@ -399,20 +484,23 @@ def lightning_counts(page):
         page.movie(f"fast_slow_{index}p", when={"skin.p2": index == 2, "score.has-timing": True})
         page.movie(f"deadpoint_{index}p", when={"skin.p2": index == 2, "score.has-death": True})
     for metric, y in [("fast", 977), ("slow", 993)]:
-        page.digits(metric, "score." + metric, 104, y, 69, 16, numbers=timing, other=1448, entrance="timing")
+        page.digits(metric, "score." + metric, 104, y, 69, 16, numbers=timing, advance=17, other=1448, entrance="timing")
         page.add("timing-bar", "bar-" + metric, 176, y + 2, 100, 12, source="score." + metric,
-                 resource=page.resource("bar-" + metric, RESULT + "bar_" + metric), other=1520, entrance="timing")
+                 resource=page.resource("bar-" + metric, RESULT + "bar_" + metric), fullAtNoteRatio=0.5, other=1520, entrance="timing")
     page.digits("note", "score.dead-note", 692, 311, 72, 16, numbers=dead, minimumDigits=4, other=1264, entrance="dead")
-    page.image("no-measure", "no", 692, 329, 72, 15, when=("score.has-death", True), other=1264, entrance="measure")
+    page.digits("measure", "score.dead-measure", 692, 329, 72, 16, numbers=dead, minimumDigits=4, other=1264, entrance="measure")
+    page.image("no-measure", "no", 692, 329, 72, 15, when={"score.has-death": True, "score.has-dead-measure": False},
+               other=1264, entrance="measure")
 
 
 def lightning(page, gallery):
     expected = {f"iidx{i}" for i in range(27, 34)} | {"bpl-" + t for t in TEAMS}
     if set(page.frames) != expected:
         raise ValueError("This revision does not have the supported Lightning catalog.")
+    policies = {key: key for key in ("none", "maximum", "personal-best", "aaa", "aa", "a", "next")}
+    policies["percentage"] = "floor-percent"
     page.document["scoreTarget"] = dict(option="graph-target", visibleOption="graph-visible", fallbackOption="graph-sub-target",
-                                         percentOption="pacemaker-percent",
-                                         policies={key: key for key in ("none", "maximum", "personal-best", "aaa", "aa", "a", "percentage", "next")})
+                                         percentOption="pacemaker-percent", policies=policies)
     lightning_art(page, gallery)
     lightning_score(page)
     lightning_counts(page)
@@ -424,15 +512,20 @@ def lightning(page, gallery):
     labels = {}
     for name, levels in (("BEGINNER", range(1, 4)), ("NORMAL", range(1, 13)), ("HYPER", range(1, 13)),
                          ("ANOTHER", range(1, 13)), ("LEGGENDARIA", range(9, 13))):
-        labels[name] = page.resource("diff-" + name.lower(), RESULT + "diff_" + name.lower())
-        for level in levels:
-            code = name[0].lower() + f"{level:02}"
-            labels[f"{name} {level}"] = page.resource("diff-" + code, RESULT + "diff_" + code)
+        base = RESULT + "diff_" + name.lower()
+        versions = {f"{name} {level}": RESULT + f"diff_{name[0].lower()}{level:02}" for level in levels}
+        # Animated backgrounds need texture slots. Gallery editions instead
+        # reserve their alternative-file budget for the illustration pools.
+        group = not gallery and name != "LEGGENDARIA" and name != "ANOTHER"
+        variants = [({"beatmap.version": text}, [source]) for text, source in versions.items()] if group else []
+        labels[name] = page.resource("diff-" + name.lower(), base, variants)
+        for text, source in versions.items():
+            labels[text] = labels[name] if group else page.resource("diff-" + source[-3:], source)
     page.text("diff", "$beatmap.version", 719, 1033, 200, 28, size=25, align="centre", entrance="difficulty", images=labels)
     page.resource("play", RESULT + "diff_sp", [({"score.double": True}, [RESULT + "diff_dp"])])
     page.image("play", "play", 920, 1030, 80, 50, entrance="play", when=BMS)
     page.text("keys", "$score.keys", 920, 1032, 80, 36, size=33, align="centre", when=MANIA, entrance="play")
-    page.digits("notes", "score.notes", 1001, 1037, 88, 20, minimumDigits=4, entrance="notes",
+    page.digits("notes", "score.notes", 1001, 1037, 85, 20, minimumDigits=4, advance=21, entrance="notes",
                 numbers=page.numbers_from("n", RESULT + "notes_n{:02}"))
     for movie, condition in (("failed", {"score.cleared": False}),
                              ("clear", {"score.cleared": True, "score.full-combo": False}),
@@ -480,11 +573,11 @@ def standard_art(page, references):
     # Only the decorative children of these source timelines are present.
     # Transitions remain native to the supplying generation. The choice of
     # when to play them on this page belongs to OMS.
-    def movie(bank, title, choice, clear_only=False):
+    def movie(bank, title, choice, clear_only=False, *, overlay=None):
         condition = frame(choice)
         if clear_only:
             condition["score.cleared"] = True
-        page.movie(title, bank=bank, cover=True, when=condition)
+        page.movie(title, bank=bank, cover=True, when=condition, overlay=overlay)
 
     movie(22, "present", PRESENT, references)
     movie(23, "rail", "iidx23")
@@ -493,13 +586,10 @@ def standard_art(page, references):
     lower_deck(page)
     movie(20, "rings", TRICORO)
     movie(21, "sparks", SPADA, references)
-    movie(22, "future", FUTURE, references)
-    movie(22, "rays", FUTURE, references)
+    movie(22, "future", FUTURE, references, overlay="rays")
     movie(24, "ink", "iidx24", clear_only=True)
-    movie(25, "wind", "iidx25")
-    movie(25, "engine", "iidx25")
-    movie(26, "delta", "iidx26", references)
-    movie(26, "frame", "iidx26", references)
+    movie(25, "wind", "iidx25", overlay="engine")
+    movie(26, "delta", "iidx26", references, overlay="frame")
     page.box("shade", "02051056", 0, 0, 1280, 720)
     page.box("warning", "781D202F", 0, 0, 1280, 720, when=("score.cleared", False))
 
@@ -549,14 +639,18 @@ def standard_art(page, references):
     page.image("hilt", "22/gmframe10/gear_turn", 519, 228, 242, 242, fit=True, when=frame(custom10))
 
 
-def standard_legend(page):
+def standard_legend(page, use_tabs):
+    if not use_tabs:
+        page.resource("pb", "24/0/graph/gr_score_tag_1")
+        page.resource("now", "24/0/graph/gr_score_tag_0")
     for right in (False, True):
         prefix = "r" if right else "l"
-        x, y = (903 if right else 180), 235
-        for n, (button, legend) in enumerate([("pb", "BEST SCORE"), ("now", "SCORE")]):
-            page.image(f"{prefix}-{button}", button, x + 104 * n, y, 94, 19, entrance="plate")
-            page.text(f"{prefix}-{button}-text", legend, x + 104 * n, y, 94, 19, size=12, align="centre",
-                      font="inter", entrance="plate")
+        if not use_tabs:
+            for n, (button, legend) in enumerate([("pb", "BEST SCORE"), ("now", "SCORE")]):
+                x = (903 if right else 180) + 104 * n
+                page.image(f"{prefix}-{button}", button, x, 235, 94, 19, entrance="plate")
+                page.text(f"{prefix}-{button}-text", legend, x, 235, 94, 19, size=12, align="centre",
+                          font="inter", entrance="plate")
         for i, label in enumerate(("CLEAR TYPE", "DJ LEVEL", "EX SCORE", "MISS COUNT")):
             kw = dict(size=20, align="right" if right else "left", font="inter", colour="DEDCDBFF", entrance="plate")
             rect = (1109 if right else 40, 257 + 35 * i, 130, 33)
@@ -590,18 +684,20 @@ def standard_score(page, reference):
     import omni_standard_panel as panel
 
     # PF and speed digits, unlike the round graph font, retain their dark
-    # outlines. The shared glyphs and tabs are byte-identical in all five banks.
-    page.numbers = page.numbers_from("figure", "24/0/gameparts/playm_spd_{:02}")
-    page.resource("pb", "24/0/graph/gr_score_tag_1")
-    page.resource("now", "24/0/graph/gr_score_tag_0")
-    panel.frame(page)
-    standard_legend(page)
+    # outlines. The shared glyphs are byte-identical in all five banks.
+    page.numbers = page.numbers_from("n", "24/0/gameparts/playm_spd_{:02}")
+    panel.frame(page, use_tabs=reference is not None)
+    standard_legend(page, use_tabs=reference is not None)
     if reference is not None:
         panel.guest_panels(page, reference, {20: [TRICORO], 21: [SPADA], 22: PENDUAL, 24: ["iidx24"], 26: ["iidx26"]})
-        page.box("spada-shelf", "140E12DA", 394, 402, 134, 31, other=751,
-                 when={"skin.choice": SPADA, "score.ruleset": "bms", "target.available": True}, entrance="figures")
-        page.digits("target-amount", "target.value", 292, 409, 80, 17, minimumDigits=4, other=904, colour=CYAN,
-                    when={"skin.choice": [TRICORO, SPADA], "score.ruleset": "bms"}, entrance="figures")
+        page.box("target-shelf", "140E12DA", 394, 402, 134, 31, other=751,
+                 when={"skin.choice": [SPADA, *PENDUAL], "score.ruleset": "bms", "target.available": True}, entrance="figures")
+        counter = dict(when={"skin.choice": [TRICORO, SPADA, *PENDUAL], "score.ruleset": "bms"}, entrance="figures")
+        page.digits("target-amount", "target.value", 292, 409, 80, 17, minimumDigits=4, other=904, colour=CYAN, **counter)
+        # The observed minus and the tied +0000 share a red counter.
+        page.text("sign", "$target.sign", 407, 403, 20, 29, size=24, align="centre", font="venera", other=764,
+                  colour="FF665CFF", **counter)
+        page.digits("gap", "target.distance", 428, 409, 80, 17, minimumDigits=4, other=785, colour="FF665CFF", **counter)
         # The two arcade counters have no exact equivalent in a solo OMS score.
         for n, x in enumerate((97, 255)):
             page.box("counter-" + str(n), "AAA8A9FF", x, 582, 74, 2, other=x + 853,
@@ -613,24 +709,23 @@ def standard_score(page, reference):
         page.box(f"bottom-{n}", "0E431BB0", 38, y, 344, 220 - y, **graph, when=("score.gauge-threshold", threshold))
         page.box(f"border-{n}", "D7DAE280", 38, y, 344, 1, **graph, when=("score.gauge-threshold", threshold))
     page.box("hard", "700D09B0", 38, 49, 344, 171, **graph, when=("score.gauge-threshold", "0%"))
-    page.add("health-graph", "history", 38, 49, 344, 171, other=898, colour="39EE20FF", entrance="grade")
+    page.add("health-graph", "history", 38, 49, 344, 171, other=898, colour="39EE20FF",
+             aboveThresholdColour="FF201AFF", entrance="grade")
     for grade in GRADES:
         panel.grade_matrix(page, grade)
     if reference is not None:
         # SPADA uses blade-shaped letters, not the dot matrix of 20 and 22.
         # A, D, E and F occur in the retained STAGE FAILED alphabet. B and C
         # are not part of that word, so use the same bank's READY typeface.
-        for grade in GRADES:
-            letter = grade[0].lower()
+        for letter in "abcdef":
             ready = letter in "bc"
-            token = "blade-" + letter
-            if grade == "AAA" or letter != "a":
-                page.resource(token, "21/gameparts/" + ("ready_font_" if ready else "txt_stage_failed_") + letter)
-            for i in range(len(grade)):
+            token = page.resource("blade-" + letter, "21/gameparts/" + ("ready_font_" if ready else "txt_stage_failed_") + letter)
+            for i in range(3 if letter == "a" else 1):
+                grades = ["A", "AA", "AAA"][i:] if letter == "a" else letter.upper()
                 x = 47 if ready else 1 + i * 102
-                page.image(f"blade-{grade.lower()}-{i}", token, x, 27 if ready else 0, 108 if ready else 175,
+                page.image(f"blade-{letter}-{i}", token, x, 27 if ready else 0, 108 if ready else 175,
                            123 if ready else 183, other=x + 860, colour="12EBFFFF", entrance="grade",
-                           when={"skin.choice": SPADA, "score.ruleset": "bms", "score.grade": grade})
+                           when={"skin.choice": SPADA, "score.ruleset": "bms", "score.grade": grades})
     page.text("mania-rank", "$score.grade", 75, 65, 276, 116, size=104, align="left", font="venera",
               colour=CYAN, other=935, when=MANIA, entrance="grade")
     page.box("info", "090911C0", 42, 196, 262, 20, other=976, entrance="plate")
@@ -681,6 +776,16 @@ def standard_score(page, reference):
             page.digits(f"m-{i}", mania, *rect, when=MANIA, **kw)
 
     if reference is not None:
+        # The original inactive trays contain no chart data. For early failure
+        # keep only the fixed captions, with separate live note and bar fields.
+        generic = ["iidx21", "iidx23", "iidx25", "iidx26", *("iidx" + n for n in ARC)]
+        panel.death_labels(page, SPADA, PENDUAL, generic)
+        for row, source in enumerate(("note", "measure")):
+            page.digits("dead-" + source, "score.dead-" + source, 472, 187 + row * 18, 60, 14, minimumDigits=4,
+                        other=748, colour="FF5846FF", when=("score.has-death", True), entrance="figures")
+            page.digits("gold-" + source, "score.dead-" + source, 469, 168 + row * 28, 62, 18, minimumDigits=4,
+                        other=749, colour="FFD233FF", when={"skin.choice": PENDUAL, "score.has-death": True}, entrance="figures")
+        panel.spada_fail(page, SPADA)
         panel.rootage_fail(page)
         standard_arrangements(page)
 
@@ -688,7 +793,7 @@ def standard_arrangements(page):
     # Keep all live values bound to the original elements. Only placement
     # changes. A hidden legend is supplied by a texture of the empty tray.
     elements = {e["id"]: e for e in page.elements}
-    replace_trays = {k: None for k in elements if k == "plates" or k.startswith(("l-", "r-"))}
+    replace_trays = {k: None for k in elements if k == "plates" or k.startswith(("l-line-", "r-line-", "l-hit-", "r-hit-"))}
     graph = [k for k in elements if k.startswith(("top-", "bottom-", "border-")) or k in ("hard", "history")]
 
     tri = {**replace_trays, "first": [565, 1, 150, 21], "stage": None, "rail": None, "info": None,
@@ -702,7 +807,8 @@ def standard_arrangements(page):
            "best-dash-3": [257, 420, 74, 2, 1110], "best-lamp": None, "best-letter": None,
            "best-hazard": None, "best-hazard-bg": None, "best-dash-0": None, "best-dash-1": None,
            "target-amount": [207, 443, 80, 17, 1060], "graph-mode": [161, 437, 186, 28, 1014],
-           "target": None, "difference": [232, 467, 122, 28, 1085],
+           "target": None, "difference": None, "sign": [245, 467, 20, 28, 1098], "gap": [266, 473, 80, 17, 1119],
+           "dead-note": None, "dead-measure": None,
            "delta": [257, 480, 74, 2, 1110], "j-5": None, "j-6": None, "j-7": None}
     for key in graph:
         e = elements[key]
@@ -726,13 +832,18 @@ def standard_arrangements(page):
                 "notes-label": [321, 199 + dy, 51, 11, 961]}
 
     spada.update(badges(-33))
-    spada.update({"difference": [400, 403, 122, 29, 756], "target": [41, 403, 231, 29, 1024]})
+
+    spada.update({"dead-note": [469, 138, 76, 18, 735], "dead-measure": [469, 166, 76, 18, 735]})
+
+    target = {"difference": None, "target": [41, 403, 231, 29, 1024]}
+    spada.update(target)
+    # Only the blade alphabet belongs in the SPADA graph.
     for grade in GRADES:
         spada["matrix-" + grade.lower()] = None
     def mania_bounds(layout):
         # Drop overrides for BMS-only values, leaving the real mania totals.
         return {name: rect for name, rect in layout.items()
-                if elements[name].get("when", {}).get("score.ruleset") != "bms"
+                if name != "difference" and elements[name].get("when", {}).get("score.ruleset") != "bms"
                 and not name.startswith(("l-alt-", "r-alt-", "l-note-", "r-note-"))}
 
     six = mania_bounds(tri)
@@ -753,7 +864,7 @@ def standard_arrangements(page):
     page.document["arrangements"] = [
         {"when": {"skin.choice": TRICORO, "score.ruleset": "bms"}, "bounds": tri},
         {"when": {"skin.choice": SPADA, "score.ruleset": "bms"}, "bounds": spada},
-        {"when": {"skin.choice": PENDUAL, "score.ruleset": "bms"}, "bounds": badges(0)},
+        {"when": {"skin.choice": PENDUAL, "score.ruleset": "bms"}, "bounds": {**badges(0), **target, "dead-note": None, "dead-measure": None}},
         {"when": {"skin.choice": TRICORO, "score.ruleset": "mania"}, "bounds": six},
         {"when": {"skin.choice": SPADA, "score.ruleset": "mania"}, "bounds": jp},
     ]
