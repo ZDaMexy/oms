@@ -83,6 +83,8 @@ BMS 支持 5/7/14K，mania 支持 5/6/7/8/14/16K；单舞台使用 `p1/p2`，14/
 
 常规全连取景要求包提供 `gameplay.complete` 触发的录制动画，且全连至少 300 毫秒后仍有可见的纹理片段。沿自然时钟输出 `full-combo-outro.png`、游玩状态与 `full-combo-observation.json`，随后进入 Results。全程不跳转、不暂停、不改透明度。oms iidx style 和 SimpleTou 未声明这段动画。检查它们的普通导入和演奏请走[作者包取景入口](../../doc_md/subline/P1-A/CHANGELOG.md#2026-12-15-作者示例与内置包)。
 
+对未全连的自然完曲，从计分结束到离开 Player 期间，轮询检查当前实例中由 `gameplay.full-combo` 控制 `visible` 的节点。若某条结束轨道再次点亮该节点，取景失败。其他结束演出不受此检查约束。`full-combo-hidden.json` 记录参与检查的实例和采样时刻。采样为空时不能据此确认动画已隐藏。
+
 `chart.json` 的 `rawWrapperObjects` 是转换前包装对象数，BMS 解码包装在此阶段为零；实际 Player 转换后的 `convertedHitObjects` 单独写入 `player-chart.json` 并要求大于零。该回执另记实际 Mods、曲目元数据、原生 BMS 长条模式及每条长条的模式；捕获要求原生模式符合请求、没有 NoFail，并在普通 Results 确认真正通过。异常日志保留异常链中键名明确的有限数值 `Data`，便于核对引擎给出的场景预算计数，不改变引擎限制。
 
 BMS 每局在自己的 `bga-fixture/` 生成一张 640×480 四色棋盘测试图，含白边、四角编号及 `OMS BGA TEST` 字样；它只用于视口验收，不含原版图像。实际合成 BMS 文件通过 `#BMP01` 和 `#00104:01` 引用它，原生 BGA 播放器经 `WorkingBeatmap.GetStream` 读取该 PNG 的只读文件流。`bga-fixture.json` 保存谱面和图片 SHA256；每张游玩截图的 JSON 记录原生 base layer 实际选中的 image ID、文件、纹理尺寸、读取次数、BGA state/revision、各视口与实际显示窗口的矩形。截图前要求原生纹理确已加载，不能以默认背景或事件声明替代 BGA 图像证据。mania 继续使用原本的合成谱，不注入 BMS BGA。

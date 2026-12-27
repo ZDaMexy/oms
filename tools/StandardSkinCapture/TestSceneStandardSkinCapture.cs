@@ -382,6 +382,9 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
         }
         if (IsPersonalBestCase && !IsResultsBestCase)
             AddPersonalBestCrossingCapture();
+        GameplaySkinSceneRuntimeNode[] fullComboGates = [];
+        var hiddenSamples = new List<double>();
+
         AddUntilStep("finish scoring the complete chart", () => score.HasCompleted.Value);
         AddStep("retain real completion and score", () =>
         {
@@ -397,6 +400,16 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
             Assert.That(runtime.RuntimeFaults, Is.Empty);
             completionState = ReadState();
             Assert.That(completionState.Completion?.IsFullCombo, Is.EqualTo(score.IsFullCombo));
+
+            if (!score.IsFullCombo)
+            {
+                var targets = runtime.PreparedScene.Program.Bindings
+                                     .Where(b => b.Source == GameplaySkinSceneBindingSource.GameplayFullCombo && b.Property == GameplaySkinSceneProperty.Visible)
+                                     .Select(b => b.TargetNodeId).ToHashSet(StringComparer.Ordinal);
+                if (targets.Count > 0)
+                    fullComboGates = ActiveNodes(targets).ToArray();
+            }
+
             if (IsLongNoteTransitionCase)
                 ValidateLongNoteTransitions();
             if (IsReadingCase)
@@ -460,10 +473,32 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
         }
         AddUntilStep("natural transition reaches ordinary Results", () =>
         {
+            // A completion track can turn a correctly hidden node back on after the scoring frame.
+            // Observe only full-combo visibility bindings. Other completion artwork is allowed.
+            if (fullComboGates.Length > 0 && ReferenceEquals(Game.ScreenStack.CurrentScreen, player))
+            {
+                foreach (var gate in fullComboGates)
+                {
+                    Assert.That(EffectiveAlpha(gate.TransformDrawable), Is.LessThanOrEqualTo(0.001),
+                        $"Full-combo gate {gate.InstanceId} became visible after a missed note.");
+                }
+
+                hiddenSamples.Add(runtime.LastGameplayTime);
+            }
+
             results = Game.ScreenStack.CurrentScreen as SoloResultsScreenV2 ?? null!;
             if (results is not { IsLoaded: true } || !results.ChildrenOfType<SkinnableContainer>()
                 .Any(container => container.Lookup.Lookup == GlobalSkinnableContainers.ResultsV2 && container.ComponentsLoaded))
                 return false;
+
+            if (fullComboGates.Length > 0)
+            {
+                settings.Write("full-combo-hidden.json", new
+                {
+                    gates = fullComboGates.Select(gate => gate.InstanceId).ToArray(),
+                    gameplayTimes = hiddenSamples,
+                });
+            }
 
             // Park the test's virtual pointer away from the real toolbar so a news tooltip
             // cannot cover the result header. No desktop cursor or hardware input is used.
@@ -602,19 +637,26 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
         return state ?? throw new InvalidOperationException("No native retained gameplay state was published.");
     }
 
+    private IEnumerable<GameplaySkinSceneRuntimeNode> ActiveNodes(HashSet<string>? sourceIds = null)
+    {
+        MethodInfo lookup = typeof(GameplaySkinSceneRuntimeHost).GetMethod("TryGetRuntimeNode", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        foreach (GameplaySkinPreparedSceneNode prepared in runtime.PreparedScene.Roots.SelectMany(Walk))
+        {
+            if (sourceIds != null && !sourceIds.Contains(prepared.Source.Id))
+                continue;
+
+            object?[] arguments = [prepared.InstanceId, null];
+            if ((bool)lookup.Invoke(runtime, arguments)!)
+                yield return (GameplaySkinSceneRuntimeNode)arguments[1]!;
+        }
+    }
+
     private void RecordGameplay(string name, int requestedTime)
     {
         GameplaySkinEventStateSnapshot state = ReadState();
         object? bga = settings.Ruleset == "bms" && (!(IsReadingCase || IsFailureCase) || state.BgaViewports.Any(viewport => viewport.ContentState == GameplaySkinBgaContentState.Playing))
             ? RecordBga(state) : null;
-        var nodes = new List<object>();
-        MethodInfo lookup = typeof(GameplaySkinSceneRuntimeHost).GetMethod("TryGetRuntimeNode", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        foreach (GameplaySkinPreparedSceneNode prepared in runtime.PreparedScene.Roots.SelectMany(Walk))
-        {
-            object?[] arguments = [prepared.InstanceId, null];
-            if ((bool)lookup.Invoke(runtime, arguments)!)
-                nodes.Add(NodeEvidence((GameplaySkinSceneRuntimeNode)arguments[1]!));
-        }
+        var nodes = ActiveNodes().Select(NodeEvidence).ToArray();
         var nativeObjects = player.ChildrenOfType<GameplaySkinSpecialisedSceneVisual>().Where(visual => visual.IsApplied).Select(visual => new
         {
             visual.BoundObjectId,
