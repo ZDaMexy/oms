@@ -134,6 +134,7 @@ namespace osu.Game.Skinning.Pages
         internal double? DigitAdvance { get; init; }
         internal double? FullAtNoteRatio { get; init; }
         internal uint? AboveThresholdColour { get; init; }
+        internal IReadOnlyDictionary<string, uint>? GaugeColours { get; init; }
         internal IReadOnlyDictionary<string, uint>? JudgementColours { get; init; }
         public string? Literal { get; }
         public IReadOnlyList<string>? Digits { get; }

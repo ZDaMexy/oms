@@ -336,6 +336,13 @@ namespace osu.Game.Skinning.Pages
                 return path;
             }
 
+            if (element.GaugeColours?.TryGetValue(data.GetText("score.gauge-type"), out uint gaugeColour) == true)
+            {
+                container.Colour = rgba(gaugeColour);
+                container.Add(trace());
+                return;
+            }
+
             if (element.AboveThresholdColour is not uint above || data.GaugeThreshold is not (> 0 and < 1))
             {
                 container.Add(trace());

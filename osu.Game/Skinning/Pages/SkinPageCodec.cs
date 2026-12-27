@@ -344,7 +344,7 @@ namespace osu.Game.Skinning.Pages
                     SkinPageElementType.Sprite when extended => ["resource", "keepAspect", "crop"],
                     SkinPageElementType.Sprite => ["resource"],
                     SkinPageElementType.TimingBar => ["resource", "source", "fullAtNoteRatio"],
-                    SkinPageElementType.HealthGraph => ["aboveThresholdColour"],
+                    SkinPageElementType.HealthGraph => ["aboveThresholdColour", "gaugeColours"],
                     SkinPageElementType.JudgementChart => ["colours"],
                     SkinPageElementType.Text when extended => ["source", "literal", "fontSize", "align", "p2Align", "font", "images"],
                     SkinPageElementType.Text => ["source", "fontSize", "align"],
@@ -373,20 +373,6 @@ namespace osu.Game.Skinning.Pages
                     element.TryGetProperty("p2X", out _) ? number(element, "p2X", 0, width) : null), width, height);
                 double opacity = element.TryGetProperty("opacity", out _) ? number(element, "opacity", 0, 1) : 1;
                 uint colour = element.TryGetProperty("colour", out var baseColour) ? decodeColour(baseColour) : 0xffffffff;
-                Dictionary<string, uint>? judgementColours = null;
-                if (element.TryGetProperty("colours", out var palette))
-                {
-                    if (palette.ValueKind != JsonValueKind.Object)
-                        throw invalid("colours");
-                    judgementColours = new Dictionary<string, uint>(StringComparer.Ordinal);
-                    foreach (var item in palette.EnumerateObject())
-                    {
-                        if (!SkinResultsPageData.IsJudgementSource(item.Name) || !judgementColours.TryAdd(item.Name, decodeColour(item.Value)))
-                            throw invalid("colours");
-                    }
-                    if (judgementColours.Count == 0)
-                        throw invalid("colours");
-                }
 
                 string? resource = null;
                 string? source = null;
@@ -526,7 +512,8 @@ namespace osu.Game.Skinning.Pages
                     DigitAdvance = element.TryGetProperty("advance", out var advance) ? numberValue(advance, 1, rectangle.Width) : null,
                     FullAtNoteRatio = element.TryGetProperty("fullAtNoteRatio", out var ratio) ? numberValue(ratio, 0.01, 1) : null,
                     AboveThresholdColour = element.TryGetProperty("aboveThresholdColour", out var above) ? decodeColour(above) : null,
-                    JudgementColours = judgementColours?.AsReadOnly(),
+                    GaugeColours = decodePalette(element, "gaugeColours"),
+                    JudgementColours = decodePalette(element, "colours"),
                 });
             }
             if (usedResources.Count != resourceIds.Count)
@@ -681,6 +668,28 @@ namespace osu.Game.Skinning.Pages
                 resource.Nearest ? GameplaySkinSceneTextureFiltering.Nearest : GameplaySkinSceneTextureFiltering.Linear);
             return new GameplaySkinCapturedSceneResource(source, bytes.Length,
                 Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), image.Width, image.Height, rgba);
+        }
+
+        private static IReadOnlyDictionary<string, uint>? decodePalette(JsonElement element, string property)
+        {
+            if (!element.TryGetProperty(property, out var palette))
+                return null;
+            if (palette.ValueKind != JsonValueKind.Object)
+                throw invalid(property);
+
+            var colours = new Dictionary<string, uint>(StringComparer.Ordinal);
+            foreach (var item in palette.EnumerateObject())
+            {
+                bool valid = property == "gaugeColours"
+                    ? colours.Count < 32 && item.Name.Length is > 0 and <= GameplaySkinOptionBudgets.MAX_LABEL_LENGTH && !item.Name.Any(char.IsControl)
+                    : SkinResultsPageData.IsJudgementSource(item.Name);
+                if (!valid || !colours.TryAdd(item.Name, decodeColour(item.Value)))
+                    throw invalid(property);
+            }
+
+            if (colours.Count == 0)
+                throw invalid(property);
+            return colours.AsReadOnly();
         }
 
         private static uint decodeColour(JsonElement element)

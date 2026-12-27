@@ -520,6 +520,7 @@ namespace osu.Game.Tests.NonVisual.Skinning
             var page = source["resultsV2"]!;
             var items = page["elements"]!;
             items[3]!["aboveThresholdColour"] = "ff100fff";
+            items[3]!["gaugeColours"] = new JObject { ["HARD"] = "ff100fff", ["EX-HARD"] = "fff520ff" };
             items[4]!["colours"] = new JObject { ["hit.perfect"] = "00b4ffff", ["hit.miss"] = "ff0000ff" };
             items[1]!["when"] = new JObject
             {
@@ -531,6 +532,8 @@ namespace osu.Game.Tests.NonVisual.Skinning
             };
             var elements = SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements;
             Assert.That(elements[3].AboveThresholdColour, Is.EqualTo(0xff100fff));
+            Assert.That(elements[3].GaugeColours!["EX-HARD"], Is.EqualTo(0xfff520ff));
+            Assert.That(elements[3].GaugeColours!.ContainsKey("ex-hard"), Is.False);
             Assert.That(elements[4].JudgementColours!["hit.perfect"], Is.EqualTo(0x00b4ffff));
             Assert.That(elements[1].Conditions[0].Choices, Is.EqualTo(new[] { "B", "C" }));
             items[1]!["when"]!["score.grade"] = new JArray("A", "A");
@@ -539,6 +542,11 @@ namespace osu.Game.Tests.NonVisual.Skinning
 
         [TestCase(3, "aboveThresholdColour", "\"abcd\"")]
         [TestCase(4, "aboveThresholdColour", "\"ff0000ff\"")]
+        [TestCase(3, "gaugeColours", "{}")]
+        [TestCase(3, "gaugeColours", "[]")]
+        [TestCase(3, "gaugeColours", "{\"\":\"ff0000ff\"}")]
+        [TestCase(3, "gaugeColours", "{\"HARD\":\"abc\"}")]
+        [TestCase(4, "gaugeColours", "{\"HARD\":\"ff0000ff\"}")]
         [TestCase(4, "colours", "{}")]
         [TestCase(4, "colours", "[]")]
         [TestCase(4, "colours", "{\"hit.miss.label\":\"ff0000ff\"}")]
@@ -552,6 +560,24 @@ namespace osu.Game.Tests.NonVisual.Skinning
         {
             var source = scorecard();
             source["resultsV2"]!["elements"]![index]![key] = JToken.Parse(value);
+            Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
+        }
+
+        [Test]
+        public void TestGaugePaletteHasBoundedKeysAndCount()
+        {
+            var source = scorecard();
+            var graph = source["resultsV2"]!["elements"]![3]!;
+            var palette = new JObject();
+            graph["gaugeColours"] = palette;
+
+            for (int i = 0; i < 32; i++)
+                palette.Add($"mode-{i}", "ff0000ff");
+            Assert.That(SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[3].GaugeColours, Has.Count.EqualTo(32));
+            palette.Add("one-more", "ff0000ff");
+            Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
+
+            graph["gaugeColours"] = new JObject { [new string('x', GameplaySkinOptionBudgets.MAX_LABEL_LENGTH + 1)] = "ff0000ff" };
             Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
         }
 
