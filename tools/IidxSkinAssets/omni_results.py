@@ -693,10 +693,11 @@ def standard_art(page, references):
         flanks[custom8] = "22/gmframe8/sp_frame_" + player
         flanks[custom10] = "22/gmframe10/dp_sword_" + side[0]
         flanks["iidx21"] = "26/gmframe21/dp_sword_" + side[0]
-        page.resource(side, flanks["iidx03"], [(frame(k), [v]) for k, v in flanks.items()])
-        for name, keys, h in (("arc", ["iidx" + gen for gen in ARC], 242), ("custom", [custom8], 374)):
-            page.image(side + "-" + name, side, x, 343 - h // 2, 145, h, fit=True, opacity=0.82,
-                       when=frame(keys), entrance="hero")
+        page.resource(side, flanks["iidx03"], [(frame(k), [v]) for k, v in flanks.items() if k != "iidx03"])
+        # Both sets of covers fit by width. Keep the common centre and
+        # the taller CUSTOM aperture instead of duplicating the entrance.
+        page.image(side + "-arc", side, x, 156, 145, 374, fit=True, opacity=0.82,
+                   when=frame(["iidx" + gen for gen in ARC] + [custom8]), entrance="hero")
     page.image("motor-l", "26/1/basic_frame/engine_parts_01", 355, 136, 436, 246, when=frame("iidx25"))
     page.image("motor-r", "26/1/basic_frame/engine_parts_02", 409, 350, 650, 222, when=frame("iidx25"))
     rootage = frame("iidx26")
@@ -771,11 +772,13 @@ def standard_score(page, reference):
 
     # PF and speed digits, unlike the round graph font, retain their dark
     # outlines. The shared glyphs are byte-identical in all five banks.
-    page.numbers = page.numbers_from("n", "24/0/gameparts/playm_spd_{:02}")
+    # The primary counter IDs 0..9 recur across every score and judgement row.
+    page.numbers = page.numbers_from("", "24/0/gameparts/playm_spd_{:02}")
     panel.frame(page, use_tabs=reference is not None)
     standard_legend(page, use_tabs=reference is not None)
     if reference is not None:
-        mode = panel.guest_panels(page, reference, {20: [TRICORO], 21: [SPADA], 22: PENDUAL, 24: ["iidx24"], 26: ["iidx26"]})
+        choices = {20: [TRICORO], 21: [SPADA], 22: PENDUAL, 24: ["iidx24"], 26: ["iidx26"]}
+        mode, first_stage = panel.guest_panels(page, reference, choices)
         page.box("target-shelf", "140E12DA", 394, 402, 134, 31, other=751,
                  when={"skin.choice": [SPADA, *PENDUAL], "score.ruleset": "bms", "target.available": True}, entrance="figures")
         counter = dict(when={"skin.choice": [TRICORO, SPADA, *PENDUAL], "score.ruleset": "bms"}, entrance="figures")
@@ -846,6 +849,10 @@ def standard_score(page, reference):
         page.digits(key, "beatmap.level", 154, 198, 18, 15, numbers=round_digits, other=1088, colour=ink,
                     when=("beatmap.difficulty", tier), entrance="plate")
     if reference is not None:
+        # Keep the chart level to the right of the printed word live.
+        page.image("normal20", "reference-right", 520, 637, 193, 27, entrance="plate",
+                   crop=[520 / 1280, round(637 / 720, 6), 193 / 1280, 27 / 720],
+                   when={"skin.choice": TRICORO, "score.ruleset": "bms", "beatmap.difficulty": "Normal"})
         # The two PENDUAL CUSTOM captures show 易 in place of a number.
         # Exact version matching excludes "Beginner 1" and other rated charts.
         page.image("easy", "reference-right", 169, 195, 25, 21, other=1085, entrance="plate",
@@ -877,6 +884,10 @@ def standard_score(page, reference):
                 page.box(f"{field}-dash-{i}", "10D9F4FF", x + 4, 271 + i * 35, 74, 3, when=(flag, False), other=x + 724, entrance="figures")
 
     if reference is not None:
+        # The taller tricoro glyph sits above CLEAR TYPE.
+        page.image("f20", "reference-right", 227, 247, 40, 33, other=1080, entrance="figures",
+                   crop=[227 / 1280, round(247 / 720, 6), 40 / 1280, round(33 / 720, 6)],
+                   when={"skin.choice": TRICORO, "score.ruleset": "bms", "score.grade": "F"})
         # The same small F appears on three captured trays. Its dark edge
         # covers the text glyph only for the observed BMS grade and frames.
         # Use the field in the original left player's column on either side.
@@ -915,10 +926,10 @@ def standard_score(page, reference):
                         when={"skin.choice": PENDUAL, "score.has-death": True}, entrance="figures")
         panel.spada_fail(page, SPADA)
         panel.rootage_fail(page)
-        standard_arrangements(page, mode)
+        standard_arrangements(page, mode, first_stage)
 
 
-def standard_arrangements(page, mode):
+def standard_arrangements(page, mode, first_stage):
     # Keep all live values bound to the original elements. Only placement
     # changes. A hidden legend is supplied by a texture of the empty tray.
     elements = {e["id"]: e for e in page.elements}
@@ -926,7 +937,7 @@ def standard_arrangements(page, mode):
     replace_trays = {k: None for k in elements if k == "plates" or k.startswith(("l-s", "r-s", "l-j", "r-j"))}
     graph = [k for k in elements if k.startswith(("top-", "bottom-", "border-")) or k in ("hard", "history")]
 
-    tri = {**replace_trays, "first": [565, 1, 150, 21], "stage": None, "info": None,
+    tri = {**replace_trays, "first": None if first_stage else [565, 1, 150, 21], "stage": None, "info": None,
            "notes": None, "style": None, "diff": [525, 638, 177, 25],
            **{key: [713, 643, 37, 16] for key, _, _ in LEVELS},
            "score-letter": [188, 247, 119, 32, 1041], "score-lamp": [165, 293, 96, 17, 1018],

@@ -32,7 +32,7 @@ class TestStandard(unittest.TestCase):
     def setUpClass(cls):
         import brotli
         page = FixturePage()
-        with patch.object(panel, "guest_textures", return_value=("reference-left", "reference-right", "mode")):
+        with patch.object(panel, "guest_textures", return_value=("reference-left", "reference-right", "mode", True)):
             results.standard(page, object())
         page.finish()
         cls.page = page
@@ -234,6 +234,14 @@ class TestStandard(unittest.TestCase):
                     x1, x2, y1, y2 = min(us), max(us), min(vs), max(vs)
                     self.assertLessEqual(y2, 674, name)
                     if name.startswith("tri-"):
+                        if name in ("tri-trays", "tri-mania") and right:
+                            if y1 == 0:
+                                self.assertEqual((0, 1280, 22), (x1, x2, y2))
+                                continue
+                            if y1 == 637:
+                                self.assertEqual(668, y2)
+                                self.assertTrue(518 <= x1 < x2 <= 548 or 700 <= x1 < x2 <= 722 or 749 <= x1 < x2 <= 762)
+                                continue
                         self.assertGreaterEqual(y1, 23, "fixed 2nd stage")
                         if right:
                             self.assertGreaterEqual(x1, 886, "use only the empty right tray")
@@ -409,9 +417,25 @@ class TestStandard(unittest.TestCase):
             self.assertEqual([x, x + 853, 582, 74, 2], [bar[k] for k in ("x", "p2X", "y", "width", "height")])
         for name in ("tri-trays", "tri-mania"):
             _, label = self.clips[name]["geometries"]
-            self.assertIsNone(label["resource"])
-            self.assertEqual({518, 762}, {v[0] for v in label["vertices"]})
+            self.assertEqual("reference-right", label["resource"])
+            self.assertEqual({518, 548, 700, 722, 749, 762}, {v[0] for v in label["vertices"]})
             self.assertEqual({637, 668}, {v[1] for v in label["vertices"]})
+
+    def test_tricoro_first_stage_and_grade_never_supply_the_chart_level_or_lamp(self):
+        for i in (0, 3):
+            self.assertIsNone(self.page.document["arrangements"][i]["bounds"]["first"])
+        for key in ("tri-trays", "tri-mania"):
+            tray = self.clips[key]["geometries"][0]
+            self.assertEqual({0, 22}, {v[1] for v in tray["vertices"] if v[1] < 23})
+        for name, guard, rect in (("normal20", {"beatmap.difficulty": "Normal"}, [520, 637, 193, 27]),
+                                  ("f20", {"score.grade": "F"}, [227, 247, 40, 33])):
+            field = self.elements[name]
+            self.assertEqual({"skin.choice": results.TRICORO, "score.ruleset": "bms", **guard}, field["when"])
+            self.assertEqual("reference-right", field["resource"])
+            self.assertEqual(rect, [round(v * w) for v, w in zip(field["crop"], (1280, 720, 1280, 720))])
+            self.assertEqual(rect, [field[k] for k in ("x", "y", "width", "height")])
+        self.assertEqual(1080, self.elements["f20"]["p2X"])
+        self.assertEqual(713, self.page.document["arrangements"][0]["bounds"]["level"][0])
 
     def test_sinobuz_chart_strip_preserves_a_thin_white_rim_and_live_round_digits(self):
         strip = self.elements["info"]
@@ -451,13 +475,19 @@ class TestStandard(unittest.TestCase):
 
     def test_original_nine_references_still_use_the_live_style_sprite(self):
         page = FixturePage()
-        with patch.object(panel, "guest_textures", return_value=("reference-left", "reference-right", None)):
+        with patch.object(panel, "guest_textures", return_value=("reference-left", "reference-right", None, False)):
             results.standard(page, object())
         for arrangement in page.document["arrangements"][1:3]:
             fields = arrangement["bounds"]
             self.assertLess(fields["style"][0], fields["notes"][0])
             self.assertGreater(fields["style"][4], fields["notes"][4])
         self.assertFalse(any("mode" in item.get("textures", []) for item in page.elements))
+        for i in (0, 3):
+            self.assertEqual([565, 1, 150, 21], page.document["arrangements"][i]["bounds"]["first"])
+        import brotli
+        for key in ("tri-trays", "tri-mania"):
+            clip = json.loads(brotli.decompress(page.files["results/" + key + ".json.br"]))
+            self.assertGreaterEqual(min(v[1] for v in clip["geometries"][0]["vertices"]), 23)
 
     def test_overlay_repeats_each_short_loop_but_never_its_intro(self):
         import brotli

@@ -201,6 +201,9 @@ def guest_textures(page, manifest, choices):
         page.origins[path] = f"reference{bank}/" + source.name
         return path
 
+    # Both right trays are empty. Prefer the one with an observed first
+    # stage. The earlier inventory has only second stages in this bank.
+    first_stage = "20-stage-one" in refs
     textures = []
     for index, side in enumerate(("left", "right")):
         key = "reference-" + side
@@ -208,7 +211,10 @@ def guest_textures(page, manifest, choices):
         for bank, pair in REFERENCES.items():
             if index >= len(pair):
                 continue
-            path = capture(bank, side, pair[index])
+            if first_stage and bank == 20 and side == "right":
+                path = capture(20, "stage-one", "connective-steady-016.jpg")
+            else:
+                path = capture(bank, side, pair[index])
             # The English tabs have identical bounds on 22 and 24.
             # The shared plate uses 24's tabs where no tray is preserved.
             if bank != 24:
@@ -223,8 +229,8 @@ def guest_textures(page, manifest, choices):
         sp = capture(22, "present", "present-sp-graph-play-02.jpg")
         dp = capture(22, "double", "present-dp-graph-before-toggle.jpg")
         page.resources.append(dict(id="mode", path=sp, variants=[dict(when={"score.double": True}, paths=[dp])]))
-        return (*textures, "mode")
-    return (*textures, None)
+        return (*textures, "mode", first_stage)
+    return (*textures, None, first_stage)
 
 
 def windows(texture, areas):
@@ -266,7 +272,7 @@ def tricoro_failure(page, choice):
 
 
 def guest_panels(page, manifest, choices):
-    left, right, mode = guest_textures(page, manifest, choices)
+    left, right, mode, first_stage = guest_textures(page, manifest, choices)
     early = choices[20]
     recent = choices[21] + choices[22] + choices[24]
     failed = {"skin.choice": recent, "score.cleared": False}
@@ -315,6 +321,8 @@ def guest_panels(page, manifest, choices):
     def tricoro_trays(sections):
         areas = [(r[0] - off, r[1], r[2] - off, r[3], *(r[4:] or r))
                  for off in (853, 0) for r in [(904, 30, 1231, 214), *sections]]
+        if first_stage:
+            areas.append((0, 0, 1280, 22))
         piece = windows(right, areas)
         # Preserve the angled ends of the score block without boxing them in.
         for off in (853, 0):
@@ -323,11 +331,12 @@ def guest_panels(page, manifest, choices):
                 for x, y in [(903, outer), (1231, outer), (887, inner), (1247, inner)]:
                     piece["vertices"].append([x - off, y, 0, x / 1280, y / 720])
                 piece["triangles"].extend(base + i for i in (0, 1, 2, 2, 1, 3))
-        # The chart label belongs to both versions of the same tray.
-        # Cover the guest strip without inheriting its difficulty text.
-        label = Surface(1280, 720)
-        label.rect("0B1624FE", 518, 637, 244, 31)
-        return [piece, *label.meshes()]
+        # Extend two unprinted vertical strips across the difficulty and
+        # level cells. Neither the guest label nor its number is sampled.
+        label = windows(right, [(518, 637, 548, 668), (548, 637, 700, 668, 538, 637, 544, 668),
+                                (700, 637, 722, 668), (722, 637, 749, 668, 720, 637, 722, 668),
+                                (749, 637, 762, 668)])
+        return [piece, label]
 
     publish(page, "tri-trays", 1280, 720, tricoro_trays([(887, 235, 1247, 607)]), [right],
             when={**tri, "score.ruleset": "bms"})
@@ -345,7 +354,7 @@ def guest_panels(page, manifest, choices):
         sections.extend([(x1, 503, x2, 520, 910, 503, 973, 511), (x1, 520, x2, 549, 910, 524, 973, 549)])
     publish(page, "tri-mania", 1280, 720, tricoro_trays(sections), [right], when={**tri, "score.ruleset": "mania"})
 
-    return mode
+    return mode, first_stage
 
 
 def death_labels(page, spada, pendual, generic):
