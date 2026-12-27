@@ -122,6 +122,7 @@ namespace osu.Game.Skinning.Pages
         public uint Colour { get; }
         public double Opacity { get; }
         public SkinPageTextAlignment Alignment { get; }
+        internal SkinPageTextAlignment? PlayerTwoAlignment { get; init; }
         public SkinPageVisibilityCondition? VisibilityCondition => Conditions.Count == 1 ? Conditions[0] : null;
         internal IReadOnlyList<SkinPageVisibilityCondition> Conditions { get; }
         internal SkinPageEntrance? Entrance { get; }

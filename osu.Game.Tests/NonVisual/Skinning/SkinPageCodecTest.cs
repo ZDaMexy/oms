@@ -452,6 +452,18 @@ namespace osu.Game.Tests.NonVisual.Skinning
             Assert.That(step / width, Is.EqualTo(36f / 34).Within(0.001));
         }
 
+        [Test]
+        public void TestTextCanFollowTheOutsideEdgeOnEitherSide()
+        {
+            var source = scorecard();
+            var text = source["resultsV2"]!["elements"]![1]!;
+            text["p2Align"] = "right";
+            var page = SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!;
+            Assert.That(page.Elements[1].Alignment, Is.EqualTo(SkinPageTextAlignment.Left));
+            Assert.That(page.Elements[1].PlayerTwoAlignment, Is.EqualTo(SkinPageTextAlignment.Right));
+            Assert.That(page.Elements[2].PlayerTwoAlignment, Is.Null);
+        }
+
         [TestCase("beatmap.version")]
         [TestCase("beatmap.difficulty")]
         public void TestChartConditionMatchesTheSameLabelAsImageLookup(string field)
@@ -700,6 +712,8 @@ namespace osu.Game.Tests.NonVisual.Skinning
         [TestCase("bad-outcome")]
         [TestCase("too-many")]
         [TestCase("bad-side")]
+        [TestCase("bad-side-align")]
+        [TestCase("sprite-side-align")]
         [TestCase("duplicate-graph")]
         [TestCase("old-statistics")]
         [TestCase("literal-and-source")]
@@ -741,6 +755,8 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 case "bad-outcome": choice["when"]!["score.cleared"] = "true"; break;
                 case "too-many": choice["paths"] = new JArray(Enumerable.Range(0, 129).Select(i => $"{i}.png")); break;
                 case "bad-side": elements[1]!["p2X"] = 1691; break;
+                case "bad-side-align": elements[1]!["p2Align"] = "edge"; break;
+                case "sprite-side-align": elements[0]!["p2Align"] = "left"; break;
                 case "duplicate-graph": elements[4]!["type"] = "health-graph"; break;
                 case "old-statistics": elements[4]!["type"] = "native-statistics"; break;
                 case "literal-and-source": elements[1]!["literal"] = "fixed"; break;

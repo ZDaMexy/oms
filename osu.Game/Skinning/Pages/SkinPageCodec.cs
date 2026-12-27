@@ -232,6 +232,14 @@ namespace osu.Game.Skinning.Pages
             return new SkinResultsTargetDefinition(text(element, "option"), optional("visibleOption"), percent, optional("fallbackOption"), policies);
         }
 
+        private static SkinPageTextAlignment decodeAlignment(JsonElement value) => stringValue(value) switch
+        {
+            "left" => SkinPageTextAlignment.Left,
+            "centre" => SkinPageTextAlignment.Centre,
+            "right" => SkinPageTextAlignment.Right,
+            _ => throw invalid("alignment"),
+        };
+
         private static IReadOnlyList<SkinPageArrangement> decodeArrangements(JsonElement page, double width, double height,
                                                                               IReadOnlyList<SkinPageElement> elements)
         {
@@ -337,7 +345,7 @@ namespace osu.Game.Skinning.Pages
                     SkinPageElementType.TimingBar => ["resource", "source", "fullAtNoteRatio"],
                     SkinPageElementType.HealthGraph => ["aboveThresholdColour"],
                     SkinPageElementType.JudgementChart => ["colours"],
-                    SkinPageElementType.Text when extended => ["source", "literal", "fontSize", "align", "font", "images"],
+                    SkinPageElementType.Text when extended => ["source", "literal", "fontSize", "align", "p2Align", "font", "images"],
                     SkinPageElementType.Text => ["source", "fontSize", "align"],
                     SkinPageElementType.Digits => ["source", "digits", "minimumDigits", "advance"],
                     SkinPageElementType.Animation => ["path", "textures", "cover"],
@@ -502,14 +510,8 @@ namespace osu.Game.Skinning.Pages
                             "venera" => Typeface.Venera,
                             _ => throw invalid("font"),
                         };
-                    string align = element.TryGetProperty("align", out JsonElement alignElement) ? stringValue(alignElement) : "left";
-                    alignment = align switch
-                    {
-                        "left" => SkinPageTextAlignment.Left,
-                        "centre" => SkinPageTextAlignment.Centre,
-                        "right" => SkinPageTextAlignment.Right,
-                        _ => throw invalid("alignment"),
-                    };
+                    if (element.TryGetProperty("align", out JsonElement align))
+                        alignment = decodeAlignment(align);
                     glyphPixels += SkinPageContracts.MAX_TEXT_CHARACTERS * (long)Math.Pow(Math.Ceiling(fontSize) + 16, 2);
                     if (++textElements > (extended ? SkinPageContracts.MAX_RESULTS_LABELS : SkinPageContracts.MAX_TEXT_ELEMENTS)
                         || glyphPixels > SkinPageContracts.MAX_TEXT_GLYPH_PIXELS)
@@ -518,6 +520,7 @@ namespace osu.Game.Skinning.Pages
                 elementDefinitions.Add(new SkinPageElement(id, type, rectangle, resource, source, font, fontSize, colour, opacity, alignment, conditions,
                     literal, digits, keepAspect, cover, minimumDigits, entrance, animation, images)
                 {
+                    PlayerTwoAlignment = element.TryGetProperty("p2Align", out var p2Align) ? decodeAlignment(p2Align) : null,
                     Crop = element.TryGetProperty("crop", out var crop) ? decodeCrop(crop) : null,
                     DigitAdvance = element.TryGetProperty("advance", out var advance) ? numberValue(advance, 1, rectangle.Width) : null,
                     FullAtNoteRatio = element.TryGetProperty("fullAtNoteRatio", out var ratio) ? numberValue(ratio, 0.01, 1) : null,

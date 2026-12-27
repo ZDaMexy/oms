@@ -210,7 +210,8 @@ namespace osu.Game.Skinning.Pages
                             break;
                         }
 
-                        Anchor anchor = element.Alignment switch
+                        var alignment = playerTwo ? element.PlayerTwoAlignment ?? element.Alignment : element.Alignment;
+                        Anchor anchor = alignment switch
                         {
                             SkinPageTextAlignment.Centre => Anchor.Centre,
                             SkinPageTextAlignment.Right => Anchor.CentreRight,

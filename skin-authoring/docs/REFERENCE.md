@@ -247,7 +247,7 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 }
 ```
 
-- `resultsV2` 可指定 `"choiceOption":"frame"`。引用的选项须已在同包玩法配置中声明为 choice。按该成绩的玩法和键数解析设置，`skin.choice` 取规范值，`skin.choice.label` 取显示名。展示侧的选项值为 `p2` 或 `center-p2` 时，元素可用 `p2X` 替代 `x`。两侧都须位于画布内。
+- `resultsV2` 可指定 `"choiceOption":"frame"`。引用的选项须已在同包玩法配置中声明为 choice。按该成绩的玩法和键数解析设置，`skin.choice` 取规范值，`skin.choice.label` 取显示名。展示侧的选项值为 `p2` 或 `center-p2` 时，元素可用 `p2X` 替代 `x`。`text` 还可用 `p2Align` 单独指定这一侧的文字对齐方向，取 `left`、`centre` 或 `right`。省略时沿用 `align`。两侧都须位于画布内。
 - 资源的 `variants` 按声明顺序匹配。同一 `when` 中的条件要同时成立。首条命中的 `paths` 按成绩 ID 稳定选一张，没有匹配就用 `path`。不明灯色不匹配任一通关条件，基础图宜保持中性。首屏元素也可用 `when`，与 `visibleWhen` 二选一。
 - `sprite` 支持 `keepAspect: true`。可用 `crop` 选取原图的局部，依次给出左、上、宽、高相对于原图的比例。例如 `[0,0,1,0.5]` 取上半张。选区必须完全在原图内，宽高各至少 1/8192，文件和像素预算仍按整张图片计算。起始连续的全画布底色和图片铺满区域，边缘可能裁切。单色 `box` 和其它内容按声明位置显示。`text` 选 `literal` 或 `source` 之一，可选 `font` 为 `torus`、`inter` 或 `venera`。绑定 `beatmap.version`、`beatmap.difficulty`、`score.grade` 或 `best.grade` 的文字可用 `"images":{"HYPER 10":"hyper10"}`。键按整个值匹配，不区分大小写。匹配时等比放入同页图片，找不到图名时显示源文字。
 - `digits` 按 0～9 引用十个不同资源 ID。数字去掉分组逗号后右对齐，`minimumDigits` 为 1～8，默认 1，不截掉高位。`advance` 可把相邻字形的水平间距设为 1 到元素宽度之间的画布单位，省略时按字宽排列。整串过宽时字宽和间距一起缩小。可绑定 `beatmap.level`、`score.value`、`score.max-combo`、`score.miss-count`、`score.poor`、`score.combo-break-notes`、`score.fast`、`score.slow`、`score.notes`、`score.dead-note`、`score.dead-measure`、`best.value`、`best.miss-count`、`target.value`、`target.distance` 或 `hit.<name>`。没有对应数值时留空。
