@@ -65,7 +65,8 @@ namespace osu.Game.Skinning.Pages
 
         internal bool Matches(SkinResultsPageData data)
             => Choices != null ? Choices.Contains(data.GetText(Source), StringComparer.Ordinal)
-                : Literal == null ? data.GetBoolean(Source) == Value : data.GetText(Source) == Literal;
+                : Literal == null ? data.GetBoolean(Source) == Value
+                : string.Equals(data.GetText(Source), Literal, Source == "beatmap.version" ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 
     internal sealed record SkinPageArrangement(IReadOnlyList<SkinPageVisibilityCondition> Conditions, IReadOnlyDictionary<string, SkinPageRectangle?> Bounds);
@@ -125,6 +126,11 @@ namespace osu.Game.Skinning.Pages
         internal SkinPageEntrance? Entrance { get; }
         internal GameplaySkinRecordedAnimationDefinition? Animation { get; }
         internal int MinimumDigits { get; }
+        internal SkinPageRectangle? Crop { get; init; }
+        internal double? DigitAdvance { get; init; }
+        internal double? FullAtNoteRatio { get; init; }
+        internal uint? AboveThresholdColour { get; init; }
+        internal IReadOnlyDictionary<string, uint>? JudgementColours { get; init; }
         public string? Literal { get; }
         public IReadOnlyList<string>? Digits { get; }
         public bool KeepAspect { get; }

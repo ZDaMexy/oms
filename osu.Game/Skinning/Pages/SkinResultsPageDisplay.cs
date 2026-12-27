@@ -8,6 +8,7 @@ using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Lines;
+using osu.Framework.Graphics.Primitives;
 using osu.Framework.Graphics.Shapes;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Graphics.Textures;
@@ -130,8 +131,7 @@ namespace osu.Game.Skinning.Pages
                     Size = new Vector2((float)rectangle.Width, (float)rectangle.Height),
                     Masking = true,
                     Alpha = opacity(element, data),
-                    Colour = new Color4(((element.Colour >> 24) & 255) / 255f, ((element.Colour >> 16) & 255) / 255f,
-                        ((element.Colour >> 8) & 255) / 255f, (element.Colour & 255) / 255f),
+                    Colour = rgba(element.Colour),
                 };
                 visibilityNodes.Add((element, container));
                 if (element.Entrance != null)
@@ -149,12 +149,18 @@ namespace osu.Game.Skinning.Pages
 
                     case SkinPageElementType.TimingBar:
                         if (byId.TryGetValue(element.Resource!, out Texture? bar))
-                            container.Add(new Sprite { RelativeSizeAxes = Axes.Both, Texture = bar, Width = data.TimingFraction(element.Source!) });
+                            container.Add(new Sprite { RelativeSizeAxes = Axes.Both, Texture = bar, Width = data.TimingFraction(element.Source!, element.FullAtNoteRatio) });
                         break;
 
                     case SkinPageElementType.Sprite:
                         if (byId.TryGetValue(element.Resource!, out Texture? texture))
                         {
+                            if (element.Crop is SkinPageRectangle crop)
+                            {
+                                texture = texture.Crop(new RectangleF((float)(crop.X * texture.Width), (float)(crop.Y * texture.Height),
+                                    (float)(crop.Width * texture.Width), (float)(crop.Height * texture.Height)));
+                                textures.Add(texture);
+                            }
                             container.Add(new Sprite
                             {
                                 Anchor = Anchor.Centre,
@@ -171,17 +177,17 @@ namespace osu.Game.Skinning.Pages
                         break;
 
                     case SkinPageElementType.HealthGraph:
-                        addHealthGraph(container);
+                        addHealthGraph(container, element);
                         break;
 
                     case SkinPageElementType.JudgementChart:
-                        addJudgements(container);
+                        addJudgements(container, element);
                         break;
 
                     case SkinPageElementType.Digits:
                         if (element.Digits!.All(byId.ContainsKey))
                         {
-                            var digits = new DigitStrip(element.Source!, element.Digits!.Select(id => byId[id]).ToArray(), container.Size, element.MinimumDigits);
+                            var digits = new DigitStrip(element.Source!, element.Digits!.Select(id => byId[id]).ToArray(), container.Size, element.MinimumDigits, element.DigitAdvance);
                             container.Add(digits);
                             digitNodes.Add(digits);
                             digits.SetData(data);
@@ -245,13 +251,15 @@ namespace osu.Game.Skinning.Pages
             private readonly string source;
             private readonly Texture[] digits;
             private readonly int minimumDigits;
+            private readonly double? advance;
             private string? previous;
 
-            public DigitStrip(string source, Texture[] digits, Vector2 size, int minimumDigits)
+            public DigitStrip(string source, Texture[] digits, Vector2 size, int minimumDigits, double? advance)
             {
                 this.source = source;
                 this.digits = digits;
                 this.minimumDigits = minimumDigits;
+                this.advance = advance;
                 Size = size;
             }
 
@@ -269,7 +277,7 @@ namespace osu.Game.Skinning.Pages
 
                 int padding = minimumDigits - raw.Length;
                 raw = raw.PadLeft(minimumDigits, '0');
-                float width = Math.Min(Width / raw.Length, Height * digits[0].Width / digits[0].Height);
+                var (width, step) = FitDigits(Width, Height * digits[0].Width / digits[0].Height, raw.Length, advance);
                 for (int i = 0; i < raw.Length; ++i)
                 {
                     AddInternal(new Sprite
@@ -277,7 +285,7 @@ namespace osu.Game.Skinning.Pages
                         Anchor = Anchor.CentreRight,
                         Origin = Anchor.CentreRight,
                         Size = new Vector2(width, Height),
-                        X = -(raw.Length - i - 1) * width,
+                        X = -(raw.Length - i - 1) * step,
                         Alpha = i < padding ? 0.35f : 1,
                         Texture = digits[raw[i] - '0'],
                     });
@@ -285,30 +293,76 @@ namespace osu.Game.Skinning.Pages
             }
         }
 
-        private void addHealthGraph(Container container)
+        internal static (float Width, float Step) FitDigits(float available, float glyphWidth, int count, double? advance)
+        {
+            if (!advance.HasValue)
+            {
+                float width = Math.Min(available / count, glyphWidth);
+                return (width, width);
+            }
+
+            float step = (float)advance.Value;
+            float scale = Math.Min(1, available / (glyphWidth + (count - 1) * step));
+            return (glyphWidth * scale, step * scale);
+        }
+
+        private static Color4 rgba(uint colour)
+            => new Color4(((colour >> 24) & 255) / 255f, ((colour >> 16) & 255) / 255f,
+                ((colour >> 8) & 255) / 255f, (colour & 255) / 255f);
+
+        private void addHealthGraph(Container container, SkinPageElement element)
         {
             if (data.Health.Count < 2)
                 return;
 
-            var path = new SmoothPath { PathRadius = 1.65f };
-            // Keep the whole stroke inside the aperture, including a flat 100% autoplay trace.
             float inset = Math.Min(2, container.Height / 2);
             double start = data.Health[0].Time;
             double span = data.Health[^1].Time - start;
             // PMS gauges can exceed 100%. Preserve those peaks on the unbanded graph.
             double maximum = Math.Max(1, data.Health.Max(point => point.Health));
-            foreach (var point in data.Health)
+            float yAt(double health) => inset + (1 - (float)(Math.Max(0, health) / maximum)) * (container.Height - 2 * inset);
+
+            SmoothPath trace()
             {
-                float x = (float)((point.Time - start) / span) * container.Width;
-                float y = inset + (1 - (float)(Math.Max(0, point.Health) / maximum)) * (container.Height - 2 * inset);
-                path.AddVertex(new Vector2(x, y));
+                var path = new SmoothPath { PathRadius = 1.65f };
+                foreach (var point in data.Health)
+                {
+                    float x = (float)((point.Time - start) / span) * container.Width;
+                    path.AddVertex(new Vector2(x, yAt(point.Health)));
+                }
+
+                path.OriginPosition = path.PositionInBoundingBox(Vector2.Zero);
+                return path;
             }
 
-            path.OriginPosition = path.PositionInBoundingBox(Vector2.Zero);
-            container.Add(path);
+            if (element.AboveThresholdColour is not uint above || data.GaugeThreshold is not (> 0 and < 1))
+            {
+                container.Add(trace());
+                return;
+            }
+
+            // Clip the same bounded trace at the gauge boundary so a segment crossing it changes colour at the crossing.
+            container.Colour = Colour4.White;
+            float split = yAt(data.GaugeThreshold.Value);
+            addBand(0, split, above);
+            addBand(split, container.Height - split, element.Colour);
+
+            void addBand(float y, float height, uint colour)
+            {
+                var path = trace();
+                path.Y = -y;
+                container.Add(new Container
+                {
+                    Y = y,
+                    Size = new Vector2(container.Width, height),
+                    Masking = true,
+                    Colour = rgba(colour),
+                    Child = path,
+                });
+            }
         }
 
-        private void addJudgements(Container container)
+        private void addJudgements(Container container, SkinPageElement element)
         {
             double total = data.Judgements.Sum(hit => (double)hit.Count);
             double offset = 0;
@@ -322,7 +376,7 @@ namespace osu.Game.Skinning.Pages
                     Origin = Anchor.Centre,
                     Progress = fraction,
                     Rotation = (float)(360 * offset),
-                    Colour = Colour4.FromHex(result switch
+                    Colour = element.JudgementColours?.TryGetValue(SkinResultsPageData.SourceFor(result), out uint colour) == true ? rgba(colour) : Colour4.FromHex(result switch
                     {
                         HitResult.Perfect => "F182F4",
                         HitResult.Great => "FFEB4B",

@@ -29,6 +29,7 @@ using osu.Game.Rulesets.Bms.Difficulty;
 using osu.Game.Rulesets.Bms.DifficultyTable;
 using osu.Game.Rulesets.Bms.Input;
 using osu.Game.Rulesets.Bms.Mods;
+using osu.Game.Rulesets.Bms.Objects;
 using osu.Game.Rulesets.Bms.Replays;
 using osu.Game.Rulesets.Bms.Scoring;
 using osu.Game.Rulesets.Bms.Skinning;
@@ -328,9 +329,21 @@ namespace osu.Game.Rulesets.Bms
             if (!BmsClearLampProcessor.TryGetStoredResult(score, out BmsClearLamp lamp, out double gauge) || getClearState(lamp) == null)
                 return values;
 
-            int played = !score.Passed && lamp == BmsClearLamp.Failed
-                ? score.HitEvents.Count(hit => hit.HitObject?.Judgement.MaxResult == HitResult.Perfect && hit.Result.IsBasic())
-                : 0;
+            int played = 0;
+            int? lastMeasure = null;
+            if (!score.Passed && lamp == BmsClearLamp.Failed)
+            {
+                foreach (var hit in score.HitEvents)
+                {
+                    if (hit.HitObject?.Judgement.MaxResult != HitResult.Perfect || !hit.Result.IsBasic())
+                        continue;
+
+                    played++;
+                    lastMeasure = (hit.HitObject as BmsHitObject)?.SourceMeasure;
+                }
+            }
+
+            bool earlyFailure = played > 0 && played < notes;
             return values with
             {
                 ClearType = BmsClearLampProcessor.GetDisplayName(lamp),
@@ -341,7 +354,8 @@ namespace osu.Game.Rulesets.Bms
                     ? BmsGaugeTypeExtensions.GetDisplayName(data.GaugeType)
                     : null,
                 FullCombo = lamp is BmsClearLamp.FullCombo or BmsClearLamp.Perfect,
-                DeadNote = played > 0 && played < notes ? played : null,
+                DeadNote = earlyFailure ? played : null,
+                DeadMeasure = earlyFailure ? lastMeasure : null,
             };
         }
 

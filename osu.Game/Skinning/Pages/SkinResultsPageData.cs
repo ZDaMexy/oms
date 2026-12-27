@@ -34,7 +34,7 @@ namespace osu.Game.Skinning.Pages
                 "beatmap.title", "beatmap.artist", "beatmap.version", "beatmap.difficulty", "beatmap.level", "score.value", "score.label",
                 "score.accuracy", "score.accuracy.label", "score.max-combo", "score.max-combo.label", "score.rank", "score.passed", "score.cleared",
                 "score.grade", "score.clear-type", "score.final-gauge", "score.gauge-threshold", "score.gauge-type", "score.keys", "score.ruleset", "score.player", "skin.choice", "skin.choice.label",
-                "score.miss-count", "score.poor", "score.combo-break-notes", "score.fast", "score.slow", "score.notes", "score.dead-note",
+                "score.miss-count", "score.poor", "score.combo-break-notes", "score.fast", "score.slow", "score.notes", "score.dead-note", "score.dead-measure",
                 "best.grade", "best.clear-type", "best.value", "best.miss-count",
                 "target.kind", "target.label", "target.value", "target.difference", "target.sign", "target.distance",
             }.Concat(result_sources.Values.SelectMany(source => new[] { source, source + ".label" }))
@@ -54,6 +54,8 @@ namespace osu.Game.Skinning.Pages
         private bool fullCombo { get; init; }
         private bool doublePlay { get; init; }
         private bool comboBreaksAvailable { get; init; }
+        internal double? GaugeThreshold { get; private init; }
+        private long? noteCount { get; init; }
         private int fastCount { get; init; }
         private int slowCount { get; init; }
 
@@ -68,6 +70,11 @@ namespace osu.Game.Skinning.Pages
         }
 
         public static bool IsAllowedSource(string source) => allowed_sources.Contains(source);
+
+        internal static bool IsJudgementSource(string source)
+            => source.StartsWith("hit.", StringComparison.Ordinal) && !source.EndsWith(".label", StringComparison.Ordinal) && IsAllowedSource(source);
+
+        internal static string SourceFor(HitResult result) => result_sources[result];
 
         internal static SkinSelectionScope? GetScope(ScoreInfo score)
         {
@@ -127,6 +134,7 @@ namespace osu.Game.Skinning.Pages
                 ["score.combo-break-notes"] = details.ComboBreakNotes?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                 ["score.miss-count"] = details.MissCount?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                 ["score.dead-note"] = details.DeadNote?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                ["score.dead-measure"] = details.DeadMeasure?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                 ["best.value"] = previousBest == null ? string.Empty : (bestDisplayedScore ?? previousBest.TotalScore).ToString("N0", CultureInfo.InvariantCulture),
                 ["best.grade"] = bounded(best.Grade ?? string.Empty),
                 ["best.clear-type"] = bounded(best.ClearType ?? string.Empty),
@@ -188,6 +196,8 @@ namespace osu.Game.Skinning.Pages
                 fullCombo = details.FullCombo,
                 doublePlay = details.DoublePlay,
                 comboBreaksAvailable = details.ComboBreaksAvailable,
+                GaugeThreshold = details.GaugeThreshold,
+                noteCount = details.Notes,
                 fastCount = fast,
                 slowCount = slow,
             };
@@ -236,7 +246,7 @@ namespace osu.Game.Skinning.Pages
             return span > 0 && double.IsFinite(span) ? result.AsReadOnly() : Array.Empty<HealthValue>();
         }
 
-        internal float TimingFraction(string source)
+        internal float TimingFraction(string source, double? fullAtNoteRatio = null)
         {
             int count = source switch
             {
@@ -244,6 +254,9 @@ namespace osu.Game.Skinning.Pages
                 "score.slow" => slowCount,
                 _ => throw new ArgumentException("Unknown timing source.", nameof(source)),
             };
+            if (fullAtNoteRatio.HasValue && noteCount is > 0)
+                return (float)Math.Min(1, count / (fullAtNoteRatio.Value * noteCount.Value));
+
             return count == 0 ? 0 : count / (float)(fastCount + slowCount);
         }
 
@@ -260,6 +273,7 @@ namespace osu.Game.Skinning.Pages
             "score.has-timing" => Values.ContainsKey("score.fast"),
             "score.has-miss-count" => Values["score.miss-count"].Length != 0,
             "score.has-death" => Values["score.dead-note"].Length != 0,
+            "score.has-dead-measure" => Values["score.dead-measure"].Length != 0,
             "score.double" => doublePlay,
             "best.exists" => Values["best.value"].Length != 0,
             "best.has-lamp" => Values["best.clear-type"].Length != 0,

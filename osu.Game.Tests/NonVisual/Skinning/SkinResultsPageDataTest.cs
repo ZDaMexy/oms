@@ -6,7 +6,10 @@ using System.Linq;
 using NUnit.Framework;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms;
+using osu.Game.Rulesets.Bms.Beatmaps;
+using osu.Game.Rulesets.Bms.Difficulty;
 using osu.Game.Rulesets.Bms.DifficultyTable;
+using osu.Game.Rulesets.Bms.Objects;
 using osu.Game.Rulesets.Bms.Scoring;
 using osu.Game.Rulesets.Mania;
 using osu.Game.Rulesets.Mods;
@@ -137,6 +140,45 @@ namespace osu.Game.Tests.NonVisual.Skinning
         }
 
         [Test]
+        public void TestDeathMeasureFollowsTheJudgedNoteAcrossBarLines()
+        {
+            var ruleset = new BmsRuleset();
+            const string chart = """
+                                 #TITLE Boundaries
+                                 #BPM 130
+                                 #LNTYPE 1
+                                 #00011:01
+                                 #00202:0.5
+                                 #00251:0100
+                                 #00551:0001
+                                 #00919:01
+                                 """;
+            var options = new BmsBeatmapDecoderOptions(BmsKeymode.Key7K);
+            var beatmap = new BmsDecodedBeatmap(new BmsBeatmapDecoder().DecodeText(chart, "boundaries.bms", options));
+            var converted = (BmsBeatmap)new BmsBeatmapConverter(beatmap, ruleset).Convert();
+            var hold = converted.HitObjects.OfType<BmsHoldNote>().Single();
+            var score = TestResources.CreateTestScoreInfo(ruleset.RulesetInfo);
+            score.Mods = [];
+            score.Passed = false;
+            score.HitEvents.Clear();
+            score.MaximumStatistics[HitResult.Perfect] = 4;
+            score.SetRulesetData(new BmsScoreInfoData { Version = 7, ClearLamp = BmsClearLamp.Failed, FinalGauge = 0 });
+
+            check(converted.HitObjects.First(), "0");
+            check(hold.Head!, "2");
+            check(hold.Tail!, "5");
+            check(converted.HitObjects.Last(), string.Empty);
+
+            void check(HitObject note, string measure)
+            {
+                score.HitEvents.Add(new HitEvent(0, 1, HitResult.Miss, note, null, null));
+                var data = SkinResultsPageData.FromScore(score, 0);
+                Assert.That(data.GetText("score.dead-measure"), Is.EqualTo(measure));
+                Assert.That(data.GetBoolean("score.has-dead-measure"), Is.EqualTo(measure.Length > 0));
+            }
+        }
+
+        [Test]
         public void TestTimingAndFailPointRequireActualPlayerJudgements()
         {
             var score = TestResources.CreateTestScoreInfo(new BmsRuleset().RulesetInfo);
@@ -149,6 +191,7 @@ namespace osu.Game.Tests.NonVisual.Skinning
             Assert.That(absent.GetBoolean("score.has-timing"), Is.False);
             Assert.That(absent.GetText("score.fast"), Is.Empty);
             Assert.That(absent.TimingFraction("score.slow"), Is.Zero);
+            Assert.That(absent.TimingFraction("score.fast", 0.5), Is.Zero);
             Assert.That(absent.GetBoolean("score.has-death"), Is.False);
             foreach ((double offset, HitResult result) in new[] { (-4d, HitResult.Perfect), (0, HitResult.Perfect), (-6, HitResult.Great), (15, HitResult.Great), (45, HitResult.Miss) })
                 score.HitEvents.Add(new HitEvent(offset, 1, result, new HitObject(), null, null));
@@ -159,14 +202,49 @@ namespace osu.Game.Tests.NonVisual.Skinning
                 Assert.That(data.GetText("score.slow"), Is.EqualTo("1"));
                 Assert.That(data.TimingFraction("score.fast"), Is.EqualTo(2f / 3));
                 Assert.That(data.TimingFraction("score.slow"), Is.EqualTo(1f / 3));
+                Assert.That(data.TimingFraction("score.fast", 0.5), Is.EqualTo(2f / 16));
+                Assert.That(data.TimingFraction("score.slow", 0.5), Is.EqualTo(1f / 16));
+                Assert.That(data.TimingFraction("score.fast", 0.05), Is.EqualTo(1));
                 Assert.That(data.GetText("score.notes"), Is.EqualTo("32"));
                 Assert.That(data.GetBoolean("score.has-death"), Is.True);
                 Assert.That(data.GetText("score.dead-note"), Is.EqualTo("5"));
+                Assert.That(data.GetBoolean("score.has-dead-measure"), Is.False);
+                Assert.That(data.GetText("score.dead-measure"), Is.Empty);
                 Assert.That(data.GetText("score.miss-count"), Is.Empty);
             });
             score.Passed = true;
             Assert.That(SkinResultsPageData.FromScore(score, 6).GetBoolean("score.has-death"), Is.False,
                 "A completed failed lamp is not an early death.");
+            score.MaximumStatistics.Clear();
+            Assert.That(SkinResultsPageData.FromScore(score, 6).TimingFraction("score.fast", 0.5), Is.EqualTo(2f / 3));
+        }
+
+        [Test]
+        public void TestEmptyPoorAddsToMissCountWithoutBreakingAnotherNote()
+        {
+            var score = TestResources.CreateTestScoreInfo(new BmsRuleset().RulesetInfo);
+            score.Passed = true;
+            score.Statistics.Clear();
+            score.MaximumStatistics.Clear();
+            score.MaximumStatistics[HitResult.Perfect] = 435;
+            score.Statistics[HitResult.Perfect] = 114;
+            score.Statistics[HitResult.Great] = 137;
+            score.Statistics[HitResult.Good] = 168;
+            score.Statistics[HitResult.Meh] = 11;
+            score.Statistics[HitResult.Miss] = 5;
+            score.Statistics[HitResult.Ok] = 2;
+            score.TotalScore = score.TotalScoreWithoutMods = 365;
+            score.SetRulesetData(new BmsScoreInfoData { Version = 7, ClearLamp = BmsClearLamp.NormalClear, FinalGauge = 1 });
+            var data = SkinResultsPageData.FromScore(score, score.TotalScore);
+            Assert.Multiple(() =>
+            {
+                Assert.That(data.GetText("score.notes"), Is.EqualTo("435"));
+                Assert.That(data.GetText("score.value"), Is.EqualTo("365"));
+                Assert.That(data.GetText("score.grade"), Is.EqualTo("D"));
+                Assert.That(data.GetText("score.poor"), Is.EqualTo("7"));
+                Assert.That(data.GetText("score.miss-count"), Is.EqualTo("18"));
+                Assert.That(data.GetText("score.combo-break-notes"), Is.EqualTo("16"));
+            });
         }
 
         [Test]

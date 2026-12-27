@@ -31,6 +31,8 @@ namespace osu.Game.Rulesets.Bms.Objects
 
         public BmsHoldNoteTailEvent? Tail { get; private set; }
 
+        internal int? EndSourceMeasure { get; init; }
+
         public IReadOnlyList<BmsHoldNoteBodyTick> BodyTicks => bodyTicks;
 
         internal BmsLongNoteMode LongNoteMode { get; set; }
@@ -190,6 +192,7 @@ namespace osu.Game.Rulesets.Bms.Objects
             AddNested(Head = new BmsHoldNoteHead
             {
                 StartTime = StartTime,
+                SourceMeasure = SourceMeasure,
                 LaneIndex = LaneIndex,
                 KeysoundId = HeadKeysoundId,
                 KeysoundSample = HeadKeysoundSample,
@@ -204,6 +207,7 @@ namespace osu.Game.Rulesets.Bms.Objects
             AddNested(Tail = new BmsHoldNoteTailEvent
             {
                 StartTime = EndTime,
+                SourceMeasure = EndSourceMeasure,
                 LaneIndex = LaneIndex,
                 KeysoundId = TailKeysoundId,
                 KeysoundSample = TailKeysoundSample,

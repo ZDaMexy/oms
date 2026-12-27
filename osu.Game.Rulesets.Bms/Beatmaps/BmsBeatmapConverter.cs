@@ -153,6 +153,7 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                 hitObjects.Add(new BmsHitObject
                 {
                     StartTime = time,
+                    SourceMeasure = objectEvent.MeasureIndex,
                     LaneIndex = mapLaneIndex(decodedChart.BeatmapInfo.Keymode, objectEvent.Channel),
                     KeysoundId = objectEvent.ObjectId,
                     KeysoundSample = createKeysoundSample(decodedChart.BeatmapInfo, objectEvent.ObjectId, keysoundCache),
@@ -173,6 +174,8 @@ namespace osu.Game.Rulesets.Bms.Beatmaps
                 {
                     StartTime = startTime,
                     EndTime = endTime,
+                    SourceMeasure = longNoteEvent.StartMeasureIndex,
+                    EndSourceMeasure = longNoteEvent.EndMeasureIndex,
                     LaneIndex = mapLaneIndex(decodedChart.BeatmapInfo.Keymode, longNoteEvent.LaneChannel),
                     HeadKeysoundId = longNoteEvent.HeadObjectId,
                     HeadKeysoundSample = createKeysoundSample(decodedChart.BeatmapInfo, longNoteEvent.HeadObjectId, keysoundCache),

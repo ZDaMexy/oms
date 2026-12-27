@@ -249,9 +249,11 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 
 - `resultsV2` 可指定 `"choiceOption":"frame"`。引用的选项须已在同包玩法配置中声明为 choice。按该成绩的玩法和键数解析设置，`skin.choice` 取规范值，`skin.choice.label` 取显示名。展示侧的选项值为 `p2` 或 `center-p2` 时，元素可用 `p2X` 替代 `x`。两侧都须位于画布内。
 - 资源的 `variants` 按声明顺序匹配。同一 `when` 中的条件要同时成立。首条命中的 `paths` 按成绩 ID 稳定选一张，没有匹配就用 `path`。不明灯色不匹配任一通关条件，基础图宜保持中性。首屏元素也可用 `when`，与 `visibleWhen` 二选一。
-- `sprite` 支持 `keepAspect: true`。起始连续的全画布底色和图片铺满区域，边缘可能裁切。单色 `box` 和其它内容按声明位置显示。`text` 选 `literal` 或 `source` 之一，可选 `font` 为 `torus`、`inter` 或 `venera`。绑定 `beatmap.version`、`beatmap.difficulty`、`score.grade` 或 `best.grade` 的文字可用 `"images":{"HYPER 10":"hyper10"}`。键按整个值匹配，不区分大小写。匹配时等比放入同页图片，找不到图名时显示源文字。
-- `digits` 按 0～9 引用十个不同资源 ID。数字去掉分组逗号后右对齐，`minimumDigits` 为 1～8，默认 1，不截掉高位。可绑定 `beatmap.level`、`score.value`、`score.max-combo`、`score.miss-count`、`score.poor`、`score.combo-break-notes`、`score.fast`、`score.slow`、`score.notes`、`score.dead-note`、`best.value`、`best.miss-count`、`target.value`、`target.distance` 或 `hit.<name>`。没有对应数值时留空。
-- `health-graph` 按本局保存的血量和时间绘制，长记录保留分段峰谷，无有效跨度时不画线。`judgement-chart` 按玩法显示的各判定次数分配扇区，不重复计入断连。两种图各至多一个。`timing-bar` 必须指定 `resource` 和 `source`，显示 `score.fast` 或 `score.slow` 在两者合计中的占比，无样本时留空。首屏保留“更多统计”和“原成绩详情”入口。
+- `sprite` 支持 `keepAspect: true`。可用 `crop` 选取原图的局部，依次给出左、上、宽、高相对于原图的比例。例如 `[0,0,1,0.5]` 取上半张。选区必须完全在原图内，宽高各至少 1/8192，文件和像素预算仍按整张图片计算。起始连续的全画布底色和图片铺满区域，边缘可能裁切。单色 `box` 和其它内容按声明位置显示。`text` 选 `literal` 或 `source` 之一，可选 `font` 为 `torus`、`inter` 或 `venera`。绑定 `beatmap.version`、`beatmap.difficulty`、`score.grade` 或 `best.grade` 的文字可用 `"images":{"HYPER 10":"hyper10"}`。键按整个值匹配，不区分大小写。匹配时等比放入同页图片，找不到图名时显示源文字。
+- `digits` 按 0～9 引用十个不同资源 ID。数字去掉分组逗号后右对齐，`minimumDigits` 为 1～8，默认 1，不截掉高位。`advance` 可把相邻字形的水平间距设为 1 到元素宽度之间的画布单位，省略时按字宽排列。整串过宽时字宽和间距一起缩小。可绑定 `beatmap.level`、`score.value`、`score.max-combo`、`score.miss-count`、`score.poor`、`score.combo-break-notes`、`score.fast`、`score.slow`、`score.notes`、`score.dead-note`、`score.dead-measure`、`best.value`、`best.miss-count`、`target.value`、`target.distance` 或 `hit.<name>`。没有对应数值时留空。
+- `health-graph` 按本局血量和时间绘制，长记录保留分段峰谷，无有效跨度时不画线。指定 `aboveThresholdColour` 时，若玩法提供了大于 0 且小于 100% 的通关线，线以上使用该颜色，剩余部分使用 `colour`。否则整条曲线沿用 `colour`。
+- `judgement-chart` 按玩法显示的各判定次数分配扇区，不重复计入断连。可用 `"colours":{"hit.perfect":"00b4ffff","hit.miss":"ff0000ff"}` 为指定判定设置 RGBA 颜色。其余判定沿用默认色。血条和判定图各至多一个。
+- `timing-bar` 必须指定 `resource` 和 `source`，默认显示 `score.fast` 或 `score.slow` 在两者合计中的占比。可设 `fullAtNoteRatio` 为 0.01～1，例如 0.5 表示该侧计数达到全谱音符数的一半时填满，超过时封顶。缺音符总数时用默认占比，无样本时留空。首屏保留“更多统计”和“原成绩详情”入口。
 
 #### 动画、入场与分代排布
 
@@ -314,6 +316,7 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 | `beatmap.title/artist/version` | 本地谱面展示标题、作者和真实难度名 |
 | `beatmap.difficulty`、`beatmap.level` | 已导入的 BMS 只有在难度名与谱面头完全相符且标级为 1～99 的规范整数时拆开。其余情况保留难度原名，标级留空。不会从星数或末尾数字猜测 |
 | `score.notes`、`score.dead-note` | 玩法确认的音符总数，以及中途失败且有可靠判定记录时已判定的音符数。普通完曲未通关不生成中途失败点 |
+| `score.dead-measure` | BMS 中途失败时最后一次有效音符判定所属的原谱小节号，保留从 0 开始的编号。跨小节长按的头尾各用自身位置。缺少原谱位置时留空，不按音符数或耗时估计 |
 | `score.miss-count`、`score.poor` | BMS 的 MISS COUNT 合并 BAD 与 POOR，POOR 包含可核对的空 POOR。mania 的 MISS COUNT 使用 Miss，不补一个 BMS POOR |
 | `score.combo-break-notes` | BMS 中会断连的音符数，BAD 与漏掉的音符逐个累计，排除空 POOR。连击为零时漏掉的音符也计入。未分离空 POOR 的旧成绩、无统计和 mania 留空。`hit.combo_break` 仍表示打断已有连击的次数 |
 | `score.fast`、`score.slow`、`score.gauge-type` | 按游玩判定规则计算的早晚次数及已保存的固定血条类型。没有逐次记录时不补早晚次数 |
@@ -333,8 +336,8 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 
 原成绩详情可用 `"visibleWhen":{"source":"score.cleared","value":true}`。只允许 `score.passed` 或 `score.cleared` 与布尔值比较，未知不匹配 true 或 false。首屏可用相同写法，也可写多条件 `"when":{"score.cleared":true,"score.ruleset":"bms"}`。以下条件同样用于首屏资源的 `variants`。
 
-- 字符串可查 `skin.choice`、`score.ruleset`、`score.grade`、`score.clear-type`、`score.gauge-type`、`score.gauge-threshold`、`best.grade`、`best.clear-type` 和 `target.kind`。仅 `skin.choice` 还接受 1～32 个已声明选项值组成的数组，任意一项命中即可。
-- 首屏布尔条件包括 `score.passed`、`score.cleared`、`score.full-combo`、`score.double`、`skin.p2` 以及 `score.has-health`、`score.has-grade`、`score.has-clear`、`score.has-gauge`、`score.has-combo-break`、`score.has-timing`、`score.has-miss-count`、`score.has-death`。双盘用 `score.double`，右侧展示用 `skin.p2`。
+- 字符串可查 `skin.choice`、`score.ruleset`、`score.grade`、`score.clear-type`、`score.gauge-type`、`score.gauge-threshold`、`best.grade`、`best.clear-type`、`target.kind`、`target.sign` 和 `beatmap.version`。`beatmap.version` 与难度图片键一样按整个值匹配，不区分大小写。`skin.choice`、`score.grade` 和 `score.clear-type` 也接受 1～32 个不同字符串组成的数组，任意一项命中即可。`skin.choice` 各项仍须来自声明的选项。
+- 首屏布尔条件包括 `score.passed`、`score.cleared`、`score.full-combo`、`score.double`、`skin.p2` 以及 `score.has-health`、`score.has-grade`、`score.has-clear`、`score.has-gauge`、`score.has-combo-break`、`score.has-timing`、`score.has-miss-count`、`score.has-death`、`score.has-dead-measure`。双盘用 `score.double`，右侧展示用 `skin.p2`。
 - 历史与目标条件为 `best.exists`、`best.has-lamp`、`best.has-miss-count`、`best.improved`、`best.improved-grade`、`best.improved-lamp`、`best.improved-miss-count`、`target.enabled` 和 `target.available`。没有旧纪录时不显示刷新标志。
 
 整份定义最多 64 KiB，JSON 深度最多 8。原成绩详情最多 128 个元素、32 个文字。首屏最多 192 个元素，其中最多 56 个文字、32 条数字和 32 个动画程序。文字每项最多 256 字符，每页保守字形预算 64 Mi 像素。所有程序各自的单帧最大片段数之和不超过 512，仍须满足记录动画的解码和几何预算。

@@ -393,14 +393,139 @@ namespace osu.Game.Tests.NonVisual.Skinning
             Assert.That(SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[4].Source, Is.EqualTo("target.value"));
             strip["source"] = "score.combo-break-notes";
             Assert.That(SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[4].Source, Is.EqualTo("score.combo-break-notes"));
+            strip["source"] = "score.dead-measure";
+            Assert.That(SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[4].Source, Is.EqualTo("score.dead-measure"));
             strip["source"] = "beatmap.level";
             Assert.That(SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[4].Source, Is.EqualTo("beatmap.level"));
             strip["source"] = "target.distance";
             Assert.That(SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[4].Source, Is.EqualTo("target.distance"));
+            strip["advance"] = 16;
+            Assert.That(SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[4].DigitAdvance, Is.EqualTo(16));
+            foreach (int invalid in new[] { -1, 0, 161 })
+            {
+                strip["advance"] = invalid;
+                Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
+            }
+
+            strip["advance"] = 16;
             strip["source"] = "target.sign";
             Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
             strip["source"] = "target.difference";
             Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
+        }
+
+        [Test]
+        public void TestResultSpriteCanSelectPartOfItsTexture()
+        {
+            var source = scorecard();
+            var sprite = source["resultsV2"]!["elements"]![0]!;
+            sprite["crop"] = new JArray(0.25, 0.125, 0.75, 0.5);
+            var element = SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[0];
+            Assert.That(element.Crop, Is.EqualTo(new SkinPageRectangle(0.25, 0.125, 0.75, 0.5)));
+            Assert.That(element.KeepAspect, Is.True);
+        }
+
+        [TestCase(0, "crop", "[0,0,1]")]
+        [TestCase(0, "crop", "[0,0,1,1,0]")]
+        [TestCase(0, "crop", "[0,0,1,0]")]
+        [TestCase(0, "crop", "[-0.1,0,1,1]")]
+        [TestCase(0, "crop", "[0,0.2,1,0.81]")]
+        [TestCase(0, "crop", "[0.2,0,0.81,1]")]
+        [TestCase(0, "crop", "[0,0,1,\"1\"]")]
+        [TestCase(1, "crop", "[0,0,1,1]")]
+        [TestCase(3, "crop", "[0,0,1,1]")]
+        public void TestRejectInvalidCrop(int index, string key, string value)
+        {
+            var source = scorecard();
+            source["resultsV2"]!["elements"]![index]![key] = JToken.Parse(value);
+            Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
+        }
+
+        [Test]
+        public void TestDigitAdvanceKeepsLetterSpacingAndFitsLongerNumbers()
+        {
+            Assert.That(SkinResultsPageDisplay.FitDigits(142, 34, 4, 36), Is.EqualTo((34f, 36f)));
+            Assert.That(SkinResultsPageDisplay.FitDigits(66, 18, 4, 16), Is.EqualTo((18f, 16f)));
+            Assert.That(SkinResultsPageDisplay.FitDigits(142, 34, 6, null), Is.EqualTo((142f / 6, 142f / 6)));
+            var (width, step) = SkinResultsPageDisplay.FitDigits(142, 34, 6, 36);
+            Assert.That(width + 5 * step, Is.EqualTo(142).Within(0.001));
+            Assert.That(step / width, Is.EqualTo(36f / 34).Within(0.001));
+        }
+
+        [Test]
+        public void TestVersionConditionMatchesTheSameChartLabelAsImageLookup()
+        {
+            var source = scorecard();
+            var label = source["resultsV2"]!["elements"]![1]!;
+            label["source"] = "beatmap.version";
+            label["images"] = new JObject { ["NORMAL 4"] = "art" };
+            label["when"] = new JObject { ["beatmap.version"] = "NORMAL 4" };
+            var element = SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[1];
+            var score = TestResources.CreateTestScoreInfo(new ManiaRuleset().RulesetInfo);
+            score.BeatmapInfo!.DifficultyName = "Normal 4";
+            var data = SkinResultsPageData.FromScore(score, 0);
+            Assert.That(element.LabelImage(data), Is.EqualTo("art"));
+            Assert.That(element.Matches(data), Is.True);
+            score.BeatmapInfo.DifficultyName = "NORMAL 40";
+            Assert.That(element.Matches(SkinResultsPageData.FromScore(score, 0)), Is.False);
+        }
+
+        [Test]
+        public void TestGraphPaletteAndGradeConditionsAreScopedToTheirSources()
+        {
+            var source = scorecard();
+            var page = source["resultsV2"]!;
+            var items = page["elements"]!;
+            items[3]!["aboveThresholdColour"] = "ff100fff";
+            items[4]!["colours"] = new JObject { ["hit.perfect"] = "00b4ffff", ["hit.miss"] = "ff0000ff" };
+            items[1]!["when"] = new JObject
+            {
+                ["score.grade"] = new JArray("B", "C"),
+                ["score.clear-type"] = new JArray("CLEAR", "HARD"),
+                ["target.sign"] = "+",
+                ["beatmap.version"] = "NORMAL 4",
+            };
+            var elements = SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements;
+            Assert.That(elements[3].AboveThresholdColour, Is.EqualTo(0xff100fff));
+            Assert.That(elements[4].JudgementColours!["hit.perfect"], Is.EqualTo(0x00b4ffff));
+            Assert.That(elements[1].Conditions[0].Choices, Is.EqualTo(new[] { "B", "C" }));
+            items[1]!["when"]!["score.grade"] = new JArray("A", "A");
+            Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
+        }
+
+        [TestCase(3, "aboveThresholdColour", "\"abcd\"")]
+        [TestCase(4, "aboveThresholdColour", "\"ff0000ff\"")]
+        [TestCase(4, "colours", "{}")]
+        [TestCase(4, "colours", "[]")]
+        [TestCase(4, "colours", "{\"hit.miss.label\":\"ff0000ff\"}")]
+        [TestCase(4, "colours", "{\"score.value\":\"ff0000ff\"}")]
+        [TestCase(4, "colours", "{\"hit.unknown\":\"ff0000ff\"}")]
+        [TestCase(4, "colours", "{\"hit.great\":\"zz0000ff\"}")]
+        [TestCase(3, "colours", "{\"hit.great\":\"ff0000ff\"}")]
+        [TestCase(0, "advance", "12")]
+        [TestCase(4, "fullAtNoteRatio", "0.5")]
+        public void TestRejectInvalidGraphAndDigitOptions(int index, string key, string value)
+        {
+            var source = scorecard();
+            source["resultsV2"]!["elements"]![index]![key] = JToken.Parse(value);
+            Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
+        }
+
+        [Test]
+        public void TestTimingBarCanUseAFractionOfNoteCount()
+        {
+            var source = scorecard();
+            var bar = source["resultsV2"]!["elements"]![4]!;
+            bar["type"] = "timing-bar";
+            bar["resource"] = "art";
+            bar["source"] = "score.fast";
+            bar["fullAtNoteRatio"] = 0.5;
+            Assert.That(SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Elements[4].FullAtNoteRatio, Is.EqualTo(0.5));
+            foreach (double invalid in new[] { 0, 0.001, 1.1, double.NaN })
+            {
+                bar["fullAtNoteRatio"] = invalid;
+                Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
+            }
         }
 
         [Test]

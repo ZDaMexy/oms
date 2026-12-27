@@ -451,6 +451,9 @@ namespace osu.Game.Rulesets
         {
             /// <summary>Notes judged with a combo-breaking result, including consecutive misses at zero combo.</summary>
             public long? ComboBreakNotes { get; init; }
+
+            /// <summary>The chart measure of the last counted note at an early failure, when known.</summary>
+            public int? DeadMeasure { get; init; }
         }
 
         public virtual ResultsDisplayValues GetResultsDisplayValues(ScoreInfo score)

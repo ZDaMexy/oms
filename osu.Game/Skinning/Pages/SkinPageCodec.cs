@@ -70,7 +70,7 @@ namespace osu.Game.Skinning.Pages
         {
             if (source is "score.passed" or "score.cleared"
                 || (extended && source is "score.has-health" or "score.has-grade" or "score.has-clear" or "score.has-gauge" or "score.has-combo-break"
-                                or "score.full-combo" or "score.has-timing" or "score.has-death" or "score.has-miss-count" or "score.double"
+                                or "score.full-combo" or "score.has-timing" or "score.has-death" or "score.has-dead-measure" or "score.has-miss-count" or "score.double"
                                 or "best.exists" or "best.has-lamp" or "best.has-miss-count" or "best.improved" or "best.improved-grade" or "best.improved-lamp"
                                 or "best.improved-miss-count" or "skin.p2" or "target.enabled" or "target.available"))
             {
@@ -79,7 +79,7 @@ namespace osu.Game.Skinning.Pages
                 return new SkinPageVisibilityCondition(source, value.GetBoolean());
             }
 
-            if (extended && source == "skin.choice" && value.ValueKind == JsonValueKind.Array)
+            if (extended && source is ("skin.choice" or "score.grade" or "score.clear-type") && value.ValueKind == JsonValueKind.Array)
             {
                 if (value.GetArrayLength() is 0 or > 32)
                     throw invalid("visibility");
@@ -91,7 +91,7 @@ namespace osu.Game.Skinning.Pages
             }
 
             if (extended && source is "skin.choice" or "score.grade" or "score.clear-type" or "score.ruleset" or "score.gauge-threshold" or "score.gauge-type"
-                                or "best.grade" or "best.clear-type" or "target.kind")
+                                or "best.grade" or "best.clear-type" or "target.kind" or "beatmap.version" or "target.sign")
             {
                 string literal = stringValue(value);
                 if (literal.Length > GameplaySkinOptionBudgets.MAX_LABEL_LENGTH || (source == "score.ruleset" && literal is not ("bms" or "mania")))
@@ -272,6 +272,15 @@ namespace osu.Game.Skinning.Pages
             return output;
         }
 
+        private static SkinPageRectangle decodeCrop(JsonElement rect)
+        {
+            if (rect.ValueKind != JsonValueKind.Array || rect.GetArrayLength() != 4)
+                throw invalid("crop");
+            // Relative coordinates work for every resolution of the same atlas.
+            return checkedRectangle(new SkinPageRectangle(numberValue(rect[0], 0, 1), numberValue(rect[1], 0, 1),
+                numberValue(rect[2], 1d / 8192, 1), numberValue(rect[3], 1d / 8192, 1)), 1, 1);
+        }
+
         private static SkinPageRectangle checkedRectangle(SkinPageRectangle rectangle, double width, double height)
         {
             if (Math.Max(rectangle.X, rectangle.PlayerTwoX ?? 0) + rectangle.Width > width || rectangle.Y + rectangle.Height > height)
@@ -323,12 +332,14 @@ namespace osu.Game.Skinning.Pages
                 };
                 string[] extra = type switch
                 {
-                    SkinPageElementType.Sprite when extended => ["resource", "keepAspect"],
+                    SkinPageElementType.Sprite when extended => ["resource", "keepAspect", "crop"],
                     SkinPageElementType.Sprite => ["resource"],
-                    SkinPageElementType.TimingBar => ["resource", "source"],
+                    SkinPageElementType.TimingBar => ["resource", "source", "fullAtNoteRatio"],
+                    SkinPageElementType.HealthGraph => ["aboveThresholdColour"],
+                    SkinPageElementType.JudgementChart => ["colours"],
                     SkinPageElementType.Text when extended => ["source", "literal", "fontSize", "align", "font", "images"],
                     SkinPageElementType.Text => ["source", "fontSize", "align"],
-                    SkinPageElementType.Digits => ["source", "digits", "minimumDigits"],
+                    SkinPageElementType.Digits => ["source", "digits", "minimumDigits", "advance"],
                     SkinPageElementType.Animation => ["path", "textures", "cover"],
                     _ => [],
                 };
@@ -352,12 +363,20 @@ namespace osu.Game.Skinning.Pages
                     number(element, "width", 1, width), number(element, "height", 1, height),
                     element.TryGetProperty("p2X", out _) ? number(element, "p2X", 0, width) : null), width, height);
                 double opacity = element.TryGetProperty("opacity", out _) ? number(element, "opacity", 0, 1) : 1;
-                uint colour = 0xffffffff;
-                if (element.TryGetProperty("colour", out JsonElement colourElement))
+                uint colour = element.TryGetProperty("colour", out var baseColour) ? decodeColour(baseColour) : 0xffffffff;
+                Dictionary<string, uint>? judgementColours = null;
+                if (element.TryGetProperty("colours", out var palette))
                 {
-                    string hex = stringValue(colourElement);
-                    if (hex.Length != 8 || !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out colour))
-                        throw invalid("colour");
+                    if (palette.ValueKind != JsonValueKind.Object)
+                        throw invalid("colours");
+                    judgementColours = new Dictionary<string, uint>(StringComparer.Ordinal);
+                    foreach (var item in palette.EnumerateObject())
+                    {
+                        if (!SkinResultsPageData.IsJudgementSource(item.Name) || !judgementColours.TryAdd(item.Name, decodeColour(item.Value)))
+                            throw invalid("colours");
+                    }
+                    if (judgementColours.Count == 0)
+                        throw invalid("colours");
                 }
 
                 string? resource = null;
@@ -428,9 +447,8 @@ namespace osu.Game.Skinning.Pages
                 {
                     source = text(element, "source");
                     if (source is not ("beatmap.level" or "score.value" or "score.max-combo" or "score.miss-count" or "score.fast" or "score.slow" or "score.notes"
-                                       or "score.dead-note" or "score.combo-break-notes" or "best.value" or "best.miss-count" or "score.poor" or "target.value" or "target.distance")
-                        && !(source.StartsWith("hit.", StringComparison.Ordinal) && !source.EndsWith(".label", StringComparison.Ordinal)
-                             && SkinResultsPageData.IsAllowedSource(source)))
+                                       or "score.dead-note" or "score.dead-measure" or "score.combo-break-notes" or "best.value" or "best.miss-count" or "score.poor" or "target.value" or "target.distance")
+                        && !SkinResultsPageData.IsJudgementSource(source))
                         throw invalid("text-source");
 
                     var ids = array(element, "digits", 10).EnumerateArray().Select(stringValue).ToArray();
@@ -498,7 +516,14 @@ namespace osu.Game.Skinning.Pages
                         throw invalid("text-budget");
                 }
                 elementDefinitions.Add(new SkinPageElement(id, type, rectangle, resource, source, font, fontSize, colour, opacity, alignment, conditions,
-                    literal, digits, keepAspect, cover, minimumDigits, entrance, animation, images));
+                    literal, digits, keepAspect, cover, minimumDigits, entrance, animation, images)
+                {
+                    Crop = element.TryGetProperty("crop", out var crop) ? decodeCrop(crop) : null,
+                    DigitAdvance = element.TryGetProperty("advance", out var advance) ? numberValue(advance, 1, rectangle.Width) : null,
+                    FullAtNoteRatio = element.TryGetProperty("fullAtNoteRatio", out var ratio) ? numberValue(ratio, 0.01, 1) : null,
+                    AboveThresholdColour = element.TryGetProperty("aboveThresholdColour", out var above) ? decodeColour(above) : null,
+                    JudgementColours = judgementColours?.AsReadOnly(),
+                });
             }
             if (usedResources.Count != resourceIds.Count)
                 throw invalid("unused-resource");
@@ -652,6 +677,14 @@ namespace osu.Game.Skinning.Pages
                 resource.Nearest ? GameplaySkinSceneTextureFiltering.Nearest : GameplaySkinSceneTextureFiltering.Linear);
             return new GameplaySkinCapturedSceneResource(source, bytes.Length,
                 Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), image.Width, image.Height, rgba);
+        }
+
+        private static uint decodeColour(JsonElement element)
+        {
+            string hex = stringValue(element);
+            if (hex.Length != 8 || !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint colour))
+                throw invalid("colour");
+            return colour;
         }
 
         private static void properties(JsonElement element, params string[] allowed)

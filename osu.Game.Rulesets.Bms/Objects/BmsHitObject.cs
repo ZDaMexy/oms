@@ -24,6 +24,9 @@ namespace osu.Game.Rulesets.Bms.Objects
         private HitObjectProperty<bool> autoPlay;
         private HitObjectProperty<bool> countsForScore = new HitObjectProperty<bool>(true);
 
+        // Authoritative BMS measure number (#mmmxx) retained on live hit events only.
+        internal int? SourceMeasure { get; init; }
+
         public virtual int LaneIndex
         {
             get => laneIndex.Value;
