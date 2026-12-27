@@ -30,6 +30,7 @@ from note_geometry import (ALIASES as NOTE_MARKER_ALIASES, apply_to_author as co
                            correct_ini as correct_note_ini, correct_scene as correct_note_scene,
                            marker_dimensions as note_marker_dimensions)
 from lighting_arrival import synchronise_preparation as synchronise_arrival_preparation
+from lighting_full_combo import correct_full_combo_scene, full_combo_root
 
 NAME = "Lightning Model Skin Omni Until 33"
 MANIFEST_CONTRACT = "oms-gameplay-skin-manifest.v1"
@@ -454,17 +455,14 @@ def build_fullcombo(catalog_path: Path, output: Path):
         scene_path, manifest_path = prefix + "scene.json", prefix + "manifest.json"
         document = scene_document("omni.fc.root")
         document["completionOutro"] = max(durations.values())
-        for layout, animation_id in root_paths.items():
-            identifier = "omni.fc." + layout
-            root = {"id": identifier, "type": "recorded-animation", "animation": animation_id,
-                    "target": {"kind": "global"}, "slot": "decoration", "blend": "inherit",
-                    "properties": {"visible": False, "z": -100}, "effects": [], "children": []}
+        for layout, identifier in root_paths.items():
+            root = full_combo_root(identifier)
             document["templates"].append({"id": identifier + ".template", "root": root})
             document["instances"].append({"id": identifier + ".instance", "template": identifier + ".template",
                 "material": {"slot": "decoration", "resource": f"markers/frame-{layout}-information"}})
             document["bindings"].append({"id": identifier + ".visible", "target": identifier, "property": "visible", "source": "gameplay.full-combo"})
             # This exact terminal-empty boundary also fulfils the scene's bounded completion-outro contract.
-            document["tracks"].append({"id": identifier + ".lifecycle", "type": "tween", "target": identifier,
+            document["tracks"].append({"id": identifier + ".lifecycle", "type": "tween", "target": root["children"][0]["id"],
                 "property": "opacity", "easing": "step", "loop": False, "trigger": "gameplay.complete",
                 "keyframes": [{"id": identifier + ".start", "time": 0, "value": 1},
                               {"id": identifier + ".end", "time": durations[layout], "value": 0}]})
@@ -1046,7 +1044,8 @@ def correct_graph_readout_scene(document):
 
 def correct_scene_author_contracts(document):
     """Repair proven author declarations; preserve recorded source clips and unrelated scene geometry."""
-    changed = {"recordedBlendNodes": [], "fullComboSlotRoots": [], "graphReadoutRoots": [], "beamLaneSurfaceRoots": [],
+    changed = {"recordedBlendNodes": [], "fullComboSlotRoots": [], "fullComboGateRoots": [],
+               "graphReadoutRoots": [], "beamLaneSurfaceRoots": [],
                "arrivalPreparationGates": synchronise_arrival_preparation(document)}
     roots = [document["root"], *(template["root"] for template in document.get("templates", []))]
     for root in roots:
@@ -1056,24 +1055,7 @@ def correct_scene_author_contracts(document):
                 changed["recordedBlendNodes"].append(item["id"])
 
     if document["root"]["id"] == "omni.fc.root":
-        templates = {template["id"]: template for template in document["templates"]}
-        instances = {instance["template"]: instance for instance in document["instances"]}
-        expected_templates = {f"omni.fc.{layout}.template" for layout in ("p1", "p2", "dp")}
-        if set(templates) != expected_templates or set(instances) != expected_templates or len(document["instances"]) != 3:
-            raise ValueError("The known full-combo consumer no longer has its exact three layout templates")
-        for layout in ("p1", "p2", "dp"):
-            identifier = "omni.fc." + layout
-            root = templates[identifier + ".template"]["root"]
-            material = instances[identifier + ".template"]["material"]
-            if (root["id"] != identifier or root["type"] != "recorded-animation" or root["animation"] != identifier
-                    or root["target"] != {"kind": "global"}
-                    or material != {"slot": "decoration", "resource": f"markers/frame-{layout}-information"}):
-                raise ValueError("The full-combo consumer no longer matches its proven ID and marker-selector shape")
-            if "slot" not in root:
-                root["slot"] = "decoration"
-                changed["fullComboSlotRoots"].append(identifier)
-            elif root["slot"] != "decoration":
-                raise ValueError("The full-combo template declared a conflicting native slot")
+        changed.update(correct_full_combo_scene(document))
     if re.fullmatch(r"b\.b\d{2}\.(?:hd|sd)\.(?:normal|long|short|veryshort)\.root", document["root"]["id"]):
         templates = {item["id"]: item["root"] for item in document["templates"]}
         if len(templates) != 3 or len(document["instances"]) != 3:
@@ -1103,12 +1085,13 @@ def correct_scene_files(output: Path):
             write_json(path, document)
             rows.append({"path": relative, **changes})
     return {"rules": ["outer C5 recorded-animation blend normal -> alpha; internal clip blend stays normal",
-                      "only verified omni.fc.* roots on the three fixed decoration markers receive slot decoration",
+                      "only verified omni.fc.* decoration markers gate the full-combo clip independently of the completion track",
                       "verified Frame Graph readouts move below OMS buttons into independent selected-marker templates with a shared-texture dark plate",
                       "verified key-beam templates use the existing lane-surface Underlay, below pooled Note/LN visuals",
                       "first-row cue art retires with the GET READY preparation phase"],
             "changedScenes": len(rows), "recordedBlendNodes": sum(len(row["recordedBlendNodes"]) for row in rows),
             "fullComboSlotRoots": sum(len(row["fullComboSlotRoots"]) for row in rows),
+            "fullComboGateRoots": sum(len(row["fullComboGateRoots"]) for row in rows),
             "graphReadoutRoots": sum(len(row["graphReadoutRoots"]) for row in rows),
             "beamLaneSurfaceRoots": sum(len(row["beamLaneSurfaceRoots"]) for row in rows),
             "arrivalPreparationGates": sum(len(row["arrivalPreparationGates"]) for row in rows), "changes": rows}

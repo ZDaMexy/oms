@@ -342,6 +342,8 @@ __pycache__/
 !/tools/IidxSkinAssets/lighting_combo_states.py
 !/tools/IidxSkinAssets/build_lighting_combo_states.py
 !/tools/IidxSkinAssets/test_lighting_combo_states.py
+!/tools/IidxSkinAssets/lighting_full_combo.py
+!/tools/IidxSkinAssets/tests/test_lighting_full_combo.py
 !/tools/IidxSkinAssets/lighting_gauge_state.py
 !/tools/IidxSkinAssets/build_lighting_gauge_state.py
 !/tools/IidxSkinAssets/test_lighting_gauge_state.py
