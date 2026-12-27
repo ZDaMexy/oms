@@ -98,7 +98,7 @@ def notes_label(texture, x, y, width, height):
     return windows(texture, [(x, y, x + width, y + height, 0, 0, 1280, 720 * 11 / 21)])
 
 
-def readouts(page, spada, pendual):
+def readouts(page, spada, pendual, mode):
     """Frame the three live labels at the inside edge of the health graph."""
     # The two styles share the same cut corners and right-aligned note box.
     # Sample a solid point on each label for the matching frame and tint.
@@ -120,7 +120,8 @@ def readouts(page, spada, pendual):
             for d in range(cut):
                 face.rect(colour, x + width - cut + d - 2, d, 3, 3)
 
-        frame(0, 29, "FDFDFFFF", "030534FF", 5)
+        if not mode:
+            frame(0, 29, "FDFDFFFF", "030534FF", 5)
         frame(34, 86, "FFFFFFFF", "FFFFFF56", 6)
         frame(125, 25, "FFFFFFFF", "FFFFFF56")
         frame(218, 115, "92C431FF", "182302F0")
@@ -132,7 +133,7 @@ def readouts(page, spada, pendual):
                     clip["frames"][0]["nodes"][index][1] = len(clip["states"])
                     clip["states"].append(dict(base_state, multiply=[.70, .88, .25, 1]))
                     continue
-                if mesh["colour"][:3] != [1, 1, 1]:
+                if mesh["resource"] or mesh["colour"][:3] != [1, 1, 1]:
                     continue
                 # Textured meshes use the recorded state for translucency.
                 ink = mesh.pop("colour")
@@ -143,8 +144,16 @@ def readouts(page, spada, pendual):
                     clip["frames"][0]["nodes"][index][1] = len(clip["states"])
                     clip["states"].append(dict(base_state, multiply=ink))
 
-        label = notes_label("nt", 55 if p2 else 272, 3, 53, 15)
-        publish(page, f"badge-{int(p2)}", 333, 21, [*face.meshes(), label], [tone, "nt"], 902 if p2 else 44, 194, entrance="plate",
+        meshes = [*face.meshes(), notes_label("nt", 55 if p2 else 272, 3, 53, 15)]
+        textures = [tone, "nt"]
+        if mode:
+            # The 21 and 22 badges are identical. Follow the cut corner to
+            # keep the green life trace outside the current SP/DP label.
+            x = 304 if p2 else 0
+            rows = [(i, i + 1, 24 + i) for i in range(5)] + [(5, 21, 29)]
+            meshes.append(windows(mode, [(x, a, x + w, b, 44, 194 + a, 44 + w, 194 + b) for a, b, w in rows]))
+            textures.append(mode)
+        publish(page, f"badge-{int(p2)}", 333, 21, meshes, textures, 902 if p2 else 44, 194, entrance="plate",
                 animate=apply_ink, when={"skin.choice": [spada, *pendual], "score.ruleset": "bms", "skin.p2": p2})
 
 
@@ -169,10 +178,29 @@ REFERENCES = {
 def guest_textures(page, manifest, choices):
     """Use original bytes throughout. Reject an incomplete or changed local inventory."""
     from hashlib import sha256
+    from io import BytesIO
     from pathlib import Path
     from PIL import Image
 
     refs = json.loads(manifest.read_text(encoding="utf-8-sig"))
+
+    def capture(bank, side, filename):
+        ref = refs[f"{bank}-{side}"]
+        source = Path(ref["path"]).resolve(strict=True)
+        if source.name != filename or source.stat().st_size > 8 * 1024**2:
+            raise ValueError(f"Expected an audited guest capture for {bank} {side}")
+        data = source.read_bytes()
+        if sha256(data).hexdigest() != ref["sha256"]:
+            raise ValueError(f"Changed guest reference: {source.name}")
+        size = (640, 480) if bank == 26 else (1280, 720)
+        with Image.open(BytesIO(data)) as image:
+            if image.format != "JPEG" or image.size != size or image.getexif():
+                raise ValueError(f"Unexpected guest capture: {source.name}")
+        path = f"results/reference-{side}-{bank}.jpg"
+        page.files[path] = data
+        page.origins[path] = f"reference{bank}/" + source.name
+        return path
+
     textures = []
     for index, side in enumerate(("left", "right")):
         key = "reference-" + side
@@ -180,27 +208,23 @@ def guest_textures(page, manifest, choices):
         for bank, pair in REFERENCES.items():
             if index >= len(pair):
                 continue
-            ref = refs[f"{bank}-{side}"]
-            source = Path(ref["path"]).resolve(strict=True)
-            if source.name != pair[index] or source.stat().st_size > 8 * 1024**2:
-                raise ValueError(f"Expected an audited guest capture for {bank} {side}")
-            data = source.read_bytes()
-            if sha256(data).hexdigest() != ref["sha256"]:
-                raise ValueError(f"Changed guest reference: {source.name}")
-            size = (640, 480) if bank == 26 else (1280, 720)
-            with Image.open(source) as image:
-                if image.format != "JPEG" or image.size != size or image.getexif():
-                    raise ValueError(f"Unexpected guest capture: {source.name}")
-            path = f"results/{key}-{bank}.jpg"
-            page.files[path] = data
-            page.origins[path] = f"reference{bank}/" + source.name
+            path = capture(bank, side, pair[index])
             # The English tabs have identical bounds on 22 and 24.
             # The shared plate uses 24's tabs where no tray is preserved.
             if bank != 24:
                 layers.append(dict(when={"skin.choice": choices[bank]}, paths=[path]))
         page.resources.append(dict(id=key, path=f"results/{key}-24.jpg", variants=layers))
         textures.append(key)
-    return textures
+    # The original nine-capture inventory remains usable. A partial mode
+    # pair cannot safely substitute one play style for the other.
+    if "22-present" in refs or "22-double" in refs:
+        if not {"22-present", "22-double"}.issubset(refs):
+            raise ValueError("Both PENDUAL play styles are required")
+        sp = capture(22, "present", "present-sp-graph-play-02.jpg")
+        dp = capture(22, "double", "present-dp-graph-before-toggle.jpg")
+        page.resources.append(dict(id="mode", path=sp, variants=[dict(when={"score.double": True}, paths=[dp])]))
+        return (*textures, "mode")
+    return (*textures, None)
 
 
 def windows(texture, areas):
@@ -215,6 +239,18 @@ def windows(texture, areas):
     return dict(resource=texture, vertices=vertices, triangles=triangles)
 
 
+def trim():
+    # Keep the falloff on the original 28-pixel edges of the two failed
+    # backdrops. ROOTAGE already covers these margins with opaque metal.
+    falloff = Surface(1280, 720)
+    for j in range(7):
+        colour = "10080A" + f"{round(255 * (1 - j / 7) ** 1.4):02X}"
+        falloff.rect(colour, 4 * j, 0, 4, 674)
+        falloff.rect(colour, 1276 - 4 * j, 0, 4, 674)
+        falloff.rect(colour, 280, 670 - 4 * j, 720, 4)
+    return falloff.meshes()
+
+
 def tricoro_failure(page, choice):
     # Paint the header mask and opaque backing before the live stage title.
     back = Surface(1280, 720)
@@ -225,12 +261,12 @@ def tricoro_failure(page, choice):
                            for off in (853, 0) for y, bottom in ((23, 235), (607, 624))])
     centre = windows(left, [(395, 23, 886, 624), (0, 23, 33, 624), (1248, 23, 1280, 624),
                             (0, 624, 1280, 637), (0, 637, 518, 674), (762, 637, 1280, 674)])
-    publish(page, "tri-ornament", 1280, 720, [*back.meshes(), centre, edge], [left, right],
+    publish(page, "tri-ornament", 1280, 720, [*back.meshes(), centre, edge, *trim()], [left, right],
             when={"skin.choice": choice, "score.cleared": False})
 
 
 def guest_panels(page, manifest, choices):
-    left, right = guest_textures(page, manifest, choices)
+    left, right, mode = guest_textures(page, manifest, choices)
     early = choices[20]
     recent = choices[21] + choices[22] + choices[24]
     failed = {"skin.choice": recent, "score.cleared": False}
@@ -251,7 +287,7 @@ def guest_panels(page, manifest, choices):
     emblem = pair(sides, [(390, 0, 890, 80), (390, 80, 707, 234), (390, 234, 890, 396),
                           (390, 396, 740, 439), (390, 439, 890, 674)],
                   [(707, 80, 890, 234), (740, 396, 890, 439)])
-    publish(page, "guest-ornament", 1280, 720, emblem, [left, right], when=failed)
+    publish(page, "guest-ornament", 1280, 720, [*emblem, *trim()], [left, right], when=failed)
     # The selected reference pair supplies the Japanese or English tab
     # positions. Both inactive trays are safe on pass and fail.
     publish(page, "guest-trays", 1280, 720, pair(trays), [left, right],
@@ -309,15 +345,7 @@ def guest_panels(page, manifest, choices):
         sections.extend([(x1, 503, x2, 520, 910, 503, 973, 511), (x1, 520, x2, 549, 910, 524, 973, 549)])
     publish(page, "tri-mania", 1280, 720, tricoro_trays(sections), [right], when={**tri, "score.ruleset": "mania"})
 
-    # Fade the trim into the wider OMS window. Never stretch guest captures
-    # into the overscan area or include operator, song or credit fields.
-    falloff = Surface(1280, 720)
-    for j in range(14):
-        colour = "10080A" + f"{round(255 * (1 - j / 14) ** 1.4):02X}"
-        falloff.rect(colour, 2 * j, 0, 2, 674)
-        falloff.rect(colour, 1278 - 2 * j, 0, 2, 674)
-        falloff.rect(colour, 280, 672 - 2 * j, 720, 2)
-    falloff.publish(page, "guest-edges", when={"skin.choice": early + recent + choices[26], "score.cleared": False})
+    return mode
 
 
 def death_labels(page, spada, pendual, generic):
@@ -434,6 +462,31 @@ def spada_fail(page, choice):
     publish(page, "spada-fail", 1280, 720, meshes, [], animate=sweep, when={"skin.choice": choice, "score.cleared": False})
 
 
+def spada_grade_f(page, choice):
+    # Trace only the printed blade and its black keyline, leaving both
+    # sides of the neck and the tip open to the live health graph.
+    rows = [(22, 46, 61), (25, 46, 87), (26, 46, 98), (26, 46, 147), (44, 57, 147), (46, 58, 146),
+            (46, 75, 94), (55, 66, 85), (64, 59, 84), (74, 59, 84), (77, 58, 84),
+            (77, 58, 135), (82, 54, 135), (85, 45, 132), (90, 45, 127), (94, 54, 123),
+            (98, 58, 119), (101, 59, 116), (101, 59, 84), (137, 59, 84), (153, 60, 68), (156, 60, 64)]
+    # The upper lip dips in the middle. The right tip rises back up.
+    cap = [(22, 142, 146), (24, 131, 147), (26, 98, 147)]
+    vertices, triangles = [], []
+    for strip in (rows, cap):
+        previous = None
+        for y, left, right in strip:
+            base = len(vertices)
+            for x in (left, right):
+                vertices.append([x - 45, y - 22, 0, x / 1280, y / 720])
+            if previous is not None and y > previous:
+                triangles.extend(base + i for i in (-2, -1, 0, 0, -1, 1))
+            previous = y
+    token = "reference-right"
+    blade = dict(resource=token, vertices=vertices, triangles=triangles)
+    publish(page, "spada-f", 102, 134, [blade], [token], 45, 22, other=902, entrance="grade",
+            when={"skin.choice": choice, "score.ruleset": "bms", "score.grade": "F"})
+
+
 def rootage_fail(page):
     # Isolate the word using its original outline. Sampling the entire
     # bounding box would place two opaque patches over the changing scores.
@@ -488,6 +541,9 @@ def rootage_fail(page):
 
 def frame(page, *, use_tabs=False):
     plate = Surface(1280, 720)
+    if use_tabs:
+        # The recovered trays already supply their own top trim.
+        plate.rect("D5D4D692", 0, 52, 1280, 2)
     # The aperture and plate widths are different. The inactive side retains
     # labels and dividers but never receives the active player's data.
     for right in (False, True):
@@ -529,21 +585,30 @@ FONT = {
     "C": (0x3e, 0x7f, 0x63, 0x60, 0x60, 0x63, 0x7f, 0x3e),
     "D": (0x7c, 0x7e, 0x67, 0x63, 0x63, 0x67, 0x7e, 0x7c),
     "E": (0x7f, 0x7f, 0x60, 0x7c, 0x7c, 0x60, 0x7f, 0x7f),
-    "F": (0x7f, 0x7f, 0x60, 0x7c, 0x7c, 0x60, 0x60, 0x60),
+    "F": (0x7e, 0x60, 0x60, 0x7c, 0x60, 0x60, 0x60, 0x60),
 }
 
 
 def grade_matrix(page, name):
     matrix = Surface(276, 94)
     for index, letter in enumerate(name):
+        # The F in all three banks has six cells across, one row per
+        # horizontal stroke and a two-pixel cyan keyline.
+        if letter == "F":
+            left, width, rim = 9, 10, 6
+            colours = ("FFFFFFFF", "FFFFFFFF", "EBFFFFFF", "B5FFFFFF",
+                       "75FFFFFF", "3EFFFFFF", "25FFFFFF", "25FFFFFF")
+        else:
+            left, width, rim = 8, 9, 5
+            colours = ("FCFFFFFF", "F3FFFFFE", "D9FFFFFF", "B8FFFFFE",
+                       "8CFFFFFE", "53FBFFFE", "29EAFDFF", "00C9EBFF")
         for row, bits in enumerate(FONT[letter]):
             for col in range(7):
                 if bits & (64 >> col):
-                    x, y = 8 + 91 * index + 11 * col, 8 + 9 * row
-                    matrix.rect("000208FF", x - 7, y - 7, 23, 21)
-                    matrix.rect("04CBEFFF", x - 5, y - 5, 19, 17)
-                    matrix.rect("02080DFF", x - 4, y - 4, 17, 15)
-                    matrix.rect(["FCFFFFFF", "F3FFFFFE", "D9FFFFFF", "B8FFFFFE", "8CFFFFFE",
-                                 "53FBFFFE", "29EAFDFF", "00C9EBFF"][row], x, y, 9, 7)
+                    x, y = left + 91 * index + (width + 2) * col, 8 + 9 * row
+                    matrix.rect("000208FF", x - rim - 2, y - rim - 2, width + 2 * rim + 4, 2 * rim + 11)
+                    matrix.rect("04CBEFFF", x - rim, y - rim, width + 2 * rim, 2 * rim + 7)
+                    matrix.rect("02080DFF", x - 4, y - 4, width + 8, 15)
+                    matrix.rect(colours[row], x, y, width, 7)
     matrix.publish(page, "dj-" + name.lower(), 77, 83, other=937,
                    when={"score.ruleset": "bms", "score.grade": name}, entrance="grade")

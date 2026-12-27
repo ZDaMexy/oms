@@ -32,13 +32,22 @@ class TestStandard(unittest.TestCase):
     def setUpClass(cls):
         import brotli
         page = FixturePage()
-        with patch.object(panel, "guest_textures", return_value=("reference-left", "reference-right")):
+        with patch.object(panel, "guest_textures", return_value=("reference-left", "reference-right", "mode")):
             results.standard(page, object())
         page.finish()
         cls.page = page
         cls.elements = {item["id"]: item for item in page.elements}
         cls.clips = {item["id"]: json.loads(brotli.decompress(page.files[item["path"]]))
                      for item in page.elements if item["type"] == "animation"}
+
+    def test_source_budget_counts_actual_paths_once_even_when_named_by_bank(self):
+        page = FixturePage()
+        sp, dp = "results/reference-present-22.jpg", "results/reference-double-22.jpg"
+        page.files.update({sp: b"abc", dp: b"defg"})
+        page.origins.update({sp: "reference22/sp", dp: "reference22/dp"})
+        page.resources.append(dict(id="mode", path=sp, variants=[
+            dict(when={"score.double": True}, paths=[dp]), dict(when={"score.double": False}, paths=[sp])]))
+        self.assertEqual(7, page.finish()["variantBytes"])
 
     def test_optional_references_have_no_effect_on_the_standalone_recipe(self):
         page = FixturePage()
@@ -192,8 +201,24 @@ class TestStandard(unittest.TestCase):
         self.assertIsNone(spada["difference"])
         self.assertNotIn("difference", jp)
         self.assertNotIn("difference", six)
-        self.assertGreater(pendual["notes"][0], pendual["style"][0])
-        self.assertLess(pendual["notes"][4], pendual["style"][4])
+        self.assertIsNone(pendual["style"])
+        self.assertEqual([266, 198, 48, 13, 907], pendual["notes"])
+
+    def test_tricoro_replaces_only_the_normal_gauge_underlay(self):
+        field = self.elements["field20"]
+        self.assertEqual({"skin.choice": results.TRICORO, "score.gauge-threshold": "80%"}, field["when"])
+        self.assertEqual([60, 73, 305, 134, 915], [field[k] for k in ("x", "y", "width", "height", "p2X")])
+        self.assertLess(list(self.elements).index("field20"), list(self.elements).index("history"))
+        for arrangement in self.page.document["arrangements"]:
+            positions = arrangement["bounds"]
+            if arrangement["when"]["skin.choice"] == results.TRICORO:
+                self.assertIsNone(positions["bottom-0"])
+                self.assertEqual(field["y"], positions["border-0"][1])
+                self.assertEqual(field["x"], positions["history"][0])
+                for name in ("bottom-1", "bottom-2", "hard"):
+                    self.assertIsNotNone(positions[name])
+            elif "bottom-0" in positions:
+                self.assertIsNotNone(positions["bottom-0"])
 
     def test_no_sample_of_guest_results_or_operator_fields(self):
         for name in ("guest-trays", "guest-ornament", "tri-trays", "tri-ornament",
@@ -241,7 +266,8 @@ class TestStandard(unittest.TestCase):
             self.assertEqual({0, 1}, {v[3] for v in word["vertices"]})
             self.assertAlmostEqual(11 / 21, max(v[4] for v in word["vertices"]))
             # The two earlier layouts use a lime label. The rounded one stays white.
-            state = clip["frames"][0]["nodes"][-1][1]
+            state, = (s for n, s in clip["frames"][0]["nodes"]
+                      if clip["geometries"][clip["nodes"][n]["geometry"]] is word)
             rgba = clip["states"][state]["multiply"]
             self.assertEqual(name == "info", rgba == [1, 1, 1, 1])
         self.assertEqual("beatmap.difficulty", self.elements["diff"]["source"])
@@ -283,7 +309,45 @@ class TestStandard(unittest.TestCase):
                 sprite = resources[element["resource"]]
                 face = next((v["paths"][0] for v in sprite["variants"] if v["when"]["score.grade"] == grade), sprite["path"])
                 visible.append(self.page.origins[face][-1])
+            if self.elements["spada-f"]["when"]["score.grade"] == grade:
+                visible.append("f")
             self.assertEqual(grade.lower(), "".join(visible))
+
+    def test_spada_f_excludes_both_the_threshold_and_the_depleted_trace(self):
+        f = self.elements["spada-f"]
+        self.assertEqual({"skin.choice": results.SPADA, "score.ruleset": "bms", "score.grade": "F"}, f["when"])
+        self.assertEqual(857, f["p2X"] - f["x"])
+        blade, = self.clips["spada-f"]["geometries"]
+        self.assertEqual("reference-right", blade["resource"])
+        for x, y, _, u, v in blade["vertices"]:
+            self.assertEqual((x + f["x"], y + f["y"]), (round(u * 1280), round(v * 720)))
+        for i in range(0, len(blade["triangles"]), 3):
+            tri = [blade["vertices"][j] for j in blade["triangles"][i:i + 3]]
+            xs = [x + f["x"] for x, *_ in tri]
+            ys = [y + f["y"] for _, y, *_ in tri]
+            if min(ys) <= 52 <= max(ys):
+                self.assertTrue(min(xs) >= 66 and max(xs) <= 94)
+            if max(ys) >= 146:
+                self.assertGreaterEqual(min(xs), 59)
+                self.assertLessEqual(max(x + y for x, y, *_ in tri) + f["x"] + f["y"], 221)
+
+    def test_matrix_f_matches_the_same_six_by_eight_cells_in_both_graph_layouts(self):
+        cells = {}
+        for mesh in self.clips["dj-f"]["geometries"]:
+            if mesh["colour"][1] != 1:
+                continue
+            for index in range(0, len(mesh["vertices"]), 4):
+                left, top, *_ = mesh["vertices"][index]
+                right, bottom, *_ = mesh["vertices"][index + 3]
+                self.assertEqual((10, 7), (right - left, bottom - top))
+                cells.setdefault(top, []).append(left)
+        self.assertEqual({8 + 9 * row: [9 + 12 * col for col in range(n)]
+                          for row, n in enumerate((6, 2, 2, 5, 2, 2, 2, 2))}, cells)
+        tri, jp, *_ = self.page.document["arrangements"]
+        self.assertIsNone(jp["bounds"]["dj-f"])
+        x, y, *_ = tri["bounds"]["dj-f"]
+        self.assertEqual((72, 124), (x + min(cells[8]), y + min(cells)))
+        self.assertEqual((86, 91), (self.elements["dj-f"]["x"] + min(cells[8]), self.elements["dj-f"]["y"] + min(cells)))
 
     def test_guest_grade_uses_the_correct_row_only_when_the_current_bms_grade_is_f(self):
         variants = {"f263": results.SPADA, "f296": [*results.PENDUAL, "iidx24"]}
@@ -370,15 +434,30 @@ class TestStandard(unittest.TestCase):
             self.assertEqual("bms", box["when"]["score.ruleset"])
             self.assertEqual([results.SPADA, *results.PENDUAL], box["when"]["skin.choice"])
             self.assertEqual(box["y"] - 33, spada[ident][1])
-            self.assertEqual(["tier", "nt"], box["textures"])
+            self.assertEqual(["tier", "nt", "mode"], box["textures"])
+            badge, = (m for m in self.clips[ident]["geometries"] if m["resource"] == "mode")
+            for x, y, _, u, v in badge["vertices"]:
+                self.assertEqual((44 + x - 304 * side, 194 + y), (round(1280 * u), round(720 * v)))
+                self.assertLessEqual(1280 * u, 73)
+                self.assertLessEqual(720 * v, 215)
             # Level and note count look up the current chart. All the ink
             # for the coloured outline samples the same blank patch.
             for g in self.clips[ident]["geometries"]:
                 if g["resource"] == "tier":
                     self.assertNotIn("colour", g)
                     self.assertTrue(all(v[3:] == [.66, .5] for v in g["vertices"]))
-        self.assertLess(spada["style"][0], spada["notes"][0])
-        self.assertGreater(spada["style"][4], spada["notes"][4])
+        self.assertIsNone(spada["style"])
+        self.assertEqual([266, 165, 48, 13, 907], spada["notes"])
+
+    def test_original_nine_references_still_use_the_live_style_sprite(self):
+        page = FixturePage()
+        with patch.object(panel, "guest_textures", return_value=("reference-left", "reference-right", None)):
+            results.standard(page, object())
+        for arrangement in page.document["arrangements"][1:3]:
+            fields = arrangement["bounds"]
+            self.assertLess(fields["style"][0], fields["notes"][0])
+            self.assertGreater(fields["style"][4], fields["notes"][4])
+        self.assertFalse(any("mode" in item.get("textures", []) for item in page.elements))
 
     def test_overlay_repeats_each_short_loop_but_never_its_intro(self):
         import brotli

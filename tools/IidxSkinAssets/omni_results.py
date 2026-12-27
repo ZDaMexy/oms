@@ -263,9 +263,15 @@ class Scorecard:
         ]}})
         stats = Counter(element["type"] for element in self.elements)
         glyph_cost = sum(256 * (e["fontSize"] + 16) ** 2 for e in self.elements if e["type"] == "text")
-        variants = [r["id"] for r in self.resources if "variants" in r]
-        variant_bytes = sum(len(data) for path, data in self.files.items()
-                            if any(path.startswith("results/" + key + "-") for key in variants))
+        # The resource name need not be the file prefix. Count the default
+        # and each distinct alternative once, as the page decoder does.
+        variant_paths = set()
+        for resource in self.resources:
+            if "variants" in resource:
+                variant_paths.add(resource["path"])
+                for variant in resource["variants"]:
+                    variant_paths.update(variant["paths"])
+        variant_bytes = sum(len(self.files[path]) for path in variant_paths)
         counts = dict(elements=len(self.elements), types=dict(stats), fonts=glyph_cost,
                       resources=len(self.resources), alternatives=len(self.origins) - len(self.resources),
                       variantBytes=variant_bytes, jsonBytes=len(self.files["skin-pages.json"]))
@@ -769,7 +775,7 @@ def standard_score(page, reference):
     panel.frame(page, use_tabs=reference is not None)
     standard_legend(page, use_tabs=reference is not None)
     if reference is not None:
-        panel.guest_panels(page, reference, {20: [TRICORO], 21: [SPADA], 22: PENDUAL, 24: ["iidx24"], 26: ["iidx26"]})
+        mode = panel.guest_panels(page, reference, {20: [TRICORO], 21: [SPADA], 22: PENDUAL, 24: ["iidx24"], 26: ["iidx26"]})
         page.box("target-shelf", "140E12DA", 394, 402, 134, 31, other=751,
                  when={"skin.choice": [SPADA, *PENDUAL], "score.ruleset": "bms", "target.available": True}, entrance="figures")
         counter = dict(when={"skin.choice": [TRICORO, SPADA, *PENDUAL], "score.ruleset": "bms"}, entrance="figures")
@@ -782,10 +788,16 @@ def standard_score(page, reference):
         for i, x in enumerate((97, 255)):
             page.box(f"total-{i}", "AAA8A9FF", x, 582, 74, 2, other=x + 853, when=frame(TRICORO), entrance="figures")
     mania_legend(page)
+    if reference is not None:
+        # The 20 aperture is nearly opaque. Later normal gauges reveal
+        # much more of the cabinet plate below the live trace.
+        page.box("field20", "15431BB0", 60, 73, 305, 134, other=915, entrance="plate",
+                 when={"skin.choice": TRICORO, "score.gauge-threshold": "80%"})
     graph = dict(other=898, entrance="plate")
     for n, (threshold, y) in enumerate([("80%", 85), ("75%", 93), ("60%", 118)]):
         page.box(f"top-{n}", "540B04C4", 38, 49, 344, y - 49, **graph, when=("score.gauge-threshold", threshold))
-        page.box(f"bottom-{n}", "0E431BB0", 38, y, 344, 220 - y, **graph, when=("score.gauge-threshold", threshold))
+        green = "084C2359" if reference is not None and threshold == "80%" else "0E431BB0"
+        page.box(f"bottom-{n}", green, 38, y, 344, 220 - y, **graph, when=("score.gauge-threshold", threshold))
         page.box(f"border-{n}", "D7DAE280", 38, y, 344, 1, **graph, when=("score.gauge-threshold", threshold))
     page.box("hard", "700D09B0", 38, 49, 344, 171, **graph, when=("score.gauge-threshold", "0%"))
     page.add("health-graph", "history", 38, 49, 344, 171, other=898, colour="39EE20FF",
@@ -793,12 +805,12 @@ def standard_score(page, reference):
     for grade in GRADES:
         panel.grade_matrix(page, grade)
     if reference is not None:
-        # SPADA uses blade-shaped letters, not the dot matrix of 20 and 22.
-        # A, D, E and F occur in the retained STAGE FAILED alphabet. B and C
-        # are not part of that word, so use the same bank's READY typeface.
+        # The retained grade F has its own gradient. For the other blade
+        # shapes use the same bank's STAGE FAILED and READY alphabets.
+        panel.spada_grade_f(page, SPADA)
         face = "21/gameparts/txt_stage_failed_"
-        token = page.resource("blade", face + "a", [({"score.grade": l.upper()}, [face + l]) for l in "def"])
-        for i, grades in enumerate((["D", "E", "F", "A", "AA", "AAA"], ["AA", "AAA"], ["AAA"])):
+        token = page.resource("blade", face + "a", [({"score.grade": l.upper()}, [face + l]) for l in "de"])
+        for i, grades in enumerate((["D", "E", "A", "AA", "AAA"], ["AA", "AAA"], ["AAA"])):
             # Only the middle 64 x 80 cells of these 120 x 120 glyphs carry ink.
             x = 41 + i * 108
             page.image(f"blade-{i}", token, x, 17, 110, 144, other=x + 860, crop=[.24, .175, .54, .67],
@@ -813,7 +825,7 @@ def standard_score(page, reference):
     panel.chart_strip(page)
     round_digits = None
     if reference is not None:
-        panel.readouts(page, SPADA, PENDUAL)
+        panel.readouts(page, SPADA, PENDUAL, mode)
         # The graph alphabet is rounder than the thin EX counters. All ten
         # digits are byte-identical across the five retained banks.
         round_digits = page.numbers_from("d", "21/graph/gr_sco_{:02}")
@@ -903,9 +915,10 @@ def standard_score(page, reference):
                         when={"skin.choice": PENDUAL, "score.has-death": True}, entrance="figures")
         panel.spada_fail(page, SPADA)
         panel.rootage_fail(page)
-        standard_arrangements(page)
+        standard_arrangements(page, mode)
 
-def standard_arrangements(page):
+
+def standard_arrangements(page, mode):
     # Keep all live values bound to the original elements. Only placement
     # changes. A hidden legend is supplied by a texture of the empty tray.
     elements = {e["id"]: e for e in page.elements}
@@ -913,7 +926,7 @@ def standard_arrangements(page):
     replace_trays = {k: None for k in elements if k == "plates" or k.startswith(("l-s", "r-s", "l-j", "r-j"))}
     graph = [k for k in elements if k.startswith(("top-", "bottom-", "border-")) or k in ("hard", "history")]
 
-    tri = {**replace_trays, "first": [565, 1, 150, 21], "stage": None, "rail": None, "info": None,
+    tri = {**replace_trays, "first": [565, 1, 150, 21], "stage": None, "info": None,
            "notes": None, "style": None, "diff": [525, 638, 177, 25],
            **{key: [713, 643, 37, 16] for key, _, _ in LEVELS},
            "score-letter": [188, 247, 119, 32, 1041], "score-lamp": [165, 293, 96, 17, 1018],
@@ -931,20 +944,20 @@ def standard_arrangements(page):
     for key in graph:
         e = elements[key]
         y = e["y"] - 12
-        tri[key] = [60, y, 305, min(e["height"], 207 - y), 915]
+        tri[key] = None if key == "bottom-0" else [60, y, 305, min(e["height"], 207 - y), 915]
     for grade in GRADES:
-        tri["dj-" + grade.lower()] = [64, 115, 276, 94, 919]
+        tri["dj-" + grade.lower()] = [63, 116, 276, 94, 918] if grade == "F" else [64, 115, 276, 94, 919]
     for i in range(5):
         tri[f"j-{i}"] = [60 + 62.5 * i, 527, 56, 14, 913 + 62.5 * i]
 
-    spada = {**replace_trays, "rail": None}
+    spada = replace_trays.copy()
     for key in elements:
         if key in graph or key.startswith(("best-", "score-")):
             e = elements[key]
             spada[key] = [e["x"], e["y"] - 33, e["width"], e["height"], e["p2X"]]
     # SPADA and PENDUAL put the note count on the inside of each aperture.
     def badges(dy):
-        return {"info": None, "style": [47, 198 + dy, 23, 14, 1209],
+        return {"info": None, "style": None if mode else [47, 198 + dy, 23, 14, 1209],
                 "diff": [82, 196 + dy, 78, 17, 1120],
                 **{key: [172, 197 + dy, 18, 15, 1089] for key, _, _ in LEVELS},
                 "notes": [266, 198 + dy, 48, 13, 907]}
@@ -998,7 +1011,8 @@ def standard(page, reference=None):
         page.add_entrance(key, [[0, 0, 0]] * delay +
                           [[0, round(dy * (1 - n / length) ** 2, 2), round(n / length, 3)] for n in range(length + 1)])
     standard_art(page, reference is not None)
-    page.box("rail", "D5D4D692", 0, 52, 1280, 2)
+    if reference is None:
+        page.box("rail", "D5D4D692", 0, 52, 1280, 2)
     # Use the 1st-stage heading of each supplying frame, including the
     # distinct 23 and 25 namespaces in the 24 / 26 banks.
     stages = {TRICORO: "20", SPADA: "21", "iidx23": "24", "iidx24": "24/0", "iidx25": "26/1"}
