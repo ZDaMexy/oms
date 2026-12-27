@@ -1,6 +1,6 @@
 # P1-A 当前计划：Skin V1、产品面与 release gate
 
-> 最后核对：2026-11-16（依赖补验回链具名原记录；Standard20维护门保持）
+> 2026-12-28 更新 OMS Omni 单人结算。其余沿用 2026-11-16 核对结果，保留具名补验记录和 Standard 20 维护条件。
 > 全局顺序见[主线计划](../../mainline/DEVELOPMENT_PLAN.md)，当前事实见[STATUS](DEVELOPMENT_STATUS.md)，稳定合同见[TECHNICAL_CONSTRAINTS](TECHNICAL_CONSTRAINTS.md)，历史见[CHANGELOG](CHANGELOG.md)。
 
 ## 子线目标
@@ -11,11 +11,11 @@
 
 ### 多作品与双平台准备
 
-多作品调度、远期分组及beatoraja首版后的维护沿[维护计划](IIDX_SKIN_MAINTENANCE.md)。下方为OMS作品边界，不阻止已获准的beatoraja维护。
+[维护计划](IIDX_SKIN_MAINTENANCE.md)统筹各作品和 beatoraja。以下仅限 OMS。
 
 ### OMS 两套作品的单人结算
 
-按[作品状态](DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)与[逐代缺口](IIDX_SKIN_MAINTENANCE.md#结算来源与缺口)补本代结算。沿用游玩还原标准，同框、侧别、灯和等级对照入场、定格与循环，保留游玩、选曲和原详情。
+照[逐代依据](IIDX_SKIN_MAINTENANCE.md#结算来源与缺口)补验。33 待核有卡纪录、其余辅助组合、抽图与转场时序。旧盘按[清单](../../other/STANDARD_MODEL_SKIN_20261105.md#本地来源现状)核档和通关。20 代需确认 POOR 0050 时失误栏横线的触发条件。另八代待本代盘。
 
 ### Standard Model Skin Omni Until 26
 
@@ -23,14 +23,14 @@
 
 ### Lightning Model Skin Omni Until 33（停止自动推进）
 
-本次只恢复用户点名的 OMS 单人结算。Lightning 其余玩法缺口仍按原停止决定处理，不进入 Standard 或 beatoraja 队列。
+仅恢复 OMS 单人结算，其他玩法和 beatoraja 仍暂停。
 
 若恢复 Lightning 其余玩法，只使用公开作者链，由实际组件不足驱动能力补齐；来源与界面边界取[素材作品约束](TECHNICAL_CONSTRAINTS.md#iidx-素材作品约束)，Lightning 的安排独立于两套内置皮肤。
 
 恢复后按[游玩Start复核](../../other/OMNI_GAMEPLAY_CONTROLS_20261025.md)及[设置复核](../../other/OMNI_START_OPTIONS_20261024.md)在正常窗口重编、重启并导入最新交付，复核读谱/挡板、Graph和真实判定时间。交互与原版资格沿原记录；静态素材、有限运动和隔离Player不代签原机、前台性能或设备。保留Reset、epoch单调、真人PG早晚及模式/键数的显式值和恢复语义。
 
 1. v52交付与核验状态只取[STATUS](DEVELOPMENT_STATUS.md)，原失败保留在[收尾记录](CHANGELOG.md#2026-10-29omni候选核验收尾与停止推进)。若恢复，先明确可见产出，没有新改动或失败时不重做已过门。已有[R13内部精度](CHANGELOG.md#2026-10-29原版独立bpm与内部速度核对)/[R15有限运动](CHANGELOG.md#2026-10-29原版demo自然运动标尺)不外推完整原版等价；模式切换/变速运动、整数挡板、DP字体/clip及27真实文字绑定仍缺可靠来源。原版复测直接使用现有本体HDD，必要修改按[素材约束](TECHNICAL_CONSTRAINTS.md#iidx-素材作品约束)只备份涉及文件，不重建完整副本；原timer/start配置与证据保留，[读谱合同](TECHNICAL_CONSTRAINTS.md#既有产品面硬约束未被-skin-v1-取代)保持。
-2. 26与更早来源归上方独立Standard作品，不合并为Lightning的Game Frame。来源资格及依赖取其作品记录；27～33及BPL已完成项从STATUS读取，不重复登记。
+2. 26与更早来源归上方独立Standard作品，不合并为Lightning的Game Frame。来源资格及依赖取其作品记录；27～33 与 BPL 的原盘依据见上方逐代记录。
 3. 已核源结构及已接入组件只取STATUS。进一步原版校准须取得可实际操作的CUSTOM入口、同步游戏/渲染时钟与命中原点；新原机demo已证PGREAT内部blue/green/pink完整配对，现有截图接口仍无法确定精确周期与起相，当前100ms分相明确为OMS作者适配。lane345双循环来源已核，原机parent-loop仍待可靠运行证据。继续保留Hazard、中心平移、判定锚点、数字/视频布局、长条脉冲/松手色及完整FC资格的原机缺口；31背景底693px与红线/键灯716/728px的关系、32纵缩亦不能凭单个源占位升为运行事实。各代截图不互相代签；来源不足按“版本 / 组件 / 已查来源 / 缺口”登记。
 4. 10 月取消的两页样机继续与成品分开。当前结算沿 1223 可编辑布局实现，后续原机校准需同代证据。选曲拟真、其它玩法功能与整套原运行时不在此次制作范围。
 

@@ -275,7 +275,7 @@ python -B -X utf8 tools/IidxSkinAssets/build_lighting_details.py --source 'Y:\Va
 
 ### Omni 单人结算首屏
 
-从未加结算的同族游玩包（本次为 `v26121101`）重建。先核对父包校验和与各库的 `library.json`，再由 [Lightning 时间线](omni_result_motion.py) 或 [Standard 时间线](omni_standard_motion.py) 生成独立中间目录，最后由 [结算配方](omni_results.py) 追加 `ResultsV2.json`、`skin-pages.json` 和 `results/`。输出路径必须未占用。两族独立制作，不能混用图片。
+从未加结算的同族游玩包（本次为 `v26121101`）重建。先核对父包校验和与各库的 `library.json`，再由 [Lightning 时间线](omni_result_motion.py) 或 [Standard 时间线](omni_standard_motion.py) 生成独立中间目录。Lightning 从旧版游玩包构建时先用[全连场景修正](lighting_full_combo.py)生成独立的游玩父包。最后由 [结算配方](omni_results.py) 追加 `ResultsV2.json`、`skin-pages.json` 和 `results/`。输出路径必须未占用。两族独立制作，不能混用图片。
 
 ```powershell
 $std = @('--library', "20=$bank20", '--library', "21=$bank21", '--library', "22=$bank22", '--library', "24=$bank24", '--library', "26=$bank26")
@@ -283,14 +283,25 @@ $ldj = @('--library', "ldj=$custom", '--library', "ldj=$pages", '--library', "ld
 python -B tools/IidxSkinAssets/omni_standard_motion.py @std --bemani-root $bemani --image-tools $imageTools --output $standardMotion
 python -B tools/IidxSkinAssets/omni_result_motion.py --library $controls --custom $custom --bemani-root $bemani --image-tools $imageTools --output $lightningMotion
 python -B tools/IidxSkinAssets/omni_results.py $previousStandard $nextStandard @std --motion $standardMotion --references $guestManifest > $standardReceipt
-python -B tools/IidxSkinAssets/omni_results.py $previousLightning $nextLightning @ldj --motion $lightningMotion --gallery 0 > $lightningReceipt
+python -B tools/IidxSkinAssets/lighting_full_combo.py $previousLightning $fixedGameplay > $gateReceipt
+python -B tools/IidxSkinAssets/omni_results.py $fixedGameplay $nextLightning @ldj --motion $lightningMotion --gallery 0 > $lightningReceipt
 python -B -m unittest discover -s tools/IidxSkinAssets/tests -p test_omni_results.py
+python -B -m unittest discover -s tools/IidxSkinAssets/tests -p test_lighting_full_combo.py
 ```
 
-- Standard 读取 20、21、22、24、26 的原库，按保留关系使用 23 和 25。11 段装饰出自标题、框体与共用演出。`--references` 是可选的本机 JSON，按 [空栏与装饰取样表](omni_standard_panel.py) 提供 `20-left` 等九项，各写 `path` 和 `sha256`。须核对实际原图、尺寸、来源和空白区域。包内保留整张无 EXIF 的访客 JPEG，绘制用 UV 选区，不取他人成绩、曲名、机台状态和投币栏。替换输入要重核几何及测试，不能只更新摘要。省略该参数使用自绘栏位，不含访客图。
-- Lightning 的 `$controls` 是含 0、1 两组 `result` 和 `result_j` 的已解析库，`$custom` 为同族框体库。保留原节点层级、采样和循环，切开固定装饰与实时成绩。只让互斥的 32、33 背景共用图片槽。30、31 使用该库中人物的完整子动画，不作为那两代结算调用证据。`$bemani` 指向已核对的本地解析器源码，`$imageTools` 为本机图像依赖目录。
-- 主包 `--gallery 0` 使用 32、33 动态背景。另从同一父包按 1～5 各生成一份独立的插画包，合计覆盖 139 张普通单曲原图。BMS 通关按 DJ LEVEL 选图，32 用 AAA～B，33 用 AAA～C。其余已知通关、未通关选各自底图，未知灯色不套失败分支。按[作者预算](../../skin-authoring/docs/REFERENCE.md#可选结算与选曲页)拆分，运行时不读取其它册。
-- 按命令逐步核对退出码。生成器对照清单逐张核实，写入后逐一回读父包文件和新增文件。对解包目录执行公开作者工具 `check`，再用[隔离取景](../StandardSkinCapture/README.md#结算首屏)核对实绘、非全连通关、灯色、旧纪录与同局换框。时间线输出、来源清单与运行收据单独留在本地。
+- Standard 读取 20、21、22、24、26 的原库，按保留关系使用 23 和 25。11 段装饰出自标题、框体与共用演出。FUTURE 背景与光线同帧叠放，保留两层的节点、遮罩和循环。`--references` 是可选的本机 JSON，按 [空栏与装饰取样表](omni_standard_panel.py) 提供 `20-left` 等九项，各写 `path` 和 `sha256`。附 `20-stage-one` 时使用 `connective-steady-016.jpg` 的首曲标题、空栏、NORMAL 字标和成绩栏小 F，取代 `20-right` 的第二曲纹理。未提供首曲项时保留旧取样和文字路径。当前清单另有 `22-present` 与 `22-double`，用来切换 21 和 22 的 SP、DP 白字标牌。只给其中一项会拒绝构建，两项均省略时仍从 24 库取用。本次 12 项中 11 张入包，`20-right` 仍用于画面对照。须核对实际原图、尺寸、来源和空白区域。包内保留整张无 EXIF 的访客 JPEG，绘制用 UV 选区，不取他人成绩、曲名、机台状态和投币栏。替换输入要重核几何及测试，不能只更新摘要。省略该参数使用自绘栏位，不含访客图。
+- 20、22、24 的图窗 F 按同样的八行点阵排布，每行依次为 6、2、2、5、2、2、2、2 格。21 的大 F 只在 BMS 当前成绩为 F 时取自 `21-right`，沿刀锋外缘选区，保留实时血条。其余字形仍有同代 READY、STAGE FAILED 字母与 OMS 点阵的适配。20 的普通血条下层另设底色，保留其它血条的分界与曲线。
+- 21 的 FAILED 横扫由 OMS 按三张原盘取样编排，先拉伸，再从左向右退场。22 和 24 从本代两侧空栏取英文页签及 CLEAR TYPE、MISS COUNT、FAST、SLOW 四个共用标题，其他通用成绩板沿用 24。26 的 4∶3 图单独供 FAILED 演出用。20 的 BMS 五格判定使用 `gr_sco` 白色数字，分别按 `best.exists` 和 `best.has-miss-count` 显示历史纪录或红色横线。mania 仍用六项判定。20、21、22、24 的小 F 取自各自的访客留图，只在 BMS 当前评级为 F 时显示。21 取图纵坐标为 263，22 和 24 为 296。22 的 LINCLE 和 tricoro 两款 CUSTOM 共用本代 `gmframe9` 的绿色 BEGINNER 字标。BMS 谱面名恰为 `Beginner` 时，从本代取「易」标记。`Beginner 1` 等照常读数字。中途失败有 `score.dead-note` 才标音符位置，有事件能追溯到 BMS 谱面源小节时才显示 `score.dead-measure`。缺失时不按音符比例推算。原有失败界面与完曲转场由客户端决定。
+- 24 库的圆角信息栏在 1280×720 上宽 262、高 20，左右起点为 44 和 976，顶边为 196。21、22 改用分开的难度、标级和音符数栏。两种布局都只取 `txt_notes_time` 上方的 NOTES，21、22 加黄绿色。标级与音符数用五库相同的 `gr_sco` 字模。标级按 `beatmap.difficulty` 选色，数字只取 `beatmap.level`。复核导入时也要覆盖共用灯牌的 `best.clear-type` 数组。
+- 20、21、22 的 BMS 目标分和分差使用库内数字。`target.sign` 和 `target.distance` 分别取符号与绝对值，持平显示 `+0000`。21、22 把分差放在外侧，关图时连同底板隐藏。右侧标题通过 `p2Align` 贴外缘，栏内数字仍按原读序排列。Lightning 的百分比目标用 `floor-percent`，`target.percent` 显示生效的比例，分差按整数 EX 计算。
+- 两套结算的 BMS COMBO BREAK 用 [`score.combo-break-notes`](../../skin-authoring/docs/REFERENCE.md#单人结算首屏) 逐个累计 BAD 和漏掉的音符，排除空 POOR。`hit.combo_break` 只数已有连击被打断的次数。
+- 从 `v26121101` 重建 Lightning 时，主包和五个画集均用 `$fixedGameplay`。原包保留。`lighting_full_combo.py` 只接收未加结算的同族游玩包，核对 25 款特效共用的三种时长场景和目录引用。外层用 `gameplay.full-combo` 控制可见，内层让 `gameplay.complete` 启动的轨道控制动画透明度，防止完曲淡出覆盖未全连时的隐藏条件。检查左右与双打，分别验证全连有画面、断连后通关和失败都不误亮。新做同族游玩包的生成入口也使用这组节点。
+- Lightning 的 `$controls` 是含 0、1 两组 `result` 和 `result_j` 的已解析库，`$custom` 为同族框体库。此处的 0、1 两组均由 33 HDD 提供。生成收据中的 `iidx32` 是画面选项，不能用来认定已在 32 HDD 调做。进度依据见[逐代记录](../../doc_md/subline/P1-A/IIDX_SKIN_MAINTENANCE.md#结算来源与缺口)。保留原节点层级、采样和循环，切开固定装饰与实时成绩。31 的两张静态底图沿用 32 动画槽中相同的图片，32 与 33 互斥切换。30、31 使用该库中人物的完整子动画，不作为那两代结算调用证据。`$bemani` 指向已核对的本地解析器源码，`$imageTools` 为本机图像依赖目录。
+- 33 无卡访客对照覆盖八档。有明确灯色时，C 至 AAA 在图窗内分段循环大评级，D～F 只在成绩栏显示小字。双打 A 中途失败和右侧 C 完曲失败均有大字，插画仍只在通关时出现。AA、AAA 已见含 GOOD 的手动全连，演出用 `score.full-combo`，纪录和比较保持原灯色。动态背景和图窗按同一画布缩放，额外遮光只作用于 32、33 主包动画后面的底图。插画包保留整幅背景。33 曲名按原盘调灰度、字号与描边，署名另排白字，使用现有字体近似。
+- 在 33 当前成绩栏，`score.auto-scratch` 配合 NORMAL CLEAR 或 ASSIST EASY CLEAR 显示 A-CLEAR。上述两种通关和 FAILED 用失误横线，保留实际数据和断连音符。自动打碟局即使断连为 0 也不据此补全连。其余灯色组合待取景。
+- 两套血量图的 `aboveThresholdColour` 按通关线分色，`gaugeColours` 为 HARD 和 EX-HARD 指定整条线的颜色。21、33 的 HARD 实拍为红色。33 的 EX-HARD 实拍为黄色，Standard 暂沿用此色。
+- 主包 `--gallery 0` 使用 32、33 动态背景。33 的 BMS 通关若为 A、AA、AAA，则覆盖同代 2、6、6 张候选插画中的一张，保留成绩动画。33 的访客留图中，插画、普通通关、失败底图和成绩栏有相同的明度差。合成后仅对 `iidx33` 成绩板叠一层 `00000010`，插画不重复调暗。其余框体和原生底栏保持各自亮度。另从同一父包按 1～5 各生成一份独立的插画包，合计覆盖 139 张普通单曲原图。BMS 通关按 DJ LEVEL 选图，32 用 AAA～B，33 用 AAA～C。其余已知通关、未通关选各自底图，未知灯色不套失败分支。按[作者预算](../../skin-authoring/docs/REFERENCE.md#可选结算与选曲页)拆分，运行时不读取其它册。
+- 按命令逐步核对退出码。生成器对照清单逐张核实，写入后逐一回读父包文件和新增文件。结算动画按每段单帧绘制部件的最大值相加，互斥的框体也计入。当前 Standard 有图清单已用满 512 个部件。旧九图输入的 SP、DP 共用一个可换侧的底色块，不能给两个标牌各加一个动画部件。对解包目录执行公开作者工具 `check`，再用[隔离取景](../StandardSkinCapture/README.md#结算首屏)核对实绘、非全连通关、灯色、旧纪录与同局换框。直入 Player 的测试应在载谱时选择对应模式，复查 `toolbarMode` 与实际截图的顶栏高亮。BMS 的 5K、7K、14K 分开核，mania 各键数共用一个入口。时间线输出、来源清单与运行收据单独留在本地。
 - 10 月的 `build_lighting_results_page.py`、`build_lighting_song_select.py` 仅作历史保全。保留原选曲、原成绩详情与原生底栏。私有成品、图片和收据不得进入公共仓库、内置皮肤或公开制作套件。
 
 `build_lighting_classic.py`将冻结的旧控制层升级为原Classic数字整条、专用cursor及NOTES TIME锚点；`build_lighting_dp_song_information.py`仅纠正冻结作者中33 DP的曲名/作者几何，并与普通`build_skin.py`的33 DP分支共用同一几何函数。两者必填完整父payload SHA；DP入口另需校正后的私有audit SHA、reference和library。只生成全新sibling与证据，不打包或验收。DP采用原(15,56)/(15,83)锚点，354px有界省略宽度及现字体明确为OMS适配，不能拿重复占位字540px当原机clip/fit。

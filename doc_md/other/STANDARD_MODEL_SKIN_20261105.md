@@ -1,6 +1,6 @@
 # Standard Model Skin Omni Until 26：独立作品记录
 
-OMS 的现行独立包是 **Standard Model Skin Omni Until 26.v26121101**，22 款盘贴已接入待机、按键、方向轴和回放，见[两宿主转盘验证](../subline/P1-A/CHANGELOG.md#iidx-转盘的游玩与回放)。beatoraja 当前为 **v26121100**，两宿主均为 19 个主题，已移除[游玩血条的 CLEAR 竖线](../subline/P1-A/CHANGELOG.md#游玩血条移除-clear-竖线)。下文的 OMS `v26111000` 与 beatoraja `v26111500` 记录 20 tricoro 当时的交付。19主题为20原版tricoro、21原版SPADA、22 PENDUAL PRESENT/FUTURE、22 CUSTOM LINCLE/TRICORO/SPADA、23保留、24、25保留、26，以及八款26 ARC SCORE复刻。这是来源分类，不是20～26或更早的连续原版覆盖。OMS证据见[20来源交付](#20-来源-oms-交付)，beatoraja取[宿主记录](BEATORAJA_IIDX_SKINS_20261107.md#20-来源-standard-增量)。未识别来源等缺口保留，不宣称整盘素材穷尽；当前状态由[P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md)引用，复跑工具入口为[IidxSkinAssets](../../tools/IidxSkinAssets/README.md)。
+Standard Model Skin Omni Until 26 在 OMS 与 beatoraja 各有 19 个主题。当前成品以[两宿主状态](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)为准。OMS 的单人结算按[逐代来源](../subline/P1-A/IIDX_SKIN_MAINTENANCE.md#结算来源与缺口)核对。两宿主的 22 款盘贴与游玩血条另见[转盘验证](../subline/P1-A/CHANGELOG.md#iidx-转盘的游玩与回放)和[移除 CLEAR 竖线](../subline/P1-A/CHANGELOG.md#游玩血条移除-clear-竖线)。下文的 OMS `v26111000` 和 beatoraja `v26111500` 是 20 tricoro 当时的[客户端交付](#20-来源-oms-交付)和[另一宿主记录](BEATORAJA_IIDX_SKINS_20261107.md#20-来源-standard-增量)。复跑工具见 [IidxSkinAssets](../../tools/IidxSkinAssets/README.md)。
 
 六个22框体来源完整保留，其中五个可生成，裸`gmframe0`仅归档研究。原版20、22 CUSTOM TRICORO分别使用自身来源；原版21、22 CUSTOM SPADA和26 ARC SCORE SPADA也各自独立。两个宿主分别验收，旧成品与Lightning保持原身份。
 
@@ -67,6 +67,20 @@ OMS 的现行独立包是 **Standard Model Skin Omni Until 26.v26121101**，22 �
 私有来源、PNG 摘要、展开指令及游戏截图分别保存在本机 `E:\OMS-Development\sources\OMS-Standard-Model-Until26-20261105` 与 `E:\OMS-Development\evidence\standard-model-20261105`。源码仓只维护提取算法、公开合同、无原图的测试和来源名称；原图及其私有摘要清单不入 Git。成品仍按 [IIDX 素材作品约束](../subline/P1-A/TECHNICAL_CONSTRAINTS.md#iidx-素材作品约束)独立私下使用，不内置或公开分发。
 
 ## 本地来源现状
+
+2026-12-27 复核五套保留来源目录，未找到独立的 `*result*.ifs` 原件。新增的 OMS 单人结算从退役前无卡访客的留图中取用空栏和字形，范围见[逐代记录](../subline/P1-A/IIDX_SKIN_MAINTENANCE.md#结算来源与缺口)。这部分仍待用独立原件复核。
+
+各代当时生成的 `source-inventory.json` 有原路径和字节数。请从单代提取库查表，合并库会沿用 26 的索引。下表按名字列出下一次优先核对的 39 项。另有 89 项包括活动、段位等候选，尚无普通单曲调用依据。恢复时保留相对目录，核对实际内容和原机画面。
+
+| 当代 HDD | 当时的图形目录 | 优先核对 | 其它同名线索 |
+| --- | --- | --- | --- |
+| 20 tricoro | `data/graphic` | 基础与评级 5 项 | 12 |
+| 21 SPADA | `data/graphic` | 基础与评级 5 项 | 20 |
+| 22 PENDUAL | `data/graphic` | 基础与评级 11 项，含 `_00` 和 `_01` 两组，各自的时段需查证 | 22 |
+| 24 SINOBUZ | `data/graphic` 及 `0/` | 两组基础与评级，另有 `0/result_failed.ifs`，共 9 项 | 11 |
+| 26 Rootage | `contents/data/graphic/0/` 及 `1/` | 两组基础与评级，另有 `0/result_k.ifs`，共 9 项 | 24 |
+
+基础和评级候选指 `result.ifs`、`result_a.ifs`、`result_aa.ifs`、`result_aaa.ifs` 及清单实际列出的后缀版本。相同文件名或长度不能代替内容核对。23 和 25 另需对应 HDD 的游玩与结算调校。
 
 2026-11-06 用户告知已删除 D 盘的 26 HDD，当次实查 `D:\LDJ-2019090200` 不存在；该路径只作为历史来源，不再作为可运行或可重新扫描的本地输入。上述 E 盘来源目录及其 `family1-r1` 提取库、作者源，证据目录，以及 `deliverables/skins/Standard Model Skin Omni Until 26.v26110502` 的 OSK 和配套文件仍在原位置。本次只核目录及文件存在性，没有重跑完整性、构建或游戏验收。
 
