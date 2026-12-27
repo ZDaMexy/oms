@@ -338,7 +338,7 @@ layout/gap-px/width-px/height-px不能被动画、绑定、状态机或脚本写
 
 原成绩详情可用 `"visibleWhen":{"source":"score.cleared","value":true}`。只允许 `score.passed` 或 `score.cleared` 与布尔值比较，未知不匹配 true 或 false。首屏可用相同写法，也可写多条件 `"when":{"score.cleared":true,"score.ruleset":"bms"}`。以下条件同样用于首屏资源的 `variants`。
 
-- 字符串可查 `skin.choice`、`score.ruleset`、`score.grade`、`score.clear-type`、`score.gauge-type`、`score.gauge-threshold`、`best.grade`、`best.clear-type`、`target.kind`、`target.sign`、`beatmap.version` 和 `beatmap.difficulty`。后两项沿用难度图片键的匹配方式，按整个值匹配，不区分大小写。需要随难度名更换装饰时可用 `beatmap.difficulty`，等级数字仍取 `beatmap.level`。`skin.choice`、`score.grade` 和 `score.clear-type` 也接受 1～32 个不同字符串组成的数组，任意一项命中即可。`skin.choice` 各项仍须来自声明的选项。
+- 字符串可查 `skin.choice`、`score.ruleset`、`score.grade`、`score.clear-type`、`score.gauge-type`、`score.gauge-threshold`、`best.grade`、`best.clear-type`、`target.kind`、`target.sign`、`beatmap.version` 和 `beatmap.difficulty`。后两项沿用难度图片键的匹配方式，按整个值匹配，不区分大小写。需要随难度名更换装饰时可用 `beatmap.difficulty`，等级数字仍取 `beatmap.level`。`skin.choice`、`score.grade`、`score.clear-type`、`best.clear-type` 和 `beatmap.difficulty` 也接受 1～32 个不同字符串组成的数组，任意一项命中即可。`beatmap.difficulty` 的数组按同样的方式忽略大小写，`Normal` 和 `NORMAL` 视为重复。`skin.choice` 各项仍须来自声明的选项。
 - 首屏布尔条件包括 `score.passed`、`score.cleared`、`score.full-combo`、`score.double`、`score.auto-scratch`、`skin.p2` 以及 `score.has-health`、`score.has-grade`、`score.has-clear`、`score.has-gauge`、`score.has-combo-break`、`score.has-timing`、`score.has-miss-count`、`score.has-death`、`score.has-dead-measure`。双盘用 `score.double`，右侧展示用 `skin.p2`。
 - 历史与目标条件为 `best.exists`、`best.has-lamp`、`best.has-miss-count`、`best.improved`、`best.improved-grade`、`best.improved-lamp`、`best.improved-miss-count`、`target.enabled` 和 `target.available`。没有旧纪录时不显示刷新标志。
 

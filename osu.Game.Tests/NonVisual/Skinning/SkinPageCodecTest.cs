@@ -484,6 +484,36 @@ namespace osu.Game.Tests.NonVisual.Skinning
         }
 
         [Test]
+        public void TestSharedLevelColourAndBestLampUseTheirOwnComparisons()
+        {
+            var source = scorecard();
+            var results = source["resultsV2"]!;
+            var counter = results["elements"]![1]!;
+            counter["when"] = new JObject { ["beatmap.difficulty"] = new JArray("NORMAL", "Insane") };
+            var lamp = results["resources"]![0]!["variants"]![0]!;
+            lamp["when"] = new JObject { ["best.clear-type"] = new JArray("NORMAL CLEAR", "CLEAR") };
+            var page = SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!;
+            var score = TestResources.CreateTestScoreInfo(new ManiaRuleset().RulesetInfo);
+            score.BeatmapInfo!.DifficultyName = "Normal";
+            score.Passed = false;
+            var previous = TestResources.CreateTestScoreInfo(new ManiaRuleset().RulesetInfo);
+            previous.Passed = true;
+
+            var resource = page.Resources.Single();
+            var data = SkinResultsPageData.FromScore(score, 0, previousBest: previous);
+            Assert.That(page.Elements[1].Matches(data), Is.True);
+            Assert.That(resource.SelectPath(data), Is.AnyOf("pages/top.png", "pages/top2.png"));
+            Assert.That(resource.SelectPath(SkinResultsPageData.FromScore(score, 0)), Is.EqualTo("pages/result.png"));
+            score.BeatmapInfo.DifficultyName = "Normal 4";
+            Assert.That(page.Elements[1].Matches(SkinResultsPageData.FromScore(score, 0)), Is.False);
+
+            lamp["when"]!["best.clear-type"]![1] = "clear";
+            Assert.That(SkinPageCodec.Decode(DocumentBytes(source)).ResultsV2!.Resources.Single().SelectPath(data), Is.EqualTo("pages/result.png"));
+            counter["when"]!["beatmap.difficulty"]![1] = "normal";
+            Assert.Throws<InvalidDataException>(() => SkinPageCodec.Decode(DocumentBytes(source)));
+        }
+
+        [Test]
         public void TestGraphPaletteAndGradeConditionsAreScopedToTheirSources()
         {
             var source = scorecard();

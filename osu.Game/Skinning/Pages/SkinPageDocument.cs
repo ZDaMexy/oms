@@ -63,11 +63,13 @@ namespace osu.Game.Skinning.Pages
     {
         internal IReadOnlyList<string>? Choices { get; init; }
 
+        internal static StringComparer ComparerFor(string source)
+            => source is "beatmap.version" or "beatmap.difficulty" ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
         internal bool Matches(SkinResultsPageData data)
-            => Choices != null ? Choices.Contains(data.GetText(Source), StringComparer.Ordinal)
+            => Choices != null ? Choices.Contains(data.GetText(Source), ComparerFor(Source))
                 : Literal == null ? data.GetBoolean(Source) == Value
-                : string.Equals(data.GetText(Source), Literal, Source is "beatmap.version" or "beatmap.difficulty"
-                    ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+                : ComparerFor(Source).Equals(data.GetText(Source), Literal);
     }
 
     internal sealed record SkinPageArrangement(IReadOnlyList<SkinPageVisibilityCondition> Conditions, IReadOnlyDictionary<string, SkinPageRectangle?> Bounds);

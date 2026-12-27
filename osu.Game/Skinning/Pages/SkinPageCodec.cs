@@ -79,13 +79,14 @@ namespace osu.Game.Skinning.Pages
                 return new SkinPageVisibilityCondition(source, value.GetBoolean());
             }
 
-            if (extended && source is ("skin.choice" or "score.grade" or "score.clear-type") && value.ValueKind == JsonValueKind.Array)
+            if (extended && value.ValueKind == JsonValueKind.Array
+                         && source is "skin.choice" or "score.grade" or "score.clear-type" or "best.clear-type" or "beatmap.difficulty")
             {
                 if (value.GetArrayLength() is 0 or > 32)
                     throw invalid("visibility");
                 var choices = value.EnumerateArray().Select(stringValue).ToArray();
                 if (choices.Any(name => name.Length > GameplaySkinOptionBudgets.MAX_LABEL_LENGTH)
-                    || choices.Length != choices.Distinct(StringComparer.Ordinal).Count())
+                    || choices.Length != choices.Distinct(SkinPageVisibilityCondition.ComparerFor(source)).Count())
                     throw invalid("visibility");
                 return new SkinPageVisibilityCondition(source, false) { Choices = Array.AsReadOnly(choices) };
             }
