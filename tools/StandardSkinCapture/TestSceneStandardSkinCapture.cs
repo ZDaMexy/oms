@@ -23,6 +23,7 @@ using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.ControlPoints;
 using osu.Game.Database;
 using osu.Game.Graphics.Cursor;
+using osu.Game.Overlays.Toolbar;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Bms;
 using osu.Game.Rulesets.Bms.Beatmaps;
@@ -113,10 +114,16 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
         AddStep("create a synthetic chart in the requested native ruleset", () =>
         {
             ruleset = settings.Ruleset == "bms" ? new BmsRuleset() : new ManiaRuleset();
-            Game.Ruleset.Value = ruleset.RulesetInfo;
+            IBeatmap beatmap = settings.Ruleset == "bms" ? CreateBmsChart((BmsRuleset)ruleset) : CreateManiaChart((ManiaRuleset)ruleset);
+
+            // Direct Player entry skips song selection. Use the real toolbar so a BMS chart
+            // also selects its key count in the isolated profile.
+            var mode = beatmap.BeatmapInfo.GetNativeMode() ?? throw new InvalidOperationException("The capture chart has no native play mode.");
+            var selector = Game.ChildrenOfType<ToolbarRulesetSelector>().Single();
+            selector.Current.Value = selector.Items.Single(item => item.Mode == mode);
+            Assert.That(Game.Ruleset.Value.ShortName, Is.EqualTo(settings.Ruleset));
             if (IsReadingCase)
                 ConfigureReadingCase();
-            IBeatmap beatmap = settings.Ruleset == "bms" ? CreateBmsChart((BmsRuleset)ruleset) : CreateManiaChart((ManiaRuleset)ruleset);
             if (IsPersonalBestCase)
                 ImportPersonalBestBeatmap(beatmap);
             Game.Beatmap.Value = settings.Ruleset == "bms"
@@ -526,8 +533,11 @@ public partial class TestSceneStandardSkinCapture : OsuGameTestScene
             }
 
             var history = ResultScore.HealthGraph;
+            var toolbarMode = Game.ChildrenOfType<ToolbarRulesetSelector>().Single().Current.Value.Mode;
+            Assert.That(toolbarMode, Is.Not.Null.And.EqualTo(ResultScore.BeatmapInfo?.GetNativeMode()));
             settings.Write("results.json", new
             {
+                toolbarMode = toolbarMode.ToString(),
                 hasAuthoredPanel = panel != null,
                 healthSamples = ResultScore.HealthGraph.Count,
                 healthTimeReversals = history.Zip(history.Skip(1)).Count(pair => pair.First.Time > pair.Second.Time),
