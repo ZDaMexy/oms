@@ -457,7 +457,7 @@ class TestLightning(unittest.TestCase):
         self.assertEqual(["back", "art", "back-clear", "back-early", "back-failed", "vignette", "margin-shade"],
                          [e["id"] for e in page.elements[:7]])
         self.assertEqual("art", fields["award"]["resource"])
-        self.assertEqual("EFEFEFFF", fields["award"]["colour"])
+        self.assertNotIn("colour", fields["award"])
         self.assertEqual({"skin.choice": "iidx33", "score.ruleset": "bms", "score.cleared": True,
                           "score.grade": ["AAA", "AA", "A"]}, fields["award"]["when"])
         self.assertEqual(["iidx31", "iidx32"], fields["back-early"]["when"]["skin.choice"])
@@ -469,6 +469,52 @@ class TestLightning(unittest.TestCase):
         with patch.object(gallery, "original", side_effect=lambda name: name):
             results.lightning_art(gallery, 1)
         self.assertNotIn("margin-shade", [element["id"] for element in gallery.elements])
+
+    def test_graph_level_survives_a_failed_attempt_without_awarding_a_clear_illustration(self):
+        page = FixturePage()
+        page.frames = ["iidx32", "iidx33"]
+        with patch.object(page, "movie") as movie:
+            results.lightning_score(page)
+        levels = {c.kwargs["when"]["score.grade"]: c for c in movie.call_args_list if c.args[0].startswith("level_")}
+        self.assertEqual({"C", "B", "A", "AA", "AAA"}, set(levels))
+        for grade, call in levels.items():
+            self.assertEqual({"skin.choice": "iidx33", "score.ruleset": "bms", "score.has-clear": True,
+                              "score.grade": grade}, call.kwargs["when"])
+            self.assertEqual(LEVEL_SHIFT, call.kwargs["other"])
+        for condition, _ in results.illustration_cases(0):
+            self.assertTrue(condition["score.cleared"])
+
+    def test_guest_song_title_and_artist_draw_on_separate_lines_only_on_33(self):
+        page = FixturePage()
+        page.frames = [f"iidx{i}" for i in range(27, 34)] + ["bpl-" + t for t in results.TEAMS]
+        with patch.object(page, "original", side_effect=lambda n: n):
+            results.lightning(page, 0)
+        for choice in page.frames:
+            with self.subTest(choice=choice):
+                visible = [e for e in page.elements if e.get("source") in ("beatmap.title", "beatmap.artist")
+                           and choice in e["when"]["skin.choice"]]
+                if choice != "iidx33":
+                    self.assertEqual(["title", "artist"], [e["id"] for e in visible])
+                    continue
+                *edge, title, artist = visible
+                self.assertEqual(4, len(edge))
+                self.assertTrue(all(e["source"] == title["source"] == "beatmap.title" and e["colour"] == "090B0EFF" for e in edge))
+                self.assertEqual(("BBBBBBFF", "beatmap.artist"), (title["colour"], artist["source"]))
+                self.assertTrue(all(e["x"] + e["width"] / 2 == 960 and e["entrance"] == "title" for e in (title, artist)))
+                self.assertLess(title["y"] + title["fontSize"], artist["y"])
+
+    def test_guest_brightness_is_applied_once_at_the_end_of_33_only(self):
+        for gallery in (0, 1, 5):
+            with self.subTest(gallery=gallery):
+                page = FixturePage()
+                page.frames = [f"iidx{i}" for i in range(27, 34)] + ["bpl-" + t for t in results.TEAMS]
+                with patch.object(page, "original", side_effect=lambda n: n):
+                    results.lightning(page, gallery)
+                shade, = (e for e in page.elements if e["id"] == "shade-33")
+                self.assertIs(shade, page.elements[-1])
+                self.assertEqual(("box", 0, 0, 1920, 1080), tuple(shade[k] for k in ("type", "x", "y", "width", "height")))
+                self.assertEqual("00000010", shade["colour"])
+                self.assertEqual({"skin.choice": "iidx33"}, shade["when"])
 
     def test_percent_label_and_assisted_guest_display(self):
         page = FixturePage()
@@ -491,13 +537,34 @@ class TestLightning(unittest.TestCase):
                 for lamp in (*results.LAMPS, "HAZARD CLEAR", ""):
                     inputs = {"score.auto-scratch": auto, "score.has-clear": bool(lamp), "score.has-miss-count": True,
                               "skin.choice": choice, "score.clear-type": lamp}
-                    hide = choice == "iidx33" and auto and lamp == "ASSIST EASY CLEAR"
+                    hide = choice == "iidx33" and auto and lamp in ("ASSIST EASY CLEAR", "NORMAL CLEAR", "FAILED")
                     self.assertEqual(hide, visible(fields["as-none"]))
                     self.assertEqual(0 if hide else 1, sum(visible(e) for e in fields.values() if e.get("source") == "score.miss-count"))
                     inputs["score.has-miss-count"] = False
                     self.assertFalse(visible(fields["as-none"]))
                     self.assertTrue(visible(fields["score-miss-none"]))
         self.assertNotIn("when", fields["best-miss"])
+
+    def test_auto_scratch_uses_the_assist_lamp_only_on_the_observed_normal_clear(self):
+        page = FixturePage()
+        page.frames = ["iidx32", "iidx33", "bpl-round1"]
+        results.lightning_score(page)
+        resources = {item["id"]: item for item in page.resources}
+        fields = {item["id"]: item for item in page.elements}
+        for field in ("score", "best"):
+            variants = resources[field + "-lamp"]["variants"]
+            for choice in page.frames:
+                for auto in (False, True):
+                    for lamp in results.LAMP_MOVIES:
+                        inputs = {"skin.choice": choice, "score.auto-scratch": auto, field + ".clear-type": lamp}
+                        first = next(v for v in variants if all(inputs[k] == x for k, x in v["when"].items()))
+                        assist = field == "score" and choice == "iidx33" and auto and lamp == "NORMAL CLEAR"
+                        expected = "asclear" if assist else results.LAMPS[lamp]
+                        self.assertEqual(results.RESULT + "l_" + expected, page.origins[first["paths"][0]])
+            for key in ("-hazard", "-hazard-bg"):
+                when = fields[field + key]["when"]
+                self.assertEqual("HAZARD CLEAR", when[field + ".clear-type"])
+                self.assertIs(False if field == "score" else None, when.get("score.full-combo"))
 
     def test_lightning_note_bar_and_unavailable_measure(self):
         page = FixturePage()

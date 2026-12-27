@@ -238,7 +238,7 @@ class Scorecard:
                 for lamp in lamps if isinstance(lamps, list) else [lamps]:
                     original = "m1_clear_" + LAMP_MOVIES[lamp]
                     item = self.timeline["lampVariants"][original]
-                    paths, = (v["paths"] for v in binding["variants"] if v["when"]["score.clear-type"] == lamp)
+                    paths, = (v["paths"] for v in binding["variants"] if v["when"] == {"score.clear-type": lamp})
                     if (self.read_clip(original)[1] != data or len(paths) != 1 or self.origins[paths[0]] != item["source"]
                             or sha256(self.files[paths[0]]).hexdigest() != item["sha256"]):
                         raise ValueError(f"Wrong clear lamp or timeline bound to {original}")
@@ -376,9 +376,7 @@ def lightning_art(page, gallery):
                 # Keep the diagonal frame, song strip and graph on one canvas.
                 # The static backing still fills the margins outside it.
                 page.movie(movie, bank=bank, when={**frame(f"iidx{era}"), "score.cleared": passed})
-        # Across seven 33 clears, the neutral highlight of the artwork is
-        # 239 (the source is 255). The foreground counters stay untinted.
-        page.image("award", "art", 0, 0, 1920, 1080, colour="EFEFEFFF",
+        page.image("award", "art", 0, 0, 1920, 1080,
                    when={**frame("iidx33"), "score.cleared": True, "score.ruleset": "bms", "score.grade": list(AWARD_POOLS)})
     page.movie("stage")
 
@@ -417,11 +415,12 @@ def lightning_score(page):
     # two-pixel path clearance. A stopped assist gauge stays above the rim.
     page.add("health-graph", "gauge", 49, 72, 498, 248, colour="16EC0DFF", aboveThresholdColour="FF100FFF",
              gaugeColours={"HARD": "FF100FFF", "EX-HARD": "FFF520FF"}, other=1373, entrance="graph")
-    # The five grades seen in the 33 graph each have their own loop.
+    # The 33 graph keeps the DJ level on both early and completed failures.
+    # Only the illustration follows the clear state.
     from omni_result_motion import LEVEL_SHIFT
     for grade, name in [("C", "c"), ("B", "b"), ("A", "a"), ("AA", "a2"), ("AAA", "a3")]:
         page.movie("level_" + name, other=LEVEL_SHIFT, when={"skin.choice": "iidx33", "score.ruleset": "bms",
-                                                            "score.cleared": True, "score.grade": grade})
+                                                            "score.has-clear": True, "score.grade": grade})
 
     white = page.numbers_from("w", RESULT + "score{}")
     blue = page.numbers_from("b", RESULT + "score{}_color")
@@ -429,9 +428,14 @@ def lightning_score(page):
     for field, left, figures in [("best", 206, white), ("score", 368, blue)]:
         prior = field == "best"
         # The current F-COMBO lamp uses its own movie. Only the best needs a static full-combo sprite.
-        page.resource(field + "-lamp", RESULT + "score_no_clear",
-                      [({field + ".clear-type": name}, [RESULT + "l_" + kind])
-                       for name, kind in LAMPS.items() if prior or name in LAMP_MOVIES])
+        lamps = [({field + ".clear-type": name}, [RESULT + "l_" + kind])
+                 for name, kind in LAMPS.items() if prior or name in LAMP_MOVIES]
+        if not prior:
+            # The 33 guest with the normal 80% border still showed A-CLEAR on AUTO SCRATCH.
+            # Reuse the verified ASSIST sprite and shared motion. Never replace the saved best.
+            lamps.insert(0, ({"skin.choice": "iidx33", "score.auto-scratch": True, "score.clear-type": "NORMAL CLEAR"},
+                             [RESULT + "l_asclear"]))
+        page.resource(field + "-lamp", RESULT + "score_no_clear", lamps)
         if prior:
             page.image("best-lamp", "best-lamp", left - 3, 416, 150, 22, when=("best.has-lamp", True), **slide)
         else:
@@ -443,9 +447,12 @@ def lightning_score(page):
                            when={"score.clear-type": rule, "score.full-combo": False}, **slide)
         page.image(field + "-absent", field + "-lamp", left + 17, 418, 109, 17,
                    when=("best.has-lamp" if prior else "score.has-clear", False), **slide)
-        page.box(field + "-hazard-bg", "101318FF", left, 415, 142, 24, when=(field + ".clear-type", "HAZARD CLEAR"), **slide)
+        hazard = {field + ".clear-type": "HAZARD CLEAR"}
+        if not prior:
+            hazard["score.full-combo"] = False
+        page.box(field + "-hazard-bg", "101318FF", left, 415, 142, 24, when=hazard, **slide)
         page.text(field + "-hazard", "HAZARD", left - 3, 411, 150, 32, size=26, align="centre", colour="FF7357FF",
-                  when=(field + ".clear-type", "HAZARD CLEAR"), **slide)
+                  when=hazard, **slide)
         # All eight small grades use white ink. Both counters stay blue.
         page.resource(field + "-rank", RESULT + "score_no_djlevel",
                       [({field + ".grade": grade}, [RESULT + "level_s_" + grade.lower()]) for grade in GRADES], nearest=True)
@@ -460,14 +467,14 @@ def lightning_score(page):
         if prior:
             page.digits("best-miss", "best.miss-count", left, 619, 142, 24, **miss)
         else:
-            # 33 2P showed a dash for AUTO-SCRATCH + ASSIST EASY CLEAR,
-            # while COMBO BREAK remained numeric. The stored MC is unchanged.
-            assisted = "ASSIST EASY CLEAR"
+            # A 33 guest had a numeric MC on ASSIST EASY alone. With AUTO SCRATCH the
+            # 60% and 80% clears and a completed failure kept the dash even with MC data.
+            assisted = ["ASSIST EASY CLEAR", "NORMAL CLEAR", "FAILED"]
             auto = {"skin.choice": "iidx33", "score.auto-scratch": True}
             states = {"score-miss": {"score.auto-scratch": False},
                       "as-other": {"skin.choice": [key for key in page.frames if key != "iidx33"], "score.auto-scratch": True},
                       "as-no-lamp": {**auto, "score.has-clear": False},
-                      "as-lamp": {**auto, "score.clear-type": [k for k in (*LAMPS, "HAZARD CLEAR") if k != assisted]}}
+                      "as-lamp": {**auto, "score.clear-type": [k for k in (*LAMPS, "HAZARD CLEAR") if k not in assisted]}}
             for name, condition in states.items():
                 page.digits(name, "score.miss-count", left, 619, 142, 24, when=condition, **miss)
             page.image("as-none", "no", left + 29, 623, 80, 17,
@@ -566,8 +573,15 @@ def lightning(page, gallery):
     lightning_counts(page)
     page.movie("musicinfo_sp")
     page.movie("diff_sp")
-    page.text("title", "$beatmap.title", 580, 956, 760, 39, size=36, align="centre", entrance="title")
-    page.text("artist", "$beatmap.artist", 620, 992, 680, 34, size=31, align="centre", entrance="title")
+    # Keep the guest title legible over both the bright illustration and the regular motion background.
+    others = frame([f for f in page.frames if f != "iidx33"])
+    page.text("title", "$beatmap.title", 580, 956, 760, 39, size=36, align="centre", entrance="title", when=others)
+    page.text("artist", "$beatmap.artist", 620, 992, 680, 34, size=31, align="centre", entrance="title", when=others)
+    for index, (dx, dy) in enumerate(((-1.5, 0), (1.5, 0), (0, -1.5), (0, 1.5), (0, 0))):
+        page.text(f"title33-{index}", "$beatmap.title", 580 + dx, 954 + dy, 760, 39, size=33, align="centre",
+                  entrance="title", font="inter", colour="090B0EFF" if dx or dy else "BBBBBBFF", when=frame("iidx33"))
+    page.text("artist33", "$beatmap.artist", 620, 990, 680, 34, size=32, align="centre", font="inter",
+              entrance="title", when=frame("iidx33"))
     # Exact chart names only. Never infer a level from star difficulty or a song name.
     labels = {}
     for name, levels in (("BEGINNER", range(1, 4)), ("NORMAL", range(1, 13)), ("HYPER", range(1, 13)),
@@ -591,6 +605,9 @@ def lightning(page, gallery):
                              ("clear", {"score.cleared": True, "score.full-combo": False}),
                              ("fullcombo", {"score.full-combo": True})):
         page.movie("header_" + movie, when=condition)
+    # The 33 guest captures show the same attenuation on the artwork, regular
+    # motion backgrounds and counters. Keep this off the native OMS footer.
+    page.box("shade-33", "00000010", 0, 0, 1920, 1080, when=frame("iidx33"))
 
 
 # These are source identities, not claims about the original games' result screens.
