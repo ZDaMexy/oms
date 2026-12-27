@@ -235,7 +235,15 @@ class TestStandard(unittest.TestCase):
 
     def test_badges_use_only_the_printed_style_and_the_independent_chart_level(self):
         self.assertEqual([46 / 200, 1 / 64, 110 / 200, 43 / 64], self.elements["style"]["crop"])
-        self.assertEqual([0, 0, 1, 11 / 21], self.elements["notes-label"]["crop"])
+        for name in ("info", "badge-0", "badge-1"):
+            clip = self.clips[name]
+            word, = (mesh for mesh in clip["geometries"] if mesh["resource"] == "nt")
+            self.assertEqual({0, 1}, {v[3] for v in word["vertices"]})
+            self.assertAlmostEqual(11 / 21, max(v[4] for v in word["vertices"]))
+            # The two earlier layouts use a lime label. The rounded one stays white.
+            state = clip["frames"][0]["nodes"][-1][1]
+            rgba = clip["states"][state]["multiply"]
+            self.assertEqual(name == "info", rgba == [1, 1, 1, 1])
         self.assertEqual("beatmap.difficulty", self.elements["diff"]["source"])
         self.assertEqual("beatmap.level", self.elements["level"]["source"])
         for side in ("x", "p2X"):
@@ -306,7 +314,9 @@ class TestStandard(unittest.TestCase):
         label, = (res for res in self.page.resources if res["id"] == token)
         custom, = label["variants"]
         self.assertEqual({"skin.choice": results.PENDUAL[2:4]}, custom["when"])
-        self.assertEqual("22/gmframe9/playm_beginner", self.page.origins[custom["paths"][0]])
+        self.assertEqual("22/gmframe8/playm_beginner", self.page.origins[custom["paths"][0]])
+        self.assertEqual("26/gmframe03/playm_beginner", self.page.origins[label["path"]])
+        self.assertEqual({"HARD": "FF201AFF", "EX-HARD": "FFF520FF"}, self.elements["history"]["gaugeColours"])
         easy = self.elements["easy"]
         self.assertEqual({"skin.choice": ["source22-gmframe8", "source22-gmframe9"],
                           "beatmap.version": "Beginner", "score.ruleset": "bms"}, easy["when"])
@@ -317,7 +327,18 @@ class TestStandard(unittest.TestCase):
         for left, x in ((easy["x"], bounds[0]), (easy["p2X"], bounds[4])):
             self.assertTrue(left <= x and x + bounds[2] <= left + easy["width"])
 
+    def test_standard_level_uses_one_live_counter_per_difficulty(self):
+        counters = [e for e in self.elements.values() if e.get("source") == "beatmap.level"]
+        for name, colour in (("Beginner", "B8F04BFF"), ("Normal", results.CYAN), ("Hyper", "FFDC5CFF"),
+                             ("Another", "FF5C5CFF"), ("Insane", results.CYAN)):
+            counter, = (e for e in counters if name in e["when"]["beatmap.difficulty"])
+            self.assertEqual(colour, counter["colour"])
+            for layout in self.page.document["arrangements"]:
+                self.assertEqual(layout["bounds"]["level"], layout["bounds"][counter["id"]])
+
     def test_tricoro_totals_remain_empty_on_both_sides(self):
+        ids = list(self.elements)
+        self.assertLess(ids.index("tri-ornament"), ids.index("first"))
         for i, x in enumerate((97, 255)):
             bar = self.elements[f"total-{i}"]
             self.assertEqual({"skin.choice": results.TRICORO}, bar["when"])
@@ -331,7 +352,7 @@ class TestStandard(unittest.TestCase):
     def test_sinobuz_chart_strip_preserves_a_thin_white_rim_and_live_round_digits(self):
         strip = self.elements["info"]
         self.assertEqual([44, 976, 196, 262, 20], [strip[k] for k in ("x", "p2X", "y", "width", "height")])
-        edge, body = self.clips["info"]["geometries"]
+        edge, body, _ = self.clips["info"]["geometries"]
         self.assertEqual(1, edge["colour"][3])
         self.assertLess(body["colour"][3], 1)
         self.assertEqual([4, 258], sorted({v[0] for v in edge["vertices"] if not v[1]}))
@@ -349,7 +370,7 @@ class TestStandard(unittest.TestCase):
             self.assertEqual("bms", box["when"]["score.ruleset"])
             self.assertEqual([results.SPADA, *results.PENDUAL], box["when"]["skin.choice"])
             self.assertEqual(box["y"] - 33, spada[ident][1])
-            self.assertEqual(["tier"], box["textures"])
+            self.assertEqual(["tier", "nt"], box["textures"])
             # Level and note count look up the current chart. All the ink
             # for the coloured outline samples the same blank patch.
             for g in self.clips[ident]["geometries"]:
@@ -413,6 +434,11 @@ class TestLightning(unittest.TestCase):
             self.assertIn("_w", page.origins[alternative["paths"][0]])
             self.assertNotIn("_w", page.origins[resource["path"]])
         self.assertEqual("FF100FFF", fields["gauge"]["aboveThresholdColour"])
+        self.assertEqual({"HARD": "FF100FFF", "EX-HARD": "FFF520FF"}, fields["gauge"]["gaugeColours"])
+        self.assertEqual(set(results.LAMP_MOVIES),
+                         {v["when"]["score.clear-type"] for v in resources["score-lamp"]["variants"]})
+        self.assertEqual(set(results.LAMPS),
+                         {v["when"]["best.clear-type"] for v in resources["best-lamp"]["variants"]})
         self.assertEqual([49, 72, 498, 248, 1373], [fields["gauge"][k] for k in ("x", "y", "width", "height", "p2X")])
         self.assertEqual("E6B16FFF", fields["target-dash"]["colour"])
         self.assertEqual({"target.available": False}, fields["target-dash"]["when"])
@@ -427,8 +453,16 @@ class TestLightning(unittest.TestCase):
         self.assertEqual(4, len(backdrops))
         for call in backdrops:
             self.assertFalse(call.kwargs.get("cover", False))
-        self.assertEqual(["back", "art", "vignette", "margin-shade"], [e["id"] for e in page.elements[:4]])
-        shade = page.elements[3]
+        fields = {item["id"]: item for item in page.elements}
+        self.assertEqual(["back", "art", "back-clear", "back-early", "back-failed", "vignette", "margin-shade"],
+                         [e["id"] for e in page.elements[:7]])
+        self.assertEqual("art", fields["award"]["resource"])
+        self.assertEqual("EFEFEFFF", fields["award"]["colour"])
+        self.assertEqual({"skin.choice": "iidx33", "score.ruleset": "bms", "score.cleared": True,
+                          "score.grade": ["AAA", "AA", "A"]}, fields["award"]["when"])
+        self.assertEqual(["iidx31", "iidx32"], fields["back-early"]["when"]["skin.choice"])
+        self.assertNotIn("iidx33", fields["art"]["when"]["skin.choice"])
+        shade = fields["margin-shade"]
         self.assertEqual({"skin.choice": ["iidx32", "iidx33"]}, shade["when"])
         self.assertEqual(("box", 1920, 1080, 0.84), (shade["type"], shade["width"], shade["height"], shade["opacity"]))
         gallery = FixturePage()
@@ -554,7 +588,13 @@ class TestLightning(unittest.TestCase):
         self.assertEqual(movie("hud"), clips["m1_stage"])
 
     def test_gallery_outcomes_and_bank_ownership(self):
-        self.assertEqual([], results.illustration_cases(0))
+        primary = results.illustration_cases(0)
+        self.assertEqual({"AAA": 6, "AA": 6, "A": 2}, {c["score.grade"]: len(p) for c, p in primary})
+        for condition, paths in primary:
+            grade = condition["score.grade"]
+            self.assertEqual({"skin.choice": "iidx33", "score.cleared": True, "score.ruleset": "bms",
+                              "score.grade": grade}, condition)
+            self.assertEqual([f"ldj/1/result_get_{grade.lower()}{i:02}/result_bg" for i in range(len(paths))], paths)
         originals = set()
         for gallery in range(1, 6):
             rules = results.illustration_cases(gallery)
@@ -580,6 +620,7 @@ class TestLightning(unittest.TestCase):
                         else:
                             self.assertEqual(default, art)
         self.assertEqual(139, len(originals))
+        self.assertTrue({name for _, paths in primary for name in paths} <= originals)
 
 
 if __name__ == "__main__":

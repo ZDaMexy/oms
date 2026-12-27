@@ -194,7 +194,13 @@ class Scorecard:
     def recorded_texture(self, token):
         if token not in self.used:
             item = self.timeline["textures"][token]
-            variants = [(frame("iidx32"), [item["frame32"]["source"]])] if "frame32" in item else []
+            variants = []
+            if "frame32" in item:
+                prior = item["frame32"]["source"]
+                # The two still backings used on 31 are already the earlier
+                # textures paired with the clear and failure timelines.
+                choices = ["iidx31", "iidx32"] if prior in (BACK_31_CLEAR, BACK_31_FAILED) else "iidx32"
+                variants.append((frame(choices), [prior]))
             self.resource(token, item["source"], variants, nearest=item.get("filter", "nearest") == "nearest")
             resource = self.resources[-1]
             if sha256(self.files[resource["path"]]).hexdigest() != item["sha256"]:
@@ -205,7 +211,8 @@ class Scorecard:
         return token
 
     def original(self, name):
-        return self.recorded_texture(next(key for key, item in self.timeline["textures"].items() if item["source"] == name))
+        return self.recorded_texture(next(key for key, item in self.timeline["textures"].items()
+                                          if name in (item["source"], item.get("frame32", {}).get("source"))))
 
     def read_clip(self, key):
         clip = self.timeline["clips"][key]
@@ -272,11 +279,20 @@ class Scorecard:
 TEAMS = {"apina": 278, "gigo": 279, "gamepanic": 280, "silkhat": 281,
          "supernova-hd": 282, "tradz": 283, "round1": 284, "leisureland": 285}
 RESULT = "ldj/1/result/"
+BACK_31_CLEAR = "ldj/0/result/31re_bg_clear"
+BACK_31_FAILED = "ldj/0/result/31re_bg_failed"
+AWARD_POOLS = {"AAA": 6, "AA": 6, "A": 2}
+
+
+def award_paths(bank, grade):
+    return [f"ldj/{bank}/result_get_{grade.lower()}{i:02}/result_bg" for i in range(AWARD_POOLS[grade])]
 
 
 def illustration_cases(gallery):
     if not gallery:
-        return []
+        # The observed 33 B–F clears keep the blue motion background.
+        return [({**frame("iidx33"), "score.cleared": True, "score.ruleset": "bms", "score.grade": grade},
+                 award_paths(1, grade)) for grade in AWARD_POOLS]
     gallery -= 1
     # A single immutable score chooses one illustration per grade. The other collections
     # let an author rotate the retained seasonal groups without installing duplicate skins.
@@ -287,8 +303,7 @@ def illustration_cases(gallery):
             grades = {g: [f"ldj/1/result_get_{g}/bg{i:02}" for i in range(n)]
                       for g, n in (("aaa", 6), ("aa", 6), ("a", 4), ("b", 3), ("c", 2))}
         elif gallery == 0 or era == 33:
-            grades = {g: [f"ldj/{bank}/result_get_{g}{i:02}/result_bg" for i in range(n)]
-                      for g, n in (("aaa", 6), ("aa", 6), ("a", 2))}
+            grades = {g.lower(): award_paths(bank, g) for g in AWARD_POOLS}
             if era == 32:
                 grades["b"] = [f"ldj/0/result_get_b_autumn/bg{i:02}" for i in (0, 3, 6)]
             else:
@@ -309,16 +324,12 @@ def illustration_cases(gallery):
 
 def lightning_art(page, gallery):
     cases = illustration_cases(gallery)
-    if not gallery:
+    if gallery:
         cases.extend([
-            ({**frame("iidx32"), "score.cleared": False}, ["ldj/0/result/31re_bg_failed"]),
-            ({**frame("iidx33"), "score.cleared": False}, [RESULT + "33re_bg_failed"]),
-            (frame("iidx32"), ["ldj/0/result/31re_bg_clear"]),
-            (frame("iidx33"), [RESULT + "33re_bg_clear"]),
+            ({**frame("iidx31"), "score.cleared": True}, [BACK_31_CLEAR]),
+            ({**frame("iidx31"), "score.cleared": False}, [BACK_31_FAILED]),
         ])
     cases.extend([
-        ({**frame("iidx31"), "score.cleared": True}, ["ldj/0/result/31re_bg_clear"]),
-        ({**frame("iidx31"), "score.cleared": False}, ["ldj/0/result/31re_bg_failed"]),
         (frame("iidx30"), ["ldj/gmframe30/center_frame_bg_sp"]),
         (frame("iidx29"), ["ldj/gmframe29/center_frame_bg"]),
         (frame("iidx28"), ["ldj/gmframe28/center_frame_bg"]),
@@ -329,7 +340,19 @@ def lightning_art(page, gallery):
     # and the individual team pennants. The result archive has seven team
     # plates. Supernova keeps its original pennant without borrowing a logo.
     page.resource("art", "ldj/1/gmframe_bpl_apina/center_frame_bg", cases)
-    page.image("art", "art", 0, 0, 1920, 1080)
+    if gallery:
+        page.image("art", "art", 0, 0, 1920, 1080)
+    else:
+        # Bind the original backings once. Sharing the artwork between movie
+        # and sprite leaves room for the fourteen full-screen illustrations.
+        earlier = ["iidx31", "iidx32"]
+        recent = [*earlier, "iidx33"]
+        page.image("art", "art", 0, 0, 1920, 1080, when=frame([key for key in page.frames if key not in recent]))
+        page.image("back-clear", page.original(RESULT + "33re_bg_clear"), 0, 0, 1920, 1080, when=frame(recent))
+        page.image("back-early", page.original(BACK_31_FAILED), 0, 0, 1920, 1080,
+                   when={**frame(earlier), "score.cleared": False})
+        page.image("back-failed", page.original(RESULT + "33re_bg_failed"), 0, 0, 1920, 1080,
+                   when={**frame("iidx33"), "score.cleared": False})
     page.image("vignette", page.original(RESULT + "33re_bg_shadow_outer"), 0, 0, 1920, 1080, opacity=0.6)
     if not gallery:
         # The fitted movie already bakes in the outer shadow. Match the measured
@@ -353,6 +376,10 @@ def lightning_art(page, gallery):
                 # Keep the diagonal frame, song strip and graph on one canvas.
                 # The static backing still fills the margins outside it.
                 page.movie(movie, bank=bank, when={**frame(f"iidx{era}"), "score.cleared": passed})
+        # Across seven 33 clears, the neutral highlight of the artwork is
+        # 239 (the source is 255). The foreground counters stay untinted.
+        page.image("award", "art", 0, 0, 1920, 1080, colour="EFEFEFFF",
+                   when={**frame("iidx33"), "score.cleared": True, "score.ruleset": "bms", "score.grade": list(AWARD_POOLS)})
     page.movie("stage")
 
 
@@ -389,9 +416,8 @@ def lightning_score(page):
     # The line spans y=74 to 318 inside the larger plate, including the
     # two-pixel path clearance. A stopped assist gauge stays above the rim.
     page.add("health-graph", "gauge", 49, 72, 498, 248, colour="16EC0DFF", aboveThresholdColour="FF100FFF",
-             other=1373, entrance="graph")
-    # Current 33 clear screens show the large B and C, but no D, E or F.
-    # Extend the same grade family to the three A branches, preserving each loop.
+             gaugeColours={"HARD": "FF100FFF", "EX-HARD": "FFF520FF"}, other=1373, entrance="graph")
+    # The five grades seen in the 33 graph each have their own loop.
     from omni_result_motion import LEVEL_SHIFT
     for grade, name in [("C", "c"), ("B", "b"), ("A", "a"), ("AA", "a2"), ("AAA", "a3")]:
         page.movie("level_" + name, other=LEVEL_SHIFT, when={"skin.choice": "iidx33", "score.ruleset": "bms",
@@ -402,8 +428,10 @@ def lightning_score(page):
     page.resource("no", RESULT + "score_no")
     for field, left, figures in [("best", 206, white), ("score", 368, blue)]:
         prior = field == "best"
+        # The current F-COMBO lamp uses its own movie. Only the best needs a static full-combo sprite.
         page.resource(field + "-lamp", RESULT + "score_no_clear",
-                      [({field + ".clear-type": name}, [RESULT + "l_" + kind]) for name, kind in LAMPS.items()])
+                      [({field + ".clear-type": name}, [RESULT + "l_" + kind])
+                       for name, kind in LAMPS.items() if prior or name in LAMP_MOVIES])
         if prior:
             page.image("best-lamp", "best-lamp", left - 3, 416, 150, 22, when=("best.has-lamp", True), **slide)
         else:
@@ -418,8 +446,7 @@ def lightning_score(page):
         page.box(field + "-hazard-bg", "101318FF", left, 415, 142, 24, when=(field + ".clear-type", "HAZARD CLEAR"), **slide)
         page.text(field + "-hazard", "HAZARD", left - 3, 411, 150, 32, size=26, align="centre", colour="FF7357FF",
                   when=(field + ".clear-type", "HAZARD CLEAR"), **slide)
-        # Both sides of the 33 guest results use the white B, C, D, E and F
-        # matrices. The score and miss count still use blue counter glyphs.
+        # All eight small grades use white ink. Both counters stay blue.
         page.resource(field + "-rank", RESULT + "score_no_djlevel",
                       [({field + ".grade": grade}, [RESULT + "level_s_" + grade.lower()]) for grade in GRADES], nearest=True)
         page.image(field + "-level", field + "-rank", left, 475, 142, 40, fit=True,
@@ -631,9 +658,6 @@ def standard_art(page, references):
     shinobi = frame("iidx24")
     dark = [SPADA, *PENDUAL, "iidx24", "iidx26"] if references else ["iidx24"]
     page.box("red", "0F0609FF", 0, 0, 1280, 720, when={"skin.choice": dark, "score.cleared": False})
-    if references:
-        page.box("tri-back", "070608FF", 0, 0, 1280, 720,
-                 when={"skin.choice": TRICORO, "score.cleared": False})
     page.box("blue", "2048758A", 0, 0, 1280, 720, when={**shinobi, "score.cleared": True})
     page.image("mesh", "24/0/common/dlbg_mesh", 0, 0, 1280, 720, opacity=0.13, when={**shinobi, "score.cleared": True})
     page.image("shuriken", "24/0/title/title_syuriken", 376, 61, 528, 528, opacity=0.42, when=shinobi)
@@ -657,11 +681,11 @@ def standard_art(page, references):
         rootage["score.cleared"] = True
     page.image("grid", "26/0/basic_frame/grid_delta", 0, 447, 1280, 202, when=rootage)
     page.image("arch", "26/0/basic_frame/ev2_frame01_parts1", 0, 103, 1280, 302, when=rootage)
-    for key, colour in ((PRESENT, "FFE79BFF"), (FUTURE, "FF427DFF")):
+    for side, key, colour in (("p", PRESENT, "FFE79BFF"), ("f", FUTURE, "FF427DFF")):
         for i, (name, size) in enumerate([("cps_gear01", 510), ("inyo_parts05", 478), ("inyo_parts04", 420)]):
             if key == PRESENT:
                 page.resource(name, "22/common/" + name)
-            page.image(f"ring-{key}-{i}", name, 640 - size // 2, 343 - size // 2, size, size, when=frame(key), colour=colour)
+            page.image(f"ring-{side}-{i}", name, 640 - size // 2, 343 - size // 2, size, size, when=frame(key), colour=colour)
     page.image("halo", "22/gmframe9/playm_ring01", 405, 108, 470, 470, fit=True, when=frame(custom9))
     page.image("root-lens", "26/0/common/ex_orb_glow02", 403, 106, 474, 474, when=frame("iidx26"))
     page.image("crest-art", "crest", 405, 134, 470, 359, fit=True, entrance="hero")
@@ -713,6 +737,12 @@ def mania_legend(page):
                       size=14 if i == 0 else 16, colour="CAF1FFFF" if i == 0 else "DEDCDBFF", **kw)
 
 
+# A level is present only for a recognised BMS chart. Preserve the neutral
+# blue for Insane, which has no exact match on the retained scorecards.
+LEVELS = (("level", ["Normal", "Insane"], CYAN), ("lb", "Beginner", "B8F04BFF"),
+          ("lh", "Hyper", "FFDC5CFF"), ("la", "Another", "FF5C5CFF"))
+
+
 def standard_score(page, reference):
     import omni_standard_panel as panel
 
@@ -742,7 +772,7 @@ def standard_score(page, reference):
         page.box(f"border-{n}", "D7DAE280", 38, y, 344, 1, **graph, when=("score.gauge-threshold", threshold))
     page.box("hard", "700D09B0", 38, 49, 344, 171, **graph, when=("score.gauge-threshold", "0%"))
     page.add("health-graph", "history", 38, 49, 344, 171, other=898, colour="39EE20FF",
-             aboveThresholdColour="FF201AFF", entrance="grade")
+             aboveThresholdColour="FF201AFF", gaugeColours={"HARD": "FF201AFF", "EX-HARD": "FFF520FF"}, entrance="grade")
     for grade in GRADES:
         panel.grade_matrix(page, grade)
     if reference is not None:
@@ -773,32 +803,37 @@ def standard_score(page, reference):
     page.text("keys", "$score.keys", 46, 196, 34, 19, size=16, align="centre", other=980, entrance="plate", font="venera", when=MANIA)
     labels = {}
     for name in ("beginner", "normal", "hyper", "another"):
+        # Use the light, narrow face inside the SPADA/PENDUAL outline.
+        # The pale SINOBUZ strip needs the darker outline seen on tricoro.
+        base = "26/gmframe03/playm_" if name in ("beginner", "normal") else "24/0/common/bingo_diff_"
         if name == "beginner":
-            # Both CUSTOM badges use green type over the coloured strip.
-            variants = [(frame(PENDUAL[2:4]), ["22/gmframe9/playm_beginner"])]
+            variants = [(frame(PENDUAL[2:4]), ["22/gmframe8/playm_beginner"])]
         else:
-            variants = [(frame(TRICORO), ["20/gameparts/playm_" + name])]
-        labels[name] = page.resource("t" + name[0], "24/0/common/bingo_diff_" + name, variants)
-    page.text("diff", "$beatmap.difficulty", 82, 195, 72, 20, size=17, other=1016, entrance="plate", font="inter", images=labels)
-    page.digits("level", "beatmap.level", 154, 198, 18, 15, numbers=round_digits, other=1088, colour=CYAN, entrance="plate")
+            choices = [TRICORO, "iidx24"] if name == "normal" else TRICORO
+            variants = [(frame(choices), ["20/gameparts/playm_" + name])]
+        labels[name] = page.resource("t" + name[0], base + name, variants)
+    page.text("diff", "$beatmap.difficulty", 76, 196, 80, 20, size=17, other=1010, entrance="plate", font="inter", images=labels)
+    for key, tier, ink in LEVELS:
+        page.digits(key, "beatmap.level", 154, 198, 18, 15, numbers=round_digits, other=1088, colour=ink,
+                    when=("beatmap.difficulty", tier), entrance="plate")
     if reference is not None:
         # The two PENDUAL CUSTOM captures show 易 in place of a number.
         # Exact version matching excludes "Beginner 1" and other rated charts.
         page.image("easy", "reference-right", 169, 195, 25, 21, other=1085, entrance="plate",
-                   crop=[169 / 1280, 194 / 720, 25 / 1280, 21 / 720],
+                   crop=[169 / 1280, round(194 / 720, 6), 25 / 1280, round(21 / 720, 6)],
                    when={"skin.choice": PENDUAL[2:4], "beatmap.version": "Beginner", "score.ruleset": "bms"})
     page.digits("notes", "score.notes", 181, 198, 56, 15, numbers=round_digits, minimumDigits=4, other=1115, entrance="plate")
     panel.notes(page)
 
-    states = {"ASSIST EASY CLEAR": "ascr_clear", "EASY CLEAR": "easyc", "NORMAL CLEAR": "clear", "HARD CLEAR": "hdcle",
-              "EX-HARD CLEAR": "exhdcle", "FULL COMBO": "fcb", "PERFECT": "fcw", "CLEAR": "clear", "FAILED": "faile"}
+    states = {"ascr_clear": "ASSIST EASY CLEAR", "easyc": "EASY CLEAR", "clear": ["NORMAL CLEAR", "CLEAR"], "hdcle": "HARD CLEAR",
+              "exhdcle": "EX-HARD CLEAR", "fcb": "FULL COMBO", "fcw": "PERFECT", "faile": "FAILED"}
     for field, x in (("best", 183), ("score", 293)):
         prior = field == "best"
         hue = "F8FDFFFF" if prior else "23DDFFFF"
         kw = dict(other=x + 720, entrance="figures")
         # Select a blank plate for HAZARD. Never draw the NO PLAY legend
         # behind this live value, even during the entrance fade.
-        variants = [({field + ".clear-type": value}, ["24/0/common/bingo_w_" + stem]) for value, stem in states.items()]
+        variants = [({field + ".clear-type": value}, ["24/0/common/bingo_w_" + stem]) for stem, value in states.items()]
         variants.append(({field + ".clear-type": "HAZARD CLEAR"}, ["24/0/common/sys_kuro"]))
         lamp = page.resource(field[0] + "l", "24/0/common/bingo_w_noplay", variants)
         page.image(field + "-lamp", lamp, x, 265, 82, 17, when=("best.has-lamp" if prior else "score.has-clear", True), **kw)
@@ -862,7 +897,8 @@ def standard_arrangements(page):
     graph = [k for k in elements if k.startswith(("top-", "bottom-", "border-")) or k in ("hard", "history")]
 
     tri = {**replace_trays, "first": [565, 1, 150, 21], "stage": None, "rail": None, "info": None,
-           "notes": None, "notes-label": None, "style": None, "diff": [525, 638, 177, 25], "level": [713, 643, 37, 16],
+           "notes": None, "style": None, "diff": [525, 638, 177, 25],
+           **{key: [713, 643, 37, 16] for key, _, _ in LEVELS},
            "score-letter": [188, 247, 119, 32, 1041], "score-lamp": [165, 293, 96, 17, 1018],
            "score-hazard": [165, 291, 96, 21, 1018],
            "score-score": [207, 323, 80, 17, 1060], "best-score": [251, 353, 80, 17, 1104],
@@ -880,7 +916,7 @@ def standard_arrangements(page):
         y = e["y"] - 12
         tri[key] = [60, y, 305, min(e["height"], 207 - y), 915]
     for grade in GRADES:
-        tri["matrix-" + grade.lower()] = [64, 115, 276, 94, 919]
+        tri["dj-" + grade.lower()] = [64, 115, 276, 94, 919]
     for i in range(5):
         tri[f"j-{i}"] = [60 + 62.5 * i, 527, 56, 14, 913 + 62.5 * i]
 
@@ -892,12 +928,12 @@ def standard_arrangements(page):
     # SPADA and PENDUAL put the note count on the inside of each aperture.
     def badges(dy):
         return {"info": None, "style": [47, 198 + dy, 23, 14, 1209],
-                "diff": [81, 196 + dy, 80, 18, 1119], "level": [172, 198 + dy, 18, 15, 1089],
-                "notes": [265, 199 + dy, 49, 13, 905],
-                "notes-label": [317, 200 + dy, 54, 11, 957]}
+                "diff": [82, 196 + dy, 78, 17, 1120],
+                **{key: [172, 197 + dy, 18, 15, 1089] for key, _, _ in LEVELS},
+                "notes": [266, 198 + dy, 48, 13, 907]}
 
     spada.update(badges(-33))
-    spada.update({"badge-0": [44, 162, 333, 21], "badge-1": [902, 162, 333, 21], "dead-bg": [393, 104, 160, 89, 727]})
+    spada.update({"badge-0": [44, 161, 333, 21], "badge-1": [902, 161, 333, 21], "dead-bg": [393, 104, 160, 89, 727]})
 
     spada.update({"dead-note": [466, 136, 80, 20, 734], "dead-measure": [466, 164, 80, 20, 734]})
 
@@ -905,7 +941,7 @@ def standard_arrangements(page):
     spada.update(target)
     # Only the blade alphabet belongs in the SPADA graph.
     for grade in GRADES:
-        spada["matrix-" + grade.lower()] = None
+        spada["dj-" + grade.lower()] = None
     def mania_bounds(layout):
         # Drop overrides for BMS-only values, leaving the real mania totals.
         return {name: rect for name, rect in layout.items()
@@ -914,7 +950,7 @@ def standard_arrangements(page):
 
     six = mania_bounds(tri)
     six.update({"mania-rank": [66, 56, 276, 129, 920], "keys": [524, 641, 41, 20],
-                "diff": [566, 638, 186, 24], "level": None})
+                "diff": [566, 638, 186, 24], **{key: None for key, _, _ in LEVELS}})
     jp = mania_bounds(spada)
     jp.update({"mania-rank": [75, 32, 276, 116, 935], "keys": [45, 162, 34, 19, 1202]})
     for side, offset in (("l", 0), ("r", 853)):
@@ -952,7 +988,8 @@ def standard(page, reference=None):
     page.themed("first", {key: stages.get(key, "22" if key.startswith("source22-") else "26/0") + "/gameparts/playm_st_1st"
                           for key in page.frames})
     if reference is not None:
-        page.box("tri-band", "010102FF", 0, 0, 1280, 23, when={"skin.choice": TRICORO, "score.cleared": False})
+        from omni_standard_panel import tricoro_failure
+        tricoro_failure(page, TRICORO)
     page.image("first", "first", 441, 18, 198, 34, fit=True)
     page.resource("kamon", "24/0/basic_frame/efp_kamon")
     for x in (400, 856):

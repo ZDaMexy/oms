@@ -64,7 +64,8 @@ def lower_deck(page):
     # PENDUAL's first hard edge, including the old gameplay gauge panel.
     deck = Surface(1280, 720)
     # Repeat the same steps on all three edges so a shade costs one mesh.
-    for i in range(24):
+    # The zero step is fully transparent.
+    for i in range(1, 24):
         colour = f"05050B{round(255 * (i / 23) ** 1.35):02X}"
         deck.rect(colour, 0, 336 + i * 6, 1280, 6)
         if i < 22:
@@ -87,16 +88,25 @@ def chart_strip(page):
         strip.rect(edge, inset, y, rim, 1)
         strip.rect(edge, 262 - inset - rim, y, rim, 1)
         strip.rect("797C79C0", inset + rim, y, 262 - 2 * (inset + rim), 1)
-    strip.publish(page, "info", 44, 196, other=976, entrance="plate")
+    label = page.resource("nt", "24/0/gameparts/txt_notes_time")
+    publish(page, "info", 262, 20, [*strip.meshes(), notes_label(label, 194, 4, 66, 13)], [label],
+            44, 196, other=976, entrance="plate")
+
+
+def notes_label(texture, x, y, width, height):
+    # TIME occupies the second line on the same texture.
+    return windows(texture, [(x, y, x + width, y + height, 0, 0, 1280, 720 * 11 / 21)])
 
 
 def readouts(page, spada, pendual):
     """Frame the three live labels at the inside edge of the health graph."""
     # The two styles share the same cut corners and right-aligned note box.
-    # Sample just the unprinted, solid centre of the corresponding play strip.
+    # Sample a solid point on each label for the matching frame and tint.
     base = "21/gameparts/playm_"
     tone = page.resource("tier", base + "normal", [
-        ({"beatmap.difficulty": key}, [base + key.lower()]) for key in ("Beginner", "Hyper", "Another")])
+        ({"beatmap.difficulty": "Beginner"}, ["22/gmframe9/playm_beginner"]),
+        ({"beatmap.difficulty": "Hyper"}, [base + "hyper"]),
+        ({"beatmap.difficulty": "Another"}, [base + "another"])])
     for p2 in (False, True):
         face = Surface(333, 21)
 
@@ -118,6 +128,10 @@ def readouts(page, spada, pendual):
         def apply_ink(clip):
             base_state, = clip["states"]
             for index, mesh in enumerate(clip["geometries"]):
+                if mesh["resource"] == "nt":
+                    clip["frames"][0]["nodes"][index][1] = len(clip["states"])
+                    clip["states"].append(dict(base_state, multiply=[.70, .88, .25, 1]))
+                    continue
                 if mesh["colour"][:3] != [1, 1, 1]:
                     continue
                 # Textured meshes use the recorded state for translucency.
@@ -129,7 +143,8 @@ def readouts(page, spada, pendual):
                     clip["frames"][0]["nodes"][index][1] = len(clip["states"])
                     clip["states"].append(dict(base_state, multiply=ink))
 
-        publish(page, f"badge-{int(p2)}", 333, 21, face.meshes(), [tone], 902 if p2 else 44, 195, entrance="plate",
+        label = notes_label("nt", 55 if p2 else 272, 3, 53, 15)
+        publish(page, f"badge-{int(p2)}", 333, 21, [*face.meshes(), label], [tone, "nt"], 902 if p2 else 44, 194, entrance="plate",
                 animate=apply_ink, when={"skin.choice": [spada, *pendual], "score.ruleset": "bms", "skin.p2": p2})
 
 
@@ -139,11 +154,6 @@ def notes(page):
                           [({"score.double": True}, ["24/basic_frame/txt_playstyle_dp"])])
     page.image("style", token, 46, 199, 31, 13, other=980, when={"score.ruleset": "bms"}, entrance="plate",
                crop=[46 / 200, 1 / 64, 110 / 200, 43 / 64])
-
-    # NOTES and TIME are stacked. Only the upper word belongs on this badge.
-    page.image("notes-label", "24/0/gameparts/txt_notes_time", 237, 201, 66, 11, other=1171,
-               entrance="plate", crop=[0, 0, 1, 11 / 21])
-
 
 # Each pair is listed by the part which is *empty*. tricoro only has two
 # captures of an empty right tray. ROOTAGE has one low-resolution transition.
@@ -205,6 +215,20 @@ def windows(texture, areas):
     return dict(resource=texture, vertices=vertices, triangles=triangles)
 
 
+def tricoro_failure(page, choice):
+    # Paint the header mask and opaque backing before the live stage title.
+    back = Surface(1280, 720)
+    back.rect("000000FF", 0, 0, 1280, 720)
+    left, right = "reference-left", "reference-right"
+    # Keep the red scan lines outside the metal frame only on failures.
+    edge = windows(right, [(886 - off, y, 1248 - off, bottom, 886, y, 1248, bottom)
+                           for off in (853, 0) for y, bottom in ((23, 235), (607, 624))])
+    centre = windows(left, [(395, 23, 886, 624), (0, 23, 33, 624), (1248, 23, 1280, 624),
+                            (0, 624, 1280, 637), (0, 637, 518, 674), (762, 637, 1280, 674)])
+    publish(page, "tri-ornament", 1280, 720, [*back.meshes(), centre, edge], [left, right],
+            when={"skin.choice": choice, "score.cleared": False})
+
+
 def guest_panels(page, manifest, choices):
     left, right = guest_textures(page, manifest, choices)
     early = choices[20]
@@ -252,13 +276,6 @@ def guest_panels(page, manifest, choices):
     # The same right tray supplies both read directions on tricoro. No
     # reversal of the lettering, no samples of the active left column.
     tri = {"skin.choice": early}
-    # Keep the red scan lines outside the metal frame only on failures.
-    edge = windows(right, [(886 - off, y, 1248 - off, bottom, 886, y, 1248, bottom)
-                           for off in (853, 0) for y, bottom in ((23, 235), (607, 624))])
-    centre = windows(left, [(395, 23, 886, 624), (0, 23, 33, 624), (1248, 23, 1280, 624),
-                            (0, 624, 1280, 637), (0, 637, 518, 674), (762, 637, 1280, 674)])
-    publish(page, "tri-ornament", 1280, 720, [centre, edge], [left, right], when={**tri, "score.cleared": False})
-
     def tricoro_trays(sections):
         areas = [(r[0] - off, r[1], r[2] - off, r[3], *(r[4:] or r))
                  for off in (853, 0) for r in [(904, 30, 1231, 214), *sections]]
@@ -528,5 +545,5 @@ def grade_matrix(page, name):
                     matrix.rect("02080DFF", x - 4, y - 4, 17, 15)
                     matrix.rect(["FCFFFFFF", "F3FFFFFE", "D9FFFFFF", "B8FFFFFE", "8CFFFFFE",
                                  "53FBFFFE", "29EAFDFF", "00C9EBFF"][row], x, y, 9, 7)
-    matrix.publish(page, "matrix-" + name.lower(), 77, 83, other=937,
+    matrix.publish(page, "dj-" + name.lower(), 77, 83, other=937,
                    when={"score.ruleset": "bms", "score.grade": name}, entrance="grade")
