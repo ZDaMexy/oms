@@ -107,12 +107,18 @@ def readouts(page, spada, pendual, mode):
         ({"beatmap.difficulty": "Beginner"}, ["22/gmframe9/playm_beginner"]),
         ({"beatmap.difficulty": "Hyper"}, [base + "hyper"]),
         ({"beatmap.difficulty": "Another"}, [base + "another"])])
+    if not mode:
+        # Without the printed SP/DP pair, share one solid backing across
+        # both positions. A fill mesh per badge would exceed the page budget.
+        page.box("style-bg", "030534FF", 45, 195, 27, 19, other=1207, entrance="plate",
+                 when={"skin.choice": [spada, *pendual], "score.ruleset": "bms"})
     for p2 in (False, True):
         face = Surface(333, 21)
 
         def frame(x, width, colour, fill, cut=0):
             x = 333 - x - width if p2 else x
-            face.rect(fill, x + 1, 1, width - 2, 19)
+            if fill:
+                face.rect(fill, x + 1, 1, width - 2, 19)
             face.rect(colour, x, 0, width - cut, 2)
             face.rect(colour, x, 19, width, 2)
             face.rect(colour, x, 2, 2, 17)
@@ -121,7 +127,7 @@ def readouts(page, spada, pendual, mode):
                 face.rect(colour, x + width - cut + d - 2, d, 3, 3)
 
         if not mode:
-            frame(0, 29, "FDFDFFFF", "030534FF", 5)
+            frame(0, 29, "FDFDFFFF", None, 5)
         frame(34, 86, "FFFFFFFF", "FFFFFF56", 6)
         frame(125, 25, "FFFFFFFF", "FFFFFF56")
         frame(218, 115, "92C431FF", "182302F0")
@@ -217,7 +223,10 @@ def guest_textures(page, manifest, choices):
                 path = capture(bank, side, pair[index])
             # The English tabs have identical bounds on 22 and 24.
             # The shared plate uses 24's tabs where no tray is preserved.
-            if bank != 24:
+            if bank == 26:
+                # The 4:3 transition has no vacant 16:9 caption rows.
+                page.resources.append(dict(id="reference-root", path=path))
+            elif bank != 24:
                 layers.append(dict(when={"skin.choice": choices[bank]}, paths=[path]))
         page.resources.append(dict(id=key, path=f"results/{key}-24.jpg", variants=layers))
         textures.append(key)
@@ -534,7 +543,7 @@ def rootage_fail(page):
     ribbon((223, 418, 438), (257, 410, 428))
     ribbon((223, 462, 482), (257, 453, 473))
     ribbon((255, 410, 473), (265, 407, 467), (270, 406, 461), (274, 405, 454))
-    key = "reference-left"
+    key = "reference-root"
     # ROOTAGE was recorded at 640 x 480. Project into the original aspect
     # ratio. Use the left X-brace to avoid the DEAD panel on the right and
     # the bare metal above/below the transition for the resting background.
@@ -582,7 +591,13 @@ def frame(page, *, use_tabs=False):
     if use_tabs:
         # Identical direction on both sides. Never include the row below the tabs.
         tabs = windows("reference-right", [(x, 235, x + 199, 254, 902, 235, 1101, 254) for x in (179, 902)])
-        publish(page, "plates", 1280, 720, [*plate.meshes(), tabs], ["reference-right"], entrance="plate")
+        # Each vacant tray supplies just four common labels. The grade,
+        # score and six judgement labels still depend on the ruleset.
+        labels = [(32, 258, 175, 291), (32, 363, 175, 396), (31, 618, 167, 645), (31, 646, 167, 673)]
+        left = windows("reference-left", labels)
+        right = windows("reference-right", [(1280 - b, y, 1280 - a, z) for a, y, b, z in labels])
+        publish(page, "plates", 1280, 720, [*plate.meshes(), tabs, left, right],
+                ["reference-left", "reference-right"], entrance="plate")
     else:
         plate.publish(page, "plates", entrance="plate")
 

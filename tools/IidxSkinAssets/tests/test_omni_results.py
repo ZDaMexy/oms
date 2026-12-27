@@ -49,6 +49,23 @@ class TestStandard(unittest.TestCase):
             dict(when={"score.double": True}, paths=[dp]), dict(when={"score.double": False}, paths=[sp])]))
         self.assertEqual(7, page.finish()["variantBytes"])
 
+    def test_page_reserves_each_recording_peak_even_for_different_frame_choices(self):
+        page = FixturePage()
+        square = panel.Surface(8, 8)
+        square.rect("FFFFFFFF", 0, 0, 8, 8)
+
+        def include_parent(clip):
+            clip["nodes"].append({"parent": -1, "geometry": -1, "blend": "normal"})
+            clip["frames"][0]["nodes"].append([len(clip["nodes"]) - 1, 0])
+
+        for i in range(16):
+            panel.publish(page, f"clip-{i}", 8, 8, square.meshes() * 32, [], animate=include_parent,
+                          when=("skin.choice", results.SPADA if i % 2 else results.TRICORO))
+        page.finish()
+        panel.publish(page, "extra", 8, 8, square.meshes(), [])
+        with self.assertRaisesRegex(ValueError, "513 pieces"):
+            page.finish()
+
     def test_optional_references_have_no_effect_on_the_standalone_recipe(self):
         page = FixturePage()
         results.standard(page)
@@ -129,7 +146,18 @@ class TestStandard(unittest.TestCase):
         self.assertEqual(entrances, {e["entrance"] for e in self.elements.values() if "entrance" in e})
 
     def test_plate_tabs_use_only_the_inactive_pair_of_captions(self):
-        tabs, = [p for p in self.clips["plates"]["geometries"] if p["resource"]]
+        tabs, left, right = [p for p in self.clips["plates"]["geometries"] if p["resource"]]
+        self.assertEqual("reference-left", left["resource"])
+        self.assertEqual("reference-right", right["resource"])
+        self.assertEqual(["reference-root"], self.elements["root-fail"]["textures"])
+        for side, cell in [("l", left), ("r", right)]:
+            for name in ("s0", "s3", "j6", "j7"):
+                self.assertNotIn(side + "-" + name, self.elements)
+            self.assertEqual(16, len(cell["vertices"]))
+            for x, y, _, u, v in cell["vertices"]:
+                self.assertEqual((x, y), (round(u * 1280), round(v * 720)))
+                self.assertIn(y, (258, 291, 363, 396, 618, 645, 646, 673))
+                self.assertLessEqual(x if side == "l" else 1280 - x, 175)
         self.assertEqual("reference-right", tabs["resource"])
         for x, y, _, u, v in tabs["vertices"]:
             self.assertIn(round(u * 1280), (902, 1101))
@@ -192,7 +220,8 @@ class TestStandard(unittest.TestCase):
             self.assertLess(six[f"l-note-{i}"][1], six[name][1])
         self.assertEqual(jp["history"], spada["history"])
         self.assertNotIn("l-note-5", jp)
-        self.assertEqual(1, len({tri[f"j-{i}"][1] for i in range(5)}))
+        for i in range(5):
+            self.assertIsNone(tri[f"j-{i}"])
         self.assertIsNone(tri["j-5"])
         self.assertLess(tri["score-score"][1], tri["best-score"][1])
         self.assertEqual(16, spada["history"][1])
@@ -408,6 +437,24 @@ class TestStandard(unittest.TestCase):
             for layout in self.page.document["arrangements"]:
                 self.assertEqual(layout["bounds"]["level"], layout["bounds"][counter["id"]])
 
+    def test_tricoro_uses_live_white_judgements_and_empty_red_best_fields(self):
+        for i, name in enumerate(("hit.perfect", "hit.great", "hit.good", "hit.meh", "score.poor")):
+            column = self.elements[f"tri-j{i}"]
+            self.assertEqual(name, column["source"])
+            self.assertEqual({"skin.choice": results.TRICORO, "score.ruleset": "bms"}, column["when"])
+            self.assertNotIn("colour", column)
+            self.assertEqual(self.elements["notes"]["digits"], column["digits"])
+            self.assertEqual(4, column["minimumDigits"])
+            self.assertEqual((63 + i * 62.5, 527, 54, 14), tuple(column[k] for k in ("x", "y", "width", "height")))
+            self.assertEqual(column["x"] + 853, column["p2X"])
+        for i, condition in enumerate(("best.exists", "best.has-miss-count")):
+            line = self.elements[f"tri-dash{i}"]
+            self.assertEqual({"skin.choice": results.TRICORO, condition: False}, line["when"])
+            self.assertEqual("FF635FFF", line["colour"])
+            self.assertEqual(line["x"] + 853, line["p2X"])
+            for index in (0, 3):
+                self.assertIsNone(self.page.document["arrangements"][index]["bounds"][f"best-dash-{i + 2}"])
+
     def test_tricoro_totals_remain_empty_on_both_sides(self):
         ids = list(self.elements)
         self.assertLess(ids.index("tri-ornament"), ids.index("first"))
@@ -482,9 +529,23 @@ class TestStandard(unittest.TestCase):
             self.assertLess(fields["style"][0], fields["notes"][0])
             self.assertGreater(fields["style"][4], fields["notes"][4])
         self.assertFalse(any("mode" in item.get("textures", []) for item in page.elements))
+        page.finish()
+        self.assertNotIn("style-bg", self.elements)
+        indexed = {e["id"]: e for e in page.elements}
+        backing = indexed["style-bg"]
+        self.assertEqual("bms", backing["when"]["score.ruleset"])
+        self.assertEqual([results.SPADA, *results.PENDUAL], backing["when"]["skin.choice"])
+        self.assertEqual([45, 195, 27, 19, 1207], [backing[k] for k in ("x", "y", "width", "height", "p2X")])
+        self.assertEqual([45, 162, 27, 19, 1207], page.document["arrangements"][1]["bounds"]["style-bg"])
+        self.assertLess(page.elements.index(backing), page.elements.index(indexed["badge-0"]))
         for i in (0, 3):
             self.assertEqual([565, 1, 150, 21], page.document["arrangements"][i]["bounds"]["first"])
         import brotli
+        # The full page uses all 512 pieces including the recovered motion.
+        # Keep the legacy badges within the same two frame budgets.
+        for key in ("badge-0", "badge-1"):
+            badge = json.loads(brotli.decompress(page.files[indexed[key]["path"]]))
+            self.assertEqual(len(self.clips[key]["frames"][0]["nodes"]), len(badge["frames"][0]["nodes"]))
         for key in ("tri-trays", "tri-mania"):
             clip = json.loads(brotli.decompress(page.files["results/" + key + ".json.br"]))
             self.assertGreaterEqual(min(v[1] for v in clip["geometries"][0]["vertices"]), 23)

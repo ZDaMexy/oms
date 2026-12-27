@@ -248,12 +248,23 @@ class Scorecard:
         self.add("animation", identity, x, y, *clip["size"], path=path, textures=textures, **kw)
 
     def finish(self):
+        # The client reserves each animation's largest frame, including
+        # clips that cannot be visible together. Parents with no mesh are free.
+        import brotli
+        pieces = 0
         for element in self.elements:
+            if element["type"] == "animation":
+                clip = json.loads(brotli.decompress(self.files[element["path"]]))
+                nodes = clip["nodes"]
+                pieces += max(sum(nodes[index]["geometry"] >= 0 for index, _ in frame["nodes"])
+                              for frame in clip["frames"])
             left = element["x"]
             other = element.get("p2X", left)
             if (min(left, other, element["y"]) < 0 or max(left, other) + element["width"] > self.document["width"]
                     or element["y"] + element["height"] > self.document["height"]):
                 raise ValueError(f"Element outside the scorecard: {element['id']}")
+        if pieces > 512:
+            raise ValueError(f"Scorecard animation budget exceeded: {pieces} pieces (maximum 512)")
         if len(set(e["id"] for e in self.elements)) != len(self.elements):
             raise ValueError("Duplicate result element")
         self.files["skin-pages.json"] = encode({"contract": "oms-skin-pages.v1", "resultsV2": self.document})
@@ -733,11 +744,15 @@ def standard_legend(page, use_tabs):
                 page.text(f"{prefix}-{button}-text", legend, x, 235, 94, 19, size=12, align="centre",
                           font="inter", entrance="plate")
         for i, label in enumerate(("CLEAR TYPE", "DJ LEVEL", "EX SCORE", "MISS COUNT")):
+            if use_tabs and i in (0, 3):
+                continue  # Printed on both of the shared trays.
             kw = dict(size=20, align="right" if right else "left", font="inter", colour="DEDCDBFF", entrance="plate")
             rect = (1109 if right else 40, 257 + 35 * i, 130, 33)
             page.text(f"{prefix}-s{i}", label, *rect, **kw, when=BMS if i in (1, 2) else None)
         rows = ("GREAT", "GREAT", "GOOD", "BAD", "POOR", "COMBO BREAK", "FAST", "SLOW")
         for i, label in enumerate(rows):
+            if use_tabs and i >= 6:
+                continue  # FAST and SLOW are common to both rulesets.
             yy = (438, 466, 494, 522, 550, 583, 618, 646)[i]
             kw = dict(size=18 if i == 5 else 20, align="right" if right else "left", font="inter",
                       colour="CAF1FFFF" if i == 0 else "DEDCDBFF", entrance="plate")
@@ -912,8 +927,17 @@ def standard_score(page, reference):
         page.digits(f"j-{i}", source, *rect, when=when, **kw)
         if mania:
             page.digits(f"m-{i}", mania, *rect, when=MANIA, **kw)
+        if reference is not None and i < 5:
+            # The five tricoro counters are white and round. Keep the
+            # judgement sources separate from mania's six live values.
+            x = 63 + 62.5 * i
+            page.digits(f"tri-j{i}", source, x, 527, 54, 14, numbers=round_digits, minimumDigits=4, other=x + 853,
+                        when={"skin.choice": TRICORO, "score.ruleset": "bms"}, entrance="figures")
 
     if reference is not None:
+        for offset, flag in enumerate(("best.exists", "best.has-miss-count")):
+            page.box(f"tri-dash{offset}", "FF635FFF", 258, 360 + offset * 60, 74, 3, other=1111, entrance="figures",
+                     when={"skin.choice": TRICORO, flag: False})
         # The original inactive trays contain no chart data. For early failure
         # keep only the fixed captions, with separate live note and bar fields.
         generic = ["iidx21", "iidx23", "iidx25", "iidx26", *("iidx" + n for n in ARC)]
@@ -945,8 +969,8 @@ def standard_arrangements(page, mode, first_stage):
            "score-score": [207, 323, 80, 17, 1060], "best-score": [251, 353, 80, 17, 1104],
            "score-mc": [207, 383, 80, 17, 1060], "best-mc": [251, 413, 80, 17, 1104],
            "score-dash-0": [176, 300, 74, 2, 1029], "score-dash-1": [210, 263, 74, 2, 1063],
-           "score-dash-3": [210, 390, 74, 2, 1063], "best-dash-2": [257, 360, 74, 2, 1110],
-           "best-dash-3": [257, 420, 74, 2, 1110], "best-lamp": None, "best-letter": None,
+           "score-dash-3": [210, 390, 74, 2, 1063], "best-dash-2": None,
+           "best-dash-3": None, "best-lamp": None, "best-letter": None,
            "best-hazard": None, "best-dash-0": None, "best-dash-1": None,
            "target-amount": [207, 443, 80, 17, 1060], "graph-mode": [161, 437, 186, 28, 1014],
            "target": None, "difference": None, "sign": [245, 467, 20, 28, 1098], "gap": [266, 473, 80, 17, 1119],
@@ -959,7 +983,7 @@ def standard_arrangements(page, mode, first_stage):
     for grade in GRADES:
         tri["dj-" + grade.lower()] = [63, 116, 276, 94, 918] if grade == "F" else [64, 115, 276, 94, 919]
     for i in range(5):
-        tri[f"j-{i}"] = [60 + 62.5 * i, 527, 56, 14, 913 + 62.5 * i]
+        tri[f"j-{i}"] = None
 
     spada = replace_trays.copy()
     for key in elements:
@@ -974,6 +998,8 @@ def standard_arrangements(page, mode, first_stage):
                 "notes": [266, 198 + dy, 48, 13, 907]}
 
     spada.update(badges(-33))
+    if not mode:
+        spada["style-bg"] = [45, 162, 27, 19, 1207]
     spada.update({"badge-0": [44, 161, 333, 21], "badge-1": [902, 161, 333, 21], "dead-bg": [393, 104, 160, 89, 727]})
 
     spada.update({"dead-note": [466, 136, 80, 20, 734], "dead-measure": [466, 164, 80, 20, 734]})
