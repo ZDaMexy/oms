@@ -99,6 +99,26 @@ class TestStandard(unittest.TestCase):
             self.assertNotIn(results.TRICORO, self.elements[tag]["when"]["skin.choice"])
             self.assertTrue(self.elements[tag]["when"]["score.has-death"])
 
+    def test_target_labels_use_the_outer_edge_and_death_counts_have_their_own_alphabet(self):
+        for key in ("target", "graph-mode"):
+            label = self.elements[key]
+            self.assertEqual("left", label.get("align", "left"))
+            self.assertEqual("right", label["p2Align"])
+            self.assertEqual(1240, label["p2X"] + label["width"])
+        for layout in self.page.document["arrangements"][1:3]:
+            x, _, width, _, other = layout["bounds"]["target"]
+            self.assertEqual(41, x)
+            self.assertEqual(1240, other + width)
+        resources = {r["id"]: r for r in self.page.resources}
+        for key in ("dead-note", "dead-measure", "gold-note", "gold-measure"):
+            digits = self.elements[key]["digits"]
+            self.assertNotEqual(self.elements["score-score"]["digits"], digits)
+            for i, token in enumerate(digits):
+                self.assertEqual(f"21/graph/gr_sco_{i:02}", self.page.origins[resources[token]["path"]])
+        entrances = {entry["id"] for entry in self.page.document["entrances"]}
+        self.assertEqual(4, len(entrances))
+        self.assertEqual(entrances, {e["entrance"] for e in self.elements.values() if "entrance" in e})
+
     def test_plate_tabs_use_only_the_inactive_pair_of_captions(self):
         tabs, = [p for p in self.clips["plates"]["geometries"] if p["resource"]]
         self.assertEqual("reference-right", tabs["resource"])
@@ -225,33 +245,119 @@ class TestStandard(unittest.TestCase):
     def test_death_labels_exclude_both_original_number_columns(self):
         for right in (0, 1):
             token = "reference-left" if right else "reference-right"
-            for era, row, edge in ((21, 134, 549), (22, 164, 536)):
-                key = f"point-{era}-{right}"
-                element = self.elements[key]
-                self.assertEqual(bool(right), element["when"]["skin.p2"])
-                self.assertTrue(element["when"]["score.has-death"])
-                mesh, = self.clips[key]["geometries"]
-                self.assertEqual(token, mesh["resource"])
-                for offset in range(0, len(mesh["vertices"]), 4):
-                    rect = mesh["vertices"][offset:offset + 4]
-                    x = [round(1280 * (1 - p[3] if right else p[3])) for p in rect]
-                    y = [round(p[4] * 720) for p in rect]
-                    self.assertTrue(max(y) <= row or max(x) <= 466 or min(x) >= edge)
-            for index in (0, 1):
-                element = self.elements[f"point-24-{right}-{index}"]
-                self.assertEqual(token, element["resource"])
-                self.assertEqual(bool(right), element["when"]["skin.p2"])
-                x, y, w, h = element["crop"]
-                self.assertTrue(round((y + h) * 720) <= 184 or round(1280 * (1 - x if right else x + w)) <= 470)
+            key = f"point-22-{right}"
+            element = self.elements[key]
+            self.assertEqual(bool(right), element["when"]["skin.p2"])
+            self.assertTrue(element["when"]["score.has-death"])
+            mesh, = self.clips[key]["geometries"]
+            self.assertEqual(token, mesh["resource"])
+            for offset in range(0, len(mesh["vertices"]), 4):
+                rect = mesh["vertices"][offset:offset + 4]
+                x = [round(1280 * (1 - p[3] if right else p[3])) for p in rect]
+                y = [round(p[4] * 720) for p in rect]
+                self.assertTrue(max(y) <= 164 or max(x) <= 466 or min(x) >= 536)
+            for era, row, edge in ((21, 134, 466), (24, 184, 470)):
+                for index in (0, 1):
+                    element = self.elements[f"point-{era}-{right}-{index}"]
+                    self.assertEqual(token, element["resource"])
+                    self.assertEqual(bool(right), element["when"]["skin.p2"])
+                    x, y, w, h = element["crop"]
+                    self.assertTrue(round((y + h) * 720) <= row or round(1280 * (1 - x if right else x + w)) <= edge)
 
     def test_blade_grade_reuses_only_the_required_letters(self):
         blades = [e for e in self.page.elements if e["id"].startswith("blade-")]
+        resources = {r["id"]: r for r in self.page.resources}
         for grade in results.GRADES:
-            def applies(element):
-                value = element["when"]["score.grade"]
-                return grade in value if isinstance(value, list) else grade == value
-            visible = [e["resource"][-1] for e in blades if applies(e)]
+            visible = []
+            for element in blades:
+                if grade not in element["when"]["score.grade"]:
+                    continue
+                sprite = resources[element["resource"]]
+                face = next((v["paths"][0] for v in sprite["variants"] if v["when"]["score.grade"] == grade), sprite["path"])
+                visible.append(self.page.origins[face][-1])
             self.assertEqual(grade.lower(), "".join(visible))
+
+    def test_guest_grade_uses_the_correct_row_only_when_the_current_bms_grade_is_f(self):
+        variants = {"f263": results.SPADA, "f296": [*results.PENDUAL, "iidx24"]}
+        for ident, expected in variants.items():
+            glyph = self.elements[ident]
+            self.assertEqual({"score.grade": "F", "skin.choice": expected, "score.ruleset": "bms"}, glyph["when"])
+            self.assertEqual("reference-right", glyph["resource"])
+            self.assertEqual([321, int(ident[1:]), 24, 25], [round(v * w) for v, w in zip(glyph["crop"], [1280, 720, 1280, 720])])
+            self.assertEqual((321, 1041, int(ident[1:])), (glyph["x"], glyph["p2X"], glyph["y"]))
+            row = self.elements["score-letter"]
+            self.assertLess(abs(glyph["x"] + glyph["width"] / 2 - row["x"] - row["width"] / 2), 2)
+        self.assertEqual("score.grade", self.elements["score-letter"]["source"])
+
+    def test_hazard_text_gets_a_blank_lamp_in_both_columns(self):
+        resources = {r["id"]: r for r in self.page.resources}
+        for field in ("best", "score"):
+            lamp = resources[self.elements[field + "-lamp"]["resource"]]
+            wanted = {field + ".clear-type": "HAZARD CLEAR"}
+            plate, = (v for v in lamp["variants"] if v["when"] == wanted)
+            self.assertEqual("24/0/common/sys_kuro", self.page.origins[plate["paths"][0]])
+            self.assertEqual("24/0/common/bingo_w_noplay", self.page.origins[lamp["path"]])
+            self.assertEqual(wanted, self.elements[field + "-hazard"]["when"])
+            self.assertNotIn(field + "-hazard-bg", self.elements)
+            self.assertNotIn(field + "-hazard-bg", self.page.document["arrangements"][0]["bounds"])
+
+    def test_pendual_level_free_beginner_uses_only_the_observed_badge(self):
+        token = self.elements["diff"]["images"]["beginner"]
+        label, = (res for res in self.page.resources if res["id"] == token)
+        custom, = label["variants"]
+        self.assertEqual({"skin.choice": results.PENDUAL[2:4]}, custom["when"])
+        self.assertEqual("22/gmframe9/playm_beginner", self.page.origins[custom["paths"][0]])
+        easy = self.elements["easy"]
+        self.assertEqual({"skin.choice": ["source22-gmframe8", "source22-gmframe9"],
+                          "beatmap.version": "Beginner", "score.ruleset": "bms"}, easy["when"])
+        self.assertEqual("reference-right", easy["resource"])
+        self.assertEqual([169, 194, 25, 21], [round(v * w) for v, w in zip(easy["crop"], [1280, 720, 1280, 720])])
+        self.assertEqual("beatmap.level", self.elements["level"]["source"])
+        bounds = self.page.document["arrangements"][2]["bounds"]["level"]
+        for left, x in ((easy["x"], bounds[0]), (easy["p2X"], bounds[4])):
+            self.assertTrue(left <= x and x + bounds[2] <= left + easy["width"])
+
+    def test_tricoro_totals_remain_empty_on_both_sides(self):
+        for i, x in enumerate((97, 255)):
+            bar = self.elements[f"total-{i}"]
+            self.assertEqual({"skin.choice": results.TRICORO}, bar["when"])
+            self.assertEqual([x, x + 853, 582, 74, 2], [bar[k] for k in ("x", "p2X", "y", "width", "height")])
+        for name in ("tri-trays", "tri-mania"):
+            _, label = self.clips[name]["geometries"]
+            self.assertIsNone(label["resource"])
+            self.assertEqual({518, 762}, {v[0] for v in label["vertices"]})
+            self.assertEqual({637, 668}, {v[1] for v in label["vertices"]})
+
+    def test_sinobuz_chart_strip_preserves_a_thin_white_rim_and_live_round_digits(self):
+        strip = self.elements["info"]
+        self.assertEqual([44, 976, 196, 262, 20], [strip[k] for k in ("x", "p2X", "y", "width", "height")])
+        edge, body = self.clips["info"]["geometries"]
+        self.assertEqual(1, edge["colour"][3])
+        self.assertLess(body["colour"][3], 1)
+        self.assertEqual([4, 258], sorted({v[0] for v in edge["vertices"] if not v[1]}))
+        for token in ("notes", "level"):
+            self.assertEqual(self.elements["dead-note"]["digits"], self.elements[token]["digits"])
+        for arrangement in self.page.document["arrangements"][:3]:
+            self.assertIsNone(arrangement["bounds"]["info"])
+
+    def test_readout_frames_change_side_without_mirroring_text(self):
+        spada = self.page.document["arrangements"][1]["bounds"]
+        for side in (0, 1):
+            ident = f"badge-{side}"
+            box = self.elements[ident]
+            self.assertEqual(bool(side), box["when"]["skin.p2"])
+            self.assertEqual("bms", box["when"]["score.ruleset"])
+            self.assertEqual([results.SPADA, *results.PENDUAL], box["when"]["skin.choice"])
+            self.assertEqual(box["y"] - 33, spada[ident][1])
+            self.assertEqual(["tier"], box["textures"])
+            # Level and note count look up the current chart. All the ink
+            # for the coloured outline samples the same blank patch.
+            for g in self.clips[ident]["geometries"]:
+                if g["resource"] == "tier":
+                    self.assertNotIn("colour", g)
+                    self.assertTrue(all(v[3:] == [.66, .5] for v in g["vertices"]))
+        self.assertLess(spada["style"][0], spada["notes"][0])
+        self.assertGreater(spada["style"][4], spada["notes"][4])
 
     def test_overlay_repeats_each_short_loop_but_never_its_intro(self):
         import brotli
@@ -307,6 +413,57 @@ class TestLightning(unittest.TestCase):
             self.assertIn("_w", page.origins[alternative["paths"][0]])
             self.assertNotIn("_w", page.origins[resource["path"]])
         self.assertEqual("FF100FFF", fields["gauge"]["aboveThresholdColour"])
+        self.assertEqual([49, 72, 498, 248, 1373], [fields["gauge"][k] for k in ("x", "y", "width", "height", "p2X")])
+        self.assertEqual("E6B16FFF", fields["target-dash"]["colour"])
+        self.assertEqual({"target.available": False}, fields["target-dash"]["when"])
+        self.assertEqual(fields["target-dash"]["when"], fields["no-delta"]["when"])
+        self.assertNotIn("colour", fields["score-miss-none"])
+
+    def test_only_backing_fills_the_margins_behind_the_live_result_board(self):
+        page = FixturePage()
+        with patch.object(page, "original", side_effect=lambda name: name), patch.object(page, "movie") as movie:
+            results.lightning_art(page, 0)
+        backdrops = [call for call in movie.call_args_list if call.args[0].startswith("bg1_")]
+        self.assertEqual(4, len(backdrops))
+        for call in backdrops:
+            self.assertFalse(call.kwargs.get("cover", False))
+        self.assertEqual(["back", "art", "vignette", "margin-shade"], [e["id"] for e in page.elements[:4]])
+        shade = page.elements[3]
+        self.assertEqual({"skin.choice": ["iidx32", "iidx33"]}, shade["when"])
+        self.assertEqual(("box", 1920, 1080, 0.84), (shade["type"], shade["width"], shade["height"], shade["opacity"]))
+        gallery = FixturePage()
+        with patch.object(gallery, "original", side_effect=lambda name: name):
+            results.lightning_art(gallery, 1)
+        self.assertNotIn("margin-shade", [element["id"] for element in gallery.elements])
+
+    def test_percent_label_and_assisted_guest_display(self):
+        page = FixturePage()
+        page.frames = ["iidx32", "iidx33", "bpl-round1"]
+        results.lightning_score(page)
+        fields = {e["id"]: e for e in page.elements}
+        pacemaker = next(r for r in page.resources if r["id"] == "pacemaker")
+        label, = (v for v in pacemaker["variants"] if v["when"]["target.kind"] == "floor-percent")
+        self.assertEqual(results.RESULT + "sg_pacemaker", page.origins[label["paths"][0]])
+        self.assertEqual("target.percent", fields["target-percent"]["source"])
+        for key in ("pm-percent", "target-percent"):
+            self.assertEqual(label["when"], fields[key]["when"])
+            self.assertEqual(1350, fields[key]["p2X"] - fields[key]["x"])
+
+        def visible(item):
+            return all(inputs[k] in (v if isinstance(v, list) else [v]) for k, v in item["when"].items())
+
+        for choice in page.frames:
+            for auto in (True, False):
+                for lamp in (*results.LAMPS, "HAZARD CLEAR", ""):
+                    inputs = {"score.auto-scratch": auto, "score.has-clear": bool(lamp), "score.has-miss-count": True,
+                              "skin.choice": choice, "score.clear-type": lamp}
+                    hide = choice == "iidx33" and auto and lamp == "ASSIST EASY CLEAR"
+                    self.assertEqual(hide, visible(fields["as-none"]))
+                    self.assertEqual(0 if hide else 1, sum(visible(e) for e in fields.values() if e.get("source") == "score.miss-count"))
+                    inputs["score.has-miss-count"] = False
+                    self.assertFalse(visible(fields["as-none"]))
+                    self.assertTrue(visible(fields["score-miss-none"]))
+        self.assertNotIn("when", fields["best-miss"])
 
     def test_lightning_note_bar_and_unavailable_measure(self):
         page = FixturePage()

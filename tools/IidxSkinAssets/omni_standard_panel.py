@@ -73,6 +73,66 @@ def lower_deck(page):
     deck.publish(page, "deck", cover=True)
 
 
+def chart_strip(page):
+    """The shared SINOBUZ plate has a white lip and curved ends on both sides."""
+    strip = Surface(262, 20)
+    edge = "F9FFF9FF"
+    for y in range(20):
+        distance = min(y, 19 - y)
+        inset = (4, 2, 1, 1, 0)[min(distance, 4)]
+        if not distance:
+            strip.rect(edge, inset, y, 262 - 2 * inset, 1)
+            continue
+        rim = 2 if distance == 1 else 1
+        strip.rect(edge, inset, y, rim, 1)
+        strip.rect(edge, 262 - inset - rim, y, rim, 1)
+        strip.rect("797C79C0", inset + rim, y, 262 - 2 * (inset + rim), 1)
+    strip.publish(page, "info", 44, 196, other=976, entrance="plate")
+
+
+def readouts(page, spada, pendual):
+    """Frame the three live labels at the inside edge of the health graph."""
+    # The two styles share the same cut corners and right-aligned note box.
+    # Sample just the unprinted, solid centre of the corresponding play strip.
+    base = "21/gameparts/playm_"
+    tone = page.resource("tier", base + "normal", [
+        ({"beatmap.difficulty": key}, [base + key.lower()]) for key in ("Beginner", "Hyper", "Another")])
+    for p2 in (False, True):
+        face = Surface(333, 21)
+
+        def frame(x, width, colour, fill, cut=0):
+            x = 333 - x - width if p2 else x
+            face.rect(fill, x + 1, 1, width - 2, 19)
+            face.rect(colour, x, 0, width - cut, 2)
+            face.rect(colour, x, 19, width, 2)
+            face.rect(colour, x, 2, 2, 17)
+            face.rect(colour, x + width - 2, 2 + cut, 2, 17 - cut)
+            for d in range(cut):
+                face.rect(colour, x + width - cut + d - 2, d, 3, 3)
+
+        frame(0, 29, "FDFDFFFF", "030534FF", 5)
+        frame(34, 86, "FFFFFFFF", "FFFFFF56", 6)
+        frame(125, 25, "FFFFFFFF", "FFFFFF56")
+        frame(218, 115, "92C431FF", "182302F0")
+
+        def apply_ink(clip):
+            base_state, = clip["states"]
+            for index, mesh in enumerate(clip["geometries"]):
+                if mesh["colour"][:3] != [1, 1, 1]:
+                    continue
+                # Textured meshes use the recorded state for translucency.
+                ink = mesh.pop("colour")
+                mesh["resource"] = tone
+                for vertex in mesh["vertices"]:
+                    vertex[3:] = [.66, .5]
+                if ink[3] < 1:
+                    clip["frames"][0]["nodes"][index][1] = len(clip["states"])
+                    clip["states"].append(dict(base_state, multiply=ink))
+
+        publish(page, f"badge-{int(p2)}", 333, 21, face.meshes(), [tone], 902 if p2 else 44, 195, entrance="plate",
+                animate=apply_ink, when={"skin.choice": [spada, *pendual], "score.ruleset": "bms", "skin.p2": p2})
+
+
 def notes(page):
     # Select only the SP/DP part of the play-style badge, above PLAYSTYLE.
     token = page.resource("style", "24/basic_frame/txt_playstyle_sp",
@@ -210,7 +270,11 @@ def guest_panels(page, manifest, choices):
                 for x, y in [(903, outer), (1231, outer), (887, inner), (1247, inner)]:
                     piece["vertices"].append([x - off, y, 0, x / 1280, y / 720])
                 piece["triangles"].extend(base + i for i in (0, 1, 2, 2, 1, 3))
-        return [piece]
+        # The chart label belongs to both versions of the same tray.
+        # Cover the guest strip without inheriting its difficulty text.
+        label = Surface(1280, 720)
+        label.rect("0B1624FE", 518, 637, 244, 31)
+        return [piece, *label.meshes()]
 
     publish(page, "tri-trays", 1280, 720, tricoro_trays([(887, 235, 1247, 607)]), [right],
             when={**tri, "score.ruleset": "bms"})
@@ -242,30 +306,27 @@ def guest_panels(page, manifest, choices):
 def death_labels(page, spada, pendual, generic):
     # 21 and 22 have independent left and right plates. Reference names
     # identify the empty side, so 1P lettering comes from the right asset.
-    for bank, choices, top, row, edge in [(21, spada, 89, 134, 553), (22, pendual, 121, 164, 540)]:
-        for p2 in (False, True):
-            token = "reference-left" if p2 else "reference-right"
-            # The 1px strip next to each legend fills the number apertures.
-            # Never draw a single digit of the original guest's score.
-            areas = [(393, top, edge, row), (393, row, 466, row + 59),
-                     (466, row, edge - 4, row + 59, 465, row, 466, row + 59),
-                     (edge - 4, row, edge, row + 59)]
-            if p2:
-                areas = [tuple(value for i in range(0, len(area), 4)
-                               for value in (1280 - area[i + 2], area[i + 1], 1280 - area[i], area[i + 3])) for area in areas]
-            publish(page, f"point-{bank}-{int(p2)}", 1280, 720, [windows(token, areas)], [token], entrance="figures",
-                    when={"skin.choice": choices, "score.has-death": True, "skin.p2": p2})
-
+    # The 22 window uses the thin strip beside the lettering to cover both
+    # number columns. Keep the border on the far side of the counters.
     page.box("dead-bg", "2A0708EA", 396, 158, 142, 71, other=742, entrance="figures",
-             when={"skin.choice": [*generic, "iidx24"], "score.has-death": True})
+             when={"skin.choice": [*generic, spada, "iidx24"], "score.has-death": True})
     for p2 in (False, True):
         token = "reference-left" if p2 else "reference-right"
-        for i, (x, y, w, h) in enumerate([(393, 156, 147, 28), (393, 184, 77, 46)]):
-            if p2:
-                x = 1280 - x - w
-            page.image(f"point-24-{int(p2)}-{i}", token, x, y, w, h, entrance="figures",
-                       crop=[round(v, 8) for v in (x / 1280, y / 720, w / 1280, h / 720)],
-                       when={"skin.choice": "iidx24", "score.has-death": True, "skin.p2": p2})
+        areas = [(393, 121, 540, 164), (393, 164, 466, 223),
+                 (466, 164, 536, 223, 465, 164, 466, 223), (536, 164, 540, 223)]
+        if p2:
+            areas = [tuple(value for i in range(0, len(area), 4)
+                           for value in (1280 - area[i + 2], area[i + 1], 1280 - area[i], area[i + 3])) for area in areas]
+        publish(page, f"point-22-{int(p2)}", 1280, 720, [windows(token, areas)], [token], entrance="figures",
+                when={"skin.choice": pendual, "score.has-death": True, "skin.p2": p2})
+        for bank, choice, regions in [(21, spada, [(393, 89, 160, 45), (393, 134, 73, 59)]),
+                                      (24, "iidx24", [(393, 156, 147, 28), (393, 184, 77, 46)])]:
+            for i, (x, y, w, h) in enumerate(regions):
+                if p2:
+                    x = 1280 - x - w
+                page.image(f"point-{bank}-{int(p2)}-{i}", token, x, y, w, h, entrance="figures",
+                           crop=[round(v, 8) for v in (x / 1280, y / 720, w / 1280, h / 720)],
+                           when={"skin.choice": choice, "score.has-death": True, "skin.p2": p2})
 
     label = dict(when={"skin.choice": generic, "score.has-death": True}, entrance="figures")
     page.text("dead", "DEAD", 401, 158, 75, 26, size=22, font="venera", other=805, colour="FF655AFF", **label)
@@ -431,7 +492,7 @@ def frame(page, *, use_tabs=False):
             # Keep the top bevel distinct from the darkening face.
             plate.rect("86868B78", x + 1, y, width - 2, 1)
             for j in range(1, height):
-                luma = round(9 + 33 * ((height - j) / height) ** 1.6)
+                luma = 9 + 2 * round(16 * ((height - j) / height) ** 1.6)
                 plate.rect(f"{luma:02x}{luma - 2:02x}{luma + 1:02x}F2", x, y + j, width, 1)
             plate.rect("030305B0", x, y + height - 1, width, 1)
         for j in range(4):
