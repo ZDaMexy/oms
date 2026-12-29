@@ -13,7 +13,7 @@ OMS 处于 Phase 1.x 后段。osu!mania 首次默认 SimpleTou，BMS/PMS 首次�
 
 判定与性能见[10 月 19 日实测](../other/GAMEPLAY_PERFORMANCE_JUDGEMENT_20261019.md)，设备、长皿与校准见[输入审查](../other/INPUT_SIGNAL_REVIEW_20261021.md)。
 
-两款独立 Omni 去线版可直接导入上述候选，按键数选择后重新进歌。当前包包含客户端自绘血条的去线改动。各宿主版本见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。
+使用 1223 候选时，Standard 与 Lightning 可选 `v26121101` 游玩包，按键数选中后重新进歌。两套新版 Omni 的分代结算动画需要当前 OMS 开发版。各宿主适用版本和逐代依据见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。
 
 首次设置可按模式找谱或接入已有谱库。BMS 和 PMS 使用 Ginger Rush 或 616，osu!mania 使用 Sayobot。筛选和阅读位置按模式与来源保存。登录固定 OMSIR 后，新局保存即尝试上传。断网或服务退回的成绩可从个人菜单按谱查看，见 [P3-IR](../subline/P3-IR/DEVELOPMENT_STATUS.md)。
 
@@ -31,7 +31,7 @@ VS Code 非调试启动曾进入 Autoplay。完整谱库、旧待交与 IR 账�
 
 VS Code 的 Debug 从 `osu.Desktop/bin/Debug/net10.0` 启动，`data/storage.ini` 指向的 `net8.0/data` 仍在使用。Windows 上不指定运行时标识时，[构建步骤](../../Directory.Build.targets)只复制 Windows 原生依赖。
 
-旧版隔离验收先按[12 月 15 日的恢复步骤](CHANGELOG.md#如何复跑旧版)核对路径和摘要。12 月 12 日的[展开目录与旧宿主](CHANGELOG.md#2026-12-12-本机清理与文档复核)、[工具和运行库副本](CHANGELOG.md#2026-12-12-追加清理与隔离重建)各有清单。
+复跑 Omni 旧试包和取景时先按[12 月 30 日恢复入口](CHANGELOG.md#2026-12-30-开发存储与试包恢复)找原文件。旧版隔离验收按[12 月 15 日的恢复步骤](CHANGELOG.md#如何复跑旧版)核对路径和摘要。12 月 12 日的[展开目录与旧宿主](CHANGELOG.md#2026-12-12-本机清理与文档复核)、[工具和运行库副本](CHANGELOG.md#2026-12-12-追加清理与隔离重建)各有清单。
 
 ## 当前执行门与全局风险
 

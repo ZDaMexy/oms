@@ -11,7 +11,7 @@
 
 Autoplay跳转、统计及Omni血条/默认FC的既有修复与保留人工门取[P1-A状态](../subline/P1-A/DEVELOPMENT_STATUS.md)，不把原窗口待验列为恢复Omni自动开发的队列。其它设备、长条/键音/BGA和长期门仍沿下方P1-B/P1-E/P1-J/P1-L与P1-G。[既有游玩审查](../other/GAMEPLAY_REVIEW_20261019.md)只作输入，正常窗口、隔离宿主与发行证据分开。
 
-独立 Standard 与 Lightning 的版本及宿主见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。按具体反馈或新来源维护各自交付包。Lightning 的 OMS 自动推进仍暂停。来源缺口见[作品计划](../subline/P1-A/DEVELOPMENT_PLAN.md#iidx-历代皮肤作品)，SongSelect 和 Results 沿用 OMS 界面。
+独立 Standard 与 Lightning 按[逐代来源](../subline/P1-A/DEVELOPMENT_PLAN.md#oms-两套作品的单人结算)补验 OMS 单人结算。整代完成须核实该代 HDD 的实际调校记录，游玩与结算分别取证。两套作品继续使用 OMS 选曲和原成绩详情。Lightning 其余玩法及 beatoraja 仍暂停自动推进。版本与宿主见 [P1-A](../subline/P1-A/DEVELOPMENT_STATUS.md#iidx-作品与平台维护状态)。
 
 正常窗口先按[原生页面计划](../subline/P3-IR/CLIENT_NATIVE_SERVICES_PLAN.md)核对五模式的来源恢复、加载中关闭和阅读体验。可独立复核匿名查榜及官网选中难度交给桌面的路径。用户暂缓实体输入、听感和 OMSIR 原账号，恢复时按 [P3-IR](../subline/P3-IR/DEVELOPMENT_PLAN.md#真实环境验收与剩余门)验证保存后新局、断网补交和两端同谱同条件。先导 P 与完整 C 的先后顺序沿[跨端计划](../../../oms-server/dev_bridge_md/doc_md/subline/oms-player-site/dev-plan.md)。
 
